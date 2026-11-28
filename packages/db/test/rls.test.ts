@@ -538,6 +538,8 @@ const PORTAL_READ_TABLES = [
   'CareMessage',
   'CarePhoto',
   'CarePlant',
+  // M6-2 (ADR-090): il prezzo nuovo del proprio contratto, solo con i soldi visibili.
+  'CarePriceChange',
   'CarePortalRead',
   'CareSlot',
   'CareVisit',
@@ -2311,6 +2313,90 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
         }),
       );
       expect(row).toEqual({ placeId: 'place-old', latitude: null, coordinatesAt: null });
+    });
+  });
+});
+
+describe('M6-2: il prezzo nuovo del contratto in Mi Floral Care (ADR-090)', () => {
+  const snapshot = {
+    perVisitMinor: 61000,
+    monthMinMinor: 61000,
+    monthMaxMinor: 61000,
+    plants: { SMALL: 8, MEDIUM: 0, LARGE: 2 },
+  };
+
+  function change(contract: { tenantId: string; subscriptionId: string }, extra = {}) {
+    return withSystemContext(db, { reason: 'test fixture: price change' }, (tx) =>
+      tx.carePriceChange.create({
+        data: {
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+          fromPriceVersion: 1,
+          before: snapshot,
+          after: { ...snapshot, perVisitMinor: 69000 },
+          ...extra,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  function answer(person: TestUser, subscriptionId: string, changeId: string, accept: boolean) {
+    return withPortalContext(db, { userId: person.id, subscriptionId }, async (tx) => {
+      const rows = await tx.$queryRaw<{ status: string | null }[]>`
+        SELECT app_portal_answer_price_change(${changeId}::uuid, ${accept}, ${'Son menos'}) AS status`;
+      return rows[0]?.status ?? null;
+    });
+  }
+
+  it('CHECK, una aperta per contratto; risponde solo chi vede i soldi, una volta', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente prezzo nuovo');
+    const other = await careContract(tenantA.tenantId, 'Cliente altro prezzo');
+    const withMoney = await createTestUser(db);
+    const noMoney = await createTestUser(db);
+    await grantPortal(contract, withMoney, { onlyContract: true, canSeeMoney: true });
+    await grantPortal(contract, noMoney, { onlyContract: true, canSeeMoney: false });
+
+    await expect(change(contract, { declineReason: 'No' })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    await expect(change(contract, { status: 'APPLIED' })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    const pending = await change(contract);
+    await expect(change(contract)).rejects.toThrow();
+    const foreign = await change(other);
+
+    // Senza i soldi visibili non si legge e non si risponde.
+    const hidden = await withPortalContext(
+      db,
+      { userId: noMoney.id, subscriptionId: contract.subscriptionId },
+      (tx) => tx.carePriceChange.count(),
+    );
+    expect(hidden).toBe(0);
+    expect(await answer(noMoney, contract.subscriptionId, pending.id, true)).toBeNull();
+
+    // Con i soldi: si legge solo quella del proprio contratto.
+    const seen = await withPortalContext(
+      db,
+      { userId: withMoney.id, subscriptionId: contract.subscriptionId },
+      (tx) => tx.carePriceChange.findMany({ select: { id: true } }),
+    );
+    expect(seen).toEqual([{ id: pending.id }]);
+    // Quella di un altro contratto non si tocca dal portale di questo.
+    expect(await answer(withMoney, contract.subscriptionId, foreign.id, true)).toBeNull();
+    expect(await answer(withMoney, contract.subscriptionId, pending.id, true)).toBe('ACCEPTED');
+    expect(await answer(withMoney, contract.subscriptionId, pending.id, false)).toBeNull();
+    const row = await withSystemContext(db, { reason: 'test: risposta' }, (tx) =>
+      tx.carePriceChange.findUniqueOrThrow({
+        where: { id: pending.id },
+        select: { status: true, answeredByUserId: true, declineReason: true },
+      }),
+    );
+    expect(row).toEqual({
+      status: 'ACCEPTED',
+      answeredByUserId: withMoney.id,
+      declineReason: null,
     });
   });
 });

@@ -82,6 +82,8 @@ model User {
   assistantAnswers           AssistantAnswer[]           @relation("AssistantAnswerAskedBy")
   assistantCreditAllocations AssistantCreditAllocation[] @relation("AssistantCreditGivenBy")
   assistantCreditHolds       AssistantCreditHold[]
+  carePriceChangesSent       CarePriceChange[]           @relation("CarePriceChangeSentBy")
+  carePriceChangesAnswered   CarePriceChange[]           @relation("CarePriceChangeAnsweredBy")
 }
 
 model Session {
@@ -356,6 +358,7 @@ model Tenant {
   serviceRequestBuyerReads   ServiceRequestBuyerRead[]
   serviceRequestNotices      ServiceRequestNotice[]
   careBookingRequests        CareBookingRequest[]
+  carePriceChanges           CarePriceChange[]
   assistantCases             AssistantCase[]
   assistantAnswers           AssistantAnswer[]
   assistantCalls             AssistantCall[]
@@ -2082,6 +2085,40 @@ model CareBookingRequest {
   @@unique([tenantId, subscriptionId])
 }
 
+/// M6-2 «Correggi le piante» (ADR-090): il prezzo nuovo di un contratto di Floral Care, mandato al
+/// cliente dopo aver corretto le piante; il cliente lo accetta (vale dal mese dopo, lo applica il
+/// lavoro giornaliero) o dice di no in Mi Floral Care. Una aperta (in attesa o accettata e non
+/// ancora applicata) per contratto; la risposta solo con `app_portal_answer_price_change`.
+model CarePriceChange {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @db.Uuid
+  subscriptionId   String    @db.Uuid
+  /// PENDING | ACCEPTED | DECLINED | WITHDRAWN | APPLIED (CHECK nel SQL).
+  status           String    @default("PENDING")
+  /// La versione del prezzo del contratto quando è partita: un'altra versione la rende vecchia.
+  fromPriceVersion Int
+  /// Prima e dopo: per visita, al mese da–a, piante per misura (validati dal dominio).
+  before           Json
+  after            Json
+  sentById         String?   @db.Uuid
+  sentAt           DateTime  @default(now())
+  answeredAt       DateTime?
+  answeredByUserId String?   @db.Uuid
+  declineReason    String?
+  appliedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  sentBy       User?                @relation("CarePriceChangeSentBy", fields: [sentById], references: [id], onDelete: SetNull)
+  answeredBy   User?                @relation("CarePriceChangeAnsweredBy", fields: [answeredByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, subscriptionId])
+  @@index([tenantId, status])
+}
+
 model ServiceRequestPhoto {
   id             String    @id @default(uuid(7)) @db.Uuid
   tenantId       String    @db.Uuid
@@ -2752,6 +2789,7 @@ model CustomerSubscription {
   customerAddress CustomerAddress?              @relation(fields: [tenantId, customerAddressId], references: [tenantId, id], onDelete: Restrict)
   slots           CustomerSubscriptionSlot[]
   careBooking     CareBookingRequest?
+  priceChanges    CarePriceChange[]
   services        CustomerSubscriptionService[]
   plants          CarePlant[]
   visits          CareVisit[]
