@@ -495,6 +495,10 @@ dettaglio tecnico va in ADR-090 quando parte.
     cambiato), «Rifiuta»; in Floral Care il rimando alle prenotazioni da gestire;
   - database: `CareBookingRequest` e le sue fasce, con RLS e la guardia delle richieste; le
     coordinate dell'indirizzo sulla richiesta, cancellate dopo 30 giorni.
+  - **fatto sul ramo di lavoro (28/11, ADR-090)**, con due scostamenti dal piano: le fasce scelte
+    stanno sulla prenotazione come elenco (ricontrollate all'accettazione) e, quando chi compra
+    accetta la proposta, la prenotazione torna alla fioreria che la accetta con un tocco (il
+    contratto lo fa partire sempre la fioreria, PROPOSTO).
 - **M6-2 «Correggi le piante e date scelte a mano»:** alla prima visita il fiorista corregge le
   piante e il cliente accetta il prezzo nuovo in Mi Floral Care, dal mese dopo; la frequenza «Date
   scelte a mano» per i contratti e per le prenotazioni.

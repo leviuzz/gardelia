@@ -3592,6 +3592,55 @@ niente codice nuovo»):**
 - **Fuori da M5:** le prenotazioni di Floral Care con prezzo subito (M6); gli abbonamenti di «Flores
   cada semana» (M7).
 
+### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1 sul ramo di lavoro, 28/11/2026)
+
+- **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C8, F10 e §8) e le
+  decisioni del founder del 25/11: prezzo subito dalle piante dichiarate, il cliente prenota fra le
+  fasce libere, il fiorista approva, alla prima visita corregge; pagamento diretto (D-26);
+  assistente col prezzo del fiorista (ADR-085); «Date scelte a mano» come frequenza (ADR-075).
+  Tre rilasci: M6-1 «Prenota Floral Care», M6-2 «Correggi le piante e date scelte a mano», M6-3
+  «Assistente col prezzo del fiorista».
+- **M6-1 «Prenota Floral Care» (28/11, sul ramo di lavoro):**
+  - **la prenotazione è una richiesta di Floral Care** (M5): stesso elenco, messaggi, «Da
+    gestire», conteggi e guardia di chi compra. La riga `CareBookingRequest` (una per richiesta,
+    FK composita, RLS e `buyer_request_guard`) tiene piante chicas, medianas e grandes, frequenza,
+    fasce (`slotIds`, ricontrollate all'accettazione: niente FK verso `CareSlot`, una fascia si
+    archivia e non si cancella), primo giorno, il prezzo visto con le sue parti, la distanza, il
+    testo dei termini accettato e quando, la proposta con il giro e la risposta, il contratto nato;
+    CHECK su piante, fasce per frequenza, prezzo coerente, termini e proposta. La richiesta ha la
+    posizione dell'indirizzo (cancellata dopo 30 giorni con le altre, `app_purge_place_coordinates`);
+  - **il prezzo e le fasce li calcola solo il server** (`evaluateCareBookingTx`): visita + cura per
+    misura + traslado dalla distanza in linea d'aria (fasce di distanza della fioreria); fuori
+    raggio non si prenota; distanza sconosciuta = traslado 0 «lo confirma la florería»; una fascia
+    è «Disponible» se c'è posto in tutte le visite del primo mese (1, 2 o 4), mai i posti;
+    l'anteprima del modulo non scrive niente;
+  - **«Accetta la prenotazione»** (proprietario e gerente, Floral Care nel piano), in una sola
+    transazione e con il lock della richiesta e poi delle fasce: l'indirizzo nella rubrica (con la
+    posizione), il contratto con le piante dichiarate in tre righe («Plantas chicas / medianas /
+    grandes», da completare alla prima visita), i lavori compresi e un posto per visita, confermato
+    come «Conferma il contratto» (le due parti di «Nuovo contratto» estratte in `createCareDraftTx`
+    e `confirmCareDraftTx`), Mi Floral Care per chi ha prenotato con un invito già accettato (stessi
+    CHECK, con i soldi visibili), la richiesta chiusa; email a chi compra. Con la fascia piena o le
+    tariffe cambiate non si accetta: si propone;
+  - **«Proponi un'altra fascia»**: fasce e primo giorno nuovi con il prezzo di adesso e un
+    messaggio; la richiesta è `QUOTED` finché chi compra risponde sul giro visto. «Aceptar» la
+    riporta alla fioreria con «il cliente ha accettato» (un tocco su «Accetta» e parte), «No,
+    gracias» con il motivo facoltativo; email ai gestori senza il motivo;
+  - per le prenotazioni niente preventivo né «Crea il contratto» (restano per le richieste di
+    Floral Care di M5); registro `care_booking.accepted`, `.proposed`, `.proposal_accepted`,
+    `.proposal_declined`, mai testi, indirizzi o telefoni.
+- **PROPOSTO di M6-1 (da confermare in staging):** la prenotazione è una richiesta di Floral Care;
+  «desde $X por visita» dalle tariffe (visita + una pianta chica); «Disponible» = posto in tutte le
+  visite del primo mese; le piante dichiarate in tre righe; un posto per visita; fascia piena o
+  prezzo cambiato → proposta; **il contratto lo fa partire sempre la fioreria**: quando chi compra
+  accetta la proposta, la prenotazione torna alla fioreria che la accetta con un tocco (il piano
+  diceva che partiva da sola); Mi Floral Care aperto subito con i soldi visibili; distanza
+  sconosciuta con il traslado da confermare; si salva il testo dei termini accettato; nessuna
+  scadenza automatica.
+- **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che può
+  cambiare dopo la prima visita con l'accettazione del cliente, PROFECO) e aviso de privacidad
+  (prenotazione, posizione dell'indirizzo per 30 giorni): bozze aggiornate il 28/11.
+
 ## 3. Proposte da approvare
 
 | ID   | Proposta                                                                                                                                                                               | Motivazione                                                                                                                                  | Quando serve                 |

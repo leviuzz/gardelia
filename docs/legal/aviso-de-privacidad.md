@@ -74,6 +74,10 @@ archiva al cliente y 30 días después del fin del contrato.
    la dirección, tu presupuesto, tu teléfono, tu mensaje, tus respuestas al formulario y hasta 3
    fotos de ideas, con la respuesta de la florería; la cotización que te envía, si la aceptas o
    no (con tu motivo, si lo escribes) y los mensajes y fotos que intercambian sobre la solicitud.
+   Si reservas Floral Care: cuántas plantas de cada tamaño, la frecuencia, el horario y el primer
+   día, el precio que viste, los términos de la florería que aceptaste y cuándo, y la ubicación de
+   la dirección (para la distancia; se borra a los 30 días); si la florería acepta, esos datos
+   pasan a tu servicio de Floral Care y entras a Mi Floral Care.
    [Borrador del 26/11/2026 y del 28/11/2026 — validar con el abogado.]
 7. **Datos de la persona que recibe las flores** (nombre, teléfono y dirección): nos los das tú para
    la entrega. Compártelos solo si esa persona está de acuerdo.

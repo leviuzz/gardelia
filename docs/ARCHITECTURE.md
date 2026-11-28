@@ -153,6 +153,14 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   entra nel conto di chi compra con tutto quello di M3. I messaggi delle richieste
   (`ServiceRequestMessage`, segni di lettura e avvisi) ricalcano quelli degli ordini e usano lo
   stesso filo dell'interfaccia.
+- **La prenotazione di Floral Care** (M6-1, ADR-090): la richiesta di Floral Care porta una
+  `CareBookingRequest` (dentro la guardia della richiesta). Prezzo, fasce «Disponible» e prima
+  visita li calcola un solo pezzo, `evaluateCareBookingTx` (`services/care-booking-internals.ts`),
+  con le tariffe, le fasce di distanza e `openSlotBook` della fioreria: lo usano l'anteprima del
+  modulo (`buyer-care-bookings.ts`, senza scrivere), l'invio, la scheda della fioreria e «Accetta»
+  (`services/care-bookings.ts`), che blocca la richiesta e poi le fasce e fa nascere il contratto
+  con gli stessi passi di «Nuovo contratto» (`createCareDraftTx`, `confirmCareDraftTx`), più
+  l'accesso a Mi Floral Care con un invito già accettato.
 - **L'ordine online di chi compra** (M3, ADR-088): un solo ingresso, `withBuyerOrder` di
   `core/src/buyer-orders.ts`. `app_buyer_order_shop(ordine)` (SECURITY DEFINER, persona da
   `app.user_id`) dà la fioreria solo per un ordine della persona; poi `withBuyerOrderContext` apre il

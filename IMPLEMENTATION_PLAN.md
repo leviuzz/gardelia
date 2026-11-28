@@ -1770,6 +1770,26 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — sul ramo di lavoro
+
+- **Fatto:** dalla vetrina chi compra prenota Floral Care dichiarando le piante per misura, con la
+  frequenza, una fascia «Disponible» e il primo giorno, e vede subito il prezzo per visita e al mese
+  (traslado dalla distanza) calcolato dal server; accetta i termini della fioreria e invia. Nel conto
+  vede la prenotazione, risponde alla proposta di un'altra fascia e, accettata, apre Mi Floral Care.
+  La fioreria la trova in Richieste: «Accetta la prenotazione» (indirizzo in rubrica, contratto con
+  le piante, visite, addebito, accesso a Mi Floral Care, richiesta chiusa) o «Proponi un'altra
+  fascia» (obbligata con la fascia piena o le tariffe cambiate).
+- **Commit:** `6eccf3c` dominio, `a8642fb` migrazione `care_bookings` (RLS, guardia, CHECK,
+  posizione cancellata dopo 30 giorni), `712524e` servizi, `d71b3a4` pagine ed E2E, poi documenti e
+  bozze legali.
+- **Test:** unit `floral-care-booking.test.ts` (prezzo, fasce del primo mese, primo giorno,
+  problemi, proposta), RLS (CHECK, guardia, isolamento, coordinate), integrazione
+  `care-bookings.test.ts` (6 casi: anteprima e prezzo, invio col prezzo del server, accettazione
+  una volta sola, fascia piena e tariffe cambiate → proposta, la risposta sul giro visto,
+  isolamento A↔B e fra persone), E2E `marketplace-care-booking.spec.ts`.
+- **Prossimo:** controlli completi e CI; poi il piano di dettaglio di M6-2 «Correggi le piante e
+  date scelte a mano».
+
 ### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — su staging
 
 - **Fatto:** il preventivo nasce dalla richiesta (legato, uno aperto per richiesta, titolo e note

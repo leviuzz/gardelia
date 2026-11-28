@@ -109,6 +109,17 @@ los pedidos. [Borrador del 28/11/2026 — validar con el abogado: naturaleza no 
 solicitud y de la cotización aceptada como acuerdo con la florería, Ley Federal de Protección al
 Consumidor.]
 
+**Reservar Floral Care.** En Floral Care la solicitud es una reserva: dices cuántas plantas tienes
+de cada tamaño, la frecuencia, el horario y desde cuándo, y ves al momento el precio por visita que
+calcula la florería con sus tarifas (visita, cuidado por tamaño y traslado según la distancia).
+Antes de enviar aceptas los términos de Floral Care de la florería, si los tiene. La reserva **no
+aparta el lugar** hasta que la florería la acepta; entonces empieza el servicio con tus visitas y
+cobros, que ves en Mi Floral Care, y pagas directo a la florería. La florería puede proponerte otro
+horario o un precio actualizado: tú lo aceptas o le dices que no. En la primera visita la florería
+revisa tus plantas; si son distintas de las que indicaste, te propone el precio nuevo y tú decides.
+[Borrador del 28/11/2026 — validar con el abogado: reserva no vinculante, precio que puede cambiar
+después de la primera visita con tu aceptación, Ley Federal de Protección al Consumidor.]
+
 ## 7. Uso permitido
 
 No está permitido hacer pedidos o solicitudes falsos, usar datos de otras personas sin su permiso ni intentar
