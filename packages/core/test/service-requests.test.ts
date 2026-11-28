@@ -84,6 +84,7 @@ const SECRET_NOTE = 'Mensaje privado de la clienta';
 
 let shop: TestShop;
 let other: TestShop;
+let careSlot = '';
 const services: Record<'event' | 'weekly' | 'care' | 'custom' | 'venue', string> = {
   event: '',
   weekly: '',
@@ -218,7 +219,9 @@ beforeAll(async () => {
     paymentDueDays: '10',
     termsText: '',
   });
-  await createCareSlot(shop.owner, { weekday: '2', start: '09:00', end: '11:00', capacity: '2' });
+  careSlot = (
+    await createCareSlot(shop.owner, { weekday: '2', start: '09:00', end: '11:00', capacity: '2' })
+  ).id;
   for (const kind of ['EVENT', 'WEEKLY', 'CARE', 'VENUE'] as const) {
     const saved = await saveStorefrontService(shop.owner, { kind }, {});
     services[
@@ -464,7 +467,10 @@ describe('chi compra chiede un servizio', () => {
         services.care,
         {
           ...ADDRESS,
-          plants: '12',
+          plantsSmall: '12',
+          slotIds: careSlot,
+          startDate: toIsoDate(openDay(2)),
+          termsAccepted: 'on',
           frequency: 'WEEKLY',
           contactPhone: '449 555 0103',
           submitKey: key(),

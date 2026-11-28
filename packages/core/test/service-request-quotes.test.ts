@@ -98,6 +98,7 @@ const PRIVATE_REASON = 'Es más de lo que puedo pagar';
 
 let shop: TestShop;
 let other: TestShop;
+let careSlot = '';
 let eventService = '';
 let careService = '';
 
@@ -239,7 +240,9 @@ beforeAll(async () => {
     paymentDueDays: '10',
     termsText: '',
   });
-  await createCareSlot(shop.owner, { weekday: '2', start: '09:00', end: '11:00', capacity: '2' });
+  careSlot = (
+    await createCareSlot(shop.owner, { weekday: '2', start: '09:00', end: '11:00', capacity: '2' })
+  ).id;
   eventService = (await saveStorefrontService(shop.owner, { kind: 'EVENT' }, {})).id;
   await setStorefrontServicePublished(shop.owner, { kind: 'EVENT' }, true);
   careService = (await saveStorefrontService(shop.owner, { kind: 'CARE' }, {})).id;
@@ -578,7 +581,10 @@ describe('Floral Care: dalla richiesta al contratto', () => {
         region: 'AGU',
         postalCode: '20239',
         deliveryNotes: 'Casa azul',
-        plants: '9',
+        plantsSmall: '9',
+        slotIds: careSlot,
+        startDate: toIsoDate(openDay(2)),
+        termsAccepted: 'on',
         frequency: 'WEEKLY',
         contactPhone: '449 555 0177',
         submitKey: key(),

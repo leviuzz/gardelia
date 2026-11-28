@@ -11,6 +11,7 @@ import { customerAddressSchema, optionalPhoneField } from './customer';
 import type { MarketCountry } from './markets';
 import type { CurrencyCode } from './money';
 import { CARE_FREQUENCIES } from './floral-care';
+import { careBookingPlantCount, careBookingShape } from './floral-care-booking';
 import { orderDateField, optionalUuidField, parseTimeInput, paymentDateField } from './order';
 import {
   checkboxField,
@@ -337,8 +338,8 @@ export function serviceRequestSchema(
         ...commonFields(country, false),
         kind: z.literal('CARE').default('CARE'),
         buyerAddressId: optionalUuidField,
-        plants: requiredInteger({ min: 1, max: SERVICE_REQUEST_LIMITS.plantsMax }),
-        frequency: enumField(CARE_FREQUENCIES),
+        // M6-1: la prenotazione (piante per misura, frequenza, fasce, primo giorno, termini).
+        ...careBookingShape,
       });
     case 'CUSTOM':
       return z.object({
@@ -408,7 +409,8 @@ export function serviceRequestAnswers(input: ServiceRequestInput): ServiceReques
         duration: input.duration,
       };
     case 'CARE':
-      return { plants: input.plants, frequency: input.frequency };
+      // Il riassunto (elenco, email, esportazione); il dettaglio è nella prenotazione (M6-1).
+      return { plants: careBookingPlantCount(input), frequency: input.frequency };
     case 'CUSTOM':
       return {};
   }
