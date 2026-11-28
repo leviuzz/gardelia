@@ -1683,7 +1683,7 @@ founder il 26/11, in cinque passi come M3-1.
   variabile nuova.
 - **Prossimo:** M3-3 «Soldi e squadra», con il piano già approvato il 26/11.
 
-**M3-3 «Soldi e squadra» (28/11, sul ramo di lavoro):** piano di esecuzione nel file del piano e in
+**M3-3 «Soldi e squadra» (28/11, su staging):** piano di esecuzione nel file del piano e in
 `docs/MARKETPLACE_FLOWS.md` §6, con il modo di lavorare «tutto di fila» chiesto dal founder il 28/11
 (piano di dettaglio, costruzione a passi, revisione minuziosa a blocco finito, recap).
 
@@ -1722,7 +1722,80 @@ founder il 26/11, in cinque passi come M3-1.
   cliente»; il filtro delle prove conta le prove come «Da gestire»; «Confirmar cambios» ricontrolla
   l'ordine chiesto; chiave del modulo per «Registra pagamento» e «Registra rimborso» (migrazione
   `order_payment_submit_key`); un commento doppio.
-- **Prossimo:** controlli completi, CI, staging, recap al founder; poi il piano di dettaglio di M5.
+- **CI e staging:** CI run 289 verde su `b881c9a`, E2E compreso (in locale 1438 test ed E2E
+  127/127); la run 287 su `9a57e68` era rossa solo perché le pagine arrivavano nel commit dopo. Con
+  il «tutto di fila» del founder: merge `81dc573` su `staging`, CI run 290 verde. Le migrazioni
+  `order_money_enum`, `order_money` e `order_payment_submit_key` le applica il deploy di Vercel;
+  nessuna variabile nuova.
+- **Prossimo:** M5 «Servizi in vetrina e richieste», col piano di dettaglio del 28/11
+  (`docs/MARKETPLACE_FLOWS.md` §7): prima M5-1.
+
+### Marketplace M5-1 «Servizi in vetrina e richieste» (28/11, ADR-089) — sul ramo di lavoro
+
+- **Dominio** (`packages/domain/src/storefront-services.ts`): i quattro predefiniti e i servizi
+  della fioreria, lo schema del servizio (nome solo per quelli della fioreria, «Desde $X» in unità
+  minime), Floral Care solo con l'offerta pronta; il modulo della richiesta per tipo (evento,
+  locale, ogni settimana, Floral Care, servizio della fioreria), l'indirizzo nuovo con le regole
+  della rubrica, le date da domani a 12 mesi, le risposte nel JSON validate, il limite delle 5
+  aperte, i motivi del rifiuto con il testo nella lingua del mercato, i filtri dell'elenco; permessi
+  `requests:read` (tutti) e `requests:write` (proprietario e gerente).
+- **Database** (migrazione `storefront_services`): `StorefrontService` (un predefinito per tipo con
+  l'indice unico parziale) e le sue foto, `ServiceRequest` (numero «SOL-», stati con CHECK, motivo
+  ⇔ rifiutata, JSON oggetto, indirizzo intero o niente, `submitKey` unica) e le sue foto (chiavi
+  con CHECK); RLS su tutte, la guardia `buyer_request_guard`, le funzioni per chi compra
+  (`app_buyer_request_shop`, `app_buyer_service_requests`, `..._export`) e
+  `app_service_request_photos_to_purge`.
+- **Servizi:** Impostazioni dei servizi (salva, crea fino a 20, pubblica, sposta, archivia, foto
+  fino a 6), la vetrina pubblica con la sezione «Servicios» e la pagina del servizio, l'invio della
+  richiesta (foto prima del commit, doppio invio, lock e limite, cliente del CRM collegato con
+  `linkBuyerCustomerTx` estratto dagli ordini online, email dopo il commit senza il messaggio),
+  «Mis solicitudes», pagina, annullamento e foto da `withBuyerRequest`; per la fioreria elenco,
+  pagina, «Rifiuta», foto private, i numeri per il menu e «Da gestire»; ZIP della fioreria
+  (`servicios_tienda.csv`, `solicitudes.csv`), «Descargar mis datos», foto nella cancellazione della
+  fioreria, cancellazione delle foto 30 giorni dopo la chiusura nel lavoro giornaliero.
+- **Web:** Impostazioni → Negozio online → «Servizi in vetrina» e la scheda di ogni servizio; la
+  sezione «Servicios» della vetrina (anche nell'anteprima), la pagina pubblica del servizio con il
+  modulo e «Entrar o crear cuenta»; «Mis solicitudes» e la pagina della richiesta nel conto; la voce
+  «Richieste» nel menu col numero, «Da gestire», l'elenco con i filtri e la pagina con «Rifiuta» e il
+  link a «Nuovo preventivo»; testi nelle tre lingue e le frasi del registro.
+- **Test:** dominio (`storefront-services.test.ts`), RLS (guardia nuova e CHECK), integrazione
+  (`storefront-services.test.ts`, `service-requests.test.ts`: predefiniti, limiti, Floral Care
+  pronto o no, foto, vetrina, invio con foto e doppio invio, date, frequenze, fasce, indirizzi, 5
+  aperte, annullamento, rifiuto con email, conteggi uguali fra menu, «Da gestire» ed elenco, staff,
+  isolamento A↔B e fra persone, cancellazione delle foto, esportazioni; la cancellazione della
+  fioreria con servizi e richieste), E2E `marketplace-services.spec.ts` a 320 px. In locale 1479
+  test ed E2E 127/128: l'unico rosso, la verifica in due passaggi (`account-security.spec.ts`),
+  passa da solo (5/5); nel giro lungo lo ferma il limite degli accessi per IP, non M5.
+- **PROPOSTO e DA VALIDARE:** in ADR-089; bozze legali aggiornate (aviso de privacidad, termini per
+  chi compra §6 bis) e `legal:sync`.
+- **CI:** run 299 verde su `a79770e`, E2E compreso.
+
+### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — sul ramo di lavoro
+
+- **Fatto:** il preventivo nasce dalla richiesta (legato, uno aperto per richiesta, titolo e note
+  dalla richiesta) e la richiesta ne segue lo stato ovunque cambi; chi compra lo vede nel conto e
+  risponde «Aceptar cotización» o «No, gracias» solo sulla versione vista e valida; «Crear el
+  pedido» parte dai dati della richiesta e l'ordine segue chi compra nel conto (con l'email di
+  accettazione) chiudendo la richiesta; «Crear el contrato» per Floral Care con l'indirizzo in
+  rubrica; «Cerrar la solicitud»; rifiuto, annullamento e chiusura annullano il preventivo aperto;
+  i messaggi nei due sensi con foto, avvisi e segni; «Da gestire» con accettate e messaggi, il menu
+  con nuove + accettate, il filtro «Accettate»; esportazioni, «Descargar mis datos», cancellazioni.
+- **Commit:** `dead571` dominio, `8f37afb` migrazione `service_request_quotes` (guardia anche su
+  `Quote` e `QuoteLine`), `5e299ad` servizi, `6b20e20` pagine ed E2E, poi documenti e bozze legali.
+- **Test:** unit (stati dal preventivo, filtri, risposta, messaggi), RLS (guardia, CHECK, funzioni),
+  integrazione `service-request-quotes.test.ts` (14 casi: doppio clic, invio con email, versione
+  vecchia, «no», scaduto, link pubblico, ordine nel conto, chiusura, rifiuto e annullamento,
+  Floral Care, messaggi con foto e avvisi, finestra chiusa e cancellazione delle foto, conteggi,
+  dati, isolamento A↔B e fra persone), E2E `marketplace-services.spec.ts` con il giro intero.
+- **Revisione di tutto M5** (`/code-review` xhigh su `3509401^..HEAD` e l'elenco fisso): 7 punti,
+  6 corretti con un test ciascuno nella migrazione `service_request_quotes_followup` e nei
+  servizi (foto tolte riprovate dal lavoro giornaliero; preventivo scaduto dal lavoro che riporta
+  la richiesta fra le nuove e resta visibile a chi compra; «Crea il contratto» solo con Floral
+  Care nel piano; foto di Floral Care nascoste in vetrina senza offerta pronta; indice delle
+  aperte con le accettate; «Crea l'ordine» che ricarica richieste e Home). Lasciato com'è: con il
+  conto eliminato l'errore di un messaggio dice «chiusa» (la pagina mostra già il testo giusto,
+  come negli ordini).
+- **Prossimo:** controlli completi, CI, staging e il recap; poi il piano di M6.
 
 Prossimo: da parte del founder le variabili su Vercel (`ASSISTANT_PROVIDER=anthropic`, una chiave solo per staging,
 `ASSISTANT_MODEL=claude-opus-5-5`, `ASSISTANT_CARE_MODEL=claude-haiku-5-5`,

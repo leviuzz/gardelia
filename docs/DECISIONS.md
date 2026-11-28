@@ -3177,8 +3177,9 @@ niente codice nuovo»):**
   pannello «Da accettare»; errore accanto al prodotto non più disponibile; conferma per accettare
   con la consegna a 0; pagina del prodotto tolto; link di stato fino a 30 giorni dopo la consegna,
   allungato se la consegna si sposta. Dettagli in `docs/MARKETPLACE_FLOWS.md` §4.
-- **Stato (26/11):** M0 e M1 (M1-1, M1-2) su staging (ADR-087); M3 in corso (ADR-088: M3-1 su
-  staging, M3-2 su staging, poi M3-3 con lo stesso piano).
+- **Stato (28/11):** M0, M1 (ADR-087) e M3 (ADR-088: M3-1, M3-2, M3-3 e la revisione di tutto il
+  blocco) su staging; M5 «Servizi in vetrina e richieste» in corso (ADR-089: M5-1 e M5-2 sul
+  ramo di lavoro, poi la revisione di tutto il blocco), poi M6, M2, M9, M4, M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -3249,7 +3250,7 @@ niente codice nuovo»):**
   carrello nell'aviso de privacidad §7 (bozza aggiornata); dati di cura e tossicità (già «da
   rivedere»). M1-2 non aggiunge cookie né dati personali nuovi.
 
-### ADR-088 — Marketplace M3: l'ordine tutto nell'app — IN CORSO (M3-1 e M3-2 su staging, 26/11/2026)
+### ADR-088 — Marketplace M3: l'ordine tutto nell'app — FATTO (M3-1 e M3-2 su staging il 26/11, M3-3 e la revisione il 28/11/2026)
 
 - **Perché:** blocco M3 del giro del marketplace (ADR-086), piano di dettaglio approvato dal
   founder il 26/11: «basta WhatsApp e email avanti e indietro». Tre rilasci, ognuno con test, CI
@@ -3370,7 +3371,7 @@ niente codice nuovo»):**
     di stato dice che ci sono cambi da confermare nel conto, senza pulsanti; 5) gli ordini che
     aspettano chi compra non contano in «Da gestire» né nel numero del menu; 6) se chi compra ha
     eliminato il conto non può rispondere, quindi «Accetta l'ordine» resta anche con i cambi.
-- **M3-3 «Soldi e squadra» (sul ramo di lavoro, 28/11):**
+- **M3-3 «Soldi e squadra» (su staging, 28/11):**
   - **Dati per pagare solo a ordine accettato:** `OnlineStore.paymentInstructions` (CLABE, conto)
     non arriva più alla vetrina, alla scheda del prodotto, all'anteprima né al modulo d'ordine (le
     letture pubbliche non lo restituiscono); `readCustomerOrderTx` lo dà solo con
@@ -3454,6 +3455,141 @@ niente codice nuovo»):**
 - **Fuori da M3:** recensioni (M8), domande prima di ordinare (M5), prenotazioni di Floral Care
   (M6), tempo per accettare regolabile e capienza (M4), notifiche push o WhatsApp automatico,
   pagamenti online (D-26).
+
+### ADR-089 — Marketplace M5: servizi in vetrina e richieste — IN CORSO (M5-1 e M5-2 sul ramo di lavoro, 28/11/2026)
+
+- **Perché:** blocco M5 del giro del marketplace (ADR-086, C7 e F9 di `docs/MARKETPLACE_FLOWS.md`),
+  nell'ordine approvato il 25/11 e con il «tutto di fila» del 28/11: chi compra chiede dalla
+  vetrina tutti i servizi della fioreria, non solo i prodotti. Due rilasci: **M5-1** «Servizi in
+  vetrina e richieste» (questo), **M5-2** «Dal preventivo all'ordine» (preventivo legato alla
+  richiesta, «Aceptar» dal conto, ordine o contratto dalla richiesta, messaggi).
+- **I servizi** (`StorefrontService`, `StorefrontServicePhoto`): quattro predefiniti per fioreria
+  (`EVENT` «Eventos y bodas», `VENUE` «Decoración de espacios», `WEEKLY` «Flores cada semana»,
+  `CARE` «Floral Care»; uno per tipo con l'indice unico parziale, la riga nasce al primo
+  salvataggio, alla pubblicazione o alla prima foto) e fino a 20 della fioreria (`CUSTOM`, con
+  nome e le domande «data» e «indirizzo»). Descrizione, «cosa include», «Desde $X» facoltativo,
+  fino a 6 foto (la catena delle foto del catalogo), acceso o spento, archivio solo per quelli della
+  fioreria. In vetrina prima i predefiniti nel loro ordine, poi quelli della fioreria nell'ordine
+  delle frecce. Floral Care si accende solo con l'offerta pronta (piano, tariffe con frequenze e
+  una fascia attiva, `careOfferReadyTx`) e sparisce da solo dalla vetrina se l'offerta smette di
+  esserlo. Impostazioni → Negozio online → «Servizi in vetrina», proprietario e gerente
+  (`tenant:settings:update`). La regola per pubblicare il negozio non cambia (serve un prodotto
+  online).
+- **Le richieste** (`ServiceRequest`, `ServiceRequestPhoto`): una per invio, numero «SOL-0001»
+  per fioreria (`nextTenantCounter`), il tipo del servizio, la data, l'indirizzo in colonne
+  (salvato nel conto o nuovo), il budget in unità minime, telefono, messaggio (fino a 1000) e le
+  risposte del modulo per tipo in `answers` (JSON validato dal dominio, CHECK oggetto), fino a 3
+  foto di ispirazione nella riga (chiavi `tenants/<id>/service-requests/` con CHECK). Stati `NEW`,
+  `QUOTED` e `ACCEPTED` (M5-2), `DECLINED` (con il motivo pronto e il testo che legge chi compra),
+  `CANCELLED`, `CLOSED`. Il cliente del CRM si collega per email o si crea, come per gli ordini
+  online (`linkBuyerCustomerTx`, estratto da `placeMarketplaceOrder`). Doppio invio con
+  `submitKey` unica; al massimo 5 aperte (nuove o con preventivo) per persona e fioreria, sotto
+  advisory lock; date da domani a 12 mesi; frequenze di Floral Care e fasce di «Flores cada
+  semana» solo fra quelle della fioreria.
+- **Chi compra entra da un solo punto:** `withBuyerRequest` (`packages/core/src/buyer-service-requests.ts`),
+  gemello di `withBuyerOrder`: la fioreria da `app_buyer_request_shop` (DEFINER, solo per le
+  richieste della persona), poi `withBuyerRequestContext` con `app.buyer_request_id` e le policy
+  RESTRICTIVE `buyer_request_guard` su `ServiceRequest` e `ServiceRequestPhoto`. L'invio passa
+  invece, come l'ordine online, dal contesto della fioreria con l'utente di chi compra (il limite
+  delle aperte deve contare le altre richieste della persona) e filtri espliciti. «Mis
+  solicitudes» da `app_buyer_service_requests()`, «Descargar mis datos» da
+  `app_buyer_service_requests_export()`.
+- **La fioreria:** voce «Richieste» sotto Ordini (il numero delle nuove per chi può rispondere),
+  riga «N richieste di servizio nuove» in «Da gestire» (stesso numero del filtro «Nuove»), elenco
+  con i filtri, pagina con il cliente del CRM e le foto private, «Rifiuta» con un motivo pronto
+  («Non abbiamo disponibilità», «Non arriviamo», «Non facciamo questo lavoro», «Altro» con il
+  testo). Permessi nuovi `requests:read` (tutti i ruoli) e `requests:write` (proprietario e
+  gerente).
+- **Email** (lingua del mercato, dopo il commit, mai il messaggio di chi compra né l'indirizzo
+  intero): «Recibimos tu solicitud SOL-…» a chi compra, «Nueva solicitud SOL-…: servizio» a
+  proprietari e gerenti (data e zona), «… no puede atender tu solicitud» con il motivo, «Se canceló
+  la solicitud» alla fioreria.
+- **Dati:** `servicios_tienda.csv` e `solicitudes.csv` nello ZIP della fioreria (senza foto), le
+  richieste in «Descargar mis datos», le foto nella cancellazione della fioreria, le foto di
+  ispirazione cancellate 30 giorni dopo la chiusura (rifiutata, annullata, chiusa) dal lavoro
+  giornaliero (`app_service_request_photos_to_purge`); la richiesta e il testo restano. Registro:
+  `storefront_service.*` e `service_request.*` con tipi e ID, mai i testi.
+- **PROPOSTO (da confermare in staging):**
+  1. due rilasci (M5-1, M5-2);
+  2. conto obbligatorio per chiedere un servizio, come per ordinare (D-26);
+  3. nomi dei predefiniti tradotti da noi; descrizioni e servizi della fioreria nella lingua del
+     mercato, senza traduzioni;
+  4. al massimo 5 richieste aperte per persona e fioreria, 3 foto per richiesta, 20 servizi della
+     fioreria, 6 foto per servizio;
+  5. Floral Care in vetrina solo con l'offerta pronta; fino a M6 una richiesta semplice (piante e
+     frequenza) a cui il fiorista risponde con il contratto di oggi;
+  6. nessuna scadenza automatica delle richieste;
+  7. «Flores cada semana» accettato diventa ordini fatti a mano fino a M7;
+  8. lo staff vede le richieste ma non le rifiuta (e non vede il numero nel menu);
+  9. in vetrina prima i predefiniti, poi quelli della fioreria;
+  10. le foto di ispirazione si cancellano 30 giorni dopo la chiusura, come quelle dei messaggi
+      degli ordini (un'eccezione nuova alla regola «niente cancellazioni», da confermare).
+- **DA VALIDARE:** aviso de privacidad (richieste con foto e indirizzi, chi le vede, cancellazione
+  delle foto); termini per chi compra (la richiesta non è vincolante, il preventivo accettato è un
+  accordo con la fioreria, PROFECO).
+- **M5-2 «Dal preventivo all'ordine» (28/11, sul ramo di lavoro):**
+  - **preventivo legato:** `Quote.serviceRequestId` (FK composita) e al massimo un preventivo
+    aperto (bozza, inviato, accettato) per richiesta, con un indice unico parziale. «Prepara
+    preventivo» (`quoteFromServiceRequest`, `requests:write` e `quotes:write`) crea la bozza per il
+    cliente della richiesta, con titolo il servizio e note col riassunto della richiesta in es-MX
+    (tipo, data, luogo, invitati, zona; mai il budget né il messaggio). Un secondo clic riapre la
+    stessa; uno scaduto si salva `EXPIRED` e se ne prepara uno nuovo;
+  - **lo stato della richiesta segue il preventivo** (`followQuoteStatusTx`) dove il preventivo
+    cambia: inviato → `QUOTED`, accettato (dal conto, dal link pubblico o a mano) → `ACCEPTED`,
+    tornato a bozza, rifiutato, annullato o scaduto → `NEW` (anche quando lo salva scaduto il
+    lavoro giornaliero, `app_expire_overdue`). Una richiesta chiusa non si riapre.
+    Le aperte sono `NEW`, `QUOTED` e `ACCEPTED` (contano nel limite delle 5); chi compra annulla e
+    la fioreria rifiuta solo prima dell'accettazione. Rifiuto, annullamento e «Chiudi la
+    richiesta» (`closeServiceRequest`, qualunque aperta) annullano il preventivo in bozza o
+    inviato. L'ordine dei lock è sempre richiesta → preventivo (`lockRequestOfQuoteTx` in
+    `changeQuoteStatus`, `acceptPublicQuote`, `createOrderFromQuote`);
+  - **chi compra** vede nel conto solo il preventivo inviato o accettato della sua richiesta (righe,
+    totale, valido fino al, note), o l'ultimo scaduto («Venció el …») finché la fioreria non ne
+    prepara un altro, e risponde con «Aceptar cotización» o «No, gracias» (motivo
+    facoltativo fino a 300, `quoteDeclinedAt` e `quoteDeclineReason` sulla richiesta, azzerati dal
+    preventivo dopo) solo sulla versione vista (`statusChangedAt`) e finché è valido
+    (`serviceQuoteAnswerProblem`). La guardia della richiesta vale anche su `Quote` e su
+    `QuoteLine` (policy sua, tramite il preventivo);
+  - **l'ordine:** «Convertir en pedido» del preventivo di una richiesta parte con giorno, indirizzo
+    e telefono della richiesta; l'ordine nasce `CONFIRMED` con `placedOnline` e il `buyerUserId` di
+    chi ha fatto la richiesta, quindi lo segue nel suo conto come un ordine online già accettato
+    (pagina, messaggi, prova di pagamento, avvisi a ogni passo, l'email «aceptó tu pedido» con come
+    pagare) e la richiesta si chiude;
+  - **Floral Care** (fino a M6): «Crea il contratto» (`prepareCareContractFromRequest`) mette
+    l'indirizzo della richiesta nella rubrica del cliente (se non ce n'è uno uguale) e apre «Nuovo
+    contratto» su quella sede; la richiesta si chiude a mano;
+  - **messaggi** (`ServiceRequestMessage`, `ServiceRequestBuyerRead`, `ServiceRequestNotice`, con
+    RLS e la guardia): le regole dei messaggi degli ordini (2000 caratteri e una foto, 30 al giorno
+    da chi compra, fino a 7 giorni dopo la chiusura, avviso al primo da leggere e poi ogni 6 ore,
+    mai il testo). Leggono tutti, scrivono tutti (`requests:messages`, nuovo); toglie le foto chi
+    ha `requests:write`; le foto si cancellano 30 giorni dopo la chiusura della richiesta;
+  - **conteggi:** «Da gestire» con nuove, accettate («crea l'ordine») e messaggi da leggere delle
+    richieste; il numero nel menu = nuove + accettate (`SERVICE_REQUEST_TODO_STATUSES`); filtro
+    «Accettate»;
+  - **email** (lingua del mercato, dopo il commit): «… te envió la cotización COT-… para tu
+    solicitud SOL-…» a chi compra; «El cliente aceptó / no aceptó la cotización …» a proprietari e
+    gerenti (mai il motivo); gli avvisi dei messaggi nei due sensi;
+  - **dati:** `solicitudes_mensajes.csv`, preventivo e risposta di chi compra in `solicitudes.csv`,
+    la richiesta in `cotizaciones.csv`; i messaggi e il proprio «no» in «Descargar mis datos»; le
+    foto dei messaggi nella cancellazione della fioreria. Registro `service_request.quote_accepted`
+    e `.quote_declined` (autore chi compra), `.closed`, `.message_photo_removed`.
+- **Revisione di tutto M5 (28/11, `/code-review` xhigh e l'elenco fisso), corretto con un test
+  ciascuno:** le foto dei messaggi delle richieste tolte e non cancellate si riprovano ogni giorno
+  (come negli ordini); il lavoro giornaliero che salva scaduto un preventivo riporta la richiesta
+  fra le nuove e chi compra vede ancora quello scaduto; «Crea il contratto» solo con Floral Care
+  nel piano; le foto di Floral Care in vetrina restano nascoste finché l'offerta non è pronta;
+  l'indice delle richieste aperte comprende le accettate; «Crea l'ordine» ricarica richieste e
+  Home. Migrazione `service_request_quotes_followup`.
+- **PROPOSTO di M5-2 (da confermare in staging):** l'ordine nato da una richiesta segue chi compra
+  nel conto come un ordine online già accettato; «No, gracias» riporta la richiesta fra le nuove;
+  messaggi delle richieste per tutta la squadra; «Chiudi la richiesta» senza email a chi compra;
+  per Floral Care la richiesta si chiude a mano dopo il contratto; le note del preventivo partono
+  col riassunto della richiesta, che chi compra legge.
+- **DA VALIDARE (M5-2):** termini per chi compra (la cotización aceptada en la app como acuerdo con
+  la florería, PROFECO) e aviso de privacidad (cotizaciones, respuestas y mensajes de las
+  solicitudes): bozze aggiornate il 28/11.
+- **Fuori da M5:** le prenotazioni di Floral Care con prezzo subito (M6); gli abbonamenti di «Flores
+  cada semana» (M7).
 
 ## 3. Proposte da approvare
 

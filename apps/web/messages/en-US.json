@@ -71,7 +71,10 @@
     "order_question_empty": "Write the question: the customer answers “Yes” or “No”.",
     "order_question_photo": "A yes / no question has no photo: send the photo in another message.",
     "refund_exceeds_paid": "The refund is more than what was paid.",
-    "cash_exceeds_collected": "It’s more than what was marked as collected."
+    "cash_exceeds_collected": "It’s more than what was marked as collected.",
+    "service_date_too_soon": "Pick a date from tomorrow on.",
+    "service_date_too_far": "Pick a date within the next 12 months.",
+    "service_request_message_empty": "Write a message or add a photo."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -159,7 +162,22 @@
       "order_nothing_to_pay": "This order is already paid.",
       "payment_proofs_pending_limit": "There are already 3 receipts under review: wait for the shop’s answer.",
       "money_already_reviewed": "Someone already reviewed it: reload the page.",
-      "cash_collection_pending": "There’s already cash from this order waiting to be confirmed."
+      "cash_collection_pending": "There’s already cash from this order waiting to be confirmed.",
+      "storefront_services_limit": "You reached the maximum number of services. Archive one to create another.",
+      "storefront_service_preset": "Ready-made services can't be archived: remove it from your store.",
+      "service_care_not_ready": "Floral Care isn't ready yet: your rates or a visit slot are missing.",
+      "service_unavailable": "This service is no longer available.",
+      "service_requests_open_limit": "You already have 5 open requests with this florist. Wait for an answer or cancel one.",
+      "service_date_too_soon": "Pick a date from tomorrow on.",
+      "service_date_too_far": "Pick a date within the next 12 months.",
+      "service_request_closed": "This request is already closed.",
+      "service_quote_unavailable": "This quote can no longer be accepted or declined.",
+      "service_quote_changed": "The florist changed the quote: review it before you answer.",
+      "service_quote_expired": "The quote has expired: write to the florist to ask for a new one.",
+      "service_request_message_closed": "This request closed more than 7 days ago: the messages stay available to read.",
+      "service_request_no_customer": "The customer of this request is archived: restore them to prepare the quote.",
+      "service_request_not_care": "This request is not for Floral Care, or Floral Care is not in your plan.",
+      "service_request_message_daily_limit": "You've reached today's message limit on this request. If it's urgent, call the shop."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -610,6 +628,71 @@
         "sent": "We sent your receipt to the shop",
         "networkError": "It couldn’t be sent. Check your connection and try again."
       }
+    },
+    "requests": {
+      "title": "My requests",
+      "subtitle": "The services you asked florists for.",
+      "back": "My requests",
+      "sent": "Done! {shop} received your request: they'll answer here and by email.",
+      "statuses": {
+        "NEW": "Sent",
+        "QUOTED": "Quoted",
+        "ACCEPTED": "Accepted",
+        "DECLINED": "The florist can't",
+        "CANCELLED": "Cancelled by you",
+        "CLOSED": "Closed"
+      },
+      "statusHints": {
+        "NEW": "{shop} is reviewing it. We'll email you when they answer.",
+        "QUOTED": "{shop} sent you a quote.",
+        "ACCEPTED": "You accepted {shop}'s quote.",
+        "DECLINED": "{shop} can't take this request. You don't owe anything.",
+        "CANCELLED": "You cancelled this request. We let {shop} know.",
+        "CLOSED": "{shop} closed this request."
+      },
+      "declinedTitle": "What {shop} says",
+      "whatYouSent": "What you sent",
+      "cancel": "Cancel request",
+      "cancelTitle": "Cancel request {number}?",
+      "cancelBody": "We'll let {shop} know you no longer need it.",
+      "cancelConfirm": "Yes, cancel",
+      "cancelled": "Request cancelled",
+      "newMessages": "{count, plural, one {# new message} other {# new messages}}",
+      "orderReady": "{shop} created your order {number}: follow it from your account.",
+      "orderOpen": "View my order",
+      "quote": {
+        "title": "Your quote",
+        "subtitle": "{shop} prepared it for your request.",
+        "validUntil": "Valid until {date}.",
+        "expired": "It expired on {date}: write to the florist to ask for a new one.",
+        "acceptedHint": "You accepted it: {shop} is preparing your order.",
+        "subtotal": "Subtotal",
+        "discount": "Discount",
+        "total": "Total",
+        "accept": "Accept the quote",
+        "acceptTitle": "Accept the {total} quote?",
+        "acceptBody": "{shop} prepares your order and tells you how to pay. You pay the florist directly.",
+        "acceptConfirm": "Yes, accept",
+        "accepted": "You accepted the quote: we let the florist know",
+        "decline": "No, thanks",
+        "declineTitle": "Not accepting the quote?",
+        "declineBody": "{shop} sees it and can send you another quote.",
+        "declineReason": "Why? (optional)",
+        "declineReasonHint": "Only the florist reads it.",
+        "declineConfirm": "Send",
+        "declined": "We told the florist no",
+        "youDeclined": "You didn't accept the last quote: {shop} may send you another one."
+      },
+      "messages": {
+        "title": "Messages with {shop}",
+        "subtitle": "Ask or share what you need: the florist gets an email alert.",
+        "empty": "No messages yet.",
+        "older": "See earlier messages",
+        "newDivider": "New",
+        "you": "You",
+        "closed": "It's been 7 days since the request closed: the messages stay available to read.",
+        "sent": "Message sent"
+      }
     }
   },
   "store": {
@@ -908,7 +991,10 @@
     "accountOrders": "My orders",
     "accountSignIn": "Sign in",
     "paymentAfterAccept": "We give you the payment details once the shop accepts your order.",
-    "paymentAsk": "Ask the shop for the payment details."
+    "paymentAsk": "Ask the shop for the payment details.",
+    "servicesTitle": "Services",
+    "servicePriceFrom": "From {price}",
+    "serviceRequest": "Request"
   },
   "timezones": {
     "America/Mexico_City": "Central Time (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -938,7 +1024,9 @@
     "agenda": "Schedule",
     "care": "Floral Care",
     "reports": "Reports",
-    "ordersPending": "{count, plural, one {# online order to accept} other {# online orders to accept}}"
+    "ordersPending": "{count, plural, one {# online order to accept} other {# online orders to accept}}",
+    "requests": "Requests",
+    "requestsNew": "{count, plural, one {# request to handle} other {# requests to handle}}"
   },
   "roles": {
     "OWNER": "Owner",
@@ -993,7 +1081,13 @@
       "paymentProofs": "{count, plural, one {# payment receipt to check} other {# payment receipts to check}}",
       "paymentProofsLink": "See orders",
       "cash": "{count, plural, one {# cash collection to confirm} other {# cash collections to confirm}}",
-      "cashLink": "See orders"
+      "cashLink": "See orders",
+      "serviceRequests": "{count, plural, one {# new service request} other {# new service requests}}",
+      "serviceRequestsLink": "See requests",
+      "acceptedRequests": "{count, plural, one {# accepted quote: create the order} other {# accepted quotes: create the orders}}",
+      "acceptedRequestsLink": "See the requests",
+      "requestMessages": "{unread, plural, one {# unread message} other {# unread messages}} in {requests, plural, one {# request} other {# requests}}",
+      "requestMessagesLink": "See the requests"
     }
   },
   "activity": {
@@ -1142,6 +1236,23 @@
       "ended": "End of contract {number} recorded",
       "repriced": "{actor} updated the price of {number}",
       "discarded": "{actor} discarded the draft {number}"
+    },
+    "storefront_service": {
+      "saved": "{actor} updated a service in the online store",
+      "published": "{actor} added a service to the online store",
+      "unpublished": "{actor} took a service out of the online store",
+      "archived": "{actor} archived a service of the online store",
+      "photo_added": "{actor} added a photo to a service in the online store",
+      "photo_removed": "{actor} removed a photo from a service in the online store"
+    },
+    "service_request": {
+      "submitted": "{actor} sent request {number}",
+      "declined": "{actor} declined request {number}",
+      "cancelled_by_buyer": "{actor} cancelled their request {number}",
+      "quote_accepted": "{actor} accepted the quote for request {number}",
+      "quote_declined": "{actor} said no to the quote for request {number}",
+      "closed": "{actor} closed request {number}",
+      "message_photo_removed": "{actor} removed the photo from a message on request {number}"
     }
   },
   "catalog": {
@@ -1979,7 +2090,9 @@
       "new": "New quote",
       "viewAll": "View all their quotes"
     },
-    "designRamo": "Design a bouquet"
+    "designRamo": "Design a bouquet",
+    "fromRequest": "This quote is for request {number} («{service}»): once you send it, the customer sees it in their account and accepts it there.",
+    "fromRequestOpen": "View the request"
   },
   "orders": {
     "title": "Orders",
@@ -2155,7 +2268,8 @@
       "notifyCustomerNoEmail": "The customer has no email: you can share the order link on WhatsApp.",
       "notifyCustomerDemo": "Demo shop: the confirmation isn’t sent by email.",
       "notifyBuyer": "Email the customer",
-      "notifyBuyerHint": "Only if something the customer sees changes: day, time window, address, recipient, card or delivery fee. We send them the order as it is now."
+      "notifyBuyerHint": "Only if something the customer sees changes: day, time window, address, recipient, card or delivery fee. We send them the order as it is now.",
+      "fromRequest": "The order is for request {number}: the customer follows it in their account and gets the confirmation email with how to pay."
     },
     "whatsapp": {
       "greeting": "Hi {name}, we confirm your order {number} from {shop}.",
@@ -5417,5 +5531,279 @@
     "dayAllDay": "{day}, any time",
     "noAddress": "No address",
     "becomes": "becomes"
+  },
+  "serviceNames": {
+    "EVENT": "Events and weddings",
+    "VENUE": "Venue decoration",
+    "WEEKLY": "Weekly flowers",
+    "CARE": "Floral Care"
+  },
+  "storeServices": {
+    "title": "Services in your store",
+    "subtitle": "Your customers see them in your online store and send you a request from their account. You answer from Requests.",
+    "cardBody": "Events and weddings, venue decoration, weekly flowers, Floral Care and the services you write yourself.",
+    "cardCount": "{count, plural, =0 {No services in your store yet.} one {# service in your store.} other {# services in your store.}}",
+    "manage": "Manage services",
+    "presetsTitle": "Ready-made services",
+    "presetsSubtitle": "Each one has its own form. Write the description and upload photos before adding it to your store.",
+    "customTitle": "Your services",
+    "customSubtitle": "With the name you choose (for example “Funeral wreaths”), up to {max}. They appear after the ready-made services, in this order.",
+    "customEmpty": "You haven't written any service yet.",
+    "customLimit": "You reached the maximum of {max} services. Archive one to create another.",
+    "inStore": "In the store",
+    "off": "Off",
+    "noDescription": "No description",
+    "careNotReady": "To add it to your store, first save your rates and at least one visit slot.",
+    "goToCare": "Go to Floral Care",
+    "edit": "Edit",
+    "publish": "Add to store",
+    "unpublish": "Remove from store",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "presetHint": "We translate the name. Your description and what's included are shown as you write them.",
+    "customHint": "What you write here is what your customers see, in your store's language.",
+    "statusTitle": "In your store",
+    "publishedBody": "Customers see it and can send you a request.",
+    "offBody": "Customers don't see it yet.",
+    "open": "Open in store",
+    "textsTitle": "What customers see",
+    "textsSubtitle": "A short description, what's included and, if you want, a “from” price.",
+    "archiveTitle": "Archive the service",
+    "archiveBody": "It leaves your store. Requests that already arrived stay in Requests.",
+    "archive": "Archive",
+    "archiveConfirmTitle": "Archive “{name}”?",
+    "archiveConfirmBody": "It's no longer shown in your store. It can't be reopened: to offer it again, create a new service.",
+    "saved": "Service saved",
+    "created": "Service created: add the description and photos",
+    "published": "The service is now in your store",
+    "unpublished": "You removed the service from your store",
+    "archived": "Service archived",
+    "photoRemoved": "Photo removed",
+    "form": {
+      "name": "Service name",
+      "description": "Description",
+      "descriptionHint": "What you do and how you work, in two or three sentences.",
+      "includes": "What's included",
+      "includesHint": "For example: bridal bouquet, centerpieces, setup and teardown.",
+      "priceFrom": "From ({currency})",
+      "priceFromHint": "Optional. Customers see it as “From $X”; the final price goes in your quote.",
+      "askDate": "Ask for the date",
+      "askDateHint": "The form asks for a date (optional for the customer).",
+      "askAddress": "Ask for the address",
+      "askAddressHint": "The customer picks an address from their account or writes a new one.",
+      "save": "Save"
+    },
+    "new": {
+      "name": "New service",
+      "nameHint": "The name your customers will see.",
+      "create": "Create service"
+    },
+    "photos": {
+      "title": "Photos",
+      "subtitle": "The first one is the cover in your store. Photos of your own work help customers write to you.",
+      "empty": "No photos yet.",
+      "alt": "{name}, photo {index}",
+      "remove": "Remove photo",
+      "hint": "Up to {max} JPG, PNG or WebP photos.",
+      "upload": "Upload photos",
+      "full": "You already have {max} photos. Remove one to upload another."
+    }
+  },
+  "serviceRequest": {
+    "priceFrom": "From {price}",
+    "includes": "What's included",
+    "howItWorks": "Tell {shop} what you need. They answer in your account and by email, with a quote if they can do it. You don't pay anything yet.",
+    "formTitle": "Request this service",
+    "signInBody": "To send your request to {shop}, sign in or create your account. Then you come back here.",
+    "signIn": "Sign in or create account",
+    "unavailable": "This service isn't available right now.",
+    "openLimit": "You already have {count} open requests with this florist. Wait for an answer or cancel one.",
+    "myRequests": "See my requests",
+    "choose": "Choose",
+    "eventType": "Type of event",
+    "eventTypes": {
+      "WEDDING": "Wedding",
+      "XV": "Quinceañera",
+      "BAPTISM": "Baptism",
+      "CORPORATE": "Corporate",
+      "OTHER": "Other"
+    },
+    "guests": "Guests",
+    "place": "Place",
+    "placeHint": "The venue, neighborhood and city.",
+    "venueType": "Type of venue",
+    "venueTypes": {
+      "RESTAURANT": "Restaurant",
+      "HOTEL": "Hotel",
+      "OFFICE": "Office",
+      "SHOP": "Shop",
+      "OTHER": "Other"
+    },
+    "recurrence": "One-off or recurring?",
+    "recurrences": {
+      "ONCE": "One-off",
+      "RECURRING": "Recurring"
+    },
+    "weekday": "Day of the week",
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "window": "Time window",
+    "anyTime": "Any time",
+    "windowOption": "From {start} to {end}",
+    "duration": "For how long?",
+    "durations": {
+      "ONE_MONTH": "1 month",
+      "THREE_MONTHS": "3 months",
+      "SIX_MONTHS": "6 months",
+      "OPEN": "No end date"
+    },
+    "plants": "About how many plants?",
+    "plantsHint": "The florist confirms the price at the first visit.",
+    "frequency": "How often?",
+    "frequencies": {
+      "MONTHLY_1": "Once a month",
+      "MONTHLY_2": "Twice a month",
+      "WEEKLY": "Every week"
+    },
+    "date": "Date",
+    "startDate": "Starting on",
+    "dateOptional": "Optional.",
+    "budget": "Budget ({currency})",
+    "budgetWeekly": "Budget per delivery ({currency})",
+    "budgetHint": "Optional: it helps the florist suggest something that fits.",
+    "address": "Address",
+    "newAddress": "Another address",
+    "addressNotes": "Directions (optional)",
+    "message": "Tell them more (optional)",
+    "messageRequired": "What do you need?",
+    "messageHint": "Colors, style, flowers you like, times… Only the florist reads it.",
+    "photos": "Inspiration photos (up to {max})",
+    "photosHint": "Optional: photos of what you like or of the place.",
+    "addPhotos": "Add photos",
+    "removePhoto": "Remove {name}",
+    "contactPhone": "Your phone",
+    "contactPhoneHint": "In case the florist needs to call you.",
+    "notBinding": "A request isn't a commitment: you decide when the florist sends you a quote.",
+    "submit": "Send request",
+    "networkError": "We couldn't send your request. Check your connection and try again."
+  },
+  "requestDetails": {
+    "date": "Date",
+    "budget": "Budget",
+    "address": "Address",
+    "photoDeleted": "Photo deleted",
+    "photoAlt": "Inspiration photo {index}"
+  },
+  "requests": {
+    "title": "Requests",
+    "subtitle": "What your customers ask for from the services in your online store.",
+    "filtersLabel": "Filter requests",
+    "filters": {
+      "open": "Open",
+      "new": "New",
+      "quoted": "Quoted",
+      "closed": "Closed",
+      "all": "All",
+      "accepted": "Accepted"
+    },
+    "filterCount": "{label} ({count})",
+    "empty": {
+      "open": "No open requests",
+      "new": "No new requests",
+      "quoted": "No quoted requests",
+      "closed": "No closed requests",
+      "all": "No requests yet",
+      "accepted": "No accepted requests waiting for an order"
+    },
+    "emptyBody": "They arrive when a customer asks for a service from your online store. Services are set up in Settings → Online store.",
+    "results": "{count, plural, one {# request} other {# requests}}",
+    "deletedBuyer": "Account deleted",
+    "photos": "{count, plural, one {# photo} other {# photos}}",
+    "received": "Received {date}",
+    "receivedLong": "Received {date} from your online store.",
+    "statuses": {
+      "NEW": "New",
+      "QUOTED": "Quoted",
+      "ACCEPTED": "Accepted",
+      "DECLINED": "Declined",
+      "CANCELLED": "Cancelled by the customer",
+      "CLOSED": "Closed"
+    },
+    "declinedTitle": "What the customer read",
+    "customerTitle": "Customer",
+    "buyerDeleted": "The customer deleted their account: they no longer get emails about this request.",
+    "detailsTitle": "What they asked for",
+    "staffHint": "The owner or a manager answers requests.",
+    "declined": "Request declined: we let the customer know",
+    "decline": {
+      "title": "Decline",
+      "subtitle": "The customer reads the reason in their account and by email, in Spanish.",
+      "reason": "Reason",
+      "reasons": {
+        "NO_AVAILABILITY": "We're not available on that date",
+        "OUT_OF_AREA": "We don't reach that place",
+        "NOT_OFFERED": "We don't do this kind of work",
+        "OTHER": "Other reason"
+      },
+      "detail": "Details (optional)",
+      "detailRequired": "Write the reason",
+      "detailHint": "It's added to the reason the customer reads.",
+      "submit": "Decline the request"
+    },
+    "unreadMessages": "{count, plural, one {# unread message} other {# unread messages}}",
+    "quoteDeclinedBadge": "The customer said no",
+    "closedToast": "Request closed",
+    "quote": {
+      "title": "Quote",
+      "subtitle": "Prepare it from the request: once you send it, the customer sees it in their account and accepts it there.",
+      "none": "No quote for this request yet.",
+      "prepare": "Prepare quote",
+      "prepareAnother": "Prepare another quote",
+      "open": "Open",
+      "validUntil": "valid until {date}",
+      "declinedTitle": "The customer said no to the quote",
+      "declinedNoReason": "They didn't give a reason.",
+      "noCustomer": "This request's customer is archived: restore them in Customers to prepare the quote."
+    },
+    "order": {
+      "title": "Create the order",
+      "subtitle": "The customer accepted the quote. The order starts confirmed and the customer follows it in their account.",
+      "create": "Create the order",
+      "created": "Order {number} came from this request.",
+      "open": "View the order"
+    },
+    "care": {
+      "title": "Floral Care contract",
+      "subtitle": "The request's address goes into the customer's address book and the new contract opens. Close the request once you confirm it.",
+      "create": "Create the contract"
+    },
+    "close": {
+      "title": "Close the request",
+      "subtitle": "If you already handled it another way (by phone, with a contract), close it. The customer sees it as closed in their account.",
+      "action": "Close the request",
+      "confirmTitle": "Close request {number}?",
+      "confirmBody": "If there's a draft or sent quote, it's cancelled and the customer can no longer accept it.",
+      "confirm": "Yes, close"
+    },
+    "messages": {
+      "title": "Messages with {name}",
+      "titleNoName": "Request messages",
+      "subtitle": "What your shop and the person who sent the request write. The whole team reads it; the customer gets an email alert, without the text.",
+      "empty": "No messages yet. If you need to ask the customer something, write here.",
+      "older": "See earlier messages",
+      "unreadDivider": "Unread",
+      "deletedAccount": "Deleted account",
+      "closed": "It's been 7 days since the request closed: the messages stay available to read.",
+      "closedNoAccount": "The person who sent the request deleted their account: the messages stay available to read.",
+      "sent": "Message sent",
+      "photoRemoved": "Photo removed"
+    }
   }
 }

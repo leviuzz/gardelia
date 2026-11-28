@@ -257,7 +257,11 @@ export default async function NewCareContractPage({
         start={{ min: form.startMin, max: form.startMax }}
         submitLabel={t('care.contractForm.create')}
         defaults={{
-          customerAddressId: form.addresses[0]?.id ?? '',
+          // M5-2: dalla richiesta di Floral Care arriva la sede da scegliere (se è del cliente).
+          customerAddressId:
+            form.addresses.find((address) => address.id === single(query.address))?.id ??
+            form.addresses[0]?.id ??
+            '',
           frequency: form.frequencies[0] ?? 'MONTHLY_2',
           slotIds: [],
           startDate: form.startDefault,

@@ -249,6 +249,32 @@ export type ConflictReason =
   | 'order_change_date_passed'
   /** Domande «sì / no» (M3-2): la risposta c'è già. */
   | 'order_question_answered'
+  /**
+   * Servizi in vetrina e richieste (M5, ADR-089): troppi servizi della fioreria; un predefinito non
+   * si archivia (si spegne); Floral Care senza l'offerta pronta; servizio non più in vetrina;
+   * troppe richieste aperte di chi compra; data fuori dai limiti; richiesta non più aperta.
+   */
+  | 'storefront_services_limit'
+  | 'storefront_service_preset'
+  | 'service_care_not_ready'
+  | 'service_unavailable'
+  | 'service_requests_open_limit'
+  | 'service_date_too_soon'
+  | 'service_date_too_far'
+  | 'service_request_closed'
+  /**
+   * M5-2: il preventivo della richiesta non si può accettare o rifiutare (non inviato, cambiato dopo
+   * che chi compra l'ha aperto, scaduto); il filo della richiesta è chiuso; manca il cliente del CRM
+   * (archiviato) per preparare il preventivo; Floral Care non è nel piano o la richiesta non è di
+   * Floral Care.
+   */
+  | 'service_quote_unavailable'
+  | 'service_quote_changed'
+  | 'service_quote_expired'
+  | 'service_request_message_closed'
+  | 'service_request_message_daily_limit'
+  | 'service_request_no_customer'
+  | 'service_request_not_care'
   /** "Eliminar florería" con ordini ancora da consegnare o ritirare (ADR-074). */
   | 'tenant_deletion_open_orders'
   | 'session_is_current';

@@ -946,3 +946,271 @@ export function onlineOrderExpiredShopEmail(input: {
     ...body,
   };
 }
+
+// -----------------------------------------------------------------------------
+// Richieste di servizi della vetrina (M5, ADR-089)
+// -----------------------------------------------------------------------------
+
+/** Quello che dicono tutte le email di una richiesta. */
+export interface ServiceRequestEmailFacts {
+  readonly shopName: string;
+  /** «SOL-0003». */
+  readonly numberLabel: string;
+  /** Il nome del servizio nella lingua del mercato (es. «Eventos y bodas»). */
+  readonly serviceName: string;
+}
+
+/** A chi compra, appena manda la richiesta: la fioreria risponde nell'app e per email. */
+export function serviceRequestReceivedEmail(input: {
+  to: string;
+  name: string;
+  facts: ServiceRequestEmailFacts;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} recibió tu solicitud ${facts.numberLabel} de «${facts.serviceName}».`,
+      'La florería la revisa y te responde desde tu cuenta; te avisamos por correo. Todavía no pagues nada.',
+    ],
+    { label: 'Ver mi solicitud', url: input.url },
+    `Recibiste este correo porque enviaste una solicitud en ${BRAND.productName}.`,
+    'Recibimos tu solicitud',
+  );
+  return {
+    to: input.to,
+    category: 'service_request_received',
+    subject: `Recibimos tu solicitud ${facts.numberLabel} para ${facts.shopName}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * A propietari e gerenti: una richiesta nuova. Servizio, data e zona (mai l'indirizzo intero né il
+ * messaggio di chi compra: si leggono nell'app).
+ */
+export function newServiceRequestShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: ServiceRequestEmailFacts;
+  /** La data chiesta, già scritta (es. «sábado 20 de diciembre»), o null. */
+  dateLabel: string | null;
+  /** Colonia e città, o null. */
+  zone: string | null;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    'Hola:',
+    [
+      `${input.buyerName} te envió la solicitud ${facts.numberLabel} de «${facts.serviceName}» desde tu tienda en línea.`,
+      ...(input.dateLabel ? [`Fecha: ${input.dateLabel}.`] : []),
+      ...(input.zone ? [`Zona: ${input.zone}.`] : []),
+      'Revisa los detalles y las fotos en la app y responde al cliente.',
+    ],
+    { label: 'Ver la solicitud', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    'Nueva solicitud',
+  );
+  return {
+    to: input.to,
+    category: 'service_request_new',
+    subject: `Nueva solicitud ${facts.numberLabel}: ${facts.serviceName}`,
+    ...body,
+  };
+}
+
+/** A chi compra: la fioreria non può, con il suo motivo. */
+export function serviceRequestDeclinedEmail(input: {
+  to: string;
+  name: string;
+  facts: ServiceRequestEmailFacts;
+  reason: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} no puede atender tu solicitud ${facts.numberLabel} de «${facts.serviceName}».`,
+      `Motivo: ${input.reason}`,
+      'No tienes que pagar nada.',
+    ],
+    { label: 'Ver mi solicitud', url: input.url },
+    `Recibiste este correo porque enviaste una solicitud en ${BRAND.productName}.`,
+    'Tu solicitud no se realizará',
+  );
+  return {
+    to: input.to,
+    category: 'service_request_declined',
+    subject: `${facts.shopName} no puede atender tu solicitud ${facts.numberLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** A propietari e gerenti: chi compra ha annullato la sua richiesta. */
+export function serviceRequestCancelledShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: ServiceRequestEmailFacts;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    'Hola:',
+    [
+      `${input.buyerName} canceló la solicitud ${facts.numberLabel} de «${facts.serviceName}».`,
+      'Ya no tienes que responderla.',
+    ],
+    { label: 'Ver la solicitud', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    'Solicitud cancelada',
+  );
+  return {
+    to: input.to,
+    category: 'service_request_cancelled',
+    subject: `Se canceló la solicitud ${facts.numberLabel}`,
+    ...body,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Preventivo e messaggi delle richieste (M5-2, ADR-089)
+// -----------------------------------------------------------------------------
+
+/** A chi compra: la fioreria ha inviato il preventivo della sua richiesta. */
+export function serviceQuoteSentEmail(input: {
+  to: string;
+  name: string;
+  facts: ServiceRequestEmailFacts;
+  /** «COT-0007». */
+  quoteNumber: string;
+  /** Il totale già scritto (es. «$12,500.00»). */
+  totalLabel: string;
+  /** «viernes 12 de diciembre», o null senza scadenza. */
+  validUntilLabel: string | null;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} te envió la cotización ${input.quoteNumber} para tu solicitud ${facts.numberLabel} de «${facts.serviceName}».`,
+      `Total: ${input.totalLabel}.`,
+      ...(input.validUntilLabel ? [`Es válida hasta el ${input.validUntilLabel}.`] : []),
+      'Revísala en tu cuenta: ahí la aceptas o le dices a la florería que no.',
+    ],
+    { label: 'Ver la cotización', url: input.url },
+    `Recibiste este correo porque enviaste una solicitud en ${BRAND.productName}.`,
+    'Tienes una cotización',
+  );
+  return {
+    to: input.to,
+    category: 'service_request_quote_sent',
+    subject: `${facts.shopName} te envió la cotización ${input.quoteNumber} para tu solicitud ${facts.numberLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * A proprietari e gerenti: chi compra ha accettato il preventivo o ha detto «No, gracias». Mai il
+ * motivo scritto da chi compra: si legge nell'app.
+ */
+export function serviceQuoteAnsweredShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: ServiceRequestEmailFacts;
+  quoteNumber: string;
+  accepted: boolean;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    'Hola:',
+    input.accepted
+      ? [
+          `${input.buyerName} aceptó la cotización ${input.quoteNumber} de la solicitud ${facts.numberLabel} («${facts.serviceName}»).`,
+          'Crea el pedido desde la solicitud: el cliente lo sigue en su cuenta.',
+        ]
+      : [
+          `${input.buyerName} no aceptó la cotización ${input.quoteNumber} de la solicitud ${facts.numberLabel} («${facts.serviceName}»).`,
+          'Mira su respuesta en la app: puedes enviarle otra cotización o rechazar la solicitud.',
+        ],
+    { label: 'Ver la solicitud', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    input.accepted ? 'Cotización aceptada' : 'Cotización no aceptada',
+  );
+  return {
+    to: input.to,
+    category: input.accepted ? 'service_request_quote_accepted' : 'service_request_quote_declined',
+    subject: input.accepted
+      ? `El cliente aceptó la cotización ${input.quoteNumber} (${facts.numberLabel})`
+      : `El cliente no aceptó la cotización ${input.quoteNumber} (${facts.numberLabel})`,
+    ...body,
+  };
+}
+
+/** A chi compra: la fioreria ha scritto sulla richiesta. Mai il testo del messaggio. */
+export function serviceRequestMessageForBuyerEmail(input: {
+  to: string;
+  name: string;
+  facts: ServiceRequestEmailFacts;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `Tienes un mensaje nuevo de ${facts.shopName} sobre tu solicitud ${facts.numberLabel}.`,
+      'Lo puedes leer y responder en tu cuenta.',
+    ],
+    { label: 'Ver el mensaje', url: input.url },
+    `Recibiste este correo porque enviaste una solicitud en ${BRAND.productName}.`,
+    'Tienes un mensaje nuevo',
+  );
+  return {
+    to: input.to,
+    category: 'service_request_message_buyer',
+    subject: `${facts.shopName} te escribió sobre tu solicitud ${facts.numberLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** A proprietari e gerenti: chi ha fatto la richiesta ha scritto. Mai il testo del messaggio. */
+export function serviceRequestMessageForShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: ServiceRequestEmailFacts;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    'Hola:',
+    [
+      `${input.buyerName} te escribió sobre la solicitud ${facts.numberLabel} («${facts.serviceName}»).`,
+      `Respóndele desde ${BRAND.productName}: el cliente lo lee en su cuenta.`,
+    ],
+    { label: 'Ver el mensaje', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    'Mensaje de un cliente',
+  );
+  return {
+    to: input.to,
+    category: 'service_request_message_shop',
+    subject: `Mensaje del cliente sobre la solicitud ${facts.numberLabel}`,
+    ...body,
+  };
+}

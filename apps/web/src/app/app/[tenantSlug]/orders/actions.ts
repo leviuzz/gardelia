@@ -59,7 +59,13 @@ export async function createOrderFromQuoteAction(
       orderMailDeps(),
     );
     return {
-      revalidate: [section(routes.orders.list()), routes.quotes.detail(quoteId)],
+      // Un preventivo di una richiesta (M5-2) la chiude: richieste, «Da gestire» e menu cambiano.
+      revalidate: [
+        section(routes.orders.list()),
+        routes.quotes.detail(quoteId),
+        section(routes.requests.list()),
+        routes.home,
+      ],
       redirectTo: routes.orders.detail(id),
     };
   });

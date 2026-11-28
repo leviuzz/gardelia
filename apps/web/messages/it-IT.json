@@ -71,7 +71,10 @@
     "order_question_empty": "Scrivi la domanda: il cliente risponde «Sì» o «No».",
     "order_question_photo": "Una domanda sì / no non ha foto: manda la foto in un altro messaggio.",
     "refund_exceeds_paid": "Il rimborso supera quanto è stato pagato.",
-    "cash_exceeds_collected": "È più di quanto segnato come incassato."
+    "cash_exceeds_collected": "È più di quanto segnato come incassato.",
+    "service_date_too_soon": "Scegli una data da domani in poi.",
+    "service_date_too_far": "Scegli una data entro i prossimi 12 mesi.",
+    "service_request_message_empty": "Scrivi un messaggio o aggiungi una foto."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -159,7 +162,22 @@
       "order_nothing_to_pay": "Questo ordine è già pagato.",
       "payment_proofs_pending_limit": "Ci sono già 3 prove in verifica: aspetta la risposta della fioreria.",
       "money_already_reviewed": "Qualcuno l’ha già controllato: ricarica la pagina.",
-      "cash_collection_pending": "Ci sono già dei contanti di questo ordine da confermare."
+      "cash_collection_pending": "Ci sono già dei contanti di questo ordine da confermare.",
+      "storefront_services_limit": "Hai raggiunto il massimo di servizi. Archiviane uno per crearne un altro.",
+      "storefront_service_preset": "I servizi pronti non si archiviano: toglilo dalla vetrina.",
+      "service_care_not_ready": "Floral Care non è ancora pronto: mancano le tariffe o una fascia di visita.",
+      "service_unavailable": "Questo servizio non è più disponibile.",
+      "service_requests_open_limit": "Hai già 5 richieste aperte con questa fioreria. Aspetta la risposta o annullane una.",
+      "service_date_too_soon": "Scegli una data da domani in poi.",
+      "service_date_too_far": "Scegli una data entro i prossimi 12 mesi.",
+      "service_request_closed": "Questa richiesta è già chiusa.",
+      "service_quote_unavailable": "Questo preventivo non si può più accettare né rifiutare.",
+      "service_quote_changed": "La fioreria ha cambiato il preventivo: guardalo prima di rispondere.",
+      "service_quote_expired": "Il preventivo è scaduto: scrivi alla fioreria per chiederne un altro.",
+      "service_request_message_closed": "Questa richiesta si è chiusa più di 7 giorni fa: i messaggi restano da leggere.",
+      "service_request_no_customer": "Il cliente di questa richiesta è archiviato: ripristinalo per preparare il preventivo.",
+      "service_request_not_care": "Questa richiesta non è di Floral Care, o Floral Care non è nel tuo piano.",
+      "service_request_message_daily_limit": "Hai raggiunto il massimo di messaggi di oggi su questa richiesta. Se è urgente, chiama la fioreria."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -610,6 +628,71 @@
         "sent": "Abbiamo mandato la prova alla fioreria",
         "networkError": "Non è stato possibile inviarla. Controlla la connessione e riprova."
       }
+    },
+    "requests": {
+      "title": "Le mie richieste",
+      "subtitle": "I servizi che hai chiesto alle fiorerie.",
+      "back": "Le mie richieste",
+      "sent": "Fatto! {shop} ha ricevuto la richiesta: ti risponde qui e per email.",
+      "statuses": {
+        "NEW": "Inviata",
+        "QUOTED": "Con preventivo",
+        "ACCEPTED": "Accettata",
+        "DECLINED": "La fioreria non può",
+        "CANCELLED": "Annullata da te",
+        "CLOSED": "Chiusa"
+      },
+      "statusHints": {
+        "NEW": "{shop} la sta guardando. Ti avvisiamo per email quando risponde.",
+        "QUOTED": "{shop} ti ha mandato un preventivo.",
+        "ACCEPTED": "Hai accettato il preventivo di {shop}.",
+        "DECLINED": "{shop} non può seguire questa richiesta. Non devi pagare niente.",
+        "CANCELLED": "Hai annullato questa richiesta. Abbiamo avvisato {shop}.",
+        "CLOSED": "{shop} ha chiuso questa richiesta."
+      },
+      "declinedTitle": "Cosa dice {shop}",
+      "whatYouSent": "Quello che hai mandato",
+      "cancel": "Annulla la richiesta",
+      "cancelTitle": "Annullare la richiesta {number}?",
+      "cancelBody": "Avvisiamo {shop} che non ti serve più.",
+      "cancelConfirm": "Sì, annulla",
+      "cancelled": "Richiesta annullata",
+      "newMessages": "{count, plural, one {# messaggio nuovo} other {# messaggi nuovi}}",
+      "orderReady": "{shop} ha creato il tuo ordine {number}: seguilo dal tuo conto.",
+      "orderOpen": "Vedi il mio ordine",
+      "quote": {
+        "title": "Il tuo preventivo",
+        "subtitle": "L'ha preparato {shop} per la tua richiesta.",
+        "validUntil": "Valido fino al {date}.",
+        "expired": "È scaduto il {date}: scrivi alla fioreria per chiederne un altro.",
+        "acceptedHint": "L'hai accettato: {shop} prepara il tuo ordine.",
+        "subtotal": "Subtotale",
+        "discount": "Sconto",
+        "total": "Totale",
+        "accept": "Accetta il preventivo",
+        "acceptTitle": "Accettare il preventivo di {total}?",
+        "acceptBody": "{shop} prepara il tuo ordine e ti dice come pagarla. Il pagamento è diretto alla fioreria.",
+        "acceptConfirm": "Sì, accetto",
+        "accepted": "Hai accettato il preventivo: abbiamo avvisato la fioreria",
+        "decline": "No, grazie",
+        "declineTitle": "Non accetti il preventivo?",
+        "declineBody": "{shop} lo vede e può mandarti un altro preventivo.",
+        "declineReason": "Perché? (facoltativo)",
+        "declineReasonHint": "Lo legge solo la fioreria.",
+        "declineConfirm": "Invia",
+        "declined": "Abbiamo detto alla fioreria di no",
+        "youDeclined": "Non hai accettato l'ultimo preventivo: {shop} può mandartene un altro."
+      },
+      "messages": {
+        "title": "Messaggi con {shop}",
+        "subtitle": "Chiedi o racconta quello che ti serve: la fioreria riceve un avviso per email.",
+        "empty": "Ancora nessun messaggio.",
+        "older": "Vedi i messaggi precedenti",
+        "newDivider": "Nuovi",
+        "you": "Tu",
+        "closed": "Sono passati 7 giorni da quando la richiesta si è chiusa: i messaggi restano da leggere.",
+        "sent": "Messaggio inviato"
+      }
     }
   },
   "store": {
@@ -908,7 +991,10 @@
     "accountOrders": "I miei ordini",
     "accountSignIn": "Accedi",
     "paymentAfterAccept": "Ti diamo i dati per pagare quando la fioreria accetta il tuo ordine.",
-    "paymentAsk": "Chiedi i dati per pagare alla fioreria."
+    "paymentAsk": "Chiedi i dati per pagare alla fioreria.",
+    "servicesTitle": "Servizi",
+    "servicePriceFrom": "Da {price}",
+    "serviceRequest": "Richiedi"
   },
   "timezones": {
     "America/Mexico_City": "Ora del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -938,7 +1024,9 @@
     "agenda": "Agenda",
     "care": "Floral Care",
     "reports": "Report",
-    "ordersPending": "{count, plural, one {# ordine online da accettare} other {# ordini online da accettare}}"
+    "ordersPending": "{count, plural, one {# ordine online da accettare} other {# ordini online da accettare}}",
+    "requests": "Richieste",
+    "requestsNew": "{count, plural, one {# richiesta da gestire} other {# richieste da gestire}}"
   },
   "roles": {
     "OWNER": "Titolare",
@@ -993,7 +1081,13 @@
       "paymentProofs": "{count, plural, one {# prova di pagamento da controllare} other {# prove di pagamento da controllare}}",
       "paymentProofsLink": "Vedi gli ordini",
       "cash": "{count, plural, one {# incasso in contanti da confermare} other {# incassi in contanti da confermare}}",
-      "cashLink": "Vedi gli ordini"
+      "cashLink": "Vedi gli ordini",
+      "serviceRequests": "{count, plural, one {# richiesta di servizio nuova} other {# richieste di servizio nuove}}",
+      "serviceRequestsLink": "Vedi le richieste",
+      "acceptedRequests": "{count, plural, one {# preventivo accettato: crea l'ordine} other {# preventivi accettati: crea gli ordini}}",
+      "acceptedRequestsLink": "Vedi le richieste",
+      "requestMessages": "{unread, plural, one {# messaggio da leggere} other {# messaggi da leggere}} in {requests, plural, one {# richiesta} other {# richieste}}",
+      "requestMessagesLink": "Vedi le richieste"
     }
   },
   "activity": {
@@ -1142,6 +1236,23 @@
       "ended": "Registrata la fine del contratto {number}",
       "repriced": "{actor} ha aggiornato il prezzo di {number}",
       "discarded": "{actor} ha scartato la bozza {number}"
+    },
+    "storefront_service": {
+      "saved": "{actor} ha aggiornato un servizio in vetrina",
+      "published": "{actor} ha messo un servizio in vetrina",
+      "unpublished": "{actor} ha tolto un servizio dalla vetrina",
+      "archived": "{actor} ha archiviato un servizio della vetrina",
+      "photo_added": "{actor} ha aggiunto una foto a un servizio in vetrina",
+      "photo_removed": "{actor} ha tolto una foto da un servizio in vetrina"
+    },
+    "service_request": {
+      "submitted": "{actor} ha mandato la richiesta {number}",
+      "declined": "{actor} ha rifiutato la richiesta {number}",
+      "cancelled_by_buyer": "{actor} ha annullato la sua richiesta {number}",
+      "quote_accepted": "{actor} ha accettato il preventivo della richiesta {number}",
+      "quote_declined": "{actor} ha detto no al preventivo della richiesta {number}",
+      "closed": "{actor} ha chiuso la richiesta {number}",
+      "message_photo_removed": "{actor} ha tolto la foto di un messaggio della richiesta {number}"
     }
   },
   "catalog": {
@@ -1979,7 +2090,9 @@
       "new": "Nuovo preventivo",
       "viewAll": "Vedi tutti i suoi preventivi"
     },
-    "designRamo": "Componi bouquet"
+    "designRamo": "Componi bouquet",
+    "fromRequest": "Questo preventivo è della richiesta {number} («{service}»): quando lo invii, il cliente lo vede nel suo conto e lo accetta da lì.",
+    "fromRequestOpen": "Vedi la richiesta"
   },
   "orders": {
     "title": "Ordini",
@@ -2155,7 +2268,8 @@
       "notifyCustomerNoEmail": "Il cliente non ha un’email: puoi condividergli il link dell’ordine su WhatsApp.",
       "notifyCustomerDemo": "Fioreria di prova: la conferma non viene inviata per email.",
       "notifyBuyer": "Avvisa il cliente per email",
-      "notifyBuyerHint": "Solo se cambia qualcosa che il cliente vede: giorno, fascia, indirizzo, chi riceve, biglietto o costo di consegna. Gli mandiamo l'ordine com'è adesso."
+      "notifyBuyerHint": "Solo se cambia qualcosa che il cliente vede: giorno, fascia, indirizzo, chi riceve, biglietto o costo di consegna. Gli mandiamo l'ordine com'è adesso.",
+      "fromRequest": "L'ordine è della richiesta {number}: il cliente lo segue nel suo conto e riceve l'email di conferma con come pagare."
     },
     "whatsapp": {
       "greeting": "Ciao {name}, ti confermiamo l’ordine {number} di {shop}.",
@@ -5417,5 +5531,279 @@
     "dayAllDay": "{day}, a qualsiasi ora",
     "noAddress": "Senza indirizzo",
     "becomes": "diventa"
+  },
+  "serviceNames": {
+    "EVENT": "Eventi e matrimoni",
+    "VENUE": "Decorazione di locali",
+    "WEEKLY": "Fiori ogni settimana",
+    "CARE": "Floral Care"
+  },
+  "storeServices": {
+    "title": "Servizi in vetrina",
+    "subtitle": "I tuoi clienti li vedono nel negozio online e ti mandano una richiesta dal loro conto. Rispondi da Richieste.",
+    "cardBody": "Eventi e matrimoni, decorazione di locali, fiori ogni settimana, Floral Care e i servizi che scrivi tu.",
+    "cardCount": "{count, plural, =0 {Ancora nessun servizio in vetrina.} one {# servizio in vetrina.} other {# servizi in vetrina.}}",
+    "manage": "Gestisci i servizi",
+    "presetsTitle": "Servizi pronti",
+    "presetsSubtitle": "Ognuno con il suo modulo. Scrivi la descrizione e carica le foto prima di metterlo in vetrina.",
+    "customTitle": "I tuoi servizi",
+    "customSubtitle": "Con il nome che vuoi (per esempio «Corone funebri»), fino a {max}. In vetrina vengono dopo i servizi pronti, in quest'ordine.",
+    "customEmpty": "Non hai ancora scritto nessun servizio.",
+    "customLimit": "Hai raggiunto il massimo di {max} servizi. Archiviane uno per crearne un altro.",
+    "inStore": "In vetrina",
+    "off": "Spento",
+    "noDescription": "Senza descrizione",
+    "careNotReady": "Per metterlo in vetrina salva prima le tariffe e almeno una fascia di visita.",
+    "goToCare": "Vai a Floral Care",
+    "edit": "Modifica",
+    "publish": "Metti in vetrina",
+    "unpublish": "Togli dalla vetrina",
+    "moveUp": "Sposta su {name}",
+    "moveDown": "Sposta giù {name}",
+    "presetHint": "Il nome lo traduciamo noi. La descrizione e cosa include si vedono come li scrivi.",
+    "customHint": "Quello che scrivi qui è quello che vedono i clienti, nella lingua del negozio.",
+    "statusTitle": "In vetrina",
+    "publishedBody": "I clienti lo vedono e ti possono mandare una richiesta.",
+    "offBody": "I clienti non lo vedono ancora.",
+    "open": "Apri in vetrina",
+    "textsTitle": "Cosa vedono i clienti",
+    "textsSubtitle": "Una descrizione breve, cosa include e, se vuoi, un prezzo «da».",
+    "archiveTitle": "Archivia il servizio",
+    "archiveBody": "Esce dalla vetrina. Le richieste già arrivate restano in Richieste.",
+    "archive": "Archivia",
+    "archiveConfirmTitle": "Archiviare «{name}»?",
+    "archiveConfirmBody": "Non si vede più in vetrina. Non si riapre: per offrirlo di nuovo crea un servizio nuovo.",
+    "saved": "Servizio salvato",
+    "created": "Servizio creato: aggiungi descrizione e foto",
+    "published": "Il servizio è in vetrina",
+    "unpublished": "Hai tolto il servizio dalla vetrina",
+    "archived": "Servizio archiviato",
+    "photoRemoved": "Foto tolta",
+    "form": {
+      "name": "Nome del servizio",
+      "description": "Descrizione",
+      "descriptionHint": "Cosa fai e come lavori, in due o tre frasi.",
+      "includes": "Cosa include",
+      "includesHint": "Per esempio: bouquet della sposa, centrotavola, allestimento e smontaggio.",
+      "priceFrom": "Da ({currency})",
+      "priceFromHint": "Facoltativo. I clienti lo vedono come «Desde $X»; il prezzo vero è nel tuo preventivo.",
+      "askDate": "Chiedi la data",
+      "askDateHint": "Il modulo chiede una data (facoltativa per il cliente).",
+      "askAddress": "Chiedi l'indirizzo",
+      "askAddressHint": "Il cliente sceglie un indirizzo del suo conto o ne scrive uno nuovo.",
+      "save": "Salva"
+    },
+    "new": {
+      "name": "Nuovo servizio",
+      "nameHint": "Il nome che vedranno i clienti.",
+      "create": "Crea il servizio"
+    },
+    "photos": {
+      "title": "Foto",
+      "subtitle": "La prima è la copertina in vetrina. Le foto dei tuoi lavori aiutano i clienti a scriverti.",
+      "empty": "Ancora nessuna foto.",
+      "alt": "{name}, foto {index}",
+      "remove": "Togli la foto",
+      "hint": "Fino a {max} foto JPG, PNG o WebP.",
+      "upload": "Carica le foto",
+      "full": "Hai già {max} foto. Togline una per caricarne un'altra."
+    }
+  },
+  "serviceRequest": {
+    "priceFrom": "Da {price}",
+    "includes": "Cosa include",
+    "howItWorks": "Racconta a {shop} cosa ti serve. Ti risponde dal tuo conto e per email, con un preventivo se può farlo. Non paghi ancora niente.",
+    "formTitle": "Richiedi questo servizio",
+    "signInBody": "Per mandare la richiesta a {shop}, entra o crea il tuo conto. Poi torni qui.",
+    "signIn": "Entra o crea il conto",
+    "unavailable": "Questo servizio non è disponibile per ora.",
+    "openLimit": "Hai già {count} richieste aperte con questa fioreria. Aspetta la risposta o annullane una.",
+    "myRequests": "Vedi le mie richieste",
+    "choose": "Scegli",
+    "eventType": "Tipo di evento",
+    "eventTypes": {
+      "WEDDING": "Matrimonio",
+      "XV": "XV años (15 anni)",
+      "BAPTISM": "Battesimo",
+      "CORPORATE": "Aziendale",
+      "OTHER": "Altro"
+    },
+    "guests": "Invitati",
+    "place": "Luogo",
+    "placeHint": "Il salone o il giardino, il quartiere e la città.",
+    "venueType": "Tipo di locale",
+    "venueTypes": {
+      "RESTAURANT": "Ristorante",
+      "HOTEL": "Hotel",
+      "OFFICE": "Ufficio",
+      "SHOP": "Negozio",
+      "OTHER": "Altro"
+    },
+    "recurrence": "Una volta o periodica?",
+    "recurrences": {
+      "ONCE": "Una volta",
+      "RECURRING": "Periodica"
+    },
+    "weekday": "Giorno della settimana",
+    "weekdays": {
+      "0": "Domenica",
+      "1": "Lunedì",
+      "2": "Martedì",
+      "3": "Mercoledì",
+      "4": "Giovedì",
+      "5": "Venerdì",
+      "6": "Sabato"
+    },
+    "window": "Fascia",
+    "anyTime": "Qualsiasi ora",
+    "windowOption": "Dalle {start} alle {end}",
+    "duration": "Per quanto tempo?",
+    "durations": {
+      "ONE_MONTH": "1 mese",
+      "THREE_MONTHS": "3 mesi",
+      "SIX_MONTHS": "6 mesi",
+      "OPEN": "Senza fine"
+    },
+    "plants": "Quante piante, più o meno?",
+    "plantsHint": "La fioreria conferma il prezzo alla prima visita.",
+    "frequency": "Ogni quanto?",
+    "frequencies": {
+      "MONTHLY_1": "Una volta al mese",
+      "MONTHLY_2": "Due volte al mese",
+      "WEEKLY": "Ogni settimana"
+    },
+    "date": "Data",
+    "startDate": "Da quando",
+    "dateOptional": "Facoltativa.",
+    "budget": "Budget ({currency})",
+    "budgetWeekly": "Budget per consegna ({currency})",
+    "budgetHint": "Facoltativo: aiuta la fioreria a proporti qualcosa su misura.",
+    "address": "Indirizzo",
+    "newAddress": "Un altro indirizzo",
+    "addressNotes": "Indicazioni (facoltative)",
+    "message": "Racconta di più (facoltativo)",
+    "messageRequired": "Cosa ti serve?",
+    "messageHint": "Colori, stile, fiori che ti piacciono, orari… Lo legge solo la fioreria.",
+    "photos": "Foto di ispirazione (fino a {max})",
+    "photosHint": "Facoltative: foto di quello che ti piace o del luogo.",
+    "addPhotos": "Aggiungi foto",
+    "removePhoto": "Togli {name}",
+    "contactPhone": "Il tuo telefono",
+    "contactPhoneHint": "Nel caso la fioreria debba chiamarti.",
+    "notBinding": "Una richiesta non è un impegno: decidi quando la fioreria ti manda il preventivo.",
+    "submit": "Invia la richiesta",
+    "networkError": "Non siamo riusciti a inviare la richiesta. Controlla la connessione e riprova."
+  },
+  "requestDetails": {
+    "date": "Data",
+    "budget": "Budget",
+    "address": "Indirizzo",
+    "photoDeleted": "Foto cancellata",
+    "photoAlt": "Foto di ispirazione {index}"
+  },
+  "requests": {
+    "title": "Richieste",
+    "subtitle": "Quello che ti chiedono i clienti dai servizi del negozio online.",
+    "filtersLabel": "Filtra le richieste",
+    "filters": {
+      "open": "Aperte",
+      "new": "Nuove",
+      "quoted": "Con preventivo",
+      "closed": "Chiuse",
+      "all": "Tutte",
+      "accepted": "Accettate"
+    },
+    "filterCount": "{label} ({count})",
+    "empty": {
+      "open": "Nessuna richiesta aperta",
+      "new": "Nessuna richiesta nuova",
+      "quoted": "Nessuna richiesta con preventivo",
+      "closed": "Nessuna richiesta chiusa",
+      "all": "Ancora nessuna richiesta",
+      "accepted": "Nessuna richiesta accettata da trasformare in ordine"
+    },
+    "emptyBody": "Arrivano quando un cliente chiede un servizio dal negozio online. I servizi si mettono in Impostazioni → Negozio online.",
+    "results": "{count, plural, one {# richiesta} other {# richieste}}",
+    "deletedBuyer": "Conto eliminato",
+    "photos": "{count, plural, one {# foto} other {# foto}}",
+    "received": "Arrivata il {date}",
+    "receivedLong": "Arrivata il {date} dal negozio online.",
+    "statuses": {
+      "NEW": "Nuova",
+      "QUOTED": "Con preventivo",
+      "ACCEPTED": "Accettata",
+      "DECLINED": "Rifiutata",
+      "CANCELLED": "Annullata dal cliente",
+      "CLOSED": "Chiusa"
+    },
+    "declinedTitle": "Cosa ha letto il cliente",
+    "customerTitle": "Cliente",
+    "buyerDeleted": "Il cliente ha eliminato il conto: non riceve più email di questa richiesta.",
+    "detailsTitle": "Cosa ha chiesto",
+    "staffHint": "Rispondono alle richieste il proprietario o il gerente.",
+    "declined": "Richiesta rifiutata: abbiamo avvisato il cliente",
+    "decline": {
+      "title": "Rifiuta",
+      "subtitle": "Il cliente legge il motivo nel suo conto e per email, in spagnolo.",
+      "reason": "Motivo",
+      "reasons": {
+        "NO_AVAILABILITY": "Non abbiamo disponibilità per quella data",
+        "OUT_OF_AREA": "Non arriviamo a quel luogo",
+        "NOT_OFFERED": "Non facciamo questo tipo di lavoro",
+        "OTHER": "Altro motivo"
+      },
+      "detail": "Dettaglio (facoltativo)",
+      "detailRequired": "Scrivi il motivo",
+      "detailHint": "Si aggiunge al motivo che legge il cliente.",
+      "submit": "Rifiuta la richiesta"
+    },
+    "unreadMessages": "{count, plural, one {# messaggio da leggere} other {# messaggi da leggere}}",
+    "quoteDeclinedBadge": "Il cliente ha detto no",
+    "closedToast": "Richiesta chiusa",
+    "quote": {
+      "title": "Preventivo",
+      "subtitle": "Preparalo dalla richiesta: quando lo invii, il cliente lo vede nel suo conto e lo accetta da lì.",
+      "none": "Ancora nessun preventivo per questa richiesta.",
+      "prepare": "Prepara preventivo",
+      "prepareAnother": "Prepara un altro preventivo",
+      "open": "Apri",
+      "validUntil": "valido fino al {date}",
+      "declinedTitle": "Il cliente ha detto no al preventivo",
+      "declinedNoReason": "Non ha scritto il motivo.",
+      "noCustomer": "Il cliente di questa richiesta è archiviato: ripristinalo in Clienti per preparare il preventivo."
+    },
+    "order": {
+      "title": "Crea l'ordine",
+      "subtitle": "Il cliente ha accettato il preventivo. L'ordine nasce confermato e il cliente lo segue nel suo conto.",
+      "create": "Crea l'ordine",
+      "created": "Da questa richiesta è nato l'ordine {number}.",
+      "open": "Vedi l'ordine"
+    },
+    "care": {
+      "title": "Contratto di Floral Care",
+      "subtitle": "L'indirizzo della richiesta entra nella rubrica del cliente e si apre il contratto nuovo. Chiudi la richiesta quando lo confermi.",
+      "create": "Crea il contratto"
+    },
+    "close": {
+      "title": "Chiudi la richiesta",
+      "subtitle": "Se l'hai già seguita in altro modo (al telefono, con un contratto), chiudila. Il cliente la vede «Chiusa» nel suo conto.",
+      "action": "Chiudi la richiesta",
+      "confirmTitle": "Chiudere la richiesta {number}?",
+      "confirmBody": "Se c'è un preventivo in bozza o inviato, si annulla e il cliente non lo può più accettare.",
+      "confirm": "Sì, chiudi"
+    },
+    "messages": {
+      "title": "Messaggi con {name}",
+      "titleNoName": "Messaggi della richiesta",
+      "subtitle": "Quello che scrivono la tua fioreria e chi ha fatto la richiesta. Lo legge tutta la squadra; il cliente riceve un avviso per email, senza il testo.",
+      "empty": "Ancora nessun messaggio. Se devi chiedere qualcosa al cliente, scrivigli qui.",
+      "older": "Vedi i messaggi precedenti",
+      "unreadDivider": "Da leggere",
+      "deletedAccount": "Conto eliminato",
+      "closed": "Sono passati 7 giorni da quando la richiesta si è chiusa: i messaggi restano da leggere.",
+      "closedNoAccount": "Chi ha fatto la richiesta ha eliminato il conto: i messaggi restano da leggere.",
+      "sent": "Messaggio inviato",
+      "photoRemoved": "Foto tolta"
+    }
   }
 }

@@ -14,17 +14,22 @@ import {
   formatCareChargeNumber,
   formatOrderNumber,
   formatQuoteNumber,
+  formatServiceRequestNumber,
   formatSubscriptionNumber,
+  storefrontServiceDisplayName,
   formatTimeOfDay,
   minorToDecimalString,
   toCsv,
   todayInTimeZone,
   type CsvColumn,
+  type ServiceDeclineReason,
+  type ServiceRequestStatus,
+  type StorefrontServiceKind,
 } from '@floral/domain';
 import { recordAudit } from '../audit';
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
-import { LABELS, NO, YES, readme } from '../export/labels-es';
+import { LABELS, NO, YES, readme, serviceRequestDetailsEs } from '../export/labels-es';
 import { logger } from '../logger';
 import { requiredParts } from './care-internals';
 
@@ -112,7 +117,10 @@ export async function exportTenantData(
       orderMessages,
       orderChanges,
       paymentProofs,
+      storefrontServices,
+      serviceRequests,
       cashCollections,
+      requestMessages,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -230,6 +238,48 @@ export async function exportTenantData(
           payment: { select: { amountMinor: true } },
         },
       }),
+      // M5: i servizi in vetrina e le richieste (senza le foto).
+      tx.storefrontService.findMany({
+        where,
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          kind: true,
+          name: true,
+          description: true,
+          includes: true,
+          priceFromMinor: true,
+          isPublished: true,
+          status: true,
+          _count: { select: { photos: { where: { status: 'ACTIVE' } } } },
+        },
+      }),
+      tx.serviceRequest.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          number: true,
+          kind: true,
+          status: true,
+          createdAt: true,
+          customerId: true,
+          preferredDate: true,
+          addressLine1: true,
+          neighborhood: true,
+          city: true,
+          budgetMinor: true,
+          contactPhone: true,
+          message: true,
+          answers: true,
+          declineReasonCode: true,
+          declineReason: true,
+          quoteDeclinedAt: true,
+          quoteDeclineReason: true,
+          service: { select: { kind: true, name: true } },
+          _count: { select: { photos: true } },
+        },
+      }),
       tx.orderCashCollection.findMany({
         where,
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -244,6 +294,23 @@ export async function exportTenantData(
           createdAt: true,
           collectedBy: { select: { user: { select: { name: true } } } },
           payment: { select: { amountMinor: true } },
+        },
+      }),
+      // M5-2: i messaggi sulle richieste dei servizi.
+      tx.serviceRequestMessage.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          requestId: true,
+          authorKind: true,
+          body: true,
+          photoKey: true,
+          photoRemovedAt: true,
+          photoDeletedAt: true,
+          readByShopAt: true,
+          createdAt: true,
+          author: { select: { name: true } },
         },
       }),
     ]);
@@ -276,6 +343,9 @@ export async function exportTenantData(
       orderChanges,
       paymentProofs,
       cashCollections,
+      storefrontServices,
+      serviceRequests,
+      requestMessages,
     };
   });
 
@@ -283,6 +353,15 @@ export async function exportTenantData(
   const itemName = new Map(data.items.map((row) => [row.id, row.name]));
   const supplierName = new Map(data.suppliers.map((row) => [row.id, row.name]));
   const quoteNumber = new Map(data.quotes.map((row) => [row.id, formatQuoteNumber(row.number)]));
+  const requestNumber = new Map(
+    data.serviceRequests.map((row) => [row.id, formatServiceRequestNumber(row.number)]),
+  );
+  // M5-2: l'ultimo preventivo di ogni richiesta (i preventivi sono in ordine di creazione).
+  const requestQuote = new Map<string, string>();
+  for (const quote of data.quotes) {
+    if (quote.serviceRequestId)
+      requestQuote.set(quote.serviceRequestId, formatQuoteNumber(quote.number));
+  }
   const orderNumber = new Map(data.orders.map((row) => [row.id, formatOrderNumber(row.number)]));
   const contractNumber = new Map(
     data.contracts.map((row) => [row.id, formatSubscriptionNumber(row.number)]),
@@ -322,6 +401,15 @@ export async function exportTenantData(
   type OrderChangeRow = (typeof data.orderChanges)[number];
   type PaymentProofRow = (typeof data.paymentProofs)[number];
   type CashCollectionRow = (typeof data.cashCollections)[number];
+  type StorefrontServiceRow = (typeof data.storefrontServices)[number];
+  type ServiceRequestRow = (typeof data.serviceRequests)[number];
+  type RequestMessageRow = (typeof data.requestMessages)[number];
+  const serviceName = (service: { readonly kind: string; readonly name: string | null }) =>
+    storefrontServiceDisplayName({
+      kind: service.kind as StorefrontServiceKind,
+      name: service.name,
+    });
+  const requestDetails = serviceRequestDetailsEs;
   const reviewStatus = (status: string) =>
     LABELS.moneyReviewStatus[status as keyof typeof LABELS.moneyReviewStatus] ?? status;
 
@@ -450,6 +538,10 @@ export async function exportTenantData(
         { header: 'Vigente hasta', value: (r) => day(r.validUntil) },
         { header: 'Notas', value: (r) => r.notes },
         { header: 'Creada', value: (r) => dateTime(r.createdAt) },
+        {
+          header: 'Solicitud',
+          value: (r) => (r.serviceRequestId ? requestNumber.get(r.serviceRequestId) : null),
+        },
       ],
       data.quotes,
     ),
@@ -928,6 +1020,89 @@ export async function exportTenantData(
         { header: 'Revisado', value: (r) => dateTime(r.reviewedAt) },
       ],
       data.cashCollections,
+    ),
+    section<StorefrontServiceRow>(
+      'servicios_tienda.csv',
+      'servicios de la tienda en línea (sin las fotos)',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Servicio', value: (r) => serviceName(r) },
+        {
+          header: 'Tipo',
+          value: (r) => LABELS.storefrontServiceKind[r.kind as StorefrontServiceKind] ?? r.kind,
+        },
+        { header: 'Descripción', value: (r) => r.description },
+        { header: 'Incluye', value: (r) => r.includes },
+        { header: 'Desde', value: (r) => money(r.priceFromMinor), numeric: true },
+        { header: 'En la tienda', value: (r) => (r.isPublished ? YES : NO) },
+        { header: 'Estado', value: (r) => LABELS.record[r.status] },
+        { header: 'Fotos', value: (r) => r._count.photos, numeric: true },
+      ],
+      data.storefrontServices,
+    ),
+    section<ServiceRequestRow>(
+      'solicitudes.csv',
+      'solicitudes de servicios que enviaron los clientes desde la tienda (sin las fotos)',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Número', value: (r) => formatServiceRequestNumber(r.number) },
+        { header: 'Fecha', value: (r) => dateTime(r.createdAt) },
+        { header: 'Servicio', value: (r) => serviceName(r.service) },
+        {
+          header: 'Estado',
+          value: (r) => LABELS.serviceRequestStatus[r.status as ServiceRequestStatus] ?? r.status,
+        },
+        { header: 'cliente_id', value: (r) => r.customerId },
+        { header: 'Cliente', value: (r) => (r.customerId ? customerName.get(r.customerId) : null) },
+        { header: 'Fecha pedida', value: (r) => day(r.preferredDate) },
+        {
+          header: 'Dirección',
+          value: (r) => [r.addressLine1, r.neighborhood, r.city].filter(Boolean).join(', ') || null,
+        },
+        { header: 'Presupuesto', value: (r) => money(r.budgetMinor), numeric: true },
+        { header: 'Teléfono', value: (r) => r.contactPhone },
+        { header: 'Mensaje', value: (r) => r.message },
+        { header: 'Detalles', value: (r) => requestDetails(r.answers) },
+        {
+          header: 'Motivo del rechazo',
+          value: (r) =>
+            r.declineReasonCode
+              ? LABELS.serviceDeclineReason[r.declineReasonCode as ServiceDeclineReason]
+              : null,
+        },
+        { header: 'Respuesta al cliente', value: (r) => r.declineReason },
+        { header: 'Fotos', value: (r) => r._count.photos, numeric: true },
+        { header: 'Cotización', value: (r) => requestQuote.get(r.id) ?? null },
+        { header: 'El cliente no aceptó', value: (r) => dateTime(r.quoteDeclinedAt) },
+        { header: 'Motivo del cliente', value: (r) => r.quoteDeclineReason },
+      ],
+      data.serviceRequests,
+    ),
+    section<RequestMessageRow>(
+      'solicitudes_mensajes.csv',
+      'mensajes entre la florería y quien envió una solicitud (texto completo)',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Fecha', value: (r) => dateTime(r.createdAt) },
+        { header: 'Solicitud', value: (r) => requestNumber.get(r.requestId) },
+        { header: 'Escribió', value: (r) => LABELS.orderMessageAuthor[r.authorKind] },
+        {
+          header: 'Persona',
+          value: (r) => r.author?.name ?? LABELS.careMessageDeletedAuthor,
+        },
+        { header: 'Mensaje', value: (r) => r.body },
+        {
+          header: 'Foto',
+          value: (r) =>
+            !r.photoKey
+              ? NO
+              : !r.photoRemovedAt && !r.photoDeletedAt
+                ? YES
+                : LABELS.careMessagePhotoGone,
+        },
+        { header: 'Leído por la florería', value: (r) => dateTime(r.readByShopAt) },
+      ],
+      data.requestMessages,
     ),
   ];
 

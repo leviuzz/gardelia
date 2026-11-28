@@ -8,6 +8,7 @@ import {
   getCustomer,
   getQuote,
   getQuoteOrder,
+  getServiceRequest,
   hasPermission,
   type QuoteDetailDto,
 } from '@floral/core';
@@ -16,6 +17,7 @@ import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import { deliveryFormOptions, savedAddressOptions } from '@/lib/delivery-options';
+import { phoneForInput } from '@/lib/format';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import { createOrderFromQuoteAction } from '../../../orders/actions';
@@ -30,7 +32,11 @@ function isoDate(parts: { year: number; month: number; day: number }): string {
   return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
 }
 
-/** "Convertir en pedido": dati di consegna e tarjeta per un preventivo accettato (ADR-054). */
+/**
+ * "Convertir en pedido": dati di consegna e tarjeta per un preventivo accettato (ADR-054). M5-2: per
+ * il preventivo di una richiesta il modulo parte con il giorno, l'indirizzo e il telefono della
+ * richiesta, e l'ordine segue chi l'ha fatta nel suo conto (la conferma per email parte da sola).
+ */
 export default async function QuoteToOrderPage({
   params,
 }: PageProps<'/app/[tenantSlug]/quotes/[quoteId]/order'>) {
@@ -55,6 +61,15 @@ export default async function QuoteToOrderPage({
     customer.addresses.find((address) => address.isDefault) ?? customer.addresses[0];
   const today = isoDate(todayInTimeZone(ctx.timezone));
   const delivery = await deliveryFormOptions(ctx);
+  const fromRequest =
+    quote.serviceRequest && hasPermission(ctx, 'requests:read')
+      ? (await getServiceRequest(ctx, quote.serviceRequest.id)).request
+      : null;
+  const requestDate =
+    fromRequest?.preferredDate && fromRequest.preferredDate >= today
+      ? fromRequest.preferredDate
+      : null;
+  const requestAddress = fromRequest?.address ?? null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -72,6 +87,14 @@ export default async function QuoteToOrderPage({
           name: quote.customer.displayName,
         })}
       />
+      {fromRequest ? (
+        <Alert variant="info" data-testid="order-from-request">
+          <Info aria-hidden="true" />
+          <AlertDescription>
+            {t('orders.form.fromRequest', { number: fromRequest.numberLabel })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {quote.status !== 'ACCEPTED' ? (
         <Alert variant="info">
           <Info aria-hidden="true" />
@@ -90,17 +113,28 @@ export default async function QuoteToOrderPage({
               closedWeekdays={delivery.closedWeekdays}
               distance={delivery.distance}
               addresses={savedAddressOptions(customer.addresses)}
-              customerNotice={{ email: customer.email, demo: ctx.mode === 'DEMO' }}
+              customerNotice={
+                fromRequest ? null : { email: customer.email, demo: ctx.mode === 'DEMO' }
+              }
               defaults={{
                 fulfillmentMode: 'DELIVERY',
-                scheduledDate: today,
+                scheduledDate: requestDate ?? today,
                 windowStart: '',
                 windowEnd: '',
-                addressChoice: defaultAddress?.id ?? 'new',
-                address: { region: 'AGU' },
+                addressChoice: requestAddress ? 'new' : (defaultAddress?.id ?? 'new'),
+                address: requestAddress
+                  ? {
+                      addressLine1: requestAddress.addressLine1,
+                      addressLine2: requestAddress.addressLine2 ?? '',
+                      neighborhood: requestAddress.neighborhood ?? '',
+                      city: requestAddress.city,
+                      region: requestAddress.region,
+                      postalCode: requestAddress.postalCode,
+                    }
+                  : { region: 'AGU' },
                 recipientName: '',
-                recipientPhone: '',
-                deliveryNotes: '',
+                recipientPhone: fromRequest ? phoneForInput(fromRequest.contactPhone) : '',
+                deliveryNotes: requestAddress?.notes ?? '',
                 cardMessage: '',
                 cardSignature: '',
                 cardAnonymous: false,

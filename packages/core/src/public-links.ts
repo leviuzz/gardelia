@@ -30,6 +30,7 @@ import {
 } from '@floral/domain';
 import type { RequestMeta } from './context';
 import { NotFoundError } from './errors';
+import { followQuoteStatusTx, lockRequestOfQuoteTx } from './service-request-thread-internals';
 import { logger } from './logger';
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { loadCareVisitReportTx, type CareVisitReportDto } from './services/care-report';
@@ -304,6 +305,9 @@ export async function acceptPublicQuote(
 ): Promise<AcceptQuoteResult | null> {
   return withActiveLink(secret, token, 'QUOTE', async (tx, scope) => {
     if (!scope.quoteId) return null;
+    // M5-2: il preventivo di una richiesta blocca prima la richiesta (l'ordine dei lock), che poi
+    // diventa accettata come dal conto di chi compra.
+    const serviceRequest = await lockRequestOfQuoteTx(tx, scope.tenantId, scope.quoteId);
     const [quote] = await tx.$queryRaw<
       { id: string; number: number; status: QuoteStatus; validUntil: Date | null }[]
     >`SELECT "id", "number", "status", "validUntil" FROM "Quote"
@@ -319,6 +323,9 @@ export async function acceptPublicQuote(
       where: { id: quote.id },
       data: { status: 'ACCEPTED', statusChangedAt: new Date() },
     });
+    if (serviceRequest) {
+      await followQuoteStatusTx(tx, scope.tenantId, serviceRequest, 'ACCEPTED');
+    }
     await tx.auditLog.create({
       data: {
         tenantId: scope.tenantId,
