@@ -71,10 +71,12 @@ test.describe('mensajes y avisos de un pedido en línea (M3-1)', () => {
     await expect(todo.getByTestId('todo-pending')).toContainText(/pedidos? en línea por aceptar/);
     await expect(todo.getByTestId('todo-pending')).toContainText('se cancela solo');
     await expect(todo.getByTestId('todo-order-messages')).toContainText(/por leer en/);
+    // Il numero della voce «Pedidos» (anche «Solicitudes» può averne uno, M5).
     await expect(
       page
         .getByRole('navigation', { name: 'Navegación principal' })
         .first()
+        .getByRole('link', { name: /^Pedidos/ })
         .getByTestId('nav-badge'),
     ).toBeVisible();
     await expectFitsAt320(page, 'todo-card');
