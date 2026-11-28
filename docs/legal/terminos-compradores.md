@@ -97,9 +97,17 @@ espacios, flores cada semana, Floral Care y los que ofrezca la florería). Una s
 pedido ni un compromiso**: la florería la revisa y te responde desde tu cuenta y por correo; puede
 decirte que no, con un motivo. El precio «desde» de un servicio es orientativo: el precio, las
 condiciones y el pago se acuerdan con la florería en su cotización. Puedes cancelar tu solicitud
-mientras siga abierta. Tienes hasta 5 solicitudes abiertas con cada florería. [Borrador del
-28/11/2026 — validar con el abogado: naturaleza no vinculante de la solicitud y de la cotización
-aceptada como acuerdo con la florería, Ley Federal de Protección al Consumidor.]
+mientras no hayas aceptado una cotización. Tienes hasta 5 solicitudes abiertas con cada florería.
+
+Cuando la florería te envía su cotización, la ves en tu cuenta con los conceptos, el total y hasta
+cuándo es válida. Si pulsas «Aceptar cotización», aceptas lo que dice esa cotización y la florería
+prepara tu pedido, que sigues desde tu cuenta; el pago es directo con la florería, como en
+cualquier pedido. Si la florería cambia la cotización después de que la abriste, tienes que verla
+de nuevo antes de aceptarla. Puedes decirle «No, gracias», con un motivo si quieres, y la florería
+puede enviarte otra. También puedes escribirle a la florería sobre tu solicitud, con fotos, como en
+los pedidos. [Borrador del 28/11/2026 — validar con el abogado: naturaleza no vinculante de la
+solicitud y de la cotización aceptada como acuerdo con la florería, Ley Federal de Protección al
+Consumidor.]
 
 ## 7. Uso permitido
 

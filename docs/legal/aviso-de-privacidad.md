@@ -72,8 +72,9 @@ archiva al cliente y 30 días después del fin del contrato.
    importe y tu nota) y la respuesta de la florería; las solicitudes de servicios que envías a una
    florería (eventos, decoración, flores cada semana, Floral Care u otros): el servicio, la fecha,
    la dirección, tu presupuesto, tu teléfono, tu mensaje, tus respuestas al formulario y hasta 3
-   fotos de ideas, con la respuesta de la florería. [Borrador del 26/11/2026 y del 28/11/2026 —
-   validar con el abogado.]
+   fotos de ideas, con la respuesta de la florería; la cotización que te envía, si la aceptas o
+   no (con tu motivo, si lo escribes) y los mensajes y fotos que intercambian sobre la solicitud.
+   [Borrador del 26/11/2026 y del 28/11/2026 — validar con el abogado.]
 7. **Datos de la persona que recibe las flores** (nombre, teléfono y dirección): nos los das tú para
    la entrega. Compártelos solo si esa persona está de acuerdo.
 8. **Si una florería te invita a "Mi Floral Care":** el correo de la invitación, a qué florería y
@@ -101,8 +102,9 @@ archiva al cliente y 30 días después del fin del contrato.
 5. Enviarte correos del servicio: verificación, invitaciones, restablecimiento de contraseña y, si
    compras, los avisos de tus pedidos (recibido, aceptado, en preparación, en camino, entregado,
    cambiado por la florería, cancelado, pago registrado, comprobante no encontrado con el motivo de
-   la florería, reembolso), de tus solicitudes de servicios (recibida, la florería no puede, con su
-   motivo) y de los mensajes nuevos de la florería, sin el texto del mensaje: uno
+   la florería, reembolso), de tus solicitudes de servicios (recibida, cotización enviada, la
+   florería no puede, con su motivo) y de los mensajes nuevos de la florería, sin el texto del
+   mensaje: uno
    cuando hay algo por leer y otro como máximo cada 6 horas si sigue sin leer. El aviso de un pago
    registrado no es un comprobante fiscal.
 6. Si compras: mostrarte florerías que entregan en tu zona, enviar tus pedidos a la florería que
@@ -114,9 +116,11 @@ archiva al cliente y 30 días después del fin del contrato.
    se recoge o se cancela, y el importe, el estado y el pago registrado se conservan con el pedido.
    Los datos para pagar de la florería (por ejemplo, su CLABE) te los mostramos solo cuando acepta tu
    pedido. Las solicitudes de servicios las ve todo el equipo de la florería que elegiste, con tu
-   nombre, correo y teléfono, para responderte; las fotos de ideas se borran 30 días después de que
-   la solicitud se cierra (rechazada, cancelada o terminada), y el resto se conserva con la
-   solicitud. [Borrador del 26/11/2026 y del 28/11/2026 — validar con el abogado.]
+   nombre, correo y teléfono, para responderte; las fotos de ideas y las de los mensajes de la
+   solicitud se borran 30 días después de que la solicitud se cierra (rechazada, cancelada o
+   terminada), y el resto se conserva con la solicitud. Si aceptas la cotización, el pedido que
+   prepara la florería queda en tu cuenta como tus demás pedidos. [Borrador del 26/11/2026 y del
+   28/11/2026 — validar con el abogado.]
 7. Mantener la seguridad de la plataforma, prevenir fraudes y accesos indebidos y conservar
    registros de auditoría.
 8. Darte soporte cuando lo pidas.

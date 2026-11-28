@@ -454,6 +454,8 @@ di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 qua
     pubblica (da rivedere se il founder lo vuole);
   - il numero nel menu delle nuove richieste solo per proprietario e gerente, come per gli ordini da
     accettare; «Da gestire» per tutta la squadra.
+- **Stato (28/11): M5-2 fatto sul ramo di lavoro** come nel piano qui sotto (ADR-089). In più il
+  numero nel menu si chiama «da gestire» (nuove + accettate).
 - **Piano di dettaglio di M5-2 (28/11):**
   - il fiorista: «Prepara preventivo» dalla richiesta (legato, titolo il servizio, note con il
     riassunto della richiesta), un solo preventivo aperto per richiesta; inviato, chi compra lo

@@ -1768,9 +1768,27 @@ founder il 26/11, in cinque passi come M3-1.
   passa da solo (5/5); nel giro lungo lo ferma il limite degli accessi per IP, non M5.
 - **PROPOSTO e DA VALIDARE:** in ADR-089; bozze legali aggiornate (aviso de privacidad, termini per
   chi compra §6 bis) e `legal:sync`.
-- **Prossimo:** M5-2 «Dal preventivo all'ordine» (preventivo legato alla richiesta, «Aceptar» e
-  «No, gracias» dal conto, ordine o contratto dalla richiesta, messaggi), poi la revisione di tutto
-  M5, staging e il recap.
+- **CI:** run 299 verde su `a79770e`, E2E compreso.
+
+### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — sul ramo di lavoro
+
+- **Fatto:** il preventivo nasce dalla richiesta (legato, uno aperto per richiesta, titolo e note
+  dalla richiesta) e la richiesta ne segue lo stato ovunque cambi; chi compra lo vede nel conto e
+  risponde «Aceptar cotización» o «No, gracias» solo sulla versione vista e valida; «Crear el
+  pedido» parte dai dati della richiesta e l'ordine segue chi compra nel conto (con l'email di
+  accettazione) chiudendo la richiesta; «Crear el contrato» per Floral Care con l'indirizzo in
+  rubrica; «Cerrar la solicitud»; rifiuto, annullamento e chiusura annullano il preventivo aperto;
+  i messaggi nei due sensi con foto, avvisi e segni; «Da gestire» con accettate e messaggi, il menu
+  con nuove + accettate, il filtro «Accettate»; esportazioni, «Descargar mis datos», cancellazioni.
+- **Commit:** `dead571` dominio, `8f37afb` migrazione `service_request_quotes` (guardia anche su
+  `Quote` e `QuoteLine`), `5e299ad` servizi, `6b20e20` pagine ed E2E, poi documenti e bozze legali.
+- **Test:** unit (stati dal preventivo, filtri, risposta, messaggi), RLS (guardia, CHECK, funzioni),
+  integrazione `service-request-quotes.test.ts` (14 casi: doppio clic, invio con email, versione
+  vecchia, «no», scaduto, link pubblico, ordine nel conto, chiusura, rifiuto e annullamento,
+  Floral Care, messaggi con foto e avvisi, finestra chiusa e cancellazione delle foto, conteggi,
+  dati, isolamento A↔B e fra persone), E2E `marketplace-services.spec.ts` con il giro intero.
+- **Prossimo:** revisione minuziosa di tutto M5 (`/code-review` xhigh e l'elenco fisso), controlli
+  completi, CI, staging e il recap; poi il piano di M6.
 
 Prossimo: da parte del founder le variabili su Vercel (`ASSISTANT_PROVIDER=anthropic`, una chiave solo per staging,
 `ASSISTANT_MODEL=claude-opus-5-5`, `ASSISTANT_CARE_MODEL=claude-haiku-5-5`,
