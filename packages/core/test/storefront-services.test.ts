@@ -192,6 +192,7 @@ describe('Impostazioni → «Servizi in vetrina»', () => {
     const slotId = await careOffer(shop.owner);
     expect((await getStorefrontServicesSettings(shop.owner)).careReady).toBe(true);
     await setStorefrontServicePublished(shop.owner, { kind: 'CARE' }, true);
+    const carePhoto = await addStorefrontServicePhoto(shop.owner, { kind: 'CARE' }, await jpeg());
 
     // In vetrina; senza fasce attive sparisce da solo (resta acceso nelle Impostazioni).
     const visible = await getPublicStorefront(shop.tenant.slug, {});
@@ -204,7 +205,14 @@ describe('Impostazioni → «Servizi in vetrina»', () => {
     );
     expect(care?.isPublished).toBe(true);
     expect(await getPublicStoreService(shop.tenant.slug, care?.id)).toBeNull();
+    // Anche le sue foto: la rotta pubblica non le dà finché l'offerta non torna pronta.
+    expect(
+      await getPublicStoreServicePhoto(shop.tenant.slug, care?.id, carePhoto.photoId, 'thumb'),
+    ).toBeNull();
     await restoreCareSlot(shop.owner, slotId);
+    expect(
+      await getPublicStoreServicePhoto(shop.tenant.slug, care?.id, carePhoto.photoId, 'thumb'),
+    ).not.toBeNull();
   });
 
   it('i servizi della fioreria: nome obbligatorio, ordine con le frecce, archivio', async () => {

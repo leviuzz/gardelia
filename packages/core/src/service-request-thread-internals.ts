@@ -345,8 +345,10 @@ export interface BuyerServiceQuoteDto {
 }
 
 /**
- * Il preventivo che chi compra vede: solo quello inviato o accettato della richiesta (una bozza, uno
- * ritirato, annullato o già sostituito no). La guardia della richiesta lascia leggere solo questo.
+ * Il preventivo che chi compra vede: quello inviato o accettato della richiesta (una bozza, uno
+ * ritirato, annullato o già sostituito no). Se il lavoro giornaliero l'ha salvato scaduto e la
+ * richiesta è tornata fra le nuove, si vede ancora l'ultimo, scaduto («Venció el …»), finché la
+ * fioreria non ne prepara un altro. La guardia della richiesta lascia leggere solo i suoi.
  */
 export async function readBuyerServiceQuoteTx(
   tx: TransactionClient,
@@ -354,23 +356,39 @@ export async function readBuyerServiceQuoteTx(
   request: LockedServiceRequest,
   timeZone: string,
 ): Promise<BuyerServiceQuoteDto | null> {
-  const quote = await tx.quote.findFirst({
-    where: { tenantId, serviceRequestId: request.id, status: { in: ['SENT', 'ACCEPTED'] } },
-    select: {
-      id: true,
-      number: true,
-      status: true,
-      statusChangedAt: true,
-      title: true,
-      notes: true,
-      validUntil: true,
-      currency: true,
-      subtotalMinor: true,
-      discountMinor: true,
-      totalMinor: true,
-      createdAt: true,
+  const select = {
+    id: true,
+    number: true,
+    status: true,
+    statusChangedAt: true,
+    title: true,
+    notes: true,
+    validUntil: true,
+    currency: true,
+    subtotalMinor: true,
+    discountMinor: true,
+    totalMinor: true,
+    createdAt: true,
+  } as const;
+  const open = await tx.quote.findFirst({
+    where: {
+      tenantId,
+      serviceRequestId: request.id,
+      status: { in: [...OPEN_SERVICE_QUOTE_STATUSES] },
     },
+    select,
   });
+  let quote = open && open.status !== 'DRAFT' ? open : null;
+  if (!open && request.status === 'NEW') {
+    // L'ultimo preventivo uscito dalla bozza: si mostra solo se è scaduto (un «No, gracias» o uno
+    // ritirato più recenti no).
+    const last = await tx.quote.findFirst({
+      where: { tenantId, serviceRequestId: request.id, status: { not: 'DRAFT' } },
+      orderBy: [{ statusChangedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+      select,
+    });
+    if (last?.status === 'EXPIRED') quote = last;
+  }
   if (!quote) return null;
   const lines = await tx.quoteLine.findMany({
     where: { tenantId, quoteId: quote.id },

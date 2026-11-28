@@ -3536,14 +3536,16 @@ niente codice nuovo»):**
     stessa; uno scaduto si salva `EXPIRED` e se ne prepara uno nuovo;
   - **lo stato della richiesta segue il preventivo** (`followQuoteStatusTx`) dove il preventivo
     cambia: inviato → `QUOTED`, accettato (dal conto, dal link pubblico o a mano) → `ACCEPTED`,
-    tornato a bozza, rifiutato, annullato o scaduto → `NEW`. Una richiesta chiusa non si riapre.
+    tornato a bozza, rifiutato, annullato o scaduto → `NEW` (anche quando lo salva scaduto il
+    lavoro giornaliero, `app_expire_overdue`). Una richiesta chiusa non si riapre.
     Le aperte sono `NEW`, `QUOTED` e `ACCEPTED` (contano nel limite delle 5); chi compra annulla e
     la fioreria rifiuta solo prima dell'accettazione. Rifiuto, annullamento e «Chiudi la
     richiesta» (`closeServiceRequest`, qualunque aperta) annullano il preventivo in bozza o
     inviato. L'ordine dei lock è sempre richiesta → preventivo (`lockRequestOfQuoteTx` in
     `changeQuoteStatus`, `acceptPublicQuote`, `createOrderFromQuote`);
   - **chi compra** vede nel conto solo il preventivo inviato o accettato della sua richiesta (righe,
-    totale, valido fino al, note) e risponde con «Aceptar cotización» o «No, gracias» (motivo
+    totale, valido fino al, note), o l'ultimo scaduto («Venció el …») finché la fioreria non ne
+    prepara un altro, e risponde con «Aceptar cotización» o «No, gracias» (motivo
     facoltativo fino a 300, `quoteDeclinedAt` e `quoteDeclineReason` sulla richiesta, azzerati dal
     preventivo dopo) solo sulla versione vista (`statusChangedAt`) e finché è valido
     (`serviceQuoteAnswerProblem`). La guardia della richiesta vale anche su `Quote` e su
@@ -3571,6 +3573,13 @@ niente codice nuovo»):**
     la richiesta in `cotizaciones.csv`; i messaggi e il proprio «no» in «Descargar mis datos»; le
     foto dei messaggi nella cancellazione della fioreria. Registro `service_request.quote_accepted`
     e `.quote_declined` (autore chi compra), `.closed`, `.message_photo_removed`.
+- **Revisione di tutto M5 (28/11, `/code-review` xhigh e l'elenco fisso), corretto con un test
+  ciascuno:** le foto dei messaggi delle richieste tolte e non cancellate si riprovano ogni giorno
+  (come negli ordini); il lavoro giornaliero che salva scaduto un preventivo riporta la richiesta
+  fra le nuove e chi compra vede ancora quello scaduto; «Crea il contratto» solo con Floral Care
+  nel piano; le foto di Floral Care in vetrina restano nascoste finché l'offerta non è pronta;
+  l'indice delle richieste aperte comprende le accettate; «Crea l'ordine» ricarica richieste e
+  Home. Migrazione `service_request_quotes_followup`.
 - **PROPOSTO di M5-2 (da confermare in staging):** l'ordine nato da una richiesta segue chi compra
   nel conto come un ordine online già accettato; «No, gracias» riporta la richiesta fra le nuove;
   messaggi delle richieste per tutta la squadra; «Chiudi la richiesta» senza email a chi compra;

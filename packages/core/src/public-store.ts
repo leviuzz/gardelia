@@ -666,8 +666,8 @@ export async function getPublicStoreServicePhoto(
   size: 'full' | 'thumb',
 ): Promise<StoredImage | null> {
   if (!isUuid(serviceId) || !isUuid(photoId)) return null;
-  const photo = await withPublishedStore(slug, (tx, tenantId) =>
-    tx.storefrontServicePhoto.findFirst({
+  const photo = await withPublishedStore(slug, async (tx, tenantId) => {
+    const row = await tx.storefrontServicePhoto.findFirst({
       where: {
         id: photoId,
         tenantId,
@@ -675,9 +675,17 @@ export async function getPublicStoreServicePhoto(
         status: 'ACTIVE',
         service: publishedServiceWhere(tenantId),
       },
-      select: { storageKey: true, thumbKey: true, contentType: true },
-    }),
-  );
+      select: {
+        storageKey: true,
+        thumbKey: true,
+        contentType: true,
+        service: { select: { kind: true } },
+      },
+    });
+    // Floral Care resta fuori dalla vetrina finché l'offerta non è pronta: anche le sue foto.
+    if (row?.service.kind === 'CARE' && !(await careOfferReadyTx(tx, tenantId))) return null;
+    return row;
+  });
   if (!photo) return null;
   try {
     return await readStoredImage(

@@ -2141,5 +2141,30 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
       );
       expect((await purge()).map((row) => row.message_id)).toContain(photoMessage.id);
     });
+
+    it('una foto tolta e non ancora cancellata si riprova subito, anche a richiesta aperta', async () => {
+      const open = await request(tenantA.tenantId, serviceA, buyer);
+      const removed = await withSystemContext(db, { reason: 'test: foto tolta' }, (tx) =>
+        tx.serviceRequestMessage.create({
+          data: message(open, {
+            body: '',
+            photoKey: `tenants/${tenantA.tenantId}/service-request-messages/removed.jpg`,
+            photoThumbKey: `tenants/${tenantA.tenantId}/service-request-messages/removed-thumb.jpg`,
+            photoWidth: 10,
+            photoHeight: 10,
+            photoRemovedAt: new Date(),
+          }),
+          select: { id: true },
+        }),
+      );
+      const purge = await withSystemContext(
+        db,
+        { reason: 'test: foto da cancellare' },
+        (tx) =>
+          tx.$queryRaw<{ message_id: string }[]>`
+          SELECT message_id FROM app_service_request_message_photos_to_purge(30, 1000)`,
+      );
+      expect(purge.map((row) => row.message_id)).toContain(removed.id);
+    });
   });
 });

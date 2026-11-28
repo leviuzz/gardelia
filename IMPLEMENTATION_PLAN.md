@@ -1787,8 +1787,15 @@ founder il 26/11, in cinque passi come M3-1.
   vecchia, «no», scaduto, link pubblico, ordine nel conto, chiusura, rifiuto e annullamento,
   Floral Care, messaggi con foto e avvisi, finestra chiusa e cancellazione delle foto, conteggi,
   dati, isolamento A↔B e fra persone), E2E `marketplace-services.spec.ts` con il giro intero.
-- **Prossimo:** revisione minuziosa di tutto M5 (`/code-review` xhigh e l'elenco fisso), controlli
-  completi, CI, staging e il recap; poi il piano di M6.
+- **Revisione di tutto M5** (`/code-review` xhigh su `3509401^..HEAD` e l'elenco fisso): 7 punti,
+  6 corretti con un test ciascuno nella migrazione `service_request_quotes_followup` e nei
+  servizi (foto tolte riprovate dal lavoro giornaliero; preventivo scaduto dal lavoro che riporta
+  la richiesta fra le nuove e resta visibile a chi compra; «Crea il contratto» solo con Floral
+  Care nel piano; foto di Floral Care nascoste in vetrina senza offerta pronta; indice delle
+  aperte con le accettate; «Crea l'ordine» che ricarica richieste e Home). Lasciato com'è: con il
+  conto eliminato l'errore di un messaggio dice «chiusa» (la pagina mostra già il testo giusto,
+  come negli ordini).
+- **Prossimo:** controlli completi, CI, staging e il recap; poi il piano di M6.
 
 Prossimo: da parte del founder le variabili su Vercel (`ASSISTANT_PROVIDER=anthropic`, una chiave solo per staging,
 `ASSISTANT_MODEL=claude-opus-5-5`, `ASSISTANT_CARE_MODEL=claude-haiku-5-5`,

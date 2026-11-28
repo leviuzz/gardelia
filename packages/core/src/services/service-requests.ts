@@ -48,6 +48,7 @@ import {
   cancelOpenServiceQuoteTx,
   lockServiceRequestTx,
 } from '../service-request-thread-internals';
+import { getEntitlements } from './billing';
 import { dateToParts } from './quote-internals';
 
 export interface ServiceRequestListItemDto {
@@ -230,10 +231,12 @@ export async function getServiceRequest(
         order: { select: { id: true, number: true } },
       },
     });
-    return { row, quotes };
+    // «Crea il contratto» solo se Floral Care è nel piano (il servizio lo richiede comunque).
+    const careIncluded = row.kind === 'CARE' && (await getEntitlements(ctx, tx)).floralCare;
+    return { row, quotes, careIncluded };
   });
   if (!found) return notFound(ctx, 'ServiceRequest', requestId);
-  const { row, quotes } = found;
+  const { row, quotes, careIncluded } = found;
   const request = toServiceRequestDto(row);
   const today = todayInTimeZone(ctx.timezone);
   const shown =
@@ -276,7 +279,7 @@ export async function getServiceRequest(
     canCreateContract:
       canWrite &&
       hasPermission(ctx, 'subscriptions:write') &&
-      request.kind === 'CARE' &&
+      careIncluded &&
       canShopCloseServiceRequest(request.status) &&
       row.customer !== null,
     canClose: canWrite && canShopCloseServiceRequest(request.status),

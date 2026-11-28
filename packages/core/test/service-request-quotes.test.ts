@@ -438,6 +438,28 @@ describe('dalla richiesta al preventivo', () => {
     expect((await requestRow(requestId)).status).toBe('NEW');
   });
 
+  it('il lavoro giornaliero lo salva scaduto: la richiesta torna fra le nuove, chi compra lo vede', async () => {
+    const who = await buyer('Nora Vence');
+    const requestId = await eventRequest(who);
+    const quoteId = await sentQuote(requestId);
+    const before = await getServiceRequestInbox(shop.owner);
+    await withSystemContext(db, { reason: 'test: preventivo scaduto' }, (tx) =>
+      tx.quote.update({ where: { id: quoteId }, data: { validUntil: new Date('2020-01-01') } }),
+    );
+    await db.$queryRaw`SELECT * FROM app_expire_overdue()`;
+    expect(await quoteStatus(quoteId)).toBe('EXPIRED');
+    expect((await requestRow(requestId)).status).toBe('NEW');
+    expect((await getServiceRequestInbox(shop.owner)).newCount).toBe(before.newCount + 1);
+    // Chi compra vede ancora l'ultimo preventivo, scaduto, senza poter rispondere.
+    const mine = await getBuyerServiceRequest(who, requestId);
+    expect(mine.request.status).toBe('NEW');
+    expect(mine.quote).toMatchObject({ id: quoteId, status: 'EXPIRED', canAnswer: false });
+    // Una bozza nuova non si vede finché non si invia; la scaduta resta dietro.
+    const again = await quoteFromServiceRequest(shop.owner, requestId);
+    expect(again.created).toBe(true);
+    expect((await getBuyerServiceRequest(who, requestId)).quote).toBeNull();
+  });
+
   it('accettato dal link pubblico: anche la richiesta diventa accettata', async () => {
     const who = await buyer('Fer Link');
     const requestId = await eventRequest(who);
