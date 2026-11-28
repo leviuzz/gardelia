@@ -1784,7 +1784,12 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
         ORDER BY tablename`,
     );
     expect(policies.map((policy) => policy.tablename)).toEqual([
+      'Quote',
+      'QuoteLine',
       'ServiceRequest',
+      'ServiceRequestBuyerRead',
+      'ServiceRequestMessage',
+      'ServiceRequestNotice',
       'ServiceRequestPhoto',
     ]);
     expect(policies.every((p) => p.cmd === 'ALL' && p.permissive === 'RESTRICTIVE')).toBe(true);
@@ -1888,5 +1893,253 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
         tx.serviceRequest.update({ where: { id: mine }, data: { status: 'DECLINED' } }),
       ),
     ).rejects.toThrow();
+    // M5-2: il motivo del «No, gracias» solo con la data, al massimo 300 caratteri.
+    await expect(
+      withSystemContext(db, { reason: 'test: motivo senza data' }, (tx) =>
+        tx.serviceRequest.update({ where: { id: mine }, data: { quoteDeclineReason: 'Caro' } }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withSystemContext(db, { reason: 'test: motivo lungo' }, (tx) =>
+        tx.serviceRequest.update({
+          where: { id: mine },
+          data: { quoteDeclinedAt: new Date(), quoteDeclineReason: 'x'.repeat(301) },
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  describe('M5-2: preventivo e messaggi della richiesta', () => {
+    let customerA: string;
+
+    /** Un preventivo della fioreria A, legato o no a una richiesta (fixture di sistema). */
+    async function quote(serviceRequestId: string | null, status = 'DRAFT') {
+      return withSystemContext(db, { reason: 'test fixture: quote' }, async (tx) => {
+        const last = await tx.quote.aggregate({
+          where: { tenantId: tenantA.tenantId },
+          _max: { number: true },
+        });
+        const row = await tx.quote.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            number: (last._max.number ?? 0) + 1,
+            customerId: customerA,
+            currency: 'MXN',
+            status: status as 'DRAFT',
+            serviceRequestId,
+          },
+          select: { id: true },
+        });
+        await tx.quoteLine.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            quoteId: row.id,
+            kind: 'CUSTOM',
+            description: 'Centro de mesa',
+            quantity: 1,
+            unitPriceMinor: 10000,
+            lineTotalMinor: 10000,
+          },
+        });
+        return row.id;
+      });
+    }
+
+    function message(requestId: string, extra: Record<string, unknown> = {}) {
+      return {
+        tenantId: tenantA.tenantId,
+        requestId,
+        authorKind: 'BUYER' as const,
+        authorUserId: buyer.id,
+        body: 'Hola',
+        submitKey: randomUUID(),
+        ...extra,
+      };
+    }
+
+    beforeAll(async () => {
+      customerA = (
+        await withSystemContext(db, { reason: 'test fixture: customer' }, (tx) =>
+          tx.customer.create({
+            data: { tenantId: tenantA.tenantId, displayName: 'Cliente richiesta' },
+            select: { id: true },
+          }),
+        )
+      ).id;
+    });
+
+    it('con la guardia, solo il preventivo della richiesta e le sue righe', async () => {
+      const ours = await quote(mine, 'SENT');
+      const theirs = await quote(another, 'SENT');
+      const loose = await quote(null);
+      const scope = { tenantId: tenantA.tenantId, userId: buyer.id, requestId: mine };
+      const seen = await withBuyerRequestContext(db, scope, async (tx) => {
+        const quotes = await tx.quote.findMany({
+          where: { tenantId: tenantA.tenantId, id: { in: [ours, theirs, loose] } },
+          select: { id: true },
+        });
+        const lines = await tx.quoteLine.findMany({
+          where: { tenantId: tenantA.tenantId, quoteId: { in: [ours, theirs, loose] } },
+          select: { quoteId: true },
+        });
+        const touched = await tx.quote.updateMany({
+          where: { tenantId: tenantA.tenantId, id: { in: [theirs, loose] } },
+          data: { status: 'ACCEPTED' },
+        });
+        return {
+          quotes: quotes.map((row) => row.id),
+          lines: lines.map((row) => row.quoteId),
+          touched: touched.count,
+        };
+      });
+      expect(seen).toEqual({ quotes: [ours], lines: [ours], touched: 0 });
+      // Senza guardia la fioreria vede tutti i suoi preventivi, come sempre.
+      const shop = await withTenantContext(db, { tenantId: tenantA.tenantId, userId: null }, (tx) =>
+        tx.quoteLine.count({
+          where: { tenantId: tenantA.tenantId, quoteId: { in: [ours, theirs, loose] } },
+        }),
+      );
+      expect(shop).toBe(3);
+      // Un solo preventivo aperto per richiesta: un secondo inviato no, uno annullato sì.
+      await expect(quote(mine, 'DRAFT')).rejects.toThrow();
+      await quote(mine, 'CANCELLED');
+      await quote(null, 'DRAFT');
+    });
+
+    it('messaggi: guardia, CHECK, avvisi e le funzioni di chi compra', async () => {
+      const scope = { tenantId: tenantA.tenantId, userId: buyer.id, requestId: mine };
+      await expect(
+        withBuyerRequestContext(db, scope, (tx) =>
+          tx.serviceRequestMessage.create({ data: message(another) }),
+        ),
+      ).rejects.toSatisfy(isRlsViolation);
+      await withBuyerRequestContext(db, scope, async (tx) => {
+        await tx.serviceRequestMessage.create({ data: message(mine) });
+        await tx.serviceRequestNotice.create({
+          data: { tenantId: tenantA.tenantId, requestId: mine, kind: 'MESSAGE_TO_SHOP' },
+        });
+      });
+      await expect(
+        withBuyerRequestContext(db, scope, (tx) =>
+          tx.serviceRequestNotice.create({
+            data: { tenantId: tenantA.tenantId, requestId: another, kind: 'MESSAGE_TO_SHOP' },
+          }),
+        ),
+      ).rejects.toSatisfy(isRlsViolation);
+
+      const system = (data: ReturnType<typeof message>) =>
+        withSystemContext(db, { reason: 'test: CHECK messaggi' }, (tx) =>
+          tx.serviceRequestMessage.create({ data }),
+        );
+      // Vuoto, troppo lungo, «letto» su un messaggio della fioreria, foto fuori cartella.
+      await expect(system(message(mine, { body: '' }))).rejects.toThrow();
+      await expect(system(message(mine, { body: 'x'.repeat(2001) }))).rejects.toThrow();
+      await expect(
+        system(message(mine, { authorKind: 'SHOP', readByShopAt: new Date() })),
+      ).rejects.toThrow();
+      await expect(
+        system(
+          message(mine, {
+            body: '',
+            photoKey: `tenants/${tenantA.tenantId}/order-messages/x.jpg`,
+            photoThumbKey: `tenants/${tenantA.tenantId}/order-messages/x-thumb.jpg`,
+            photoWidth: 10,
+            photoHeight: 10,
+          }),
+        ),
+      ).rejects.toThrow();
+      await system(
+        message(mine, {
+          body: '',
+          photoKey: `tenants/${tenantA.tenantId}/service-request-messages/x.jpg`,
+          photoThumbKey: `tenants/${tenantA.tenantId}/service-request-messages/x-thumb.jpg`,
+          photoWidth: 10,
+          photoHeight: 10,
+        }),
+      );
+      await expect(
+        withSystemContext(db, { reason: 'test: tipo di avviso' }, (tx) =>
+          tx.serviceRequestNotice.create({
+            data: { tenantId: tenantA.tenantId, requestId: mine, kind: 'STEP_DELIVERED' },
+          }),
+        ),
+      ).rejects.toThrow();
+
+      // Due messaggi della fioreria: nuovi per chi compra finché non legge.
+      await system(message(mine, { authorKind: 'SHOP', authorUserId: null, body: 'Uno' }));
+      await system(message(mine, { authorKind: 'SHOP', authorUserId: null, body: 'Dos' }));
+      const unread = () =>
+        withUserContext(
+          db,
+          buyer.id,
+          (tx) =>
+            tx.$queryRaw<{ request_id: string; new_messages: number }[]>`
+            SELECT request_id, new_messages FROM app_buyer_service_requests()`,
+        );
+      expect((await unread()).find((row) => row.request_id === mine)?.new_messages).toBe(2);
+      await withBuyerRequestContext(db, scope, (tx) =>
+        tx.serviceRequestBuyerRead.create({
+          data: { tenantId: tenantA.tenantId, requestId: mine, userId: buyer.id },
+        }),
+      );
+      expect((await unread()).find((row) => row.request_id === mine)?.new_messages).toBe(0);
+
+      // I messaggi scritti dalla persona, per «Descargar mis datos»: solo i suoi.
+      const exported = await withUserContext(
+        db,
+        buyer.id,
+        (tx) =>
+          tx.$queryRaw<{ body: string; has_photo: boolean }[]>`
+          SELECT body, has_photo FROM app_buyer_service_request_messages()`,
+      );
+      expect(exported.map((row) => [row.body, row.has_photo])).toEqual([
+        ['Hola', false],
+        ['', true],
+      ]);
+      const strangerExport = await withUserContext(
+        db,
+        stranger.id,
+        (tx) => tx.$queryRaw<unknown[]>`SELECT * FROM app_buyer_service_request_messages()`,
+      );
+      expect(strangerExport).toEqual([]);
+    });
+
+    it('le foto dei messaggi si cancellano solo 30 giorni dopo la chiusura', async () => {
+      const closed = await request(tenantA.tenantId, serviceA, buyer);
+      const photoMessage = await withSystemContext(
+        db,
+        { reason: 'test: foto da cancellare' },
+        (tx) =>
+          tx.serviceRequestMessage.create({
+            data: message(closed, {
+              body: '',
+              photoKey: `tenants/${tenantA.tenantId}/service-request-messages/old.jpg`,
+              photoThumbKey: `tenants/${tenantA.tenantId}/service-request-messages/old-thumb.jpg`,
+              photoWidth: 10,
+              photoHeight: 10,
+            }),
+            select: { id: true },
+          }),
+      );
+      const purge = () =>
+        withSystemContext(
+          db,
+          { reason: 'test: foto da cancellare' },
+          (tx) =>
+            tx.$queryRaw<{ message_id: string }[]>`
+          SELECT message_id FROM app_service_request_message_photos_to_purge(30, 1000)`,
+        );
+      expect((await purge()).map((row) => row.message_id)).not.toContain(photoMessage.id);
+      await withSystemContext(db, { reason: 'test: chiusa da 31 giorni' }, (tx) =>
+        tx.serviceRequest.update({
+          where: { id: closed },
+          data: {
+            status: 'CLOSED',
+            statusChangedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+          },
+        }),
+      );
+      expect((await purge()).map((row) => row.message_id)).toContain(photoMessage.id);
+    });
   });
 });

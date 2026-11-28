@@ -73,6 +73,10 @@ model User {
   orderPaymentProofs         OrderPaymentProof[]         @relation("OrderPaymentProofBuyer")
   /// Marketplace M5 (ADR-089): le richieste dei servizi della vetrina fatte da questa persona.
   serviceRequests            ServiceRequest[]            @relation("ServiceRequestBuyer")
+  /// M5-2: i messaggi scritti sulle richieste (restano senza autore se il conto si elimina) e fin
+  /// dove chi le ha fatte li ha letti.
+  serviceRequestMessages     ServiceRequestMessage[]     @relation("ServiceRequestMessageAuthor")
+  serviceRequestBuyerReads   ServiceRequestBuyerRead[]   @relation("ServiceRequestBuyerReadUser")
   orderBuyerReads            OrderBuyerRead[]            @relation("OrderBuyerReadUser")
   assistantCases             AssistantCase[]             @relation("AssistantCaseAskedBy")
   assistantAnswers           AssistantAnswer[]           @relation("AssistantAnswerAskedBy")
@@ -348,6 +352,9 @@ model Tenant {
   storefrontServicePhotos    StorefrontServicePhoto[]
   serviceRequests            ServiceRequest[]
   serviceRequestPhotos       ServiceRequestPhoto[]
+  serviceRequestMessages     ServiceRequestMessage[]
+  serviceRequestBuyerReads   ServiceRequestBuyerRead[]
+  serviceRequestNotices      ServiceRequestNotice[]
   assistantCases             AssistantCase[]
   assistantAnswers           AssistantAnswer[]
   assistantCalls             AssistantCall[]
@@ -1193,23 +1200,28 @@ model Quote {
   acquisitionSource AcquisitionSource @default(MERCHANT_DIRECT)
   /// Contratto di Floral Care da cui nasce (cambio di stagione, reposición, extra; ADR-078).
   subscriptionId    String?           @db.Uuid
+  /// La richiesta di un servizio della vetrina da cui nasce (M5-2, ADR-089): al massimo un
+  /// preventivo aperto per richiesta (indice unico parziale nella migrazione).
+  serviceRequestId  String?           @db.Uuid
   createdById       String?           @db.Uuid
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
-  tenant        Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  customer      Customer              @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  subscription  CustomerSubscription? @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
-  lines         QuoteLine[]
-  order         Order?
-  publicLinks   PublicLink[]
-  careVisits    CareVisit[]
-  careFollowUps CareFollowUp[]
+  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer       Customer              @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  subscription   CustomerSubscription? @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  serviceRequest ServiceRequest?       @relation(fields: [tenantId, serviceRequestId], references: [tenantId, id], onDelete: Restrict)
+  lines          QuoteLine[]
+  order          Order?
+  publicLinks    PublicLink[]
+  careVisits     CareVisit[]
+  careFollowUps  CareFollowUp[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
   @@index([tenantId, status])
   @@index([tenantId, subscriptionId])
+  @@index([tenantId, serviceRequestId])
 }
 
 model QuoteLine {
@@ -1950,47 +1962,55 @@ model StorefrontServicePhoto {
 /// Marketplace M5 (ADR-089): la richiesta di un servizio fatta da chi compra dal suo conto. Chi
 /// compra la tocca solo dall'ingresso unico `withBuyerRequest` (guardia `buyer_request_guard`).
 model ServiceRequest {
-  id                String    @id @default(uuid(7)) @db.Uuid
-  tenantId          String    @db.Uuid
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String    @db.Uuid
   /// Progressivo per fioreria («SOL-0001»).
-  number            Int
-  serviceId         String    @db.Uuid
+  number             Int
+  serviceId          String    @db.Uuid
   /// Il tipo del servizio quando è stata fatta.
-  kind              String
+  kind               String
   /// NEW | QUOTED | ACCEPTED | DECLINED | CANCELLED | CLOSED (CHECK nel SQL).
-  status            String    @default("NEW")
-  statusChangedAt   DateTime  @default(now())
+  status             String    @default("NEW")
+  statusChangedAt    DateTime  @default(now())
   /// Chi l'ha fatta; null se ha eliminato il conto.
-  buyerUserId       String?   @db.Uuid
+  buyerUserId        String?   @db.Uuid
   /// Il cliente del CRM collegato (creato se mancava, come gli ordini online).
-  customerId        String?   @db.Uuid
+  customerId         String?   @db.Uuid
   /// La data dell'evento, del primo giorno o quella chiesta (nel calendario della fioreria).
-  preferredDate     DateTime? @db.Date
-  addressLine1      String?
-  addressLine2      String?
-  neighborhood      String?
-  city              String?
-  region            String?
-  postalCode        String?
-  addressNotes      String?
-  currency          String    @db.Char(3)
-  budgetMinor       Int?
-  contactPhone      String
-  message           String?
+  preferredDate      DateTime? @db.Date
+  addressLine1       String?
+  addressLine2       String?
+  neighborhood       String?
+  city               String?
+  region             String?
+  postalCode         String?
+  addressNotes       String?
+  currency           String    @db.Char(3)
+  budgetMinor        Int?
+  contactPhone       String
+  message            String?
   /// Le risposte del modulo che non hanno una colonna (validate dal dominio).
-  answers           Json      @default("{}")
+  answers            Json      @default("{}")
   /// «Rifiuta»: il motivo pronto e il testo che legge chi compra.
-  declineReasonCode String?
-  declineReason     String?
-  submitKey         String    @db.Uuid
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  declineReasonCode  String?
+  declineReason      String?
+  /// M5-2: «No, gracias» di chi compra all'ultimo preventivo, con il motivo facoltativo; si azzera
+  /// quando la fioreria ne invia un altro.
+  quoteDeclinedAt    DateTime?
+  quoteDeclineReason String?
+  submitKey          String    @db.Uuid
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  service  StorefrontService     @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
-  buyer    User?                 @relation("ServiceRequestBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
-  customer Customer?             @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  photos   ServiceRequestPhoto[]
+  tenant     Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  service    StorefrontService         @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
+  buyer      User?                     @relation("ServiceRequestBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
+  customer   Customer?                 @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  photos     ServiceRequestPhoto[]
+  quotes     Quote[]
+  messages   ServiceRequestMessage[]
+  buyerReads ServiceRequestBuyerRead[]
+  notices    ServiceRequestNotice[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -2018,6 +2038,76 @@ model ServiceRequestPhoto {
 
   @@unique([tenantId, id])
   @@index([tenantId, requestId])
+}
+
+/// Marketplace M5-2 (ADR-089): i messaggi fra chi ha fatto una richiesta e la fioreria, come quelli
+/// degli ordini (M3-1) ma senza domande «sì / no». La foto sta nella riga e si cancella 30 giorni
+/// dopo la chiusura della richiesta (o subito se tolta); il testo resta.
+model ServiceRequestMessage {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  tenantId       String             @db.Uuid
+  requestId      String             @db.Uuid
+  authorKind     OrderMessageAuthor
+  /// Chi ha scritto; null se ha eliminato il conto ("Cuenta eliminada").
+  authorUserId   String?            @db.Uuid
+  body           String             @default("")
+  /// File della foto e della miniatura, sotto `tenants/<id>/service-request-messages/`.
+  photoKey       String?
+  photoThumbKey  String?
+  photoWidth     Int?
+  photoHeight    Int?
+  /// Tolta dalla fioreria: i file si cancellano subito.
+  photoRemovedAt DateTime?
+  /// File cancellati (tolta, o 30 giorni dopo la chiusura della richiesta).
+  photoDeletedAt DateTime?
+  /// Lo stesso modulo inviato due volte non scrive due messaggi.
+  submitKey      String             @db.Uuid
+  /// Letto dalla fioreria (basta una persona della squadra); solo per i messaggi di chi compra.
+  readByShopAt   DateTime?
+  createdAt      DateTime           @default(now())
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  request ServiceRequest @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
+  author  User?          @relation("ServiceRequestMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, submitKey])
+  @@index([tenantId, requestId, createdAt])
+  @@index([authorUserId])
+}
+
+/// Fin dove chi ha fatto la richiesta ha letto i messaggi della fioreria (uno per richiesta).
+model ServiceRequestBuyerRead {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @db.Uuid
+  requestId String   @db.Uuid
+  userId    String   @db.Uuid
+  readAt    DateTime @default(now())
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  request ServiceRequest @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
+  user    User           @relation("ServiceRequestBuyerReadUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, requestId, userId])
+  @@index([userId])
+}
+
+/// Gli avvisi per email dei messaggi già mandati per una richiesta (uno per tipo, con l'ora
+/// dell'ultimo: la regola delle 6 ore). Tipi in `SERVICE_REQUEST_NOTICE_KINDS`.
+model ServiceRequestNotice {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @db.Uuid
+  requestId String   @db.Uuid
+  kind      String
+  sentAt    DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  request ServiceRequest @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, requestId, kind])
 }
 
 /// Cronologia degli stati dell'ordine (chi, quando, da dove a dove).
