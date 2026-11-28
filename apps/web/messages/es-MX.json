@@ -1200,7 +1200,11 @@
     "service_request": {
       "submitted": "{actor} envió la solicitud {number}",
       "declined": "{actor} rechazó la solicitud {number}",
-      "cancelled_by_buyer": "{actor} canceló su solicitud {number}"
+      "cancelled_by_buyer": "{actor} canceló su solicitud {number}",
+      "quote_accepted": "{actor} aceptó la cotización de la solicitud {number}",
+      "quote_declined": "{actor} no aceptó la cotización de la solicitud {number}",
+      "closed": "{actor} cerró la solicitud {number}",
+      "message_photo_removed": "{actor} quitó la foto de un mensaje de la solicitud {number}"
     }
   },
   "catalog": {
@@ -5655,7 +5659,8 @@
       "new": "Nuevas",
       "quoted": "Con cotización",
       "closed": "Cerradas",
-      "all": "Todas"
+      "all": "Todas",
+      "accepted": "Aceptadas"
     },
     "filterCount": "{label} ({count})",
     "empty": {

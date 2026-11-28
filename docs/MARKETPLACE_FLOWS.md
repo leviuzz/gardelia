@@ -454,6 +454,26 @@ di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 qua
     pubblica (da rivedere se il founder lo vuole);
   - il numero nel menu delle nuove richieste solo per proprietario e gerente, come per gli ordini da
     accettare; «Da gestire» per tutta la squadra.
+- **Piano di dettaglio di M5-2 (28/11):**
+  - il fiorista: «Prepara preventivo» dalla richiesta (legato, titolo il servizio, note con il
+    riassunto della richiesta), un solo preventivo aperto per richiesta; inviato, chi compra lo
+    vede nel conto e riceve l'email; «Crea l'ordine» dal preventivo accettato, già compilato con
+    giorno, indirizzo e telefono della richiesta; per Floral Care «Crea il contratto» con
+    l'indirizzo messo in rubrica; «Chiudi la richiesta»; i messaggi con chi compra;
+  - chi compra: «Tu cotización» con righe e totale, «Aceptar cotización» e «No, gracias» con un
+    motivo (mai una versione vecchia), «Ver mi pedido», i messaggi con la fioreria;
+  - gli stati della richiesta seguono il preventivo (inviato → con preventivo, accettato →
+    accettata, ritirato o rifiutato → nuova); l'ordine creato la chiude; chiudere, rifiutare o
+    annullare la richiesta annulla il preventivo aperto;
+  - l'ordine nato dalla richiesta segue chi compra nel conto come un ordine online;
+  - «Da gestire»: nuove, accettate da trasformare in ordine, messaggi da leggere; il numero nel
+    menu = nuove + accettate;
+  - database: `Quote.serviceRequestId`, il «no» di chi compra sulla richiesta, i messaggi
+    (`ServiceRequestMessage`, `ServiceRequestBuyerRead`, `ServiceRequestNotice`) con RLS e la
+    guardia, che vale anche su `Quote` e `QuoteLine`;
+  - PROPOSTO: l'ordine nel conto di chi compra; «No, gracias» torna fra le nuove; messaggi per
+    tutta la squadra; «Chiudi» senza email; Floral Care chiusa a mano dopo il contratto; le note
+    del preventivo con il riassunto della richiesta.
 
 ## PROPOSTO (da confermare)
 

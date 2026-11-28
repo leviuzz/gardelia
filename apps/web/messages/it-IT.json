@@ -1200,7 +1200,11 @@
     "service_request": {
       "submitted": "{actor} ha mandato la richiesta {number}",
       "declined": "{actor} ha rifiutato la richiesta {number}",
-      "cancelled_by_buyer": "{actor} ha annullato la sua richiesta {number}"
+      "cancelled_by_buyer": "{actor} ha annullato la sua richiesta {number}",
+      "quote_accepted": "{actor} ha accettato il preventivo della richiesta {number}",
+      "quote_declined": "{actor} ha detto no al preventivo della richiesta {number}",
+      "closed": "{actor} ha chiuso la richiesta {number}",
+      "message_photo_removed": "{actor} ha tolto la foto di un messaggio della richiesta {number}"
     }
   },
   "catalog": {
@@ -5655,7 +5659,8 @@
       "new": "Nuove",
       "quoted": "Con preventivo",
       "closed": "Chiuse",
-      "all": "Tutte"
+      "all": "Tutte",
+      "accepted": "Accettate"
     },
     "filterCount": "{label} ({count})",
     "empty": {

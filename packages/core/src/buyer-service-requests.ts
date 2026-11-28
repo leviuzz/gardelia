@@ -22,6 +22,7 @@ import {
   AUDIT_ACTIONS,
   LEGAL_VERSION,
   SERVICE_REQUEST_LIMITS,
+  SERVICE_REQUEST_OPEN_STATUSES,
   addDays,
   addMonths,
   canBuyerCancelServiceRequest,
@@ -76,8 +77,8 @@ function assertBuyer(buyer: BuyerContext): void {
   if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
 }
 
-/** Le richieste aperte (nuove o con preventivo): il limite per persona e fioreria. */
-const OPEN_STATUSES = ['NEW', 'QUOTED'] as const;
+/** Le richieste aperte (nuove, con preventivo, accettate): il limite per persona e fioreria. */
+const OPEN_STATUSES = SERVICE_REQUEST_OPEN_STATUSES;
 
 // -----------------------------------------------------------------------------
 // L'ingresso unico a una richiesta esistente

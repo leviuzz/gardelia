@@ -161,6 +161,10 @@ export const AUDIT_ACTIONS = {
   serviceRequestSubmitted: 'service_request.submitted',
   serviceRequestDeclined: 'service_request.declined',
   serviceRequestCancelledByBuyer: 'service_request.cancelled_by_buyer',
+  serviceRequestQuoteAccepted: 'service_request.quote_accepted',
+  serviceRequestQuoteDeclined: 'service_request.quote_declined',
+  serviceRequestClosed: 'service_request.closed',
+  serviceRequestMessagePhotoRemoved: 'service_request.message_photo_removed',
   /** Inventario (ADR-060): prodotti controllati e registri di magazzino. */
   inventoryTrackingStarted: 'inventory.tracking_started',
   inventoryTrackingStopped: 'inventory.tracking_stopped',

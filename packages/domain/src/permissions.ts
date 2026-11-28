@@ -73,6 +73,8 @@ export const PERMISSIONS = {
    */
   'requests:read': ALL,
   'requests:write': MANAGEMENT,
+  /** Messaggi con chi ha fatto la richiesta (M5-2): tutta la squadra, come `orders:messages`. */
+  'requests:messages': ALL,
   /**
    * Vedere giacenze, avvisi e movimenti dell'inventario (ADR-060). I costi solo con
    * `catalog:costs:read`: lo staff vede le quantità, mai i costi.

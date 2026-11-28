@@ -1200,7 +1200,11 @@
     "service_request": {
       "submitted": "{actor} sent request {number}",
       "declined": "{actor} declined request {number}",
-      "cancelled_by_buyer": "{actor} cancelled their request {number}"
+      "cancelled_by_buyer": "{actor} cancelled their request {number}",
+      "quote_accepted": "{actor} accepted the quote for request {number}",
+      "quote_declined": "{actor} said no to the quote for request {number}",
+      "closed": "{actor} closed request {number}",
+      "message_photo_removed": "{actor} removed the photo from a message on request {number}"
     }
   },
   "catalog": {
@@ -5655,7 +5659,8 @@
       "new": "New",
       "quoted": "Quoted",
       "closed": "Closed",
-      "all": "All"
+      "all": "All",
+      "accepted": "Accepted"
     },
     "filterCount": "{label} ({count})",
     "empty": {

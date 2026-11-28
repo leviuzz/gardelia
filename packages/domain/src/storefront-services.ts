@@ -144,7 +144,7 @@ export const SERVICE_REQUEST_LIMITS = {
   message: 1000,
   place: 200,
   photos: 3,
-  /** Richieste aperte (nuove o con preventivo) per persona e fioreria. */
+  /** Richieste aperte (`SERVICE_REQUEST_OPEN_STATUSES`) per persona e fioreria. */
   openPerBuyer: 5,
   guestsMax: 5000,
   plantsMax: 500,
@@ -155,18 +155,39 @@ export const SERVICE_REQUEST_LIMITS = {
   photoRetentionDays: 30,
 } as const;
 
-/** Aperta: la fioreria deve ancora rispondere o chi compra deve ancora decidere. */
+/**
+ * Aperte: la fioreria deve rispondere (nuove), chi compra deve decidere (con preventivo) o la
+ * fioreria deve fare l'ordine dal preventivo accettato (M5-2). Contano nel limite di
+ * `openPerBuyer`; le chiuse (rifiutate, annullate, chiuse) no.
+ */
+export const SERVICE_REQUEST_OPEN_STATUSES = [
+  'NEW',
+  'QUOTED',
+  'ACCEPTED',
+] as const satisfies readonly ServiceRequestStatus[];
+
+/** Le richieste che aspettano la fioreria: nuove e accettate (il numero nel menu, M5-2). */
+export const SERVICE_REQUEST_TODO_STATUSES = [
+  'NEW',
+  'ACCEPTED',
+] as const satisfies readonly ServiceRequestStatus[];
+
 export function isServiceRequestOpen(status: ServiceRequestStatus): boolean {
+  return (SERVICE_REQUEST_OPEN_STATUSES as readonly string[]).includes(status);
+}
+
+/** «Cancelar solicitud» di chi compra: finché non ha accettato un preventivo. */
+export function canBuyerCancelServiceRequest(status: ServiceRequestStatus): boolean {
   return status === 'NEW' || status === 'QUOTED';
 }
 
-/** «Cancelar solicitud» di chi compra: finché è aperta. */
-export function canBuyerCancelServiceRequest(status: ServiceRequestStatus): boolean {
-  return isServiceRequestOpen(status);
+/** «Rifiuta» della fioreria: finché chi compra non ha accettato un preventivo. */
+export function canShopDeclineServiceRequest(status: ServiceRequestStatus): boolean {
+  return status === 'NEW' || status === 'QUOTED';
 }
 
-/** «Rifiuta» della fioreria: finché è aperta. */
-export function canShopDeclineServiceRequest(status: ServiceRequestStatus): boolean {
+/** «Chiudi la richiesta» (M5-2): una richiesta aperta gestita fuori (al telefono, col contratto). */
+export function canShopCloseServiceRequest(status: ServiceRequestStatus): boolean {
   return isServiceRequestOpen(status);
 }
 
@@ -423,19 +444,27 @@ export function serviceRequestProblem(input: {
 // L'elenco «Richieste» della fioreria
 // -----------------------------------------------------------------------------
 
-/** Aperte (nuove e con preventivo), solo le nuove, solo con preventivo, chiuse, tutte. */
-export const SERVICE_REQUEST_FILTERS = ['open', 'new', 'quoted', 'closed', 'all'] as const;
+/** Aperte, solo le nuove, solo con preventivo, solo accettate (M5-2), chiuse, tutte. */
+export const SERVICE_REQUEST_FILTERS = [
+  'open',
+  'new',
+  'quoted',
+  'accepted',
+  'closed',
+  'all',
+] as const;
 export type ServiceRequestFilter = (typeof SERVICE_REQUEST_FILTERS)[number];
 export const SERVICE_REQUEST_PAGE_SIZE = 20;
 
-/** Gli stati di ogni filtro (le «nuove» sono le stesse del numero nel menu e di «Da gestire»). */
+/** Gli stati di ogni filtro (nuove e accettate sono quelle del numero nel menu e di «Da gestire»). */
 export const SERVICE_REQUEST_FILTER_STATUSES: Readonly<
   Record<ServiceRequestFilter, readonly ServiceRequestStatus[]>
 > = {
-  open: ['NEW', 'QUOTED'],
+  open: SERVICE_REQUEST_OPEN_STATUSES,
   new: ['NEW'],
   quoted: ['QUOTED'],
-  closed: ['ACCEPTED', 'DECLINED', 'CANCELLED', 'CLOSED'],
+  accepted: ['ACCEPTED'],
+  closed: ['DECLINED', 'CANCELLED', 'CLOSED'],
   all: SERVICE_REQUEST_STATUSES,
 };
 
