@@ -150,6 +150,14 @@ export type ConflictReason =
   | 'care_schedule_outdated'
   /** Sede oltre il raggio: il fiorista deve dire che va lo stesso. */
   | 'care_out_of_range'
+  // M6-1: la prenotazione di Floral Care dalla vetrina (ADR-090).
+  | 'care_booking_slot_unavailable'
+  | 'care_booking_price_changed'
+  | 'care_booking_proposal_changed'
+  | 'care_booking_not_open'
+  | 'care_booking_use_accept'
+  | 'care_booking_start_passed'
+  | 'care_booking_no_address'
   | 'care_plant_limit'
   /** Visite: fascia senza posto, visita già chiusa, visita di un giorno che non è arrivato. */
   | 'care_slot_full'

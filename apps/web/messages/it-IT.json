@@ -1253,6 +1253,12 @@
       "quote_declined": "{actor} ha detto no al preventivo della richiesta {number}",
       "closed": "{actor} ha chiuso la richiesta {number}",
       "message_photo_removed": "{actor} ha tolto la foto di un messaggio della richiesta {number}"
+    },
+    "care_booking": {
+      "accepted": "{actor} ha accettato la prenotazione di Floral Care {number}",
+      "proposed": "{actor} ha proposto un'altra fascia per la prenotazione {number}",
+      "proposal_accepted": "{actor} ha accettato la fascia proposta per la prenotazione {number}",
+      "proposal_declined": "{actor} non ha accettato la fascia proposta per la prenotazione {number}"
     }
   },
   "catalog": {
@@ -4076,7 +4082,11 @@
       "portal_move_busy_day": "Quel giorno c’è già un’altra visita di questo servizio.",
       "portal_move_same": "È lo stesso orario di adesso.",
       "portal_move_notice": "Quell’orario è troppo vicino: scegline uno più avanti.",
-      "message_empty": "Scrivi un messaggio o aggiungi una foto."
+      "message_empty": "Scrivi un messaggio o aggiungi una foto.",
+      "booking_no_plants": "Indica quante piante hai (almeno una).",
+      "booking_start_too_soon": "Scegli un giorno più avanti: la fioreria ha bisogno di tempo per organizzarsi.",
+      "booking_start_too_far": "Scegli un giorno entro i prossimi 90 giorni.",
+      "booking_terms_required": "Accetta i termini della fioreria per inviare la prenotazione."
     },
     "conflict": {
       "not_configured": "Prima salva le tariffe di Floral Care (Impostazioni → Floral Care).",
@@ -4125,7 +4135,14 @@
       "portal_move_not_allowed": "Questa visita non si può cambiare da qui.",
       "portal_move_notice": "Non si può più cambiare: manca troppo poco alla visita.",
       "message_closed": "Il servizio non è più attivo: non si possono mandare messaggi.",
-      "message_daily_limit": "Oggi hai già mandato molti messaggi. Riprova domani o chiama la fioreria."
+      "message_daily_limit": "Oggi hai già mandato molti messaggi. Riprova domani o chiama la fioreria.",
+      "booking_slot_unavailable": "Quella fascia non ha più posto in tutte le visite del primo mese. Scegline un'altra.",
+      "booking_price_changed": "Le tue tariffe sono cambiate da quando il cliente ha prenotato: proponigli la fascia con il prezzo di adesso.",
+      "booking_proposal_changed": "La fioreria ha cambiato la proposta: guardala di nuovo.",
+      "booking_not_open": "Questa prenotazione non aspetta più la fioreria.",
+      "booking_use_accept": "È una prenotazione di Floral Care: accettala o proponi un'altra fascia, senza preventivo.",
+      "booking_start_passed": "Il primo giorno della prenotazione è passato o è troppo vicino: proponi un altro giorno.",
+      "booking_no_address": "La rubrica di questo cliente è piena: archivia un indirizzo per accettare."
     },
     "contracts": {
       "title": "Floral Care",

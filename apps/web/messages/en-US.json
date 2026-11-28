@@ -1253,6 +1253,12 @@
       "quote_declined": "{actor} said no to the quote for request {number}",
       "closed": "{actor} closed request {number}",
       "message_photo_removed": "{actor} removed the photo from a message on request {number}"
+    },
+    "care_booking": {
+      "accepted": "{actor} accepted the Floral Care booking {number}",
+      "proposed": "{actor} proposed another slot for the booking {number}",
+      "proposal_accepted": "{actor} accepted the proposed slot for the booking {number}",
+      "proposal_declined": "{actor} declined the proposed slot for the booking {number}"
     }
   },
   "catalog": {
@@ -4076,7 +4082,11 @@
       "portal_move_busy_day": "There’s already another visit of this service that day.",
       "portal_move_same": "That’s the same time as now.",
       "portal_move_notice": "That time is too soon: choose a later one.",
-      "message_empty": "Write a message or add a photo."
+      "message_empty": "Write a message or add a photo.",
+      "booking_no_plants": "Tell us how many plants you have (at least one).",
+      "booking_start_too_soon": "Pick a later day: the shop needs time to plan.",
+      "booking_start_too_far": "Pick a day within the next 90 days.",
+      "booking_terms_required": "Accept the shop's terms to send the booking."
     },
     "conflict": {
       "not_configured": "Save your Floral Care rates first (Settings → Floral Care).",
@@ -4125,7 +4135,14 @@
       "portal_move_not_allowed": "This visit can’t be changed here.",
       "portal_move_notice": "It can’t be changed anymore: the visit is too close.",
       "message_closed": "The service is no longer active: messages can’t be sent.",
-      "message_daily_limit": "You’ve sent many messages today. Try again tomorrow or call the flower shop."
+      "message_daily_limit": "You’ve sent many messages today. Try again tomorrow or call the flower shop.",
+      "booking_slot_unavailable": "That time slot no longer has room on every visit of the first month. Pick another one.",
+      "booking_price_changed": "Your rates changed since the customer booked: propose the slot again with today's price.",
+      "booking_proposal_changed": "The flower shop changed the proposal: review it again.",
+      "booking_not_open": "This booking is no longer waiting for the shop.",
+      "booking_use_accept": "This is a Floral Care booking: accept it or propose another slot, no quote needed.",
+      "booking_start_passed": "The booking's first day has passed or is too close: propose another day.",
+      "booking_no_address": "This customer's address book is full: archive an address to accept."
     },
     "contracts": {
       "title": "Floral Care",

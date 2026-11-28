@@ -189,6 +189,19 @@ export {
   postBuyerServiceRequestMessage,
   type BuyerRequestMessagePostResult,
 } from './buyer-service-request-thread';
+export {
+  answerCareBookingProposal,
+  previewCareBooking,
+  type BuyerCareBookingDto,
+  type CareBookingFormDto,
+  type CareBookingPreviewDto,
+} from './buyer-care-bookings';
+export {
+  acceptCareBooking,
+  proposeCareBooking,
+  type ShopCareBookingDto,
+} from './services/care-bookings';
+export type { CareBookingSlotOption, CareBookingViewDto } from './services/care-booking-internals';
 export type {
   BuyerRequestThreadDto,
   BuyerServiceQuoteDto,

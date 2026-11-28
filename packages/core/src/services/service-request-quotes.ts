@@ -88,6 +88,12 @@ export async function quoteFromServiceRequest(
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
     const request = await lockServiceRequestTx(tx, ctx.tenantId, requestId);
     if (!request) return null;
+    // M6-1: una prenotazione di Floral Care si accetta o si ripropone, senza preventivo.
+    const booking = await tx.careBookingRequest.findFirst({
+      where: { tenantId: ctx.tenantId, requestId },
+      select: { id: true },
+    });
+    if (booking) throw new ConflictError('care_booking_use_accept');
     const open = await openServiceQuoteTx(tx, ctx.tenantId, requestId, ctx.timezone);
     if (open && open.status !== 'EXPIRED') return { quoteId: open.id, created: false };
     if (!canPrepareServiceQuote(request.status)) throw new ConflictError('service_request_closed');

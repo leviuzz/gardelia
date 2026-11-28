@@ -15,6 +15,9 @@ import {
   type StorefrontServiceKind,
 } from '@floral/domain';
 import {
+  careBookingAcceptedEmail,
+  careBookingProposalAnsweredShopEmail,
+  careBookingProposalEmail,
   newServiceRequestShopEmail,
   serviceQuoteAnsweredShopEmail,
   serviceQuoteSentEmail,
@@ -241,5 +244,55 @@ export async function shopServiceRequestMessageMailsTx(
   const url = `${shopRequestUrl(found.tenant.slug, requestId, deps)}#mensajes`;
   return emails.map((to) =>
     serviceRequestMessageForShopEmail({ to, buyerName, facts: found.facts, url }),
+  );
+}
+
+/** M6-1: a chi ha prenotato, quando la fioreria accetta o propone un altro orario. */
+export async function buyerCareBookingMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  requestId: string,
+  input:
+    | {
+        readonly kind: 'accepted';
+        readonly firstVisitLabel: string | null;
+        readonly priceLabel: string;
+      }
+    | { readonly kind: 'proposal'; readonly priceLabel: string },
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const found = await requestFactsTx(tx, tenantId, requestId);
+  const buyer = await requestBuyerTx(tx, found?.request.buyerUserId ?? null);
+  if (!found || !buyer) return null;
+  const common = {
+    to: buyer.email,
+    name: buyer.name,
+    facts: found.facts,
+    url: buyerRequestUrl(requestId, deps),
+    replyTo: found.tenant.contactEmail,
+    priceLabel: input.priceLabel,
+  };
+  return input.kind === 'accepted'
+    ? careBookingAcceptedEmail({ ...common, firstVisitLabel: input.firstVisitLabel })
+    : careBookingProposalEmail(common);
+}
+
+/** M6-1: a proprietari e gerenti, la risposta di chi compra alla proposta. */
+export async function shopCareBookingAnsweredMailsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  requestId: string,
+  accepted: boolean,
+  deps: OrderMailDeps,
+): Promise<EmailMessage[]> {
+  const found = await requestFactsTx(tx, tenantId, requestId);
+  if (!found) return [];
+  const [emails, buyerName] = await Promise.all([
+    managerEmailsTx(tx, tenantId),
+    buyerNameTx(tx, found.request.buyerUserId),
+  ]);
+  const url = shopRequestUrl(found.tenant.slug, requestId, deps);
+  return emails.map((to) =>
+    careBookingProposalAnsweredShopEmail({ to, buyerName, facts: found.facts, accepted, url }),
   );
 }

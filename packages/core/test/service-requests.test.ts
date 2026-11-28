@@ -497,7 +497,8 @@ describe('chi compra chiede un servizio', () => {
     const mine = await getBuyerServiceRequest(who, sent.requestId);
     expect(mine.request).toMatchObject({
       kind: 'CARE',
-      preferredDate: null,
+      // M6-1: il primo giorno della prenotazione.
+      preferredDate: toIsoDate(openDay(2)),
       address: { addressLine1: 'Calle Morelos 12', city: 'Aguascalientes', notes: 'Oficina 3' },
       answers: { plants: 12, frequency: 'WEEKLY' },
     });

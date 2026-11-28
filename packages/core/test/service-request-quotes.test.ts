@@ -594,7 +594,10 @@ describe('Floral Care: dalla richiesta al contratto', () => {
       null,
     );
     const view = await getServiceRequest(shop.owner, sent.requestId);
-    expect(view.canCreateContract).toBe(true);
+    // M6-1: è una prenotazione (si accetta dalla sua scheda); la scorciatoia resta per le vecchie.
+    expect(view.booking).not.toBeNull();
+    expect(view.canCreateContract).toBe(false);
+    expect(view.canPrepareQuote).toBe(false);
     const first = await prepareCareContractFromRequest(shop.owner, sent.requestId);
     expect(first).toMatchObject({ frequency: 'WEEKLY' });
     expect(first.customerAddressId).not.toBeNull();

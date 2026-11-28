@@ -164,6 +164,11 @@ export const AUDIT_ACTIONS = {
   serviceRequestQuoteAccepted: 'service_request.quote_accepted',
   serviceRequestQuoteDeclined: 'service_request.quote_declined',
   serviceRequestClosed: 'service_request.closed',
+  // M6-1: la prenotazione di Floral Care (ADR-090).
+  careBookingAccepted: 'care_booking.accepted',
+  careBookingProposed: 'care_booking.proposed',
+  careBookingProposalAccepted: 'care_booking.proposal_accepted',
+  careBookingProposalDeclined: 'care_booking.proposal_declined',
   serviceRequestMessagePhotoRemoved: 'service_request.message_photo_removed',
   /** Inventario (ADR-060): prodotti controllati e registri di magazzino. */
   inventoryTrackingStarted: 'inventory.tracking_started',

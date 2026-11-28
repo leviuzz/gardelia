@@ -19,6 +19,7 @@ import {
   careContractDetailsSchema,
   careContractListFiltersSchema,
   careContractSchema,
+  type CareContractInput,
   careEndSchema,
   careNoticeSchema,
   carePlantSchema,
@@ -609,66 +610,79 @@ export async function createCareContract(
   assertStartInRange(input.startDate, today);
   const created = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
-    const customer = await tx.customer.findFirst({
-      where: { tenantId: ctx.tenantId, id: customerId },
-      select: { id: true, status: true },
-    });
-    if (!customer) return null;
-    if (customer.status !== 'ACTIVE') throw new ConflictError('care_customer_archived');
-    const settings = await requireCareSettings(tx, ctx.tenantId);
-    const site = await resolveSite(tx, ctx.tenantId, settings, {
-      customerId: customer.id,
-      customerAddressId: input.customerAddressId,
-      outOfRangeConfirmed: input.outOfRangeConfirmed,
-      savedMeters: null,
-    });
-    const slots = await resolveSlots(tx, ctx.tenantId, settings, input);
-    const services = await resolveServices(tx, ctx.tenantId, input.serviceIds, new Set());
-    const number = await nextTenantCounter(tx, ctx.tenantId, 'subscription');
-    const subscription = await tx.customerSubscription.create({
-      data: {
-        tenantId: ctx.tenantId,
-        number,
-        customerId: customer.id,
-        kind: 'CARE',
-        status: 'DRAFT',
-        customerAddressId: input.customerAddressId,
-        frequency: input.frequency,
-        seats: input.seats,
-        startDate: dbDate(input.startDate),
-        currency: ctx.currency,
-        distanceMeters: site.distanceMeters,
-        outOfRange: site.outOfRange,
-        contactName: input.contactName,
-        contactPhone: input.contactPhone,
-        accessNotes: input.accessNotes,
-        notes: input.notes,
-        createdById: ctx.userId,
-      },
-    });
-    await replaceSlotLinks(
-      tx,
-      ctx.tenantId,
-      subscription.id,
-      slots.map((slot) => slot.id),
-    );
-    await replaceServiceLinks(tx, ctx.tenantId, subscription.id, services);
-    await recordAudit(tx, ctx, {
-      action: AUDIT_ACTIONS.subscriptionCreated,
-      entityType: 'CustomerSubscription',
-      entityId: subscription.id,
-      metadata: {
-        number: formatSubscriptionNumber(number),
-        kind: 'CARE',
-        frequency: input.frequency,
-        slots: slots.length,
-        services: services.length,
-      },
-    });
-    return subscription.id;
+    return createCareDraftTx(tx, ctx, customerId, input);
   });
   if (!created) return notFound(ctx, 'Customer', customerId);
   return { id: created };
+}
+
+/**
+ * La bozza nella transazione del chiamante (permessi, piano e data già controllati): la usano
+ * «Nuovo contratto» e l'accettazione di una prenotazione (M6-1). Null = cliente non trovato.
+ */
+export async function createCareDraftTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  customerId: string,
+  input: CareContractInput,
+): Promise<string | null> {
+  const customer = await tx.customer.findFirst({
+    where: { tenantId: ctx.tenantId, id: customerId },
+    select: { id: true, status: true },
+  });
+  if (!customer) return null;
+  if (customer.status !== 'ACTIVE') throw new ConflictError('care_customer_archived');
+  const settings = await requireCareSettings(tx, ctx.tenantId);
+  const site = await resolveSite(tx, ctx.tenantId, settings, {
+    customerId: customer.id,
+    customerAddressId: input.customerAddressId,
+    outOfRangeConfirmed: input.outOfRangeConfirmed,
+    savedMeters: null,
+  });
+  const slots = await resolveSlots(tx, ctx.tenantId, settings, input);
+  const services = await resolveServices(tx, ctx.tenantId, input.serviceIds, new Set());
+  const number = await nextTenantCounter(tx, ctx.tenantId, 'subscription');
+  const subscription = await tx.customerSubscription.create({
+    data: {
+      tenantId: ctx.tenantId,
+      number,
+      customerId: customer.id,
+      kind: 'CARE',
+      status: 'DRAFT',
+      customerAddressId: input.customerAddressId,
+      frequency: input.frequency,
+      seats: input.seats,
+      startDate: dbDate(input.startDate),
+      currency: ctx.currency,
+      distanceMeters: site.distanceMeters,
+      outOfRange: site.outOfRange,
+      contactName: input.contactName,
+      contactPhone: input.contactPhone,
+      accessNotes: input.accessNotes,
+      notes: input.notes,
+      createdById: ctx.userId,
+    },
+  });
+  await replaceSlotLinks(
+    tx,
+    ctx.tenantId,
+    subscription.id,
+    slots.map((slot) => slot.id),
+  );
+  await replaceServiceLinks(tx, ctx.tenantId, subscription.id, services);
+  await recordAudit(tx, ctx, {
+    action: AUDIT_ACTIONS.subscriptionCreated,
+    entityType: 'CustomerSubscription',
+    entityId: subscription.id,
+    metadata: {
+      number: formatSubscriptionNumber(number),
+      kind: 'CARE',
+      frequency: input.frequency,
+      slots: slots.length,
+      services: services.length,
+    },
+  });
+  return subscription.id;
 }
 
 /** Cambia tutto della bozza (stesso modulo della creazione). */
@@ -1013,88 +1027,100 @@ export async function confirmCareContract(
   if (!isUuid(subscriptionId)) throw new NotFoundError('CustomerSubscription');
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
-    if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return null;
-    const subscription = await loadSubscription(tx, ctx, subscriptionId);
-    if (!subscription) return null;
-    if (subscription.status !== 'DRAFT') throw new ConflictError('care_contract_not_editable');
-    const settings = await requireCareSettings(tx, ctx.tenantId);
-    const slots = subscription.slots.map((link) => link.slot);
-    const address = subscription.customerAddressId
-      ? await tx.customerAddress.findFirst({
-          where: {
-            tenantId: ctx.tenantId,
-            id: subscription.customerAddressId,
-            status: 'ACTIVE',
-          },
-          select: { id: true },
-        })
-      : null;
-    if (
-      !subscription.frequency ||
-      !address ||
-      !settings.frequencies.includes(subscription.frequency) ||
-      slots.some((slot) => slot.status !== 'ACTIVE') ||
-      careScheduleProblem(subscription.frequency, slots) !== null
-    ) {
-      throw new ConflictError('care_schedule_outdated');
-    }
-    const plants = await tx.carePlant.count({
-      where: { tenantId: ctx.tenantId, subscriptionId, status: 'ACTIVE' },
-    });
-    if (plants === 0) throw new ConflictError('care_no_plants');
-    const pricing = await priceContractNow(tx, ctx.tenantId, subscription, settings);
-    if (pricing.travel.kind === 'out_of_range' && !subscription.outOfRange) {
-      throw new ConflictError('care_out_of_range');
-    }
-    await refreshServiceSnapshots(tx, ctx.tenantId, subscriptionId);
-    const today = todayInTimeZone(ctx.timezone);
-    const start = laterDate(requiredParts(subscription.startDate), today);
-    await tx.customerSubscription.update({
-      where: { id: subscription.id, tenantId: ctx.tenantId },
-      data: {
-        status: 'ACTIVE',
-        confirmedAt: new Date(),
-        confirmedById: ctx.userId,
-        startDate: dbDate(start),
-        visitFeeMinor: pricing.price.visitFeeMinor,
-        careFeeSmallMinor: settings.careFeeSmallMinor,
-        careFeeMediumMinor: settings.careFeeMediumMinor,
-        careFeeLargeMinor: settings.careFeeLargeMinor,
-        travelSurchargeMinor: pricing.price.travelSurchargeMinor,
-        perVisitMinor: pricing.price.perVisitMinor,
-        oneTimeMinor: pricing.price.oneTimeMinor,
-        distanceMeters: pricing.distanceMeters,
-        outOfRange: pricing.travel.kind === 'out_of_range',
-        // Le regole di oggi valgono per tutto il contratto (ADR-082): poi la fioreria può
-        // cambiarle senza toccare quello che ha firmato con il cliente.
-        missedVisitPolicy: settings.missedVisitPolicy,
-        deadPlantPolicy: settings.deadPlantPolicy,
-        lateCancelHours: settings.lateCancelHours,
-        // "Cambiar fecha" dalla pagina del cliente (ADR-084).
-        minNoticeHours: settings.minNoticeHours,
-      },
-    });
-    const scope = memberScope(ctx);
-    const generated = await extendCareVisitsTx(tx, scope, subscription.id);
-    // Il cargo del mese in corso con le visite che restano (se il contratto parte già adesso).
-    const chargesIssued = await catchUpCareChargesTx(tx, scope, subscription.id);
-    await recordAudit(tx, ctx, {
-      action: AUDIT_ACTIONS.subscriptionConfirmed,
-      entityType: 'CustomerSubscription',
-      entityId: subscription.id,
-      metadata: {
-        number: formatSubscriptionNumber(subscription.number),
-        perVisitMinor: pricing.price.perVisitMinor,
-        oneTimeMinor: pricing.price.oneTimeMinor,
-        startDate: toIsoDate(start),
-        ...generated,
-        chargesIssued,
-      },
-    });
-    return generated;
+    return confirmCareDraftTx(tx, ctx, subscriptionId);
   });
   if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   return result;
+}
+
+/**
+ * La conferma nella transazione del chiamante (permessi e piano già controllati): la usano
+ * «Conferma il contratto» e l'accettazione di una prenotazione (M6-1). Null = non trovato.
+ */
+export async function confirmCareDraftTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  subscriptionId: string,
+): Promise<CareGenerationResult | null> {
+  if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return null;
+  const subscription = await loadSubscription(tx, ctx, subscriptionId);
+  if (!subscription) return null;
+  if (subscription.status !== 'DRAFT') throw new ConflictError('care_contract_not_editable');
+  const settings = await requireCareSettings(tx, ctx.tenantId);
+  const slots = subscription.slots.map((link) => link.slot);
+  const address = subscription.customerAddressId
+    ? await tx.customerAddress.findFirst({
+        where: {
+          tenantId: ctx.tenantId,
+          id: subscription.customerAddressId,
+          status: 'ACTIVE',
+        },
+        select: { id: true },
+      })
+    : null;
+  if (
+    !subscription.frequency ||
+    !address ||
+    !settings.frequencies.includes(subscription.frequency) ||
+    slots.some((slot) => slot.status !== 'ACTIVE') ||
+    careScheduleProblem(subscription.frequency, slots) !== null
+  ) {
+    throw new ConflictError('care_schedule_outdated');
+  }
+  const plants = await tx.carePlant.count({
+    where: { tenantId: ctx.tenantId, subscriptionId, status: 'ACTIVE' },
+  });
+  if (plants === 0) throw new ConflictError('care_no_plants');
+  const pricing = await priceContractNow(tx, ctx.tenantId, subscription, settings);
+  if (pricing.travel.kind === 'out_of_range' && !subscription.outOfRange) {
+    throw new ConflictError('care_out_of_range');
+  }
+  await refreshServiceSnapshots(tx, ctx.tenantId, subscriptionId);
+  const today = todayInTimeZone(ctx.timezone);
+  const start = laterDate(requiredParts(subscription.startDate), today);
+  await tx.customerSubscription.update({
+    where: { id: subscription.id, tenantId: ctx.tenantId },
+    data: {
+      status: 'ACTIVE',
+      confirmedAt: new Date(),
+      confirmedById: ctx.userId,
+      startDate: dbDate(start),
+      visitFeeMinor: pricing.price.visitFeeMinor,
+      careFeeSmallMinor: settings.careFeeSmallMinor,
+      careFeeMediumMinor: settings.careFeeMediumMinor,
+      careFeeLargeMinor: settings.careFeeLargeMinor,
+      travelSurchargeMinor: pricing.price.travelSurchargeMinor,
+      perVisitMinor: pricing.price.perVisitMinor,
+      oneTimeMinor: pricing.price.oneTimeMinor,
+      distanceMeters: pricing.distanceMeters,
+      outOfRange: pricing.travel.kind === 'out_of_range',
+      // Le regole di oggi valgono per tutto il contratto (ADR-082): poi la fioreria può
+      // cambiarle senza toccare quello che ha firmato con il cliente.
+      missedVisitPolicy: settings.missedVisitPolicy,
+      deadPlantPolicy: settings.deadPlantPolicy,
+      lateCancelHours: settings.lateCancelHours,
+      // "Cambiar fecha" dalla pagina del cliente (ADR-084).
+      minNoticeHours: settings.minNoticeHours,
+    },
+  });
+  const scope = memberScope(ctx);
+  const generated = await extendCareVisitsTx(tx, scope, subscription.id);
+  // Il cargo del mese in corso con le visite che restano (se il contratto parte già adesso).
+  const chargesIssued = await catchUpCareChargesTx(tx, scope, subscription.id);
+  await recordAudit(tx, ctx, {
+    action: AUDIT_ACTIONS.subscriptionConfirmed,
+    entityType: 'CustomerSubscription',
+    entityId: subscription.id,
+    metadata: {
+      number: formatSubscriptionNumber(subscription.number),
+      perVisitMinor: pricing.price.perVisitMinor,
+      oneTimeMinor: pricing.price.oneTimeMinor,
+      startDate: toIsoDate(start),
+      ...generated,
+      chargesIssued,
+    },
+  });
+  return generated;
 }
 
 /**
