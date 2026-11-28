@@ -13,11 +13,13 @@ import {
   type CareFrequency,
   type StorefrontServiceKind,
 } from '@floral/domain';
+import type { CareBookingFormDto, CareBookingPreviewDto } from '@floral/core';
 import { AddressFields } from '@/components/form/address-fields';
 import { Field, controlProps } from '@/components/form/field';
 import { FormAlert } from '@/components/form/form-alert';
 import { RadioCard } from '@/components/form/radio-card';
 import { prepareImageForUpload } from '@/components/photos/use-photo-upload';
+import { CareBookingFields } from '@/components/public/care-booking-fields';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { idleState, type ActionState } from '@/lib/action-state';
@@ -37,6 +39,9 @@ export interface ServiceRequestFormProps {
   readonly windows: readonly { readonly start: string; readonly end: string }[];
   readonly closedWeekdays: readonly number[];
   readonly careFrequencies: readonly CareFrequency[];
+  /** M6-1: la prenotazione di Floral Care (null per gli altri servizi). */
+  readonly care?: CareBookingFormDto | null;
+  readonly carePreview?: (formData: FormData) => Promise<CareBookingPreviewDto | null>;
   readonly regions: readonly { readonly code: string; readonly name: string }[];
   readonly buyer: {
     readonly phone: string;
@@ -262,43 +267,8 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
         </div>
       ) : null}
 
-      {kind === 'CARE' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            id="request-plants"
-            label={t('plants')}
-            hint={t('plantsHint')}
-            error={err('plants')}
-            required
-          >
-            <Input
-              {...controlProps('request-plants', err('plants'), true)}
-              name="plants"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={SERVICE_REQUEST_LIMITS.plantsMax}
-              required
-            />
-          </Field>
-          <Field id="request-frequency" label={t('frequency')} error={err('frequency')} required>
-            <NativeSelect
-              {...controlProps('request-frequency', err('frequency'), true)}
-              name="frequency"
-              defaultValue=""
-              required
-            >
-              <option value="" disabled>
-                {t('choose')}
-              </option>
-              {props.careFrequencies.map((frequency) => (
-                <option key={frequency} value={frequency}>
-                  {t(`frequencies.${frequency}`)}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-        </div>
+      {kind === 'CARE' && props.care && props.carePreview ? (
+        <CareBookingFields care={props.care} preview={props.carePreview} fieldError={err} />
       ) : null}
 
       {asksDate || asksBudget ? (

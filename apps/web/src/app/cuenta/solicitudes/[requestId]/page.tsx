@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getBuyerServiceRequest } from '@floral/core';
 import { orderMessagePages } from '@floral/domain';
+import { BuyerCareBookingCard } from '@/components/account/buyer-care-booking-card';
 import { BuyerRequestMessagesCard } from '@/components/account/buyer-request-messages-card';
 import { BuyerServiceQuoteActions } from '@/components/account/buyer-service-quote-actions';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
@@ -19,6 +20,7 @@ import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
 import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
 import {
   acceptServiceQuoteAction,
+  answerCareBookingAction,
   cancelServiceRequestAction,
   declineServiceQuoteAction,
 } from '../actions';
@@ -42,7 +44,7 @@ export default async function BuyerServiceRequestPage({
   const query = await searchParams;
   const ctx = await getBuyerContext(accountRoutes.requests.detail(requestId));
   const pages = orderMessagePages(query.mensajes);
-  const { shop, request, canCancel, quote, quoteDeclined, order, thread, timeZone } =
+  const { shop, request, canCancel, quote, quoteDeclined, order, thread, timeZone, booking } =
     await orNotFound(getBuyerServiceRequest(ctx, requestId, { messagePages: pages }));
   const t = await getTranslations();
   const format = await getFormatter();
@@ -90,10 +92,14 @@ export default async function BuyerServiceRequestPage({
           {format.dateTime(request.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
         <Badge variant={SERVICE_REQUEST_STATUS_BADGE[request.status]} data-testid="request-status">
-          {t(`account.requests.statuses.${request.status}`)}
+          {booking
+            ? t(`account.requests.bookingStatuses.${request.status}`)
+            : t(`account.requests.statuses.${request.status}`)}
         </Badge>
         <p className="text-sm text-muted-foreground">
-          {t(`account.requests.statusHints.${request.status}`, { shop: shop.name })}
+          {booking
+            ? t(`account.requests.bookingStatusHints.${request.status}`, { shop: shop.name })
+            : t(`account.requests.statusHints.${request.status}`, { shop: shop.name })}
         </p>
       </div>
 
@@ -130,6 +136,18 @@ export default async function BuyerServiceRequestPage({
             {t('account.requests.quote.youDeclined', { shop: shop.name })}
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {booking ? (
+        <BuyerCareBookingCard
+          booking={booking}
+          shop={shop.name}
+          accept={answerCareBookingAction.bind(null, request.id, true)}
+          decline={answerCareBookingAction.bind(null, request.id, false)}
+          contractHref={
+            booking.subscriptionId ? accountRoutes.care.contract(booking.subscriptionId) : null
+          }
+        />
       ) : null}
 
       {quote ? (

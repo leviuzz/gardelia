@@ -7,11 +7,13 @@
  * di sicurezza.
  */
 import {
+  acceptCareBooking,
   closeServiceRequest,
   declineServiceRequest,
   markServiceRequestThreadRead,
   postServiceRequestMessage,
   prepareCareContractFromRequest,
+  proposeCareBooking,
   quoteFromServiceRequest,
   removeServiceRequestMessagePhoto,
 } from '@floral/core';
@@ -129,6 +131,49 @@ export async function removeServiceRequestMessagePhotoAction(
     return {
       revalidate: routes.requests.detail(requestId),
       success: 'requests.messages.photoRemoved',
+    };
+  });
+}
+
+/** M6-1 «Accetta la prenotazione»: il contratto parte da solo e Mi Floral Care si apre. */
+export async function acceptCareBookingAction(
+  slug: string,
+  requestId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const { subscriptionId } = await acceptCareBooking(ctx, requestId, orderMailDeps());
+    return {
+      revalidate: [
+        routes.requests.list(),
+        routes.requests.detail(requestId),
+        routes.subscriptions.list(),
+        routes.home,
+      ],
+      redirectTo: routes.subscriptions.detail(subscriptionId),
+      success: 'requests.booking.acceptedToast',
+    };
+  });
+}
+
+/** M6-1 «Proponi un'altra fascia»: fasce, primo giorno e messaggio dal modulo. */
+export async function proposeCareBookingAction(
+  slug: string,
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await proposeCareBooking(
+      ctx,
+      requestId,
+      formDataToObject(formData, ['slotIds']),
+      orderMailDeps(),
+    );
+    return {
+      revalidate: [routes.requests.list(), routes.requests.detail(requestId), routes.home],
+      success: 'requests.booking.proposedToast',
     };
   });
 }

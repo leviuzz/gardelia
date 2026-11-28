@@ -8,6 +8,7 @@
  */
 import {
   acceptBuyerServiceQuote,
+  answerCareBookingProposal,
   cancelBuyerServiceRequest,
   declineBuyerServiceQuote,
   markBuyerServiceRequestRead,
@@ -105,4 +106,31 @@ export async function markServiceRequestReadAction(requestId: string): Promise<A
     await markBuyerServiceRequestRead(ctx, requestId);
     return {};
   });
+}
+
+/** M6-1: «Aceptar» o «No, gracias» alla fascia proposta dalla fioreria (sul giro visto). */
+export async function answerCareBookingAction(
+  requestId: string,
+  accepted: boolean,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await answerCareBookingProposal(
+        ctx,
+        requestId,
+        formDataToObject(formData),
+        accepted,
+        orderMailDeps(),
+      );
+      return {
+        revalidate: requestPaths(requestId),
+        success: accepted
+          ? 'account.requests.booking.accepted'
+          : 'account.requests.booking.declined',
+      };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
 }
