@@ -1307,6 +1307,13 @@
       "proposed": "{actor} proposed another slot for the booking {number}",
       "proposal_accepted": "{actor} accepted the proposed slot for the booking {number}",
       "proposal_declined": "{actor} declined the proposed slot for the booking {number}"
+    },
+    "care_price_change": {
+      "sent": "{actor} sent the customer the new price of contract {number}",
+      "accepted": "{actor} accepted the new price of contract {number}",
+      "declined": "{actor} declined the new price of contract {number}",
+      "withdrawn": "{actor} withdrew the new price of contract {number}",
+      "applied": "{actor} applied the new price of contract {number}"
     }
   },
   "catalog": {

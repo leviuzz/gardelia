@@ -169,6 +169,12 @@ export const AUDIT_ACTIONS = {
   careBookingProposed: 'care_booking.proposed',
   careBookingProposalAccepted: 'care_booking.proposal_accepted',
   careBookingProposalDeclined: 'care_booking.proposal_declined',
+  // M6-2: il prezzo nuovo dopo la correzione delle piante.
+  carePriceChangeSent: 'care_price_change.sent',
+  carePriceChangeAccepted: 'care_price_change.accepted',
+  carePriceChangeDeclined: 'care_price_change.declined',
+  carePriceChangeWithdrawn: 'care_price_change.withdrawn',
+  carePriceChangeApplied: 'care_price_change.applied',
   serviceRequestMessagePhotoRemoved: 'service_request.message_photo_removed',
   /** Inventario (ADR-060): prodotti controllati e registri di magazzino. */
   inventoryTrackingStarted: 'inventory.tracking_started',

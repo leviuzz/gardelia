@@ -1307,6 +1307,13 @@
       "proposed": "{actor} propuso otro horario para la reserva {number}",
       "proposal_accepted": "{actor} aceptó el horario propuesto para la reserva {number}",
       "proposal_declined": "{actor} no aceptó el horario propuesto para la reserva {number}"
+    },
+    "care_price_change": {
+      "sent": "{actor} envió al cliente el precio nuevo del contrato {number}",
+      "accepted": "{actor} aceptó el precio nuevo del contrato {number}",
+      "declined": "{actor} no aceptó el precio nuevo del contrato {number}",
+      "withdrawn": "{actor} retiró el precio nuevo del contrato {number}",
+      "applied": "{actor} aplicó el precio nuevo del contrato {number}"
     }
   },
   "catalog": {
