@@ -411,7 +411,7 @@ Piano di dettaglio approvato il 26/11 (ADR-088), in tre rilasci: M3-1 «Messaggi
   - Le foto delle prove si cancellano 30 giorni dopo la chiusura; prove e contanti sono nello ZIP
     della fioreria, le prove in «Descargar mis datos».
 
-## 7. M5, servizi in vetrina e richieste con preventivo (piano di dettaglio del 28/11)
+## 7. M5, servizi in vetrina e richieste con preventivo (su staging il 28/11, con la revisione)
 
 Il piano del giro (C7, F9) in due rilasci, con la revisione di tutto il blocco alla fine (il modo
 di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 quando parte.
@@ -476,6 +476,39 @@ di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 qua
   - PROPOSTO: l'ordine nel conto di chi compra; «No, gracias» torna fra le nuove; messaggi per
     tutta la squadra; «Chiudi» senza email; Floral Care chiusa a mano dopo il contratto; le note
     del preventivo con il riassunto della richiesta.
+
+## 8. M6, Floral Care prenotabile dal cliente (piano di dettaglio del 28/11)
+
+Il piano del giro (C8, F10) in tre rilasci, con la revisione di tutto il blocco alla fine. Il
+dettaglio tecnico va in ADR-090 quando parte.
+
+- **M6-1 «Prenota Floral Care»:**
+  - vetrina: «Desde $X por visita» calcolato dalle tariffe; il modulo «Reserva Floral Care» a
+    passi: dirección con Google, piante chicas, medianas e grandes, frequenza, fasce «Disponible»
+    o «Sin lugar» (mai i posti) e primo giorno, il prezzo subito dal server (per visita, al mese,
+    traslado; fuori raggio non si prenota), i termini della fioreria da accettare;
+  - chi compra: la prenotazione in «Mis solicitudes» con il prezzo visto, la proposta di un'altra
+    fascia con «Aceptar» e «No, gracias», «Ver en Mi Floral Care» quando è accettata;
+  - il fiorista: in Richieste la scheda «Prenotazione» con «Accetta la prenotazione» (indirizzo in
+    rubrica, contratto con le piante dichiarate, visite, addebito e Mi Floral Care aperto, in una
+    sola transazione) o «Proponi un'altra fascia» (obbligata se la fascia è piena o il prezzo è
+    cambiato), «Rifiuta»; in Floral Care il rimando alle prenotazioni da gestire;
+  - database: `CareBookingRequest` e le sue fasce, con RLS e la guardia delle richieste; le
+    coordinate dell'indirizzo sulla richiesta, cancellate dopo 30 giorni.
+- **M6-2 «Correggi le piante e date scelte a mano»:** alla prima visita il fiorista corregge le
+  piante e il cliente accetta il prezzo nuovo in Mi Floral Care, dal mese dopo; la frequenza «Date
+  scelte a mano» per i contratti e per le prenotazioni.
+- **M6-3 «Assistente col prezzo del fiorista»:** prezzo al mese e domande comprese nelle
+  Impostazioni → Floral Care; scelto prenotando o nel contratto; domande ogni mese, il canone
+  nell'addebito, pacchetti chiesti dal cliente e approvati dalla fioreria.
+- **PROPOSTO (M6-1):** la prenotazione è una richiesta di Floral Care (con un rimando in Floral
+  Care); «desde $X» dalle tariffe; «Disponible» = posto in tutte le visite del primo mese; le
+  piante dichiarate in tre righe da completare alla prima visita; un posto per visita; fascia piena
+  o prezzo cambiato → proposta; Mi Floral Care aperto subito con i soldi visibili; distanza
+  sconosciuta con il traslado da confermare; si salva il testo dei termini accettato; nessuna
+  scadenza automatica.
+- **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
+  dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
 
 ## PROPOSTO (da confermare)
 

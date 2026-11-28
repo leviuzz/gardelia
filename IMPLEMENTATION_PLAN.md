@@ -1730,7 +1730,7 @@ founder il 26/11, in cinque passi come M3-1.
 - **Prossimo:** M5 «Servizi in vetrina e richieste», col piano di dettaglio del 28/11
   (`docs/MARKETPLACE_FLOWS.md` §7): prima M5-1.
 
-### Marketplace M5-1 «Servizi in vetrina e richieste» (28/11, ADR-089) — sul ramo di lavoro
+### Marketplace M5-1 «Servizi in vetrina e richieste» (28/11, ADR-089) — su staging
 
 - **Dominio** (`packages/domain/src/storefront-services.ts`): i quattro predefiniti e i servizi
   della fioreria, lo schema del servizio (nome solo per quelli della fioreria, «Desde $X» in unità
@@ -1770,7 +1770,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — sul ramo di lavoro
+### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — su staging
 
 - **Fatto:** il preventivo nasce dalla richiesta (legato, uno aperto per richiesta, titolo e note
   dalla richiesta) e la richiesta ne segue lo stato ovunque cambi; chi compra lo vede nel conto e
@@ -1795,7 +1795,15 @@ founder il 26/11, in cinque passi come M3-1.
   aperte con le accettate; «Crea l'ordine» che ricarica richieste e Home). Lasciato com'è: con il
   conto eliminato l'errore di un messaggio dice «chiusa» (la pagina mostra già il testo giusto,
   come negli ordini).
-- **Prossimo:** controlli completi, CI, staging e il recap; poi il piano di M6.
+- **Controlli e staging:** in locale lint, formato, tipi, 1504 test, migrazioni uguali allo
+  schema, build ed E2E 129/129 (un E2E di M3-1 cercava il primo numero del menu: con le richieste
+  aperte anche «Solicitudes» ne ha uno, corretto in `28315d0`). CI run 305 verde su `28315d0`,
+  E2E compreso (la 304 annullata dal push dopo). Merge `54466cd` su `staging` con il via libera
+  del «tutto di fila», CI run 306 verde su `staging`. Le tre migrazioni (`storefront_services`,
+  `service_request_quotes`, `service_request_quotes_followup`) le applica il deploy di Vercel;
+  nessuna variabile nuova.
+- **Prossimo:** M6 «Floral Care prenotabile dal cliente», dal rilascio M6-1 «Prenota Floral Care»
+  (piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §8).
 
 Prossimo: da parte del founder le variabili su Vercel (`ASSISTANT_PROVIDER=anthropic`, una chiave solo per staging,
 `ASSISTANT_MODEL=claude-opus-5-5`, `ASSISTANT_CARE_MODEL=claude-haiku-5-5`,

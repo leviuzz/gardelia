@@ -3178,8 +3178,9 @@ niente codice nuovo»):**
   con la consegna a 0; pagina del prodotto tolto; link di stato fino a 30 giorni dopo la consegna,
   allungato se la consegna si sposta. Dettagli in `docs/MARKETPLACE_FLOWS.md` §4.
 - **Stato (28/11):** M0, M1 (ADR-087) e M3 (ADR-088: M3-1, M3-2, M3-3 e la revisione di tutto il
-  blocco) su staging; M5 «Servizi in vetrina e richieste» in corso (ADR-089: M5-1 e M5-2 sul
-  ramo di lavoro, poi la revisione di tutto il blocco), poi M6, M2, M9, M4, M8, M7.
+  blocco) su staging; M5 «Servizi in vetrina e richieste» (ADR-089: M5-1, M5-2 e la revisione
+  di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» in corso (piano in
+  `docs/MARKETPLACE_FLOWS.md` §8), poi M2, M9, M4, M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -3456,7 +3457,7 @@ niente codice nuovo»):**
   (M6), tempo per accettare regolabile e capienza (M4), notifiche push o WhatsApp automatico,
   pagamenti online (D-26).
 
-### ADR-089 — Marketplace M5: servizi in vetrina e richieste — IN CORSO (M5-1 e M5-2 sul ramo di lavoro, 28/11/2026)
+### ADR-089 — Marketplace M5: servizi in vetrina e richieste — FATTO (M5-1, M5-2 e la revisione su staging, 28/11/2026)
 
 - **Perché:** blocco M5 del giro del marketplace (ADR-086, C7 e F9 di `docs/MARKETPLACE_FLOWS.md`),
   nell'ordine approvato il 25/11 e con il «tutto di fila» del 28/11: chi compra chiede dalla
@@ -3527,7 +3528,7 @@ niente codice nuovo»):**
 - **DA VALIDARE:** aviso de privacidad (richieste con foto e indirizzi, chi le vede, cancellazione
   delle foto); termini per chi compra (la richiesta non è vincolante, il preventivo accettato è un
   accordo con la fioreria, PROFECO).
-- **M5-2 «Dal preventivo all'ordine» (28/11, sul ramo di lavoro):**
+- **M5-2 «Dal preventivo all'ordine» (28/11, su staging):**
   - **preventivo legato:** `Quote.serviceRequestId` (FK composita) e al massimo un preventivo
     aperto (bozza, inviato, accettato) per richiesta, con un indice unico parziale. «Prepara
     preventivo» (`quoteFromServiceRequest`, `requests:write` e `quotes:write`) crea la bozza per il
