@@ -7,14 +7,21 @@
  */
 import type { TransactionClient } from '@floral/db';
 import {
+  formatMoney,
+  formatQuoteNumber,
   formatServiceRequestNumber,
   storefrontServiceDisplayName,
+  type CurrencyCode,
   type StorefrontServiceKind,
 } from '@floral/domain';
 import {
   newServiceRequestShopEmail,
+  serviceQuoteAnsweredShopEmail,
+  serviceQuoteSentEmail,
   serviceRequestCancelledShopEmail,
   serviceRequestDeclinedEmail,
+  serviceRequestMessageForBuyerEmail,
+  serviceRequestMessageForShopEmail,
   serviceRequestReceivedEmail,
   type ServiceRequestEmailFacts,
 } from './email-templates';
@@ -129,5 +136,110 @@ export async function shopServiceRequestMailsTx(
           url,
         })
       : serviceRequestCancelledShopEmail({ to, buyerName, facts: found.facts, url }),
+  );
+}
+
+/** Chi ha fatto la richiesta, se ha ancora il conto. */
+async function requestBuyerTx(tx: TransactionClient, buyerUserId: string | null) {
+  if (!buyerUserId) return null;
+  return tx.user.findUnique({ where: { id: buyerUserId }, select: { name: true, email: true } });
+}
+
+/** M5-2: a chi compra, quando la fioreria invia il preventivo della richiesta. */
+export async function buyerServiceQuoteSentMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  requestId: string,
+  quoteId: string,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const found = await requestFactsTx(tx, tenantId, requestId);
+  if (!found) return null;
+  const [buyer, quote] = await Promise.all([
+    requestBuyerTx(tx, found.request.buyerUserId),
+    tx.quote.findFirst({
+      where: { tenantId, id: quoteId, serviceRequestId: requestId },
+      select: { number: true, totalMinor: true, currency: true, validUntil: true },
+    }),
+  ]);
+  if (!buyer || !quote) return null;
+  return serviceQuoteSentEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts: found.facts,
+    quoteNumber: formatQuoteNumber(quote.number),
+    totalLabel: formatMoney(quote.totalMinor, quote.currency as CurrencyCode, LOCALE),
+    validUntilLabel: dateLabel(quote.validUntil),
+    url: buyerRequestUrl(requestId, deps),
+    replyTo: found.tenant.contactEmail,
+  });
+}
+
+/** M5-2: a proprietari e gerenti, quando chi compra accetta il preventivo o dice di no. */
+export async function shopServiceQuoteAnsweredMailsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  requestId: string,
+  quoteId: string,
+  accepted: boolean,
+  deps: OrderMailDeps,
+): Promise<EmailMessage[]> {
+  const found = await requestFactsTx(tx, tenantId, requestId);
+  if (!found) return [];
+  const [emails, buyerName, quote] = await Promise.all([
+    managerEmailsTx(tx, tenantId),
+    buyerNameTx(tx, found.request.buyerUserId),
+    tx.quote.findFirst({ where: { tenantId, id: quoteId }, select: { number: true } }),
+  ]);
+  if (!quote) return [];
+  const url = shopRequestUrl(found.tenant.slug, requestId, deps);
+  return emails.map((to) =>
+    serviceQuoteAnsweredShopEmail({
+      to,
+      buyerName,
+      facts: found.facts,
+      quoteNumber: formatQuoteNumber(quote.number),
+      accepted,
+      url,
+    }),
+  );
+}
+
+/** M5-2: a chi compra, quando la fioreria scrive sulla richiesta (mai il testo). */
+export async function buyerServiceRequestMessageMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  requestId: string,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const found = await requestFactsTx(tx, tenantId, requestId);
+  if (!found) return null;
+  const buyer = await requestBuyerTx(tx, found.request.buyerUserId);
+  if (!buyer) return null;
+  return serviceRequestMessageForBuyerEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts: found.facts,
+    url: `${buyerRequestUrl(requestId, deps)}#mensajes`,
+    replyTo: found.tenant.contactEmail,
+  });
+}
+
+/** M5-2: a proprietari e gerenti, quando chi ha fatto la richiesta scrive (mai il testo). */
+export async function shopServiceRequestMessageMailsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  requestId: string,
+  deps: OrderMailDeps,
+): Promise<EmailMessage[]> {
+  const found = await requestFactsTx(tx, tenantId, requestId);
+  if (!found) return [];
+  const [emails, buyerName] = await Promise.all([
+    managerEmailsTx(tx, tenantId),
+    buyerNameTx(tx, found.request.buyerUserId),
+  ]);
+  const url = `${shopRequestUrl(found.tenant.slug, requestId, deps)}#mensajes`;
+  return emails.map((to) =>
+    serviceRequestMessageForShopEmail({ to, buyerName, facts: found.facts, url }),
   );
 }

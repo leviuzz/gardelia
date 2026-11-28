@@ -21,6 +21,7 @@ import { logger } from '../logger';
 import { expireUnacceptedOrders, remindPendingOrders } from '../marketplace-orders';
 import { purgeOrderMessagePhotos } from '../services/order-messages';
 import { purgeOrderPaymentProofPhotos } from '../services/order-money';
+import { purgeServiceRequestMessagePhotos } from '../services/service-request-messages';
 import { purgeServiceRequestPhotos } from '../services/service-requests';
 import { purgeDeletedTenants } from '../services/tenant-deletion';
 import type { OrderMailDeps } from '../order-mail';
@@ -62,6 +63,8 @@ export interface MaintenanceResult {
   readonly paymentProofPhotosDeleted: number;
   /** M5: foto delle richieste di servizi cancellate (30 giorni dopo la chiusura). */
   readonly serviceRequestPhotosDeleted: number;
+  /** M5-2: foto dei messaggi delle richieste cancellate (stessa regola). */
+  readonly serviceRequestMessagePhotosDeleted: number;
 }
 
 /** `mail`: per scrivere a chi compra quando il suo ordine scade (null nei test senza email). */
@@ -89,6 +92,7 @@ export async function runDailyMaintenance(
   const orderMessagePhotosDeleted = await purgeOrderMessagePhotos();
   const paymentProofPhotosDeleted = await purgeOrderPaymentProofPhotos();
   const serviceRequestPhotosDeleted = await purgeServiceRequestPhotos();
+  const serviceRequestMessagePhotosDeleted = await purgeServiceRequestMessagePhotos();
   const care = await runCareMaintenance(mail);
   const tenantsPurged = await purgeDeletedTenants();
   const result: MaintenanceResult = {
@@ -115,6 +119,7 @@ export async function runDailyMaintenance(
     orderMessagePhotosDeleted,
     paymentProofPhotosDeleted,
     serviceRequestPhotosDeleted,
+    serviceRequestMessagePhotosDeleted,
   };
   logger.info(result, 'manutenzione giornaliera completata');
   return result;

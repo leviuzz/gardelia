@@ -38,6 +38,8 @@ import type {
 } from '@floral/db';
 import {
   STOREFRONT_SERVICE_PRESET_NAMES_ES,
+  formatTimeOfDay,
+  parseServiceRequestAnswers,
   type CareChargeStatus,
   type EventType,
   type ServiceDeclineReason,
@@ -322,4 +324,29 @@ export function readme(input: {
     'registro de actividad. Los datos siguen en Gardelia: descargarlos no borra nada.',
     '',
   ].join('\r\n');
+}
+
+/**
+ * Le risposte del modulo di una richiesta in una riga («Tipo: Boda; Invitados: 120; …»), per
+ * l'esportazione e per le note del preventivo nato dalla richiesta (M5-2). Null se non c'è niente.
+ */
+export function serviceRequestDetailsEs(value: unknown): string | null {
+  const answers = parseServiceRequestAnswers(value);
+  if (!answers) return null;
+  const time = (minutes: number) => formatTimeOfDay(minutes);
+  const parts = [
+    answers.eventType ? `Tipo: ${LABELS.eventType[answers.eventType]}` : null,
+    answers.guests ? `Invitados: ${answers.guests}` : null,
+    answers.place ? `Lugar: ${answers.place}` : null,
+    answers.venueType ? `Lugar: ${LABELS.venueType[answers.venueType]}` : null,
+    answers.recurrence ? `Frecuencia: ${LABELS.venueRecurrence[answers.recurrence]}` : null,
+    answers.weekday !== undefined ? `Día: ${LABELS.weekday[answers.weekday]}` : null,
+    answers.windowStartMinutes !== undefined && answers.windowEndMinutes !== undefined
+      ? `Horario: ${time(answers.windowStartMinutes)}-${time(answers.windowEndMinutes)}`
+      : null,
+    answers.duration ? `Duración: ${LABELS.weeklyDuration[answers.duration]}` : null,
+    answers.plants ? `Plantas: ${answers.plants}` : null,
+    answers.frequency ? `Visitas: ${LABELS.frequency[answers.frequency]}` : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join('; ') : null;
 }

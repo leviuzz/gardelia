@@ -16,7 +16,6 @@ import {
   formatQuoteNumber,
   formatServiceRequestNumber,
   formatSubscriptionNumber,
-  parseServiceRequestAnswers,
   storefrontServiceDisplayName,
   formatTimeOfDay,
   minorToDecimalString,
@@ -30,7 +29,7 @@ import {
 import { recordAudit } from '../audit';
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
-import { LABELS, NO, YES, readme } from '../export/labels-es';
+import { LABELS, NO, YES, readme, serviceRequestDetailsEs } from '../export/labels-es';
 import { logger } from '../logger';
 import { requiredParts } from './care-internals';
 
@@ -121,6 +120,7 @@ export async function exportTenantData(
       storefrontServices,
       serviceRequests,
       cashCollections,
+      requestMessages,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -274,6 +274,8 @@ export async function exportTenantData(
           answers: true,
           declineReasonCode: true,
           declineReason: true,
+          quoteDeclinedAt: true,
+          quoteDeclineReason: true,
           service: { select: { kind: true, name: true } },
           _count: { select: { photos: true } },
         },
@@ -292,6 +294,23 @@ export async function exportTenantData(
           createdAt: true,
           collectedBy: { select: { user: { select: { name: true } } } },
           payment: { select: { amountMinor: true } },
+        },
+      }),
+      // M5-2: i messaggi sulle richieste dei servizi.
+      tx.serviceRequestMessage.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          requestId: true,
+          authorKind: true,
+          body: true,
+          photoKey: true,
+          photoRemovedAt: true,
+          photoDeletedAt: true,
+          readByShopAt: true,
+          createdAt: true,
+          author: { select: { name: true } },
         },
       }),
     ]);
@@ -326,6 +345,7 @@ export async function exportTenantData(
       cashCollections,
       storefrontServices,
       serviceRequests,
+      requestMessages,
     };
   });
 
@@ -333,6 +353,15 @@ export async function exportTenantData(
   const itemName = new Map(data.items.map((row) => [row.id, row.name]));
   const supplierName = new Map(data.suppliers.map((row) => [row.id, row.name]));
   const quoteNumber = new Map(data.quotes.map((row) => [row.id, formatQuoteNumber(row.number)]));
+  const requestNumber = new Map(
+    data.serviceRequests.map((row) => [row.id, formatServiceRequestNumber(row.number)]),
+  );
+  // M5-2: l'ultimo preventivo di ogni richiesta (i preventivi sono in ordine di creazione).
+  const requestQuote = new Map<string, string>();
+  for (const quote of data.quotes) {
+    if (quote.serviceRequestId)
+      requestQuote.set(quote.serviceRequestId, formatQuoteNumber(quote.number));
+  }
   const orderNumber = new Map(data.orders.map((row) => [row.id, formatOrderNumber(row.number)]));
   const contractNumber = new Map(
     data.contracts.map((row) => [row.id, formatSubscriptionNumber(row.number)]),
@@ -374,31 +403,13 @@ export async function exportTenantData(
   type CashCollectionRow = (typeof data.cashCollections)[number];
   type StorefrontServiceRow = (typeof data.storefrontServices)[number];
   type ServiceRequestRow = (typeof data.serviceRequests)[number];
+  type RequestMessageRow = (typeof data.requestMessages)[number];
   const serviceName = (service: { readonly kind: string; readonly name: string | null }) =>
     storefrontServiceDisplayName({
       kind: service.kind as StorefrontServiceKind,
       name: service.name,
     });
-  // Le risposte del modulo in una riga («Tipo: Boda; Invitados: 120; …»).
-  const requestDetails = (value: unknown): string | null => {
-    const answers = parseServiceRequestAnswers(value);
-    if (!answers) return null;
-    const parts = [
-      answers.eventType ? `Tipo: ${LABELS.eventType[answers.eventType]}` : null,
-      answers.guests ? `Invitados: ${answers.guests}` : null,
-      answers.place ? `Lugar: ${answers.place}` : null,
-      answers.venueType ? `Lugar: ${LABELS.venueType[answers.venueType]}` : null,
-      answers.recurrence ? `Frecuencia: ${LABELS.venueRecurrence[answers.recurrence]}` : null,
-      answers.weekday !== undefined ? `Día: ${LABELS.weekday[answers.weekday]}` : null,
-      answers.windowStartMinutes !== undefined && answers.windowEndMinutes !== undefined
-        ? `Horario: ${time(answers.windowStartMinutes)}-${time(answers.windowEndMinutes)}`
-        : null,
-      answers.duration ? `Duración: ${LABELS.weeklyDuration[answers.duration]}` : null,
-      answers.plants ? `Plantas: ${answers.plants}` : null,
-      answers.frequency ? `Visitas: ${LABELS.frequency[answers.frequency]}` : null,
-    ].filter((part): part is string => part !== null);
-    return parts.length > 0 ? parts.join('; ') : null;
-  };
+  const requestDetails = serviceRequestDetailsEs;
   const reviewStatus = (status: string) =>
     LABELS.moneyReviewStatus[status as keyof typeof LABELS.moneyReviewStatus] ?? status;
 
@@ -527,6 +538,10 @@ export async function exportTenantData(
         { header: 'Vigente hasta', value: (r) => day(r.validUntil) },
         { header: 'Notas', value: (r) => r.notes },
         { header: 'Creada', value: (r) => dateTime(r.createdAt) },
+        {
+          header: 'Solicitud',
+          value: (r) => (r.serviceRequestId ? requestNumber.get(r.serviceRequestId) : null),
+        },
       ],
       data.quotes,
     ),
@@ -1057,8 +1072,37 @@ export async function exportTenantData(
         },
         { header: 'Respuesta al cliente', value: (r) => r.declineReason },
         { header: 'Fotos', value: (r) => r._count.photos, numeric: true },
+        { header: 'Cotización', value: (r) => requestQuote.get(r.id) ?? null },
+        { header: 'El cliente no aceptó', value: (r) => dateTime(r.quoteDeclinedAt) },
+        { header: 'Motivo del cliente', value: (r) => r.quoteDeclineReason },
       ],
       data.serviceRequests,
+    ),
+    section<RequestMessageRow>(
+      'solicitudes_mensajes.csv',
+      'mensajes entre la florería y quien envió una solicitud (texto completo)',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Fecha', value: (r) => dateTime(r.createdAt) },
+        { header: 'Solicitud', value: (r) => requestNumber.get(r.requestId) },
+        { header: 'Escribió', value: (r) => LABELS.orderMessageAuthor[r.authorKind] },
+        {
+          header: 'Persona',
+          value: (r) => r.author?.name ?? LABELS.careMessageDeletedAuthor,
+        },
+        { header: 'Mensaje', value: (r) => r.body },
+        {
+          header: 'Foto',
+          value: (r) =>
+            !r.photoKey
+              ? NO
+              : !r.photoRemovedAt && !r.photoDeletedAt
+                ? YES
+                : LABELS.careMessagePhotoGone,
+        },
+        { header: 'Leído por la florería', value: (r) => dateTime(r.readByShopAt) },
+      ],
+      data.requestMessages,
     ),
   ];
 

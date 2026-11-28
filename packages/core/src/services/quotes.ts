@@ -20,6 +20,7 @@ import {
   customQuoteLineSchema,
   effectiveQuoteStatus,
   formatQuoteNumber,
+  formatServiceRequestNumber,
   isIngredientType,
   isQuoteEditable,
   isUuid,
@@ -34,6 +35,7 @@ import {
   type CatalogItemType,
   type QuoteStatus,
   type SaleUnit,
+  type StorefrontServiceKind,
 } from '@floral/domain';
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
@@ -49,6 +51,9 @@ import {
   recalculateTotals,
 } from './quote-internals';
 import { readStoredImage } from '../media/stored-files';
+import { sendOrderMails, type OrderMailDeps } from '../order-mail';
+import { buyerServiceQuoteSentMailTx } from '../service-request-mail';
+import { followQuoteStatusTx, lockRequestOfQuoteTx } from '../service-request-thread-internals';
 import {
   catalogLineDraft,
   customLineDraft,
@@ -139,6 +144,17 @@ export interface QuoteDetailDto extends QuoteSummaryDto {
   /** Costo stimato dagli snapshot; null se manca anche un solo costo o non visibile. */
   readonly estimatedCostMinor: number | null;
   readonly estimatedMarginMinor: number | null;
+  /**
+   * M5-2: la richiesta della vetrina da cui nasce (il riquadro «Dalla richiesta SOL-…»). Inviato,
+   * chi l'ha fatta lo vede nel suo conto e lo accetta da lì.
+   */
+  readonly serviceRequest: {
+    readonly id: string;
+    readonly numberLabel: string;
+    readonly kind: StorefrontServiceKind;
+    /** Solo i servizi della fioreria; i predefiniti hanno il nome dalla lingua. */
+    readonly serviceName: string | null;
+  } | null;
 }
 
 interface LineSnapshot {
@@ -297,18 +313,26 @@ export async function getQuote(ctx: TenantContext, quoteId: string): Promise<Quo
       include: quoteInclude,
     });
     if (!quote) return null;
-    const lines = await tx.quoteLine.findMany({
-      where: { tenantId: ctx.tenantId, quoteId },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      include: {
-        previewJob: { select: { status: true, provider: true, output: true, outputKey: true } },
-        bouquetPhoto: { select: { id: true } },
-      },
-    });
-    return { quote, lines };
+    const [lines, request] = await Promise.all([
+      tx.quoteLine.findMany({
+        where: { tenantId: ctx.tenantId, quoteId },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        include: {
+          previewJob: { select: { status: true, provider: true, output: true, outputKey: true } },
+          bouquetPhoto: { select: { id: true } },
+        },
+      }),
+      quote.serviceRequestId
+        ? tx.serviceRequest.findFirst({
+            where: { tenantId: ctx.tenantId, id: quote.serviceRequestId },
+            select: { id: true, number: true, kind: true, service: { select: { name: true } } },
+          })
+        : null,
+    ]);
+    return { quote, lines, request };
   });
   if (!result) return notFound(ctx, 'Quote', quoteId);
-  const { quote, lines } = result;
+  const { quote, lines, request } = result;
 
   const summary = toSummary(quote, ctx);
   const lineDtos: QuoteLineDto[] = lines.map((line) => {
@@ -368,6 +392,14 @@ export async function getQuote(ctx: TenantContext, quoteId: string): Promise<Quo
     estimatedCostMinor,
     estimatedMarginMinor:
       estimatedCostMinor !== null ? quote.totalMinor - estimatedCostMinor : null,
+    serviceRequest: request
+      ? {
+          id: request.id,
+          numberLabel: formatServiceRequestNumber(request.number),
+          kind: request.kind as StorefrontServiceKind,
+          serviceName: request.service.name,
+        }
+      : null,
   };
 }
 
@@ -604,6 +636,7 @@ export async function changeQuoteStatus(
   ctx: TenantContext,
   quoteId: string,
   rawStatus: unknown,
+  mail: OrderMailDeps | null = null,
 ): Promise<QuoteStatus> {
   requirePermission(ctx, 'quotes:write');
   if (!isUuid(quoteId)) throw new NotFoundError('Quote');
@@ -611,6 +644,8 @@ export async function changeQuoteStatus(
   if (!target) throw new ValidationError({ status: 'invalid_option' });
 
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    // M5-2: il preventivo di una richiesta blocca prima la richiesta (l'ordine dei lock).
+    const request = await lockRequestOfQuoteTx(tx, ctx.tenantId, quoteId);
     const quote = await lockQuote(tx, ctx, quoteId);
     if (!quote) return null;
     // Stato effettivo: un inviato oltre la validità è scaduto e non cambia più stato, anche se
@@ -624,21 +659,39 @@ export async function changeQuoteStatus(
     if (target === 'SENT') {
       const lines = await tx.quoteLine.count({ where: { tenantId: ctx.tenantId, quoteId } });
       if (lines === 0) throw new ConflictError('quote_empty');
+      // La richiesta chiusa (rifiutata, annullata, chiusa) non riceve più preventivi.
+      if (request && request.status !== 'NEW' && request.status !== 'QUOTED') {
+        throw new ConflictError('service_request_closed');
+      }
     }
     await tx.quote.update({
       where: { id: quote.id },
       data: { status: target, statusChangedAt: new Date() },
     });
+    const requestStatus = request
+      ? await followQuoteStatusTx(tx, ctx.tenantId, request, target)
+      : null;
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.quoteStatusChanged,
       entityType: 'Quote',
       entityId: quote.id,
-      metadata: { number: formatQuoteNumber(quote.number), from: quote.status, to: target },
+      metadata: {
+        number: formatQuoteNumber(quote.number),
+        from: quote.status,
+        to: target,
+        ...(request ? { serviceRequest: formatServiceRequestNumber(request.number) } : {}),
+      },
     });
-    return target;
+    // Inviato: chi ha fatto la richiesta lo vede nel conto e riceve l'email (dopo il commit).
+    const message =
+      request && target === 'SENT' && requestStatus === 'QUOTED' && mail
+        ? await buyerServiceQuoteSentMailTx(tx, ctx.tenantId, request.id, quote.id, mail)
+        : null;
+    return { target, message };
   });
   if (!result) return notFound(ctx, 'Quote', quoteId);
-  return result;
+  if (mail && result.message) await sendOrderMails(mail.mailer, [result.message]);
+  return result.target;
 }
 
 export interface QuotableItemOption {

@@ -10,13 +10,21 @@ import {
   SERVICE_REQUEST_FILTER_STATUSES,
   SERVICE_REQUEST_LIMITS,
   SERVICE_REQUEST_PAGE_SIZE,
+  SERVICE_REQUEST_TODO_STATUSES,
+  canPrepareServiceQuote,
+  canShopCloseServiceRequest,
   canShopDeclineServiceRequest,
+  effectiveQuoteStatus,
+  formatOrderNumber,
+  formatQuoteNumber,
   formatServiceRequestNumber,
   isUuid,
   serviceDeclineReasonText,
   serviceDeclineSchema,
   serviceRequestListFiltersSchema,
   toFieldErrors,
+  todayInTimeZone,
+  type QuoteStatus,
   type ServiceRequestFilter,
   type ServiceRequestStatus,
   type StorefrontServiceKind,
@@ -36,6 +44,11 @@ import {
   type ServiceRequestDetailDto,
 } from '../service-request-internals';
 import { buyerServiceRequestMailTx } from '../service-request-mail';
+import {
+  cancelOpenServiceQuoteTx,
+  lockServiceRequestTx,
+} from '../service-request-thread-internals';
+import { dateToParts } from './quote-internals';
 
 export interface ServiceRequestListItemDto {
   readonly id: string;
@@ -49,6 +62,10 @@ export interface ServiceRequestListItemDto {
   readonly city: string | null;
   readonly createdAt: Date;
   readonly photoCount: number;
+  /** M5-2: messaggi di chi compra ancora da leggere. */
+  readonly unreadMessages: number;
+  /** M5-2: chi compra ha detto «No, gracias» all'ultimo preventivo (torna fra le nuove). */
+  readonly quoteDeclined: boolean;
 }
 
 export interface ServiceRequestListResult {
@@ -57,13 +74,16 @@ export interface ServiceRequestListResult {
   readonly total: number;
   readonly page: number;
   readonly pageCount: number;
-  /** Le nuove: lo stesso numero del menu e di «Da gestire». */
+  /** Le nuove e le accettate: gli stessi numeri del menu e di «Da gestire». */
   readonly newCount: number;
   readonly quotedCount: number;
+  readonly acceptedCount: number;
 }
 
-/** Le richieste nuove (ancora senza risposta): menu, «Da gestire» e filtro «Nuove». */
+/** Le richieste nuove (ancora senza risposta, o col «No, gracias»): «Da gestire», filtro «Nuove». */
 const NEW_WHERE = { status: 'NEW' } as const;
+/** M5-2: preventivo accettato, l'ordine ancora da fare: «Da gestire», filtro «Accettate». */
+const ACCEPTED_WHERE = { status: 'ACCEPTED' } as const;
 
 /** «Richieste»: l'elenco con i filtri «Aperte», «Nuove», «Con preventivo», «Chiuse», «Tutte». */
 export async function listServiceRequests(
@@ -77,10 +97,11 @@ export async function listServiceRequests(
     status: { in: [...SERVICE_REQUEST_FILTER_STATUSES[filters.filter]] },
   };
   return withTenantContext(getDb(), ctx, async (tx) => {
-    const [total, newCount, quotedCount] = await Promise.all([
+    const [total, newCount, quotedCount, acceptedCount] = await Promise.all([
       tx.serviceRequest.count({ where }),
       tx.serviceRequest.count({ where: { tenantId: ctx.tenantId, ...NEW_WHERE } }),
       tx.serviceRequest.count({ where: { tenantId: ctx.tenantId, status: 'QUOTED' } }),
+      tx.serviceRequest.count({ where: { tenantId: ctx.tenantId, ...ACCEPTED_WHERE } }),
     ]);
     const pageCount = Math.max(1, Math.ceil(total / SERVICE_REQUEST_PAGE_SIZE));
     const page = Math.min(filters.page, pageCount);
@@ -101,9 +122,15 @@ export async function listServiceRequests(
         preferredDate: true,
         city: true,
         createdAt: true,
+        quoteDeclinedAt: true,
         service: { select: { name: true } },
         customer: { select: { displayName: true } },
-        _count: { select: { photos: true } },
+        _count: {
+          select: {
+            photos: true,
+            messages: { where: { authorKind: 'BUYER', readByShopAt: null } },
+          },
+        },
       },
     });
     return {
@@ -119,12 +146,15 @@ export async function listServiceRequests(
         city: row.city,
         createdAt: row.createdAt,
         photoCount: row._count.photos,
+        unreadMessages: row._count.messages,
+        quoteDeclined: row.status === 'NEW' && row.quoteDeclinedAt !== null,
       })),
       total,
       page,
       pageCount,
       newCount,
       quotedCount,
+      acceptedCount,
     };
   });
 }
@@ -141,6 +171,30 @@ export interface ShopServiceRequestDto {
   /** Chi l'ha fatta ha eliminato il conto: non riceve più le email. */
   readonly buyerDeleted: boolean;
   readonly canDecline: boolean;
+  /**
+   * M5-2: il preventivo della richiesta da mostrare (quello aperto, se no l'ultimo), con lo stato
+   * effettivo (un inviato oltre la validità è scaduto).
+   */
+  readonly quote: {
+    readonly id: string;
+    readonly numberLabel: string;
+    readonly status: QuoteStatus;
+    readonly totalMinor: number;
+    readonly currency: string;
+    readonly validUntil: string | null;
+  } | null;
+  /** M5-2: il «No, gracias» di chi compra all'ultimo preventivo, con il motivo facoltativo. */
+  readonly quoteDeclined: { readonly at: Date; readonly reason: string | null } | null;
+  /** M5-2: l'ordine nato dal preventivo della richiesta. */
+  readonly order: { readonly id: string; readonly numberLabel: string } | null;
+  /** «Prepara preventivo» (o «Prepara un altro preventivo» dopo un no o una scadenza). */
+  readonly canPrepareQuote: boolean;
+  /** «Crea l'ordine»: preventivo accettato e ordine ancora da fare. */
+  readonly canCreateOrder: boolean;
+  /** «Crea il contratto» per una richiesta di Floral Care. */
+  readonly canCreateContract: boolean;
+  /** «Chiudi la richiesta». */
+  readonly canClose: boolean;
 }
 
 /** La pagina della richiesta. Un ID di un'altra fioreria è un 404 con l'evento di sicurezza. */
@@ -150,23 +204,82 @@ export async function getServiceRequest(
 ): Promise<ShopServiceRequestDto> {
   requirePermission(ctx, 'requests:read');
   if (!isUuid(requestId)) throw new NotFoundError('ServiceRequest');
-  const row = await withTenantContext(getDb(), ctx, (tx) =>
-    tx.serviceRequest.findFirst({
+  const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    const row = await tx.serviceRequest.findFirst({
       where: { tenantId: ctx.tenantId, id: requestId },
       select: {
         ...serviceRequestSelect,
+        quoteDeclinedAt: true,
+        quoteDeclineReason: true,
         customer: { select: { id: true, displayName: true, email: true, phone: true } },
       },
-    }),
-  );
-  if (!row) return notFound(ctx, 'ServiceRequest', requestId);
+    });
+    if (!row) return null;
+    // Il preventivo aperto se c'è, se no l'ultimo; e l'ordine nato da un preventivo della richiesta.
+    const quotes = await tx.quote.findMany({
+      where: { tenantId: ctx.tenantId, serviceRequestId: requestId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 10,
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        totalMinor: true,
+        currency: true,
+        validUntil: true,
+        order: { select: { id: true, number: true } },
+      },
+    });
+    return { row, quotes };
+  });
+  if (!found) return notFound(ctx, 'ServiceRequest', requestId);
+  const { row, quotes } = found;
   const request = toServiceRequestDto(row);
+  const today = todayInTimeZone(ctx.timezone);
+  const shown =
+    quotes.find((quote) => ['DRAFT', 'SENT', 'ACCEPTED'].includes(quote.status)) ?? quotes[0];
+  const quote = shown
+    ? {
+        id: shown.id,
+        numberLabel: formatQuoteNumber(shown.number),
+        status: effectiveQuoteStatus(shown.status, dateToParts(shown.validUntil), today),
+        totalMinor: shown.totalMinor,
+        currency: shown.currency,
+        validUntil: isoDate(shown.validUntil),
+      }
+    : null;
+  const ordered = quotes.find((candidate) => candidate.order !== null)?.order ?? null;
+  const canWrite = hasPermission(ctx, 'requests:write');
+  const openQuote = quote && ['DRAFT', 'SENT', 'ACCEPTED'].includes(quote.status);
   return {
     request,
     customer: row.customer,
     buyerDeleted: row.buyerUserId === null,
-    canDecline:
-      hasPermission(ctx, 'requests:write') && canShopDeclineServiceRequest(request.status),
+    canDecline: canWrite && canShopDeclineServiceRequest(request.status),
+    quote,
+    quoteDeclined:
+      request.status === 'NEW' && row.quoteDeclinedAt
+        ? { at: row.quoteDeclinedAt, reason: row.quoteDeclineReason }
+        : null,
+    order: ordered ? { id: ordered.id, numberLabel: formatOrderNumber(ordered.number) } : null,
+    canPrepareQuote:
+      canWrite &&
+      hasPermission(ctx, 'quotes:write') &&
+      canPrepareServiceQuote(request.status) &&
+      !openQuote &&
+      row.customer !== null,
+    canCreateOrder:
+      hasPermission(ctx, 'orders:write') &&
+      request.status === 'ACCEPTED' &&
+      quote?.status === 'ACCEPTED' &&
+      ordered === null,
+    canCreateContract:
+      canWrite &&
+      hasPermission(ctx, 'subscriptions:write') &&
+      request.kind === 'CARE' &&
+      canShopCloseServiceRequest(request.status) &&
+      row.customer !== null,
+    canClose: canWrite && canShopCloseServiceRequest(request.status),
   };
 }
 
@@ -183,14 +296,13 @@ export async function declineServiceRequest(
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
-    const rows = await tx.$queryRaw<{ id: string; number: number; status: string }[]>`
-      SELECT "id", "number", "status" FROM "ServiceRequest"
-      WHERE "tenantId" = ${ctx.tenantId}::uuid AND "id" = ${requestId}::uuid FOR UPDATE`;
-    const request = rows[0];
+    const request = await lockServiceRequestTx(tx, ctx.tenantId, requestId);
     if (!request) return null;
-    if (!canShopDeclineServiceRequest(request.status as ServiceRequestStatus)) {
+    if (!canShopDeclineServiceRequest(request.status)) {
       throw new ConflictError('service_request_closed');
     }
+    // M5-2: il preventivo ancora in bozza o inviato non si accetta più.
+    const cancelledQuote = await cancelOpenServiceQuoteTx(tx, ctx.tenantId, request.id);
     await tx.serviceRequest.update({
       where: { id: request.id, tenantId: ctx.tenantId },
       data: {
@@ -208,6 +320,7 @@ export async function declineServiceRequest(
         number: formatServiceRequestNumber(request.number),
         reasonCode: input.reasonCode,
         withDetail: input.detail !== null,
+        ...(cancelledQuote !== null ? { quoteCancelled: true } : {}),
       },
     });
     const mail = deps
@@ -251,14 +364,33 @@ export async function countNewServiceRequests(ctx: TenantContext): Promise<numbe
   );
 }
 
+/** «Da gestire» (M5-2): nuove e accettate (l'ordine da fare), gli stessi numeri dei filtri. */
+export async function getServiceRequestInbox(
+  ctx: TenantContext,
+): Promise<{ readonly newCount: number; readonly acceptedCount: number }> {
+  requirePermission(ctx, 'requests:read');
+  return withTenantContext(getDb(), ctx, async (tx) => {
+    const [newCount, acceptedCount] = await Promise.all([
+      tx.serviceRequest.count({ where: { tenantId: ctx.tenantId, ...NEW_WHERE } }),
+      tx.serviceRequest.count({ where: { tenantId: ctx.tenantId, ...ACCEPTED_WHERE } }),
+    ]);
+    return { newCount, acceptedCount };
+  });
+}
+
 /**
- * Il numero sulla voce «Richieste» del menu: le nuove, solo per chi può rispondere (proprietario e
- * gerente); lo staff vede 0, come per gli ordini online da accettare.
+ * Il numero sulla voce «Richieste» del menu: le nuove e le accettate (M5-2: aspettano la
+ * fioreria), solo per chi può rispondere (proprietario e gerente); lo staff vede 0, come per gli
+ * ordini online da accettare.
  */
 export async function serviceRequestsMenuCount(ctx: TenantContext): Promise<number> {
   requirePermission(ctx, 'requests:read');
   if (!hasPermission(ctx, 'requests:write')) return 0;
-  return countNewServiceRequests(ctx);
+  return withTenantContext(getDb(), ctx, (tx) =>
+    tx.serviceRequest.count({
+      where: { tenantId: ctx.tenantId, status: { in: [...SERVICE_REQUEST_TODO_STATUSES] } },
+    }),
+  );
 }
 
 /** Foto per giro del lavoro giornaliero (il resto al giro dopo). */

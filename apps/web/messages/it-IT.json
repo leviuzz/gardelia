@@ -73,7 +73,8 @@
     "refund_exceeds_paid": "Il rimborso supera quanto è stato pagato.",
     "cash_exceeds_collected": "È più di quanto segnato come incassato.",
     "service_date_too_soon": "Scegli una data da domani in poi.",
-    "service_date_too_far": "Scegli una data entro i prossimi 12 mesi."
+    "service_date_too_far": "Scegli una data entro i prossimi 12 mesi.",
+    "service_request_message_empty": "Scrivi un messaggio o aggiungi una foto."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -169,7 +170,14 @@
       "service_requests_open_limit": "Hai già 5 richieste aperte con questa fioreria. Aspetta la risposta o annullane una.",
       "service_date_too_soon": "Scegli una data da domani in poi.",
       "service_date_too_far": "Scegli una data entro i prossimi 12 mesi.",
-      "service_request_closed": "Questa richiesta è già chiusa."
+      "service_request_closed": "Questa richiesta è già chiusa.",
+      "service_quote_unavailable": "Questo preventivo non si può più accettare né rifiutare.",
+      "service_quote_changed": "La fioreria ha cambiato il preventivo: guardalo prima di rispondere.",
+      "service_quote_expired": "Il preventivo è scaduto: scrivi alla fioreria per chiederne un altro.",
+      "service_request_message_closed": "Questa richiesta si è chiusa più di 7 giorni fa: i messaggi restano da leggere.",
+      "service_request_no_customer": "Il cliente di questa richiesta è archiviato: ripristinalo per preparare il preventivo.",
+      "service_request_not_care": "Questa richiesta non è di Floral Care, o Floral Care non è nel tuo piano.",
+      "service_request_message_daily_limit": "Hai raggiunto il massimo di messaggi di oggi su questa richiesta. Se è urgente, chiama la fioreria."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",

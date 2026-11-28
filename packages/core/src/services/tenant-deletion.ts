@@ -215,6 +215,7 @@ export async function purgeDeletedTenants(): Promise<number> {
         paymentProofPhotos,
         servicePhotos,
         requestPhotos,
+        requestMessagePhotos,
       ] = await Promise.all([
         tx.onlineStore.findMany({ where, select: { logoKey: true, coverKey: true } }),
         tx.aiJob.findMany({ where, select: { outputKey: true } }),
@@ -252,6 +253,11 @@ export async function purgeDeletedTenants(): Promise<number> {
           where: { tenantId, photoDeletedAt: null },
           select: { photoKey: true, photoThumbKey: true },
         }),
+        // Foto dei messaggi delle richieste (M5-2) i cui file ci sono ancora.
+        tx.serviceRequestMessage.findMany({
+          where: { tenantId, photoKey: { not: null }, photoDeletedAt: null },
+          select: { photoKey: true, photoThumbKey: true },
+        }),
       ]);
       const keys = [
         ...store.flatMap((row) => [row.logoKey, row.coverKey]),
@@ -265,10 +271,12 @@ export async function purgeDeletedTenants(): Promise<number> {
           ...servicePhotos,
         ].flatMap((row) => [row.storageKey, row.thumbKey]),
         ...catalogPhotos.flatMap((row) => [row.storageKey, row.thumbKey, row.cutoutKey]),
-        ...[...orderMessagePhotos, ...paymentProofPhotos, ...requestPhotos].flatMap((row) => [
-          row.photoKey,
-          row.photoThumbKey,
-        ]),
+        ...[
+          ...orderMessagePhotos,
+          ...paymentProofPhotos,
+          ...requestPhotos,
+          ...requestMessagePhotos,
+        ].flatMap((row) => [row.photoKey, row.photoThumbKey]),
       ].filter((key): key is string => typeof key === 'string' && key !== '');
       return { ...tenant, keys: [...new Set(keys)] };
     });

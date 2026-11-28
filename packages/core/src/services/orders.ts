@@ -29,6 +29,7 @@ import {
   effectiveQuoteStatus,
   formatOrderNumber,
   formatQuoteNumber,
+  formatServiceRequestNumber,
   formatTimeOfDay,
   freshCoordinates,
   isOrderAcceptance,
@@ -91,6 +92,7 @@ import {
   type OrderMailDeps,
 } from '../order-mail';
 import { claimOnceNoticeTx } from '../order-message-internals';
+import { lockRequestOfQuoteTx } from '../service-request-thread-internals';
 import { requireEntitlement } from './billing';
 import { consumeStockTx } from './inventory';
 import { consumeReservationTx, releaseReservationTx } from './inventory-reservations';
@@ -1093,6 +1095,8 @@ export async function createOrderFromQuote(
   const requested = confirmationRequested(rawInput);
 
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    // M5-2: il preventivo di una richiesta blocca prima la richiesta (l'ordine dei lock).
+    const request = await lockRequestOfQuoteTx(tx, ctx.tenantId, quoteId);
     const quote = await lockQuote(tx, ctx, quoteId);
     if (!quote) return null;
     const status = effectiveQuoteStatus(
@@ -1101,6 +1105,9 @@ export async function createOrderFromQuote(
       todayInTimeZone(ctx.timezone),
     );
     if (status !== 'ACCEPTED') throw new ConflictError('quote_not_accepted');
+    // L'ordine di una richiesta segue chi l'ha fatta nel suo conto, come un ordine online già
+    // accettato (pagina, messaggi, prova di pagamento, avvisi). Senza conto, un ordine del banco.
+    const buyerUserId = request?.buyerUserId ?? null;
     const existing = await tx.order.findFirst({
       where: { tenantId: ctx.tenantId, quoteId },
       select: { id: true },
@@ -1140,6 +1147,7 @@ export async function createOrderFromQuote(
         paymentStatus: orderPaymentStatus(0, totals.totalMinor),
         // L'origine del preventivo (e quindi del cliente) passa all'ordine: base delle fee (D-24).
         acquisitionSource: quote.acquisitionSource,
+        ...(buyerUserId ? { placedOnline: true, buyerUserId } : {}),
         createdById: ctx.userId,
       },
     });
@@ -1172,11 +1180,21 @@ export async function createOrderFromQuote(
     });
     // I materiali dell'ordine si mettono da parte (ADR-072).
     await syncOrderReservationTx(tx, ctx, order.id);
+    // La richiesta è fatta: si chiude (la conversazione continua sull'ordine).
+    if (
+      request &&
+      (request.status === 'ACCEPTED' || request.status === 'QUOTED' || request.status === 'NEW')
+    ) {
+      await tx.serviceRequest.update({
+        where: { id: request.id, tenantId: ctx.tenantId },
+        data: { status: 'CLOSED', statusChangedAt: new Date() },
+      });
+    }
     const recipient = mail
       ? await confirmationRecipientTx(
           tx,
           ctx,
-          { customerId: quote.customerId, placedOnline: false },
+          { customerId: quote.customerId, placedOnline: buyerUserId !== null },
           requested,
         )
       : null;
@@ -1188,11 +1206,18 @@ export async function createOrderFromQuote(
         number: formatOrderNumber(number),
         quoteNumber: formatQuoteNumber(quote.number),
         mode: input.fulfillmentMode,
-        ...(recipient ? { customerNotified: true } : {}),
+        ...(request ? { serviceRequest: formatServiceRequestNumber(request.number) } : {}),
+        ...(recipient || buyerUserId ? { customerNotified: true } : {}),
       },
     });
-    const message =
-      recipient && mail ? await confirmationMailTx(tx, ctx, order, recipient, mail) : null;
+    // Chi ha fatto la richiesta riceve «pedido aceptado» con come pagare, come un ordine online.
+    const message = buyerUserId
+      ? mail
+        ? await buyerOrderMail(tx, ctx.tenantId, order.id, 'accepted', mail)
+        : null
+      : recipient && mail
+        ? await confirmationMailTx(tx, ctx, order, recipient, mail)
+        : null;
     return { id: order.id, number, message };
   });
   if (!result) return notFound(ctx, 'Quote', quoteId);

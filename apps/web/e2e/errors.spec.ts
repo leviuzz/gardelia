@@ -108,6 +108,8 @@ test('i lavori giornalieri rispondono solo con il segreto e dicono cosa hanno fa
     paymentProofPhotosDeleted: expect.any(Number),
     // M5: foto delle richieste di servizi cancellate.
     serviceRequestPhotosDeleted: expect.any(Number),
+    // M5-2: foto dei messaggi delle richieste cancellate.
+    serviceRequestMessagePhotosDeleted: expect.any(Number),
     careChargesIssued: expect.any(Number),
     careChargesPending: expect.any(Number),
     careVisitsCreated: expect.any(Number),

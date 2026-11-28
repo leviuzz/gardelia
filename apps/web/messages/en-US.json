@@ -73,7 +73,8 @@
     "refund_exceeds_paid": "The refund is more than what was paid.",
     "cash_exceeds_collected": "It’s more than what was marked as collected.",
     "service_date_too_soon": "Pick a date from tomorrow on.",
-    "service_date_too_far": "Pick a date within the next 12 months."
+    "service_date_too_far": "Pick a date within the next 12 months.",
+    "service_request_message_empty": "Write a message or add a photo."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -169,7 +170,14 @@
       "service_requests_open_limit": "You already have 5 open requests with this florist. Wait for an answer or cancel one.",
       "service_date_too_soon": "Pick a date from tomorrow on.",
       "service_date_too_far": "Pick a date within the next 12 months.",
-      "service_request_closed": "This request is already closed."
+      "service_request_closed": "This request is already closed.",
+      "service_quote_unavailable": "This quote can no longer be accepted or declined.",
+      "service_quote_changed": "The florist changed the quote: review it before you answer.",
+      "service_quote_expired": "The quote has expired: write to the florist to ask for a new one.",
+      "service_request_message_closed": "This request closed more than 7 days ago: the messages stay available to read.",
+      "service_request_no_customer": "The customer of this request is archived: restore them to prepare the quote.",
+      "service_request_not_care": "This request is not for Floral Care, or Floral Care is not in your plan.",
+      "service_request_message_daily_limit": "You've reached today's message limit on this request. If it's urgent, call the shop."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",

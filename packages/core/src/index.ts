@@ -154,6 +154,7 @@ export {
   countNewServiceRequests,
   declineServiceRequest,
   getServiceRequest,
+  getServiceRequestInbox,
   getServiceRequestPhotoImage,
   listServiceRequests,
   purgeServiceRequestPhotos,
@@ -162,6 +163,36 @@ export {
   type ServiceRequestListResult,
   type ShopServiceRequestDto,
 } from './services/service-requests';
+export {
+  closeServiceRequest,
+  prepareCareContractFromRequest,
+  quoteFromServiceRequest,
+  serviceQuoteNotesEs,
+  type CareContractDraftFromRequest,
+} from './services/service-request-quotes';
+export {
+  countUnreadServiceRequestMessages,
+  getServiceRequestMessagePhotoImage,
+  getServiceRequestThread,
+  markServiceRequestThreadRead,
+  postServiceRequestMessage,
+  purgeServiceRequestMessagePhotos,
+  removeServiceRequestMessagePhoto,
+  type ServiceRequestMessagePostResult,
+  type ServiceRequestThreadDto,
+} from './services/service-request-messages';
+export {
+  acceptBuyerServiceQuote,
+  declineBuyerServiceQuote,
+  getBuyerServiceRequestMessagePhoto,
+  markBuyerServiceRequestRead,
+  postBuyerServiceRequestMessage,
+  type BuyerRequestMessagePostResult,
+} from './buyer-service-request-thread';
+export type {
+  BuyerRequestThreadDto,
+  BuyerServiceQuoteDto,
+} from './service-request-thread-internals';
 export {
   cancelBuyerServiceRequest,
   getBuyerServiceRequest,

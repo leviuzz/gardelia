@@ -1,0 +1,273 @@
+/**
+ * Marketplace M5-2 «Dal preventivo all'ordine» (ADR-089), lato fioreria: dalla richiesta al
+ * preventivo legato, la chiusura a mano e la scorciatoia verso il contratto di Floral Care.
+ * Proprietario e gerente (`requests:write`); nel registro numeri e ID, mai i testi.
+ *
+ * L'invio del preventivo, l'accettazione dal link e «Convertir en pedido» restano nei loro servizi
+ * (`quotes.ts`, `public-links.ts`, `orders.ts`), che fanno seguire la richiesta con i pezzi comuni
+ * di `service-request-thread-internals.ts`.
+ */
+import { getDb, withTenantContext } from '@floral/db';
+import {
+  AUDIT_ACTIONS,
+  CUSTOMER_LIMITS,
+  canPrepareServiceQuote,
+  canShopCloseServiceRequest,
+  formatServiceRequestNumber,
+  isUuid,
+  parseServiceRequestAnswers,
+  storefrontServiceDisplayName,
+  type CareFrequency,
+  type StorefrontServiceKind,
+} from '@floral/domain';
+import { notFound, recordAudit } from '../audit';
+import { requirePermission } from '../authorization';
+import type { TenantContext } from '../context';
+import { ConflictError, NotFoundError } from '../errors';
+import { serviceRequestDetailsEs } from '../export/labels-es';
+import { logger } from '../logger';
+import {
+  cancelOpenServiceQuoteTx,
+  followQuoteStatusTx,
+  lockServiceRequestTx,
+  openServiceQuoteTx,
+} from '../service-request-thread-internals';
+import { requireEntitlement } from './billing';
+import { insertDraftQuote } from './quote-internals';
+
+const LOCALE = 'es-MX';
+
+/** «sábado 20 de diciembre de 2026» (una data del calendario, senza ora). */
+function longDate(date: Date): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/**
+ * Le note del preventivo nato dalla richiesta, nella lingua del mercato: le legge chi compra (sono
+ * i suoi dati), e la fioreria le cambia prima di inviarlo. Mai il budget né il messaggio.
+ */
+export function serviceQuoteNotesEs(request: {
+  readonly number: number;
+  readonly serviceName: string;
+  readonly preferredDate: Date | null;
+  readonly answers: unknown;
+  readonly neighborhood: string | null;
+  readonly city: string | null;
+}): string {
+  const zone = [request.neighborhood, request.city].filter(Boolean).join(', ');
+  const details = serviceRequestDetailsEs(request.answers);
+  return [
+    `Solicitud ${formatServiceRequestNumber(request.number)} de tu tienda en línea («${request.serviceName}»).`,
+    request.preferredDate ? `Fecha: ${longDate(request.preferredDate)}.` : null,
+    details ? `${details}.` : null,
+    zone ? `Zona: ${zone}.` : null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+}
+
+/**
+ * «Prepara preventivo»: un preventivo in bozza per il cliente della richiesta, legato a lei, con il
+ * servizio come titolo e il riassunto della richiesta nelle note. Se c'è già un preventivo aperto
+ * (bozza, inviato, accettato) si riapre quello: due clic non ne fanno due (lo ripete l'indice unico
+ * parziale). Uno scaduto si salva come tale e se ne prepara uno nuovo.
+ */
+export async function quoteFromServiceRequest(
+  ctx: TenantContext,
+  requestId: string,
+): Promise<{ quoteId: string; created: boolean }> {
+  requirePermission(ctx, 'requests:write');
+  requirePermission(ctx, 'quotes:write');
+  if (!isUuid(requestId)) throw new NotFoundError('ServiceRequest');
+  const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    const request = await lockServiceRequestTx(tx, ctx.tenantId, requestId);
+    if (!request) return null;
+    const open = await openServiceQuoteTx(tx, ctx.tenantId, requestId, ctx.timezone);
+    if (open && open.status !== 'EXPIRED') return { quoteId: open.id, created: false };
+    if (!canPrepareServiceQuote(request.status)) throw new ConflictError('service_request_closed');
+    if (open) {
+      // Scaduto: si salva come tale (non è più aperto) e la richiesta torna fra le nuove.
+      await tx.quote.update({
+        where: { id: open.id, tenantId: ctx.tenantId },
+        data: { status: 'EXPIRED', statusChangedAt: new Date() },
+      });
+      await followQuoteStatusTx(tx, ctx.tenantId, request, 'EXPIRED');
+    }
+    if (!request.customerId) throw new ConflictError('service_request_no_customer');
+    const row = await tx.serviceRequest.findFirstOrThrow({
+      where: { tenantId: ctx.tenantId, id: requestId },
+      select: {
+        preferredDate: true,
+        answers: true,
+        neighborhood: true,
+        city: true,
+        service: { select: { kind: true, name: true } },
+      },
+    });
+    const serviceName = storefrontServiceDisplayName({
+      kind: row.service.kind as StorefrontServiceKind,
+      name: row.service.name,
+    });
+    const quote = await insertDraftQuote(tx, ctx, request.customerId, {
+      title: serviceName,
+      notes: serviceQuoteNotesEs({ number: request.number, serviceName, ...row }),
+      serviceRequest: { id: request.id, numberLabel: formatServiceRequestNumber(request.number) },
+    });
+    // Il cliente del CRM è stato archiviato: va ripristinato prima.
+    if (!quote) throw new ConflictError('service_request_no_customer');
+    return { quoteId: quote.id, created: true };
+  });
+  if (!result) return notFound(ctx, 'ServiceRequest', requestId);
+  if (result.created) {
+    logger.info(
+      { tenantId: ctx.tenantId, requestId, quoteId: result.quoteId },
+      'preventivo dalla richiesta',
+    );
+  }
+  return result;
+}
+
+/**
+ * «Chiudi la richiesta»: una richiesta aperta gestita fuori (al telefono, con il contratto di Floral
+ * Care). Il preventivo ancora in bozza o inviato si annulla; nessuna email a chi compra, che la vede
+ * «Cerrada» nel conto (PROPOSTO).
+ */
+export async function closeServiceRequest(ctx: TenantContext, requestId: string): Promise<void> {
+  requirePermission(ctx, 'requests:write');
+  if (!isUuid(requestId)) throw new NotFoundError('ServiceRequest');
+  const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    const request = await lockServiceRequestTx(tx, ctx.tenantId, requestId);
+    if (!request) return false;
+    if (!canShopCloseServiceRequest(request.status))
+      throw new ConflictError('service_request_closed');
+    const cancelledQuote = await cancelOpenServiceQuoteTx(tx, ctx.tenantId, requestId);
+    await tx.serviceRequest.update({
+      where: { id: request.id, tenantId: ctx.tenantId },
+      data: { status: 'CLOSED', statusChangedAt: new Date() },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.serviceRequestClosed,
+      entityType: 'ServiceRequest',
+      entityId: request.id,
+      metadata: {
+        number: formatServiceRequestNumber(request.number),
+        from: request.status,
+        ...(cancelledQuote !== null ? { quoteCancelled: true } : {}),
+      },
+    });
+    return true;
+  });
+  if (!found) return notFound(ctx, 'ServiceRequest', requestId);
+}
+
+export interface CareContractDraftFromRequest {
+  readonly customerId: string;
+  /** L'indirizzo della richiesta nella rubrica del cliente (trovato o aggiunto). */
+  readonly customerAddressId: string | null;
+  /** La frequenza chiesta, se c'è. */
+  readonly frequency: CareFrequency | null;
+}
+
+/**
+ * «Crea il contratto» da una richiesta di Floral Care (fino a M6): l'indirizzo della richiesta entra
+ * nella rubrica del cliente (se non c'è già uno uguale) e il web apre «Nuovo contratto» con il
+ * cliente e l'indirizzo scelti. La richiesta si chiude a mano dopo (PROPOSTO).
+ */
+export async function prepareCareContractFromRequest(
+  ctx: TenantContext,
+  requestId: string,
+): Promise<CareContractDraftFromRequest> {
+  requirePermission(ctx, 'requests:write');
+  requirePermission(ctx, 'subscriptions:write');
+  if (!isUuid(requestId)) throw new NotFoundError('ServiceRequest');
+  const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    const request = await lockServiceRequestTx(tx, ctx.tenantId, requestId);
+    if (!request) return null;
+    await requireEntitlement(ctx, 'floralCare', tx);
+    const row = await tx.serviceRequest.findFirstOrThrow({
+      where: { tenantId: ctx.tenantId, id: requestId },
+      select: {
+        kind: true,
+        answers: true,
+        addressLine1: true,
+        addressLine2: true,
+        neighborhood: true,
+        city: true,
+        region: true,
+        postalCode: true,
+        addressNotes: true,
+        contactPhone: true,
+      },
+    });
+    if (row.kind !== 'CARE') throw new ConflictError('service_request_not_care');
+    if (!canShopCloseServiceRequest(request.status))
+      throw new ConflictError('service_request_closed');
+    const customer = request.customerId
+      ? await tx.customer.findFirst({
+          where: { tenantId: ctx.tenantId, id: request.customerId, status: 'ACTIVE' },
+          select: { id: true, displayName: true },
+        })
+      : null;
+    if (!customer) throw new ConflictError('service_request_no_customer');
+    const answers = parseServiceRequestAnswers(row.answers);
+    const frequency = answers?.frequency ?? null;
+    if (!row.addressLine1 || !row.city || !row.region || !row.postalCode) {
+      return { customerId: customer.id, customerAddressId: null, frequency };
+    }
+    const same = await tx.customerAddress.findFirst({
+      where: {
+        tenantId: ctx.tenantId,
+        customerId: customer.id,
+        status: 'ACTIVE',
+        addressLine1: row.addressLine1,
+        postalCode: row.postalCode,
+      },
+      select: { id: true },
+    });
+    if (same) return { customerId: customer.id, customerAddressId: same.id, frequency };
+    const active = await tx.customerAddress.count({
+      where: { tenantId: ctx.tenantId, customerId: customer.id, status: 'ACTIVE' },
+    });
+    // La rubrica è piena: il fiorista sceglie o aggiunge l'indirizzo nel modulo.
+    if (active >= CUSTOMER_LIMITS.addressesPerCustomer) {
+      return { customerId: customer.id, customerAddressId: null, frequency };
+    }
+    const address = await tx.customerAddress.create({
+      data: {
+        tenantId: ctx.tenantId,
+        customerId: customer.id,
+        label: 'Floral Care',
+        recipientName: customer.displayName,
+        recipientPhone: row.contactPhone,
+        addressLine1: row.addressLine1,
+        addressLine2: row.addressLine2,
+        neighborhood: row.neighborhood,
+        city: row.city,
+        region: row.region,
+        postalCode: row.postalCode,
+        deliveryNotes: row.addressNotes,
+        countryCode: ctx.country,
+        isDefault: active === 0,
+      },
+      select: { id: true },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.customerAddressAdded,
+      entityType: 'CustomerAddress',
+      entityId: address.id,
+      metadata: {
+        customerId: customer.id,
+        serviceRequest: formatServiceRequestNumber(request.number),
+      },
+    });
+    return { customerId: customer.id, customerAddressId: address.id, frequency };
+  });
+  if (!result) return notFound(ctx, 'ServiceRequest', requestId);
+  return result;
+}

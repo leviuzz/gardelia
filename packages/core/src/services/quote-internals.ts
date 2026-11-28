@@ -95,7 +95,13 @@ export async function insertDraftQuote(
   tx: TransactionClient,
   ctx: TenantContext,
   customerId: string,
-  from: { readonly subscriptionId?: string; readonly title?: string } = {},
+  from: {
+    readonly subscriptionId?: string;
+    readonly title?: string;
+    /** M5-2: la richiesta della vetrina da cui nasce, con le note già scritte. */
+    readonly serviceRequest?: { readonly id: string; readonly numberLabel: string };
+    readonly notes?: string;
+  } = {},
 ): Promise<{ id: string; number: number } | null> {
   const customer = await tx.customer.findFirst({
     where: { id: customerId, tenantId: ctx.tenantId, status: 'ACTIVE' },
@@ -118,7 +124,9 @@ export async function insertDraftQuote(
       // L'origine del cliente si propaga al preventivo (attribuzione delle fee future).
       acquisitionSource: customer.acquisitionSource,
       subscriptionId: from.subscriptionId ?? null,
+      serviceRequestId: from.serviceRequest?.id ?? null,
       title: from.title ?? null,
+      notes: from.notes ?? null,
       createdById: ctx.userId,
       statusChangedAt: new Date(),
     },
@@ -127,7 +135,11 @@ export async function insertDraftQuote(
     action: AUDIT_ACTIONS.quoteCreated,
     entityType: 'Quote',
     entityId: quote.id,
-    metadata: { number: formatQuoteNumber(number), customerId: customer.id },
+    metadata: {
+      number: formatQuoteNumber(number),
+      customerId: customer.id,
+      ...(from.serviceRequest ? { serviceRequest: from.serviceRequest.numberLabel } : {}),
+    },
   });
   return { id: quote.id, number };
 }

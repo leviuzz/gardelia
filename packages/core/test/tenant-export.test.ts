@@ -230,6 +230,7 @@ describe('esportazione dei dati della fioreria', () => {
         // M5: servizi in vetrina e richieste.
         'servicios_tienda.csv',
         'solicitudes.csv',
+        'solicitudes_mensajes.csv',
       ].sort(),
     );
     expect(strFromU8(entries['LEEME.txt']!)).toContain('Datos de Florería Exporta');

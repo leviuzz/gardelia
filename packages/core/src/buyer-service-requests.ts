@@ -26,6 +26,7 @@ import {
   addDays,
   addMonths,
   canBuyerCancelServiceRequest,
+  formatOrderNumber,
   formatServiceRequestNumber,
   formatTimeOfDay,
   isUuid,
@@ -68,6 +69,15 @@ import {
   type ServiceRequestDetailDto,
 } from './service-request-internals';
 import { buyerServiceRequestMailTx, shopServiceRequestMailsTx } from './service-request-mail';
+import {
+  cancelOpenServiceQuoteTx,
+  lockServiceRequestTx,
+  readBuyerRequestThreadTx,
+  readBuyerServiceQuoteTx,
+  type BuyerRequestThreadDto,
+  type BuyerServiceQuoteDto,
+  type LockedServiceRequest,
+} from './service-request-thread-internals';
 import type { BuyerAddressDto, BuyerContext } from './services/buyer-account';
 import { loadCareSettings } from './services/care-internals';
 import { careOfferReadyTx } from './services/storefront-services';
@@ -91,16 +101,10 @@ export interface BuyerRequestShop {
   readonly name: string;
 }
 
-interface BuyerRequestRow {
-  readonly id: string;
-  readonly number: number;
-  readonly status: string;
-  readonly buyerUserId: string | null;
-}
-
 export interface BuyerRequestScope {
   readonly shop: BuyerRequestShop;
-  readonly request: BuyerRequestRow;
+  /** La richiesta (bloccata con `lock`), nella stessa forma dei servizi della fioreria. */
+  readonly request: LockedServiceRequest;
 }
 
 /**
@@ -132,14 +136,19 @@ export async function withBuyerRequest<T>(
     getDb(),
     { tenantId: shop.tenantId, userId: buyer.userId, requestId },
     async (tx) => {
-      if (options.lock) {
-        await tx.$queryRaw`SELECT id FROM "ServiceRequest" WHERE id = ${requestId}::uuid
-          AND "tenantId" = ${shop.tenantId}::uuid FOR UPDATE`;
-      }
-      const request = await tx.serviceRequest.findFirst({
-        where: { tenantId: shop.tenantId, id: requestId },
-        select: { id: true, number: true, status: true, buyerUserId: true },
-      });
+      const request = options.lock
+        ? await lockServiceRequestTx(tx, shop.tenantId, requestId)
+        : ((await tx.serviceRequest.findFirst({
+            where: { tenantId: shop.tenantId, id: requestId },
+            select: {
+              id: true,
+              number: true,
+              status: true,
+              statusChangedAt: true,
+              buyerUserId: true,
+              customerId: true,
+            },
+          })) as LockedServiceRequest | null);
       if (!request || request.buyerUserId !== buyer.userId) {
         throw new NotFoundError('ServiceRequest');
       }
@@ -573,6 +582,8 @@ export interface BuyerServiceRequestDto {
   readonly status: ServiceRequestStatus;
   readonly preferredDate: string | null;
   readonly createdAt: Date;
+  /** M5-2: messaggi della fioreria ancora da leggere. */
+  readonly newMessages: number;
 }
 
 /** Le richieste della persona in tutte le fiorerie (le 100 più recenti). */
@@ -596,6 +607,7 @@ export async function listBuyerServiceRequests(
           status: string;
           preferred_date: Date | null;
           created_at: Date;
+          new_messages: number;
         }[]
       >`SELECT * FROM app_buyer_service_requests()`,
   );
@@ -608,6 +620,7 @@ export async function listBuyerServiceRequests(
     status: row.status as ServiceRequestStatus,
     preferredDate: isoDate(row.preferred_date),
     createdAt: row.created_at,
+    newMessages: row.new_messages,
   }));
 }
 
@@ -615,20 +628,56 @@ export interface BuyerServiceRequestDetailDto {
   readonly shop: BuyerRequestShop;
   readonly request: ServiceRequestDetailDto;
   readonly canCancel: boolean;
+  /** M5-2: il preventivo inviato (o accettato, o scaduto) della richiesta, con le righe. */
+  readonly quote: BuyerServiceQuoteDto | null;
+  /** M5-2: il proprio «No, gracias» all'ultimo preventivo (la fioreria può mandarne un altro). */
+  readonly quoteDeclined: { readonly at: Date; readonly reason: string | null } | null;
+  /** M5-2: l'ordine nato dalla richiesta, nel proprio conto («Ver mi pedido»). */
+  readonly order: { readonly id: string; readonly numberLabel: string } | null;
+  /** M5-2: i messaggi con la fioreria. */
+  readonly thread: BuyerRequestThreadDto;
 }
 
 /** La pagina della richiesta nel conto di chi l'ha fatta. */
 export async function getBuyerServiceRequest(
   buyer: BuyerContext,
   requestId: string,
+  options: { readonly messagePages?: number } = {},
 ): Promise<BuyerServiceRequestDetailDto> {
   return withBuyerRequest(buyer, requestId, async (tx, { shop, request }) => {
-    const row = await tx.serviceRequest.findFirstOrThrow({
-      where: { tenantId: shop.tenantId, id: request.id },
-      select: serviceRequestSelect,
-    });
+    const [row, tenant] = await Promise.all([
+      tx.serviceRequest.findFirstOrThrow({
+        where: { tenantId: shop.tenantId, id: request.id },
+        select: { ...serviceRequestSelect, quoteDeclinedAt: true, quoteDeclineReason: true },
+      }),
+      tx.tenant.findUniqueOrThrow({ where: { id: shop.tenantId }, select: { timezone: true } }),
+    ]);
     const dto = toServiceRequestDto(row);
-    return { shop, request: dto, canCancel: canBuyerCancelServiceRequest(dto.status) };
+    const [quote, order, thread] = await Promise.all([
+      readBuyerServiceQuoteTx(tx, shop.tenantId, request, tenant.timezone),
+      tx.order.findFirst({
+        where: {
+          tenantId: shop.tenantId,
+          placedOnline: true,
+          buyerUserId: buyer.userId,
+          quote: { serviceRequestId: request.id },
+        },
+        select: { id: true, number: true },
+      }),
+      readBuyerRequestThreadTx(tx, shop.tenantId, request, buyer.userId, options.messagePages ?? 1),
+    ]);
+    return {
+      shop,
+      request: dto,
+      canCancel: canBuyerCancelServiceRequest(dto.status),
+      quote,
+      quoteDeclined:
+        dto.status === 'NEW' && row.quoteDeclinedAt
+          ? { at: row.quoteDeclinedAt, reason: row.quoteDeclineReason }
+          : null,
+      order: order ? { id: order.id, numberLabel: formatOrderNumber(order.number) } : null,
+      thread,
+    };
   });
 }
 
@@ -642,9 +691,11 @@ export async function cancelBuyerServiceRequest(
     buyer,
     requestId,
     async (tx, { shop, request }) => {
-      if (!canBuyerCancelServiceRequest(request.status as ServiceRequestStatus)) {
+      if (!canBuyerCancelServiceRequest(request.status)) {
         throw new ConflictError('service_request_closed');
       }
+      // M5-2: il preventivo ancora in bozza o inviato non vale più.
+      const cancelledQuote = await cancelOpenServiceQuoteTx(tx, shop.tenantId, request.id);
       await tx.serviceRequest.update({
         where: { id: request.id, tenantId: shop.tenantId },
         data: { status: 'CANCELLED', statusChangedAt: new Date() },
@@ -656,7 +707,10 @@ export async function cancelBuyerServiceRequest(
           action: AUDIT_ACTIONS.serviceRequestCancelledByBuyer,
           entityType: 'ServiceRequest',
           entityId: request.id,
-          metadata: { number: formatServiceRequestNumber(request.number) },
+          metadata: {
+            number: formatServiceRequestNumber(request.number),
+            ...(cancelledQuote !== null ? { quoteCancelled: true } : {}),
+          },
         },
       });
       const mails = deps

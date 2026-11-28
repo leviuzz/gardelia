@@ -392,6 +392,16 @@ export interface BuyerDataExport {
     readonly contactPhone: string;
     readonly message: string | null;
     readonly declineReason: string | null;
+    /** M5-2: il proprio motivo del «No, gracias» all'ultimo preventivo. */
+    readonly quoteDeclineReason: string | null;
+  }[];
+  /** M5-2: i messaggi scritti sulle proprie richieste (senza le foto). */
+  readonly serviceRequestMessages: readonly {
+    readonly shop: string;
+    readonly request: string;
+    readonly sentAt: string;
+    readonly text: string;
+    readonly withPhoto: boolean;
   }[];
   /** Floral Care (ADR-084): i contratti che la persona vede o ha visto nella pagina del cliente. */
   readonly floralCare: {
@@ -441,6 +451,7 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       orderChangeAnswers,
       orderPaymentProofs,
       serviceRequests,
+      serviceRequestMessages,
     ] = await Promise.all([
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
@@ -548,8 +559,19 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           contact_phone: string;
           message: string | null;
           decline_reason: string | null;
+          quote_decline_reason: string | null;
         }[]
       >`SELECT * FROM app_buyer_service_requests_export()`,
+      // M5-2: i messaggi scritti sulle richieste (senza le foto).
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          number: number;
+          created_at: Date;
+          body: string;
+          has_photo: boolean;
+        }[]
+      >`SELECT * FROM app_buyer_service_request_messages()`,
     ]);
     return {
       exportedAt: new Date().toISOString(),
@@ -616,6 +638,14 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
         contactPhone: row.contact_phone,
         message: row.message,
         declineReason: row.decline_reason,
+        quoteDeclineReason: row.quote_decline_reason,
+      })),
+      serviceRequestMessages: serviceRequestMessages.map((row) => ({
+        shop: row.shop_name,
+        request: formatServiceRequestNumber(row.number),
+        sentAt: row.created_at.toISOString(),
+        text: row.body,
+        withPhoto: row.has_photo,
       })),
       floralCare: {
         accesses: careAccesses.map((row) => ({

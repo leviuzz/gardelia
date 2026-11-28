@@ -114,7 +114,8 @@ type ProbeableEntity =
   | 'StorefrontService'
   | 'StorefrontServicePhoto'
   | 'ServiceRequest'
-  | 'ServiceRequestPhoto';
+  | 'ServiceRequestPhoto'
+  | 'ServiceRequestMessage';
 
 async function findOwningTenant(entity: ProbeableEntity, id: string): Promise<string | null> {
   return withSystemContext(
@@ -249,6 +250,10 @@ async function findOwningTenant(entity: ProbeableEntity, id: string): Promise<st
         case 'ServiceRequestPhoto':
           return (
             (await tx.serviceRequestPhoto.findUnique({ where: { id }, select }))?.tenantId ?? null
+          );
+        case 'ServiceRequestMessage':
+          return (
+            (await tx.serviceRequestMessage.findUnique({ where: { id }, select }))?.tenantId ?? null
           );
       }
     },
