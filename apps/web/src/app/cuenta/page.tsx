@@ -198,9 +198,16 @@ export default async function AccountPage() {
                             })}`
                           : ''}
                       </span>
-                      <Badge variant={SERVICE_REQUEST_STATUS_BADGE[request.status]}>
-                        {t(`account.requests.statuses.${request.status}`)}
-                      </Badge>
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={SERVICE_REQUEST_STATUS_BADGE[request.status]}>
+                          {t(`account.requests.statuses.${request.status}`)}
+                        </Badge>
+                        {request.newMessages > 0 ? (
+                          <Badge variant="warning">
+                            {t('account.requests.newMessages', { count: request.newMessages })}
+                          </Badge>
+                        ) : null}
+                      </span>
                     </span>
                     <ChevronRight
                       className="size-4 shrink-0 text-muted-foreground"

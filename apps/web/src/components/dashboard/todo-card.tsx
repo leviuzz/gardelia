@@ -2,6 +2,7 @@ import 'server-only';
 import {
   ArrowRight,
   Banknote,
+  FileCheck,
   Globe,
   Inbox,
   MessageSquare,
@@ -13,9 +14,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import {
-  countNewServiceRequests,
   countUnreadCareMessages,
+  countUnreadServiceRequestMessages,
   getOrderInbox,
+  getServiceRequestInbox,
   hasPermission,
   type TenantContext,
 } from '@floral/core';
@@ -31,12 +33,16 @@ import { tenantRoutes } from '@/lib/routes';
  * se non c'è niente. Gli ordini che aspettano la conferma di chi compra non sono da gestire.
  */
 export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
-  const [inbox, care, newRequests] = await Promise.all([
+  const canSeeRequests = hasPermission(ctx, 'requests:read');
+  const [inbox, care, requests, requestMessages] = await Promise.all([
     getOrderInbox(ctx),
     countUnreadCareMessages(ctx),
-    // M5: le richieste nuove dei servizi (lo stesso numero del menu e del filtro «Nuove»).
-    hasPermission(ctx, 'requests:read') ? countNewServiceRequests(ctx) : 0,
+    // M5: le richieste nuove e (M5-2) quelle accettate da trasformare in ordine: gli stessi numeri
+    // dei filtri «Nuove» e «Accettate»; il menu ne mostra la somma.
+    canSeeRequests ? getServiceRequestInbox(ctx) : { newCount: 0, acceptedCount: 0 },
+    canSeeRequests ? countUnreadServiceRequestMessages(ctx) : { messages: 0, requests: 0 },
   ]);
+  const newRequests = requests.newCount;
   const t = await getTranslations('dashboard.todo');
   const format = await getFormatter();
   const routes = tenantRoutes(ctx.tenantSlug);
@@ -70,6 +76,29 @@ export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
       detail: null,
       href: routes.requests.list({ filter: 'new' }),
       link: t('serviceRequestsLink'),
+    });
+  }
+  if (requests.acceptedCount > 0) {
+    rows.push({
+      testId: 'todo-accepted-requests',
+      icon: <FileCheck />,
+      text: t('acceptedRequests', { count: requests.acceptedCount }),
+      detail: null,
+      href: routes.requests.list({ filter: 'accepted' }),
+      link: t('acceptedRequestsLink'),
+    });
+  }
+  if (requestMessages.messages > 0) {
+    rows.push({
+      testId: 'todo-request-messages',
+      icon: <MessageSquare />,
+      text: t('requestMessages', {
+        unread: requestMessages.messages,
+        requests: requestMessages.requests,
+      }),
+      detail: null,
+      href: routes.requests.list({ filter: 'all' }),
+      link: t('requestMessagesLink'),
     });
   }
   if (inbox.declinedChanges > 0) {

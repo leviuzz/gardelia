@@ -656,7 +656,43 @@
       "cancelTitle": "¿Cancelar la solicitud {number}?",
       "cancelBody": "Le avisamos a {shop} que ya no la necesitas.",
       "cancelConfirm": "Sí, cancelar",
-      "cancelled": "Solicitud cancelada"
+      "cancelled": "Solicitud cancelada",
+      "newMessages": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",
+      "orderReady": "{shop} creó tu pedido {number}: síguelo desde tu cuenta.",
+      "orderOpen": "Ver mi pedido",
+      "quote": {
+        "title": "Tu cotización",
+        "subtitle": "La preparó {shop} para tu solicitud.",
+        "validUntil": "Válida hasta el {date}.",
+        "expired": "Venció el {date}: escribe a la florería para pedir otra.",
+        "acceptedHint": "La aceptaste: {shop} prepara tu pedido.",
+        "subtotal": "Subtotal",
+        "discount": "Descuento",
+        "total": "Total",
+        "accept": "Aceptar cotización",
+        "acceptTitle": "¿Aceptar la cotización de {total}?",
+        "acceptBody": "{shop} prepara tu pedido y te dice cómo pagarle. El pago es directo con la florería.",
+        "acceptConfirm": "Sí, aceptar",
+        "accepted": "Aceptaste la cotización: avisamos a la florería",
+        "decline": "No, gracias",
+        "declineTitle": "¿No aceptas la cotización?",
+        "declineBody": "{shop} lo ve y puede enviarte otra cotización.",
+        "declineReason": "¿Por qué? (opcional)",
+        "declineReasonHint": "Solo lo lee la florería.",
+        "declineConfirm": "Enviar",
+        "declined": "Le dijimos a la florería que no",
+        "youDeclined": "No aceptaste la última cotización: {shop} puede enviarte otra."
+      },
+      "messages": {
+        "title": "Mensajes con {shop}",
+        "subtitle": "Pregunta o cuenta lo que necesites: la florería recibe un aviso por correo.",
+        "empty": "Todavía no hay mensajes.",
+        "older": "Ver mensajes anteriores",
+        "newDivider": "Nuevos",
+        "you": "Tú",
+        "closed": "Pasaron 7 días desde que se cerró la solicitud: los mensajes quedan para consultar.",
+        "sent": "Mensaje enviado"
+      }
     }
   },
   "store": {
@@ -990,7 +1026,7 @@
     "reports": "Reportes",
     "ordersPending": "{count, plural, one {# pedido en línea por aceptar} other {# pedidos en línea por aceptar}}",
     "requests": "Solicitudes",
-    "requestsNew": "{count, plural, one {# solicitud nueva} other {# solicitudes nuevas}}"
+    "requestsNew": "{count, plural, one {# solicitud por atender} other {# solicitudes por atender}}"
   },
   "roles": {
     "OWNER": "Propietario",
@@ -1047,7 +1083,11 @@
       "cash": "{count, plural, one {# cobro en efectivo por confirmar} other {# cobros en efectivo por confirmar}}",
       "cashLink": "Ver pedidos",
       "serviceRequests": "{count, plural, one {# solicitud de servicio nueva} other {# solicitudes de servicio nuevas}}",
-      "serviceRequestsLink": "Ver solicitudes"
+      "serviceRequestsLink": "Ver solicitudes",
+      "acceptedRequests": "{count, plural, one {# cotización aceptada: crea el pedido} other {# cotizaciones aceptadas: crea los pedidos}}",
+      "acceptedRequestsLink": "Ver las solicitudes",
+      "requestMessages": "{unread, plural, one {# mensaje por leer} other {# mensajes por leer}} en {requests, plural, one {# solicitud} other {# solicitudes}}",
+      "requestMessagesLink": "Ver las solicitudes"
     }
   },
   "activity": {
@@ -2050,7 +2090,9 @@
       "new": "Nueva cotización",
       "viewAll": "Ver todas sus cotizaciones"
     },
-    "designRamo": "Diseñar ramo"
+    "designRamo": "Diseñar ramo",
+    "fromRequest": "Esta cotización es de la solicitud {number} («{service}»): cuando la envías, el cliente la ve en su cuenta y la acepta desde ahí.",
+    "fromRequestOpen": "Ver la solicitud"
   },
   "orders": {
     "title": "Pedidos",
@@ -2226,7 +2268,8 @@
       "notifyCustomerNoEmail": "El cliente no tiene correo: puedes compartirle el enlace del pedido por WhatsApp.",
       "notifyCustomerDemo": "Florería de demostración: la confirmación no se envía por correo.",
       "notifyBuyer": "Avisar al cliente por correo",
-      "notifyBuyerHint": "Solo si cambia algo que el cliente ve: día, horario, dirección, quién recibe, tarjeta o costo de envío. Le mandamos el pedido como queda."
+      "notifyBuyerHint": "Solo si cambia algo que el cliente ve: día, horario, dirección, quién recibe, tarjeta o costo de envío. Le mandamos el pedido como queda.",
+      "fromRequest": "El pedido es de la solicitud {number}: el cliente lo sigue en su cuenta y le llega el correo de confirmación con cómo pagar."
     },
     "whatsapp": {
       "greeting": "Hola {name}, te confirmamos tu pedido {number} de {shop}.",
@@ -5676,7 +5719,8 @@
       "new": "No hay solicitudes nuevas",
       "quoted": "No hay solicitudes con cotización",
       "closed": "No hay solicitudes cerradas",
-      "all": "Todavía no hay solicitudes"
+      "all": "Todavía no hay solicitudes",
+      "accepted": "Ninguna solicitud aceptada por convertir en pedido"
     },
     "emptyBody": "Llegan cuando un cliente pide un servicio desde tu tienda en línea. Los servicios se ponen en Ajustes → Tienda en línea.",
     "results": "{count, plural, one {# solicitud} other {# solicitudes}}",
@@ -5697,9 +5741,6 @@
     "buyerDeleted": "El cliente eliminó su cuenta: ya no recibe correos de esta solicitud.",
     "detailsTitle": "Lo que pidió",
     "staffHint": "La propietaria o el gerente responden a las solicitudes.",
-    "quoteTitle": "Cotización",
-    "quoteBody": "Prepara una cotización para este cliente en Cotizaciones y mándale el enlace.",
-    "quoteAction": "Nueva cotización",
     "declined": "Solicitud rechazada: le avisamos al cliente",
     "decline": {
       "title": "Rechazar",
@@ -5715,6 +5756,54 @@
       "detailRequired": "Escribe el motivo",
       "detailHint": "Se agrega al motivo que lee el cliente.",
       "submit": "Rechazar la solicitud"
+    },
+    "unreadMessages": "{count, plural, one {# mensaje por leer} other {# mensajes por leer}}",
+    "quoteDeclinedBadge": "El cliente dijo que no",
+    "closedToast": "Solicitud cerrada",
+    "quote": {
+      "title": "Cotización",
+      "subtitle": "Prepárala desde la solicitud: cuando la envías, el cliente la ve en su cuenta y la acepta desde ahí.",
+      "none": "Todavía no hay cotización para esta solicitud.",
+      "prepare": "Preparar cotización",
+      "prepareAnother": "Preparar otra cotización",
+      "open": "Abrir",
+      "validUntil": "válida hasta el {date}",
+      "declinedTitle": "El cliente no aceptó la cotización",
+      "declinedNoReason": "No escribió el motivo.",
+      "noCustomer": "El cliente de esta solicitud está archivado: restáuralo en Clientes para preparar la cotización."
+    },
+    "order": {
+      "title": "Crear el pedido",
+      "subtitle": "El cliente aceptó la cotización. El pedido llega confirmado y el cliente lo sigue en su cuenta.",
+      "create": "Crear el pedido",
+      "created": "De esta solicitud salió el pedido {number}.",
+      "open": "Ver el pedido"
+    },
+    "care": {
+      "title": "Contrato de Floral Care",
+      "subtitle": "La dirección de la solicitud se guarda en la libreta del cliente y se abre el contrato nuevo. Cierra la solicitud cuando lo confirmes.",
+      "create": "Crear el contrato"
+    },
+    "close": {
+      "title": "Cerrar la solicitud",
+      "subtitle": "Si ya la atendiste por otro lado (por teléfono, con un contrato), ciérrala. El cliente la ve «Cerrada» en su cuenta.",
+      "action": "Cerrar la solicitud",
+      "confirmTitle": "¿Cerrar la solicitud {number}?",
+      "confirmBody": "Si hay una cotización en borrador o enviada, se cancela y el cliente ya no la puede aceptar.",
+      "confirm": "Sí, cerrar"
+    },
+    "messages": {
+      "title": "Mensajes con {name}",
+      "titleNoName": "Mensajes de la solicitud",
+      "subtitle": "Lo que escriben tu florería y quien hizo la solicitud. Lo lee todo el equipo; el cliente recibe un aviso por correo, sin el texto.",
+      "empty": "Todavía no hay mensajes. Si necesitas preguntar algo al cliente, escríbele aquí.",
+      "older": "Ver mensajes anteriores",
+      "unreadDivider": "Por leer",
+      "deletedAccount": "Cuenta eliminada",
+      "closed": "Pasaron 7 días desde que se cerró la solicitud: los mensajes quedan para consultar.",
+      "closedNoAccount": "Quien hizo la solicitud eliminó su cuenta: los mensajes quedan para consultar.",
+      "sent": "Mensaje enviado",
+      "photoRemoved": "Foto quitada"
     }
   }
 }

@@ -1,19 +1,27 @@
-import { ArrowLeft, CircleCheck, Store, XCircle } from 'lucide-react';
+import { ArrowLeft, CircleCheck, FileText, Package, Store, XCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getBuyerServiceRequest } from '@floral/core';
+import { orderMessagePages } from '@floral/domain';
+import { BuyerRequestMessagesCard } from '@/components/account/buyer-request-messages-card';
+import { BuyerServiceQuoteActions } from '@/components/account/buyer-service-quote-actions';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { ServiceRequestDetails } from '@/components/requests/service-request-details';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getBuyerContext } from '@/lib/buyer';
 import { orNotFound } from '@/lib/care-portal';
+import { money } from '@/lib/format';
 import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
 import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
-import { cancelServiceRequestAction } from '../actions';
+import {
+  acceptServiceQuoteAction,
+  cancelServiceRequestAction,
+  declineServiceQuoteAction,
+} from '../actions';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -21,8 +29,10 @@ export const metadata: Metadata = {
 
 /**
  * Una richiesta di servizio nel conto di chi l'ha fatta (M5, ADR-089): lo stato, quello che ha
- * scritto e le foto, il motivo se la fioreria non può, «Cancelar solicitud» finché è aperta. La
- * richiesta di un'altra persona risponde 404.
+ * scritto e le foto, il motivo se la fioreria non può, «Cancelar solicitud» finché non ha accettato
+ * un preventivo. M5-2: il preventivo inviato con le righe, «Aceptar cotización» e «No, gracias»,
+ * «Ver mi pedido» quando la fioreria ha fatto l'ordine, i messaggi. La richiesta di un'altra persona
+ * risponde 404.
  */
 export default async function BuyerServiceRequestPage({
   params,
@@ -31,9 +41,18 @@ export default async function BuyerServiceRequestPage({
   const { requestId } = await params;
   const query = await searchParams;
   const ctx = await getBuyerContext(accountRoutes.requests.detail(requestId));
-  const { shop, request, canCancel } = await orNotFound(getBuyerServiceRequest(ctx, requestId));
+  const pages = orderMessagePages(query.mensajes);
+  const { shop, request, canCancel, quote, quoteDeclined, order, thread, timeZone } =
+    await orNotFound(getBuyerServiceRequest(ctx, requestId, { messagePages: pages }));
   const t = await getTranslations();
   const format = await getFormatter();
+  const day = (iso: string) =>
+    format.dateTime(new Date(`${iso}T12:00:00Z`), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
   const serviceName = request.service.name ?? t(`serviceNames.${request.service.kind}`);
 
   return (
@@ -89,6 +108,112 @@ export default async function BuyerServiceRequestPage({
           </AlertDescription>
         </Alert>
       ) : null}
+
+      {order ? (
+        <Alert variant="success" data-testid="request-order">
+          <Package aria-hidden="true" />
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            {t('account.requests.orderReady', { shop: shop.name, number: order.numberLabel })}
+            <Link
+              href={accountRoutes.orders.detail(order.id)}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              {t('account.requests.orderOpen')}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {quoteDeclined ? (
+        <Alert variant="info" data-testid="request-quote-declined">
+          <AlertDescription>
+            {t('account.requests.quote.youDeclined', { shop: shop.name })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {quote ? (
+        <Card data-testid="request-quote">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
+              {t('account.requests.quote.title')}
+              <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                {quote.numberLabel}
+              </span>
+            </CardTitle>
+            <CardDescription>
+              {quote.status === 'EXPIRED' && quote.validUntil
+                ? t('account.requests.quote.expired', { date: day(quote.validUntil) })
+                : quote.status === 'ACCEPTED'
+                  ? t('account.requests.quote.acceptedHint', { shop: shop.name })
+                  : quote.validUntil
+                    ? t('account.requests.quote.validUntil', { date: day(quote.validUntil) })
+                    : t('account.requests.quote.subtitle', { shop: shop.name })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {quote.title ? <p className="font-medium">{quote.title}</p> : null}
+            <ul className="divide-y rounded-lg border text-sm" data-testid="request-quote-lines">
+              {quote.lines.map((line) => (
+                <li key={line.id} className="flex items-start justify-between gap-3 p-3">
+                  <span className="min-w-0 break-words">
+                    <span className="tabular-nums">{line.quantity} ×</span> {line.description}
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {money(line.lineTotalMinor, quote.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <dl className="grid gap-1 text-sm">
+              {quote.discountMinor > 0 ? (
+                <>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">
+                      {t('account.requests.quote.subtotal')}
+                    </dt>
+                    <dd className="tabular-nums">{money(quote.subtotalMinor, quote.currency)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">
+                      {t('account.requests.quote.discount')}
+                    </dt>
+                    <dd className="tabular-nums">−{money(quote.discountMinor, quote.currency)}</dd>
+                  </div>
+                </>
+              ) : null}
+              <div className="flex justify-between gap-3 text-base font-semibold">
+                <dt>{t('account.requests.quote.total')}</dt>
+                <dd className="tabular-nums" data-testid="request-quote-total">
+                  {money(quote.totalMinor, quote.currency)}
+                </dd>
+              </div>
+            </dl>
+            {quote.notes ? (
+              <p className="text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>
+            ) : null}
+            {quote.canAnswer ? (
+              <BuyerServiceQuoteActions
+                accept={acceptServiceQuoteAction.bind(null, request.id)}
+                decline={declineServiceQuoteAction.bind(null, request.id)}
+                quoteId={quote.id}
+                version={quote.version}
+                shop={shop.name}
+                total={money(quote.totalMinor, quote.currency)}
+              />
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <BuyerRequestMessagesCard
+        requestId={request.id}
+        thread={thread}
+        shopName={shop.name}
+        pages={pages}
+        timeZone={timeZone}
+      />
 
       <Card>
         <CardHeader>

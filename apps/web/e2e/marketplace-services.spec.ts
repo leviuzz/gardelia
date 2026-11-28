@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectFitsAt320 } from './support/floral-care';
 import { linkFrom, uniqueEmail, waitForEmail } from './support/mailbox';
 import { ownClientHeaders } from './support/network';
-import { closeStore, ensurePublishedWithOrders } from './support/store';
+import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store';
 
 /**
  * Marketplace M5-1 «Servicios en tu tienda» (ADR-089), dalle due parti:
@@ -12,6 +12,9 @@ import { closeStore, ensurePublishedWithOrders } from './support/store';
  *  - la fioreria la trova in «Por atender», nel menu e in «Solicitudes», la apre (foto privata) e la
  *    rifiuta con un motivo pronto; chi compra legge il motivo nel conto e per email;
  *  - lo staff vede la richiesta ma non la rifiuta; le pagine stanno in 320 px.
+ * M5-2 «Dal preventivo all'ordine»: la fioreria prepara il preventivo dalla richiesta e lo invia;
+ * chi compra lo vede nel conto, scrive con una foto e lo accetta; la fioreria lo trova in «Por
+ * atender», risponde e crea l'ordine, che chi compra segue nel suo conto.
  * Alla fine i servizi tornano spenti e la tienda chiusa, come per gli altri test.
  */
 
@@ -152,7 +155,7 @@ test.describe('servicios en la tienda y solicitudes (M5-1)', () => {
       .getByRole('link', { name: new RegExp(number) })
       .click();
     await expect(page.getByTestId('request-status')).toHaveText('Nueva');
-    await expect(page.getByText('Renata Eventos')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Renata Eventos' })).toBeVisible();
     await expect(page.getByText('Flores blancas y eucalipto.')).toBeVisible();
     await expect(page.getByTestId('service-request-photos-list').locator('img')).toHaveCount(1);
     const shopRequestPath = new URL(page.url()).pathname;
@@ -190,6 +193,121 @@ test.describe('servicios en la tienda y solicitudes (M5-1)', () => {
     await expect(page.getByText('Foto quitada')).toBeVisible();
     await unpublish(page, eventSettings);
     await unpublish(page, customSettings);
+    await closeStore(page);
+  });
+
+  test("M5-2: preventivo dalla richiesta, accettato dal conto, poi l'ordine nel conto", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(420_000);
+    await ensurePublishedWithOrders(page);
+    await page.goto('/app/las-camelias/settings/store/services');
+    await page.getByTestId('service-row-event').getByRole('link', { name: 'Editar' }).click();
+    await expect(page).toHaveURL(/\/settings\/store\/services\/(event|[0-9a-f-]{36})$/);
+    const eventSettings = page.url();
+    const publish = page.getByTestId('service-publish');
+    if ((await publish.textContent())?.includes('Poner en la tienda')) {
+      await publish.click();
+      await expect(page.getByText('El servicio ya está en tu tienda')).toBeVisible();
+    }
+
+    // Chi compra (già registrata) manda la richiesta di un evento.
+    const { visitor, shopper, email } = await newBuyer(browser, 'Marisol Cotiza', 'cotiza');
+    await shopper.goto('/f/las-camelias');
+    await shopper
+      .getByTestId('storefront-services')
+      .getByTestId('storefront-service-EVENT')
+      .click();
+    const form = shopper.getByTestId('service-request-form');
+    await form.getByLabel('Tipo de evento').selectOption({ label: 'XV años' });
+    await form.getByLabel('Invitados').fill('150');
+    await form.getByLabel('Lugar').fill('Salón Los Arcos');
+    const date = form.getByLabel('Fecha');
+    await date.fill((await date.getAttribute('min')) ?? '');
+    await form.getByLabel('Tu teléfono').fill('449 555 0188');
+    await form.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(shopper).toHaveURL(/\/cuenta\/solicitudes\/[0-9a-f-]{36}\?enviada=1$/);
+    const buyerRequestPath = new URL(shopper.url()).pathname;
+    const received = await waitForEmail(email, { subject: 'Recibimos tu solicitud SOL-' });
+    const number = /SOL-\d+/.exec(received.subject)?.[0] ?? '';
+    expect(number).not.toBe('');
+
+    // La fioreria: dalla richiesta, «Preparar cotización» con un concepto, poi «Enviada».
+    const shopMail = await waitForEmail(OWNER_EMAIL, {
+      subject: `Nueva solicitud ${number}: Eventos y bodas`,
+    });
+    const shopRequestPath = new URL(linkFrom(shopMail, '/app/las-camelias/requests/')).pathname;
+    await page.goto(shopRequestPath);
+    await page.getByTestId('request-prepare-quote').click();
+    await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/);
+    await expect(page.getByTestId('quote-from-request')).toContainText(number);
+    await page.getByRole('button', { name: 'Agregar concepto libre' }).click();
+    await page.getByRole('textbox', { name: 'Concepto' }).fill('Centros de mesa');
+    await page.getByRole('textbox', { name: 'Precio unitario (MXN)' }).fill('950');
+    await page
+      .locator('form')
+      .filter({ has: page.getByRole('textbox', { name: 'Concepto' }) })
+      .getByRole('button', { name: 'Agregar', exact: true })
+      .click();
+    await expect(page.getByTestId('quote-total')).toHaveText('$950.00');
+    await page.getByRole('button', { name: 'Marcar como enviada' }).click();
+    await expect(page.getByText('Estado actualizado: Enviada')).toBeVisible();
+
+    // Chi compra: l'email e il preventivo nel conto; un messaggio con una foto; «Aceptar».
+    await waitForEmail(email, { subject: `${SHOP} te envió la cotización COT-` });
+    await shopper.goto(buyerRequestPath);
+    await expect(shopper.getByTestId('request-status')).toHaveText('Con cotización');
+    await expect(shopper.getByTestId('request-quote-total')).toHaveText('$950.00');
+    const buyerThread = shopper.getByTestId('buyer-request-messages');
+    await buyerThread.getByLabel('Mensaje').fill('¿Pueden usar flores lilas?');
+    await buyerThread.getByTestId('message-photo-input').setInputFiles('e2e/fixtures/rosa.jpg');
+    await buyerThread.getByRole('button', { name: 'Enviar' }).click();
+    await expect(shopper.getByText('Mensaje enviado')).toBeVisible();
+    await expect(buyerThread.getByRole('img', { name: 'Foto del mensaje' })).toBeVisible();
+    await expectFitsAt320(shopper, 'buyer-request-quote');
+    await shopper.getByTestId('request-quote-accept').click();
+    await shopper.getByRole('button', { name: 'Sí, aceptar' }).click();
+    await expect(
+      shopper.getByText('Aceptaste la cotización: avisamos a la florería'),
+    ).toBeVisible();
+    await expect(shopper.getByTestId('request-status')).toHaveText('Aceptada');
+
+    // La fioreria: l'email, «Por atender», il messaggio con la foto, la risposta, l'ordine.
+    const acceptedMail = await waitForEmail(OWNER_EMAIL, { subject: `(${number})` });
+    expect(acceptedMail.subject).toContain('El cliente aceptó la cotización');
+    await page.goto('/app/las-camelias');
+    await page.getByTestId('todo-accepted-requests').getByRole('link').click();
+    await expect(page).toHaveURL(/\/requests\?filter=accepted$/);
+    await page
+      .getByTestId('requests-list')
+      .getByRole('link', { name: new RegExp(number) })
+      .click();
+    await expect(page.getByTestId('request-status')).toHaveText('Aceptada');
+    const shopThread = page.getByTestId('request-messages-card');
+    await expect(shopThread.getByText('¿Pueden usar flores lilas?')).toBeVisible();
+    await expect(shopThread.getByRole('img', { name: 'Foto del mensaje' })).toBeVisible();
+    await shopThread.getByLabel('Mensaje').fill('¡Claro! Lilas y blancas.');
+    await shopThread.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.getByText('Mensaje enviado')).toBeVisible();
+    await expectFitsAt320(page, 'shop-request-accepted');
+    await page.getByTestId('request-create-order').getByRole('link').click();
+    await expect(page.getByTestId('order-from-request')).toContainText(number);
+    await page.getByText('Recoge en tienda').click();
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('PED-');
+
+    // Chi compra: «aceptó tu pedido» per email, «Ver mi pedido» dalla richiesta chiusa.
+    await waitForEmail(email, { subject: `${SHOP} aceptó tu pedido PED-` });
+    await shopper.goto(buyerRequestPath);
+    await expect(shopper.getByTestId('request-status')).toHaveText('Cerrada');
+    await expect(shopper.getByTestId('buyer-request-messages')).toContainText('Lilas y blancas');
+    await shopper.getByTestId('request-order').getByRole('link').click();
+    await expect(shopper).toHaveURL(/\/cuenta\/pedidos\/[0-9a-f-]{36}$/);
+    await visitor.close();
+
+    await unpublish(page, eventSettings);
     await closeStore(page);
   });
 });

@@ -205,8 +205,12 @@ export function tenantRoutes(slug: string) {
     subscriptions: {
       /** Elenco (`view`: active, draft, closed; `q`; `page`). */
       list: (query?: QueryValues) => withQuery(subscriptions, query),
-      /** Nuovo contratto: con il cliente il modulo, senza la scelta del cliente. */
-      new: (customerId?: string) => withQuery(`${subscriptions}/new`, { customer: customerId }),
+      /**
+       * Nuovo contratto: con il cliente il modulo, senza la scelta del cliente; `address` sceglie
+       * la sede (M5-2: dalla richiesta di Floral Care).
+       */
+      new: (customerId?: string, query?: { readonly address?: string }) =>
+        withQuery(`${subscriptions}/new`, { customer: customerId, address: query?.address }),
       detail: (subscriptionId: string, query?: QueryValues) =>
         withQuery(`${subscriptions}/${segment(subscriptionId)}`, query),
       /** Modifica della bozza (stesso modulo della creazione). */
@@ -310,6 +314,18 @@ export function tenantRoutes(slug: string) {
     requests: {
       list: (query?: QueryValues) => withQuery(`${home}/requests`, query),
       detail: (requestId: string) => `${home}/requests/${segment(requestId)}`,
+      /** M5-2: i messaggi della richiesta (`mensajes` = quante pagine). */
+      thread: (requestId: string, query?: QueryValues) =>
+        `${withQuery(`${home}/requests/${segment(requestId)}`, query)}#mensajes`,
+      /** M5-2: la foto di un messaggio della richiesta (`thumb` = miniatura). */
+      messagePhoto: (
+        requestId: string,
+        messageId: string,
+        options?: { readonly thumb?: boolean },
+      ) =>
+        withQuery(`${home}/requests/${segment(requestId)}/messages/photos/${segment(messageId)}`, {
+          size: options?.thumb ? 'thumb' : undefined,
+        }),
       /** Una foto di ispirazione della richiesta (`thumb` = miniatura). */
       photo: (requestId: string, photoId: string, options?: { readonly thumb?: boolean }) =>
         withQuery(`${home}/requests/${segment(requestId)}/photos/${segment(photoId)}`, {
@@ -354,6 +370,14 @@ function requestAccountRoutes() {
     /** Una foto di ispirazione della propria richiesta (`thumb` = miniatura). */
     photo: (requestId: string, photoId: string, options?: { readonly thumb?: boolean }) =>
       withQuery(`${home}/${segment(requestId)}/foto/${segment(photoId)}`, {
+        size: options?.thumb ? 'thumb' : undefined,
+      }),
+    /** M5-2: i messaggi con la fioreria (`mensajes` = quante pagine). */
+    thread: (requestId: string, query?: QueryValues) =>
+      `${withQuery(`${home}/${segment(requestId)}`, query)}#mensajes`,
+    /** M5-2: la foto di un messaggio della propria richiesta (`thumb` = miniatura). */
+    messagePhoto: (requestId: string, messageId: string, options?: { readonly thumb?: boolean }) =>
+      withQuery(`${home}/${segment(requestId)}/mensajes/foto/${segment(messageId)}`, {
         size: options?.thumb ? 'thumb' : undefined,
       }),
   };

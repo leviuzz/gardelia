@@ -656,7 +656,43 @@
       "cancelTitle": "Cancel request {number}?",
       "cancelBody": "We'll let {shop} know you no longer need it.",
       "cancelConfirm": "Yes, cancel",
-      "cancelled": "Request cancelled"
+      "cancelled": "Request cancelled",
+      "newMessages": "{count, plural, one {# new message} other {# new messages}}",
+      "orderReady": "{shop} created your order {number}: follow it from your account.",
+      "orderOpen": "View my order",
+      "quote": {
+        "title": "Your quote",
+        "subtitle": "{shop} prepared it for your request.",
+        "validUntil": "Valid until {date}.",
+        "expired": "It expired on {date}: write to the florist to ask for a new one.",
+        "acceptedHint": "You accepted it: {shop} is preparing your order.",
+        "subtotal": "Subtotal",
+        "discount": "Discount",
+        "total": "Total",
+        "accept": "Accept the quote",
+        "acceptTitle": "Accept the {total} quote?",
+        "acceptBody": "{shop} prepares your order and tells you how to pay. You pay the florist directly.",
+        "acceptConfirm": "Yes, accept",
+        "accepted": "You accepted the quote: we let the florist know",
+        "decline": "No, thanks",
+        "declineTitle": "Not accepting the quote?",
+        "declineBody": "{shop} sees it and can send you another quote.",
+        "declineReason": "Why? (optional)",
+        "declineReasonHint": "Only the florist reads it.",
+        "declineConfirm": "Send",
+        "declined": "We told the florist no",
+        "youDeclined": "You didn't accept the last quote: {shop} may send you another one."
+      },
+      "messages": {
+        "title": "Messages with {shop}",
+        "subtitle": "Ask or share what you need: the florist gets an email alert.",
+        "empty": "No messages yet.",
+        "older": "See earlier messages",
+        "newDivider": "New",
+        "you": "You",
+        "closed": "It's been 7 days since the request closed: the messages stay available to read.",
+        "sent": "Message sent"
+      }
     }
   },
   "store": {
@@ -990,7 +1026,7 @@
     "reports": "Reports",
     "ordersPending": "{count, plural, one {# online order to accept} other {# online orders to accept}}",
     "requests": "Requests",
-    "requestsNew": "{count, plural, one {# new request} other {# new requests}}"
+    "requestsNew": "{count, plural, one {# request to handle} other {# requests to handle}}"
   },
   "roles": {
     "OWNER": "Owner",
@@ -1047,7 +1083,11 @@
       "cash": "{count, plural, one {# cash collection to confirm} other {# cash collections to confirm}}",
       "cashLink": "See orders",
       "serviceRequests": "{count, plural, one {# new service request} other {# new service requests}}",
-      "serviceRequestsLink": "See requests"
+      "serviceRequestsLink": "See requests",
+      "acceptedRequests": "{count, plural, one {# accepted quote: create the order} other {# accepted quotes: create the orders}}",
+      "acceptedRequestsLink": "See the requests",
+      "requestMessages": "{unread, plural, one {# unread message} other {# unread messages}} in {requests, plural, one {# request} other {# requests}}",
+      "requestMessagesLink": "See the requests"
     }
   },
   "activity": {
@@ -2050,7 +2090,9 @@
       "new": "New quote",
       "viewAll": "View all their quotes"
     },
-    "designRamo": "Design a bouquet"
+    "designRamo": "Design a bouquet",
+    "fromRequest": "This quote is for request {number} («{service}»): once you send it, the customer sees it in their account and accepts it there.",
+    "fromRequestOpen": "View the request"
   },
   "orders": {
     "title": "Orders",
@@ -2226,7 +2268,8 @@
       "notifyCustomerNoEmail": "The customer has no email: you can share the order link on WhatsApp.",
       "notifyCustomerDemo": "Demo shop: the confirmation isn’t sent by email.",
       "notifyBuyer": "Email the customer",
-      "notifyBuyerHint": "Only if something the customer sees changes: day, time window, address, recipient, card or delivery fee. We send them the order as it is now."
+      "notifyBuyerHint": "Only if something the customer sees changes: day, time window, address, recipient, card or delivery fee. We send them the order as it is now.",
+      "fromRequest": "The order is for request {number}: the customer follows it in their account and gets the confirmation email with how to pay."
     },
     "whatsapp": {
       "greeting": "Hi {name}, we confirm your order {number} from {shop}.",
@@ -5676,7 +5719,8 @@
       "new": "No new requests",
       "quoted": "No quoted requests",
       "closed": "No closed requests",
-      "all": "No requests yet"
+      "all": "No requests yet",
+      "accepted": "No accepted requests waiting for an order"
     },
     "emptyBody": "They arrive when a customer asks for a service from your online store. Services are set up in Settings → Online store.",
     "results": "{count, plural, one {# request} other {# requests}}",
@@ -5697,9 +5741,6 @@
     "buyerDeleted": "The customer deleted their account: they no longer get emails about this request.",
     "detailsTitle": "What they asked for",
     "staffHint": "The owner or a manager answers requests.",
-    "quoteTitle": "Quote",
-    "quoteBody": "Prepare a quote for this customer in Quotes and send them the link.",
-    "quoteAction": "New quote",
     "declined": "Request declined: we let the customer know",
     "decline": {
       "title": "Decline",
@@ -5715,6 +5756,54 @@
       "detailRequired": "Write the reason",
       "detailHint": "It's added to the reason the customer reads.",
       "submit": "Decline the request"
+    },
+    "unreadMessages": "{count, plural, one {# unread message} other {# unread messages}}",
+    "quoteDeclinedBadge": "The customer said no",
+    "closedToast": "Request closed",
+    "quote": {
+      "title": "Quote",
+      "subtitle": "Prepare it from the request: once you send it, the customer sees it in their account and accepts it there.",
+      "none": "No quote for this request yet.",
+      "prepare": "Prepare quote",
+      "prepareAnother": "Prepare another quote",
+      "open": "Open",
+      "validUntil": "valid until {date}",
+      "declinedTitle": "The customer said no to the quote",
+      "declinedNoReason": "They didn't give a reason.",
+      "noCustomer": "This request's customer is archived: restore them in Customers to prepare the quote."
+    },
+    "order": {
+      "title": "Create the order",
+      "subtitle": "The customer accepted the quote. The order starts confirmed and the customer follows it in their account.",
+      "create": "Create the order",
+      "created": "Order {number} came from this request.",
+      "open": "View the order"
+    },
+    "care": {
+      "title": "Floral Care contract",
+      "subtitle": "The request's address goes into the customer's address book and the new contract opens. Close the request once you confirm it.",
+      "create": "Create the contract"
+    },
+    "close": {
+      "title": "Close the request",
+      "subtitle": "If you already handled it another way (by phone, with a contract), close it. The customer sees it as closed in their account.",
+      "action": "Close the request",
+      "confirmTitle": "Close request {number}?",
+      "confirmBody": "If there's a draft or sent quote, it's cancelled and the customer can no longer accept it.",
+      "confirm": "Yes, close"
+    },
+    "messages": {
+      "title": "Messages with {name}",
+      "titleNoName": "Request messages",
+      "subtitle": "What your shop and the person who sent the request write. The whole team reads it; the customer gets an email alert, without the text.",
+      "empty": "No messages yet. If you need to ask the customer something, write here.",
+      "older": "See earlier messages",
+      "unreadDivider": "Unread",
+      "deletedAccount": "Deleted account",
+      "closed": "It's been 7 days since the request closed: the messages stay available to read.",
+      "closedNoAccount": "The person who sent the request deleted their account: the messages stay available to read.",
+      "sent": "Message sent",
+      "photoRemoved": "Photo removed"
     }
   }
 }

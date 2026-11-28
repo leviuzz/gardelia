@@ -636,6 +636,8 @@ export interface BuyerServiceRequestDetailDto {
   readonly order: { readonly id: string; readonly numberLabel: string } | null;
   /** M5-2: i messaggi con la fioreria. */
   readonly thread: BuyerRequestThreadDto;
+  /** Il fuso della fioreria, per le ore dei messaggi. */
+  readonly timeZone: string;
 }
 
 /** La pagina della richiesta nel conto di chi l'ha fatta. */
@@ -677,6 +679,7 @@ export async function getBuyerServiceRequest(
           : null,
       order: order ? { id: order.id, numberLabel: formatOrderNumber(order.number) } : null,
       thread,
+      timeZone: tenant.timezone,
     };
   });
 }

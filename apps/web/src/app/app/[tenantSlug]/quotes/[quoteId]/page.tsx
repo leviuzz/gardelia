@@ -1,4 +1,4 @@
-import { ArrowLeft, ClipboardList, Info, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Inbox, Info, MessageCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -238,6 +238,25 @@ export default async function QuotePage({
           </>
         }
       />
+
+      {quote.serviceRequest ? (
+        <Alert variant="info" className="print:hidden" data-testid="quote-from-request">
+          <Inbox aria-hidden="true" />
+          <AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {t('quotes.fromRequest', {
+              number: quote.serviceRequest.numberLabel,
+              service:
+                quote.serviceRequest.serviceName ?? t(`serviceNames.${quote.serviceRequest.kind}`),
+            })}
+            <Link
+              href={routes.requests.detail(quote.serviceRequest.id)}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              {t('quotes.fromRequestOpen')}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {/* Intestazione visibile solo in stampa / PDF. */}
       <div className="hidden space-y-3 border-b pb-4 print:block">

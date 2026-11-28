@@ -38,6 +38,7 @@ export default async function ServiceRequestsPage({
   const counts: Partial<Record<(typeof SERVICE_REQUEST_FILTERS)[number], number>> = {
     new: result.newCount,
     quoted: result.quotedCount,
+    accepted: result.acceptedCount,
   };
 
   return (
@@ -109,9 +110,19 @@ export default async function ServiceRequestsPage({
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
-                    <Badge variant={SERVICE_REQUEST_STATUS_BADGE[item.status]}>
-                      {t(`requests.statuses.${item.status}`)}
-                    </Badge>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {item.unreadMessages > 0 ? (
+                        <Badge variant="warning" data-testid="request-unread">
+                          {t('requests.unreadMessages', { count: item.unreadMessages })}
+                        </Badge>
+                      ) : null}
+                      {item.quoteDeclined ? (
+                        <Badge variant="secondary">{t('requests.quoteDeclinedBadge')}</Badge>
+                      ) : null}
+                      <Badge variant={SERVICE_REQUEST_STATUS_BADGE[item.status]}>
+                        {t(`requests.statuses.${item.status}`)}
+                      </Badge>
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       {t('requests.received', {
                         date: format.dateTime(item.createdAt, {

@@ -20,6 +20,7 @@ import {
 import type { ActionState } from '@/lib/action-state';
 import { serverEnv } from '@/lib/env';
 import { formDataToObject } from '@/lib/form-data';
+import { orderMailDeps } from '@/lib/order-mail';
 import { runTenantAction, section } from '@/lib/tenant-action';
 
 export async function createQuoteAction(
@@ -109,9 +110,10 @@ export async function changeStatusAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runTenantAction(slug, async ({ ctx, routes }) => {
-    const status = await changeQuoteStatus(ctx, quoteId, formData.get('status'));
+    // M5-2: il preventivo di una richiesta, inviato, arriva a chi l'ha fatta per email.
+    const status = await changeQuoteStatus(ctx, quoteId, formData.get('status'), orderMailDeps());
     return {
-      revalidate: section(routes.quotes.list()),
+      revalidate: [section(routes.quotes.list()), section(routes.requests.list()), routes.home],
       success: (t) => t('quotes.editor.statusChanged', { status: t(`quotes.statuses.${status}`) }),
     };
   });
