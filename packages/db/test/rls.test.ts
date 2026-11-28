@@ -1784,6 +1784,7 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
         ORDER BY tablename`,
     );
     expect(policies.map((policy) => policy.tablename)).toEqual([
+      'CareBookingRequest',
       'Quote',
       'QuoteLine',
       'ServiceRequest',
@@ -2165,6 +2166,151 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
           SELECT message_id FROM app_service_request_message_photos_to_purge(30, 1000)`,
       );
       expect(purge.map((row) => row.message_id)).toContain(removed.id);
+    });
+  });
+
+  describe('M6-1: la prenotazione di Floral Care della richiesta (ADR-090)', () => {
+    const SLOT = '01936f3e-0000-7000-8000-0000000000a1';
+
+    /** Una prenotazione valida della richiesta, con le modifiche di `extra`. */
+    function booking(requestId: string, extra: Record<string, unknown> = {}) {
+      return {
+        tenantId: tenantA.tenantId,
+        requestId,
+        plantsSmall: 6,
+        plantsLarge: 1,
+        frequency: 'MONTHLY_1' as const,
+        slotIds: [SLOT],
+        startDate: new Date('2027-01-04'),
+        currency: 'MXN',
+        visitFeeMinor: 45000,
+        careMinor: 10000,
+        travelSurchargeMinor: 5000,
+        perVisitMinor: 60000,
+        monthMinMinor: 60000,
+        monthMaxMinor: 60000,
+        ...extra,
+      };
+    }
+
+    function create(data: ReturnType<typeof booking>) {
+      return withSystemContext(db, { reason: 'test: prenotazione' }, (tx) =>
+        tx.careBookingRequest.create({ data, select: { id: true } }),
+      );
+    }
+
+    it('i CHECK: almeno una pianta, fasce giuste, prezzo coerente, termini e proposta', async () => {
+      const ownRequest = await request(tenantA.tenantId, serviceA, buyer);
+      const bad = [
+        { plantsSmall: 0, plantsLarge: 0 },
+        { plantsSmall: 501 },
+        { slotIds: [] },
+        { slotIds: [SLOT, '01936f3e-0000-7000-8000-0000000000a2'] },
+        { perVisitMinor: 59999 },
+        { monthMinMinor: 70000 },
+        { termsText: 'Términos' },
+        { termsAcceptedAt: new Date() },
+        { proposalRound: 1 },
+        { proposalMessage: 'Otro día' },
+        { proposalAnswer: 'ACCEPTED', proposalAnsweredAt: new Date() },
+        {
+          proposalRound: 1,
+          proposedAt: new Date(),
+          proposalAnswer: 'ACCEPTED',
+          proposalAnsweredAt: new Date(),
+          proposalDeclineReason: 'No me queda',
+        },
+      ];
+      for (const extra of bad) {
+        await expect(create(booking(ownRequest, extra))).rejects.toThrow(
+          /CareBookingRequest_(values|proposal)_check/,
+        );
+      }
+      // Settimanale con tre giorni, termini accettati e una proposta rifiutata con il motivo: va.
+      const ok = await create(
+        booking(ownRequest, {
+          frequency: 'WEEKLY',
+          slotIds: [
+            SLOT,
+            '01936f3e-0000-7000-8000-0000000000a2',
+            '01936f3e-0000-7000-8000-0000000000a3',
+          ],
+          monthMinMinor: 240000,
+          monthMaxMinor: 300000,
+          termsText: 'Términos de la florería',
+          termsAcceptedAt: new Date(),
+          proposalRound: 1,
+          proposedAt: new Date(),
+          proposalAnswer: 'DECLINED',
+          proposalAnsweredAt: new Date(),
+          proposalDeclineReason: 'Ese día trabajo',
+        }),
+      );
+      expect(ok.id).toBeTruthy();
+      // Una per richiesta.
+      await expect(create(booking(ownRequest))).rejects.toThrow();
+    });
+
+    it('con la guardia, chi compra vede e cambia solo la prenotazione della sua richiesta', async () => {
+      const ours = await request(tenantA.tenantId, serviceA, buyer);
+      const theirs = await request(tenantA.tenantId, serviceA, stranger);
+      const oursId = (await create(booking(ours))).id;
+      const theirsId = (await create(booking(theirs))).id;
+      const scope = { tenantId: tenantA.tenantId, userId: buyer.id, requestId: ours };
+      const seen = await withBuyerRequestContext(db, scope, async (tx) => {
+        const rows = await tx.careBookingRequest.findMany({
+          where: { tenantId: tenantA.tenantId, id: { in: [oursId, theirsId] } },
+          select: { id: true },
+        });
+        const touched = await tx.careBookingRequest.updateMany({
+          where: { tenantId: tenantA.tenantId, id: theirsId },
+          data: { proposalRound: 0 },
+        });
+        return { rows: rows.map((row) => row.id), touched: touched.count };
+      });
+      expect(seen).toEqual({ rows: [oursId], touched: 0 });
+      // La fioreria B non vede quelle di A.
+      const fromB = await withTenantContext(
+        db,
+        { tenantId: tenantB.tenantId, userId: null },
+        (tx) => tx.careBookingRequest.count({ where: { id: { in: [oursId, theirsId] } } }),
+      );
+      expect(fromB).toBe(0);
+    });
+
+    it('le coordinate della richiesta si cancellano dopo 30 giorni, il luogo resta', async () => {
+      const old = await request(tenantA.tenantId, serviceA, buyer);
+      await withSystemContext(db, { reason: 'test: coordinate vecchie' }, (tx) =>
+        tx.serviceRequest.update({
+          where: { id: old },
+          data: {
+            placeId: 'place-old',
+            latitude: 21.88,
+            longitude: -102.29,
+            coordinatesAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+          },
+        }),
+      );
+      await expect(
+        withSystemContext(db, { reason: 'test: coordinate a metà' }, (tx) =>
+          tx.serviceRequest.update({ where: { id: old }, data: { latitude: null } }),
+        ),
+      ).rejects.toThrow(/ServiceRequest_coordinates_check/);
+      const [purged] = await withSystemContext(
+        db,
+        { reason: 'test: cancellazione' },
+        (tx) =>
+          tx.$queryRaw<{ requests_purged: number }[]>`
+          SELECT requests_purged FROM app_purge_place_coordinates()`,
+      );
+      expect(purged!.requests_purged).toBeGreaterThanOrEqual(1);
+      const row = await withSystemContext(db, { reason: 'test: dopo' }, (tx) =>
+        tx.serviceRequest.findUniqueOrThrow({
+          where: { id: old },
+          select: { placeId: true, latitude: true, coordinatesAt: true },
+        }),
+      );
+      expect(row).toEqual({ placeId: 'place-old', latitude: null, coordinatesAt: null });
     });
   });
 });

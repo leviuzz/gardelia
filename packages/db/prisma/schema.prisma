@@ -355,6 +355,7 @@ model Tenant {
   serviceRequestMessages     ServiceRequestMessage[]
   serviceRequestBuyerReads   ServiceRequestBuyerRead[]
   serviceRequestNotices      ServiceRequestNotice[]
+  careBookingRequests        CareBookingRequest[]
   assistantCases             AssistantCase[]
   assistantAnswers           AssistantAnswer[]
   assistantCalls             AssistantCall[]
@@ -1998,19 +1999,26 @@ model ServiceRequest {
   /// quando la fioreria ne invia un altro.
   quoteDeclinedAt    DateTime?
   quoteDeclineReason String?
+  /// M6-1: la posizione dell'indirizzo (Google), per la distanza della prenotazione di Floral
+  /// Care; le coordinate si cancellano dopo 30 giorni come le altre (ADR-059), il luogo no.
+  placeId            String?
+  latitude           Float?
+  longitude          Float?
+  coordinatesAt      DateTime?
   submitKey          String    @db.Uuid
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  tenant     Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  service    StorefrontService         @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
-  buyer      User?                     @relation("ServiceRequestBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
-  customer   Customer?                 @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  photos     ServiceRequestPhoto[]
-  quotes     Quote[]
-  messages   ServiceRequestMessage[]
-  buyerReads ServiceRequestBuyerRead[]
-  notices    ServiceRequestNotice[]
+  tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  service     StorefrontService         @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
+  buyer       User?                     @relation("ServiceRequestBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
+  customer    Customer?                 @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  photos      ServiceRequestPhoto[]
+  quotes      Quote[]
+  messages    ServiceRequestMessage[]
+  buyerReads  ServiceRequestBuyerRead[]
+  notices     ServiceRequestNotice[]
+  careBooking CareBookingRequest?
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -2021,6 +2029,59 @@ model ServiceRequest {
 
 /// Una foto di ispirazione di una richiesta (fino a 3). Si cancella 30 giorni dopo la chiusura;
 /// la riga resta con `photoDeletedAt`.
+/// M6-1 «Prenota Floral Care» (ADR-090): la prenotazione di una richiesta di Floral Care, una per
+/// richiesta. Tiene le scelte di adesso (piante dichiarate, frequenza, fasce, primo giorno) e il
+/// prezzo che chi compra ha visto (calcolato dal server); la proposta di un'altra fascia le
+/// sostituisce e aspetta la risposta di chi compra (la richiesta è `QUOTED`). Accettata, nasce il
+/// contratto (`subscriptionId`) e la richiesta si chiude. Chi compra la legge e risponde solo dalla
+/// guardia della richiesta.
+model CareBookingRequest {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  tenantId              String        @db.Uuid
+  requestId             String        @db.Uuid
+  plantsSmall           Int           @default(0)
+  plantsMedium          Int           @default(0)
+  plantsLarge           Int           @default(0)
+  frequency             CareFrequency
+  /// Le fasce scelte (1 per le mensili, 1–3 in giorni diversi per la settimanale): si
+  /// ricontrollano quando la fioreria accetta (una fascia archiviata non va).
+  slotIds               String[]      @db.Uuid
+  startDate             DateTime      @db.Date
+  currency              String        @db.Char(3)
+  /// Il prezzo visto, per visita e al mese (unità minime): visita, cura, traslado.
+  visitFeeMinor         Int
+  careMinor             Int
+  travelSurchargeMinor  Int
+  perVisitMinor         Int
+  monthMinMinor         Int
+  monthMaxMinor         Int
+  /// La distanza misurata (null = sconosciuta: il traslado lo conferma la fioreria).
+  distanceMeters        Int?
+  /// I termini di Floral Care della fioreria accettati, con la data (null se non ne aveva).
+  termsText             String?
+  termsAcceptedAt       DateTime?
+  /// La proposta di un'altra fascia: il giro (0 = nessuna), il messaggio, la risposta.
+  proposalRound         Int           @default(0)
+  proposalMessage       String?
+  proposedAt            DateTime?
+  /// ACCEPTED | DECLINED (CHECK nel SQL).
+  proposalAnswer        String?
+  proposalAnsweredAt    DateTime?
+  proposalDeclineReason String?
+  /// Il contratto nato dalla prenotazione.
+  subscriptionId        String?       @db.Uuid
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  request      ServiceRequest        @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
+  subscription CustomerSubscription? @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, requestId])
+  @@unique([tenantId, subscriptionId])
+}
+
 model ServiceRequestPhoto {
   id             String    @id @default(uuid(7)) @db.Uuid
   tenantId       String    @db.Uuid
@@ -2690,6 +2751,7 @@ model CustomerSubscription {
   customer        Customer                      @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
   customerAddress CustomerAddress?              @relation(fields: [tenantId, customerAddressId], references: [tenantId, id], onDelete: Restrict)
   slots           CustomerSubscriptionSlot[]
+  careBooking     CareBookingRequest?
   services        CustomerSubscriptionService[]
   plants          CarePlant[]
   visits          CareVisit[]

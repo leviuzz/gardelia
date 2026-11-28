@@ -82,8 +82,10 @@ export async function runDailyMaintenance(
       locations_purged: number;
       orders_purged: number;
       buyer_addresses_purged: number;
+      requests_purged: number;
     }[]
-  >`SELECT addresses_purged, locations_purged, orders_purged, buyer_addresses_purged
+  >`SELECT addresses_purged, locations_purged, orders_purged, buyer_addresses_purged,
+      requests_purged
     FROM app_purge_place_coordinates()`;
   const purge = purged[0];
   const customerImportsClosed = await closeStaleCustomerImports();
@@ -102,7 +104,8 @@ export async function runDailyMaintenance(
       (purge?.addresses_purged ?? 0) +
       (purge?.locations_purged ?? 0) +
       (purge?.orders_purged ?? 0) +
-      (purge?.buyer_addresses_purged ?? 0),
+      (purge?.buyer_addresses_purged ?? 0) +
+      (purge?.requests_purged ?? 0),
     storePlacesRefreshed,
     customerImportsClosed,
     onlineOrdersExpired,
