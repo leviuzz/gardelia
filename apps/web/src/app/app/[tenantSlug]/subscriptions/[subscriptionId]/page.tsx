@@ -198,13 +198,16 @@ export default async function CareContractPage({
     .filter((plant) => plant.seasonal)
     .reduce((total, plant) => total + plant.quantity, 0);
   const priceLabel = (minor: number) => money(minor, currency);
-  const monthLabel = (monthly: { minMinor: number; maxMinor: number }) =>
-    monthly.minMinor === monthly.maxMinor
-      ? priceLabel(monthly.minMinor)
-      : t('care.simulator.range', {
-          min: priceLabel(monthly.minMinor),
-          max: priceLabel(monthly.maxMinor),
-        });
+  // Con le date scelte a mano (M6-2b) non c'è una stima al mese: contano le visite del mese.
+  const monthLabel = (monthly: { minMinor: number; maxMinor: number } | null) =>
+    monthly === null
+      ? t('care.contract.monthByDates')
+      : monthly.minMinor === monthly.maxMinor
+        ? priceLabel(monthly.minMinor)
+        : t('care.simulator.range', {
+            min: priceLabel(monthly.minMinor),
+            max: priceLabel(monthly.maxMinor),
+          });
 
   const extraDialog = (
     kind: CareExtraKind,

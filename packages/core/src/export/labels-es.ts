@@ -165,6 +165,7 @@ export const LABELS = {
     MONTHLY_1: 'Una vez al mes',
     MONTHLY_2: 'Dos veces al mes',
     WEEKLY: 'Cada semana',
+    CUSTOM: 'Fechas elegidas',
   } satisfies Record<CareFrequency, string>,
   visitStatus: {
     SCHEDULED: 'Programada',

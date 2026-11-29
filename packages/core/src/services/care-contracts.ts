@@ -7,15 +7,22 @@
  * Dopo la conferma si possono cambiare calendario, prezzo e fine. Ogni cambio che tocca visite già
  * fissate chiede "Sí, avisé al cliente" (decisione del founder del 24/11/2026). Niente si cancella:
  * una bozza scartata resta CANCELLED, un contratto finito resta ENDED.
+ *
+ * «Date scelte a mano» (M6-2b, ADR-090): al posto di fasce e primo giorno, le date una per una con
+ * la loro fascia; nella bozza non tengono posti, «Conferma contratto» crea una visita per data e
+ * dopo «Aggiungi date» le crea subito (con i controlli stretti).
  */
 import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
   CARE_CHARGE_LIMITS,
+  CARE_CUSTOM_LIMITS,
+  CARE_VISIT_HOLDING_STATUSES,
   CARE_PORTAL_LIMITS,
   CARE_LIMITS,
   CARE_PAGE_SIZE,
   addDays,
+  careAddDatesSchema,
   careContractDetailsSchema,
   careContractListFiltersSchema,
   careContractSchema,
@@ -27,11 +34,16 @@ import {
   careScheduleProblem,
   careServiceName,
   careSiteContact,
+  careCustomDatesMax,
+  careCustomDatesProblem,
+  careCustomMonths,
+  careDateField,
   careTravelForDistance,
   compareDates,
-  estimateCareMonth,
+  dayOfWeek,
   formatSubscriptionNumber,
   formatTimeOfDay,
+  isRepeatingCareFrequency,
   isUuid,
   parseCareServiceTranslations,
   speciesOption,
@@ -40,6 +52,7 @@ import {
   toIsoDate,
   type CalendarDate,
   type CareContractPriceFilter,
+  type CareCustomDate,
   type CareContractView,
   type CareFrequency,
   type CareServicePricing,
@@ -63,10 +76,12 @@ import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
-import { lockCareSlots } from './care-booking';
+import { lockCareSlots, openSlotBook } from './care-booking';
 import { catchUpCareChargesTx, overdueCareContractIdsTx } from './care-charges';
 import {
+  busyDays,
   cancelOpenVisitsTx,
+  createCareDateVisitsTx,
   extendCareVisitsTx,
   type CareGenerationResult,
 } from './care-generation';
@@ -88,7 +103,7 @@ import {
 } from './care-internals';
 import {
   activePlantsBySizeTx,
-  careWeekdayCount,
+  careMonthlyEstimate,
   currentPriceSnapshot,
   handleDeclinedPriceChangesTx,
   latestPriceChangeTx,
@@ -163,12 +178,34 @@ export interface CareSavedPriceDto {
   readonly travelSurchargeMinor: number;
   readonly perVisitMinor: number;
   readonly oneTimeMinor: number;
-  readonly monthly: { readonly minMinor: number; readonly maxMinor: number };
+  /** Al mese da–a; null con le date scelte a mano (conta il mese delle visite, `dateMonths`). */
+  readonly monthly: { readonly minMinor: number; readonly maxMinor: number } | null;
 }
 
 /** Il prezzo con l'offerta, le piante e i servizi di oggi. */
 export interface CareCurrentPriceDto extends CareVisitPrice {
-  readonly monthly: { readonly minMinor: number; readonly maxMinor: number };
+  /** Al mese da–a; null con le date scelte a mano. */
+  readonly monthly: { readonly minMinor: number; readonly maxMinor: number } | null;
+}
+
+/** M6-2b: una data scelta a mano della bozza, con la sua fascia. */
+export interface CareContractDateDto {
+  /** `AAAA-MM-GG`. */
+  readonly date: string;
+  readonly slotId: string;
+  readonly weekday: number;
+  readonly start: string;
+  readonly end: string;
+  /** La fascia è ancora attiva (archiviata: la bozza va sistemata prima di confermare). */
+  readonly active: boolean;
+}
+
+/** M6-2b: le visite di un mese di un contratto a date e il loro totale. */
+export interface CareDateMonthDto {
+  readonly year: number;
+  readonly month: number;
+  readonly visits: number;
+  readonly totalMinor: number;
 }
 
 export interface CareContractDetailDto {
@@ -238,6 +275,18 @@ export interface CareContractDetailDto {
   readonly priceRecipients: number;
   /** Si può mandare il prezzo nuovo: prezzo diverso, nessuno aperto, qualcuno che risponde. */
   readonly canSendPrice: boolean;
+  /** M6-2b: le date scelte a mano della bozza, in ordine (vuoto dopo la conferma). */
+  readonly customDates: readonly CareContractDateDto[];
+  /**
+   * M6-2b, contratto a date: le visite per mese (da oggi, comprese quelle da riprogrammare) con il
+   * prezzo salvato; nella bozza, le date con il prezzo di adesso.
+   */
+  readonly dateMonths: readonly CareDateMonthDto[];
+  /** M6-2b: «Aggiungi date» (contratto a date attivo, per chi può scrivere). */
+  readonly canAddDates: boolean;
+  /** Le date ammesse da «Aggiungi date» e dal modulo: da oggi a 12 mesi (`AAAA-MM-GG`). */
+  readonly datesMin: string;
+  readonly datesMax: string;
 }
 
 export interface CareContractListItemDto {
@@ -298,6 +347,10 @@ export interface CareContractFormDto {
   readonly startMin: string;
   readonly startMax: string;
   readonly startDefault: string;
+  /** M6-2b, date scelte a mano: da oggi a 12 mesi (`AAAA-MM-GG`), fino a 24 per volta. */
+  readonly datesMin: string;
+  readonly datesMax: string;
+  readonly datesLimit: number;
   readonly maxDistanceKm: number | null;
   readonly currency: string;
 }
@@ -326,6 +379,76 @@ function assertStartInRange(date: CalendarDate, today: CalendarDate): void {
   }
 }
 
+/** Il primo giorno di un calendario che si ripete (lo schema lo chiede già: qui per i tipi). */
+function repeatingStart(input: { readonly startDate?: CalendarDate | undefined }): CalendarDate {
+  if (!input.startDate) throw new ValidationError({ startDate: 'required' });
+  return input.startDate;
+}
+
+/** M6-2b: le date ammesse (da oggi a 12 mesi, nel fuso della fioreria). */
+function customDateBounds(today: CalendarDate) {
+  return { min: today, max: careCustomDatesMax(today, CARE_CUSTOM_LIMITS.monthsAhead) };
+}
+
+/**
+ * M6-2b: le date scelte a mano vanno bene? Da oggi a 12 mesi, ognuna in una fascia attiva della
+ * fioreria e del suo giorno della settimana. I posti si guardano alla conferma (la bozza non tiene
+ * posti) o subito («Aggiungi date»).
+ */
+async function resolveCustomDates(
+  tx: TransactionClient,
+  tenantId: string,
+  dates: readonly CareCustomDate[],
+  today: CalendarDate,
+): Promise<void> {
+  const ids = [...new Set(dates.map((item) => item.slotId))];
+  const slots = await tx.careSlot.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, weekday: true, status: true },
+  });
+  const problem = careCustomDatesProblem({
+    dates,
+    today,
+    ...customDateBounds(today),
+    slots: new Map(
+      slots.map((slot) => [slot.id, { weekday: slot.weekday, active: slot.status === 'ACTIVE' }]),
+    ),
+  });
+  if (problem) throw new ValidationError({ customDates: problem.problem });
+}
+
+/** M6-2b: le date della bozza (tolte quelle di prima, scritte le nuove; vuoto = nessuna). */
+async function replaceDraftDates(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  dates: readonly CareCustomDate[],
+): Promise<void> {
+  await tx.careContractDate.deleteMany({ where: { tenantId, subscriptionId } });
+  if (dates.length === 0) return;
+  await tx.careContractDate.createMany({
+    data: dates.map((item) => ({
+      tenantId,
+      subscriptionId,
+      date: dbDate(item.date),
+      slotId: item.slotId,
+    })),
+  });
+}
+
+/** Il calendario della bozza: le date (con le date scelte a mano) e il primo giorno. */
+function draftSchedule(input: CareContractInput): {
+  readonly dates: readonly CareCustomDate[];
+  readonly startDate: CalendarDate;
+} {
+  if (input.frequency !== 'CUSTOM') return { dates: [], startDate: repeatingStart(input) };
+  const first = input.customDates[0];
+  if (!first) throw new ValidationError({ customDates: 'care_dates_required' });
+  // Le date arrivano in ordine: il primo giorno della bozza è la prima data (alla conferma il
+  // contratto parte dal giorno della conferma).
+  return { dates: input.customDates, startDate: first.date };
+}
+
 /** Frequenza offerta, fasce attive e giuste per la frequenza. */
 async function resolveSlots(
   tx: TransactionClient,
@@ -336,7 +459,8 @@ async function resolveSlots(
   if (!settings.frequencies.includes(input.frequency)) {
     throw new ValidationError({ frequency: 'care_frequency_unavailable' });
   }
-  const ids = [...new Set(input.slotIds)];
+  // Con le date scelte a mano il contratto non ha fasce sue: ogni data ha la sua.
+  const ids = input.frequency === 'CUSTOM' ? [] : [...new Set(input.slotIds)];
   const slots = await tx.careSlot.findMany({
     where: { tenantId, id: { in: ids }, status: 'ACTIVE' },
     select: { id: true, weekday: true },
@@ -587,6 +711,9 @@ export async function getCareContractForm(
     startMin: toIsoDate(bounds.min),
     startMax: toIsoDate(bounds.max),
     startDefault: toIsoDate(addDays(today, 1)),
+    datesMin: toIsoDate(customDateBounds(today).min),
+    datesMax: toIsoDate(customDateBounds(today).max),
+    datesLimit: CARE_CUSTOM_LIMITS.datesMax,
     maxDistanceKm: found.settings?.maxDistanceKm ?? null,
     currency: ctx.currency,
   };
@@ -604,7 +731,7 @@ export async function createCareContract(
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
   const today = todayInTimeZone(ctx.timezone);
-  assertStartInRange(input.startDate, today);
+  if (isRepeatingCareFrequency(input.frequency)) assertStartInRange(repeatingStart(input), today);
   const created = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
     return createCareDraftTx(tx, ctx, customerId, input);
@@ -637,6 +764,10 @@ export async function createCareDraftTx(
     savedMeters: null,
   });
   const slots = await resolveSlots(tx, ctx.tenantId, settings, input);
+  const schedule = draftSchedule(input);
+  if (schedule.dates.length > 0) {
+    await resolveCustomDates(tx, ctx.tenantId, schedule.dates, todayInTimeZone(ctx.timezone));
+  }
   const services = await resolveServices(tx, ctx.tenantId, input.serviceIds, new Set());
   const number = await nextTenantCounter(tx, ctx.tenantId, 'subscription');
   const subscription = await tx.customerSubscription.create({
@@ -649,7 +780,7 @@ export async function createCareDraftTx(
       customerAddressId: input.customerAddressId,
       frequency: input.frequency,
       seats: input.seats,
-      startDate: dbDate(input.startDate),
+      startDate: dbDate(schedule.startDate),
       currency: ctx.currency,
       distanceMeters: site.distanceMeters,
       outOfRange: site.outOfRange,
@@ -666,6 +797,7 @@ export async function createCareDraftTx(
     subscription.id,
     slots.map((slot) => slot.id),
   );
+  await replaceDraftDates(tx, ctx.tenantId, subscription.id, schedule.dates);
   await replaceServiceLinks(tx, ctx.tenantId, subscription.id, services);
   await recordAudit(tx, ctx, {
     action: AUDIT_ACTIONS.subscriptionCreated,
@@ -676,6 +808,7 @@ export async function createCareDraftTx(
       kind: 'CARE',
       frequency: input.frequency,
       slots: slots.length,
+      ...(schedule.dates.length > 0 ? { dates: schedule.dates.length } : {}),
       services: services.length,
     },
   });
@@ -694,7 +827,8 @@ export async function updateCareContractDraft(
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
   const today = todayInTimeZone(ctx.timezone);
-  assertStartInRange(input.startDate, today);
+  if (isRepeatingCareFrequency(input.frequency)) assertStartInRange(repeatingStart(input), today);
+  const schedule = draftSchedule(input);
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
     if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return false;
@@ -710,6 +844,9 @@ export async function updateCareContractDraft(
       savedMeters: sameSite ? subscription.distanceMeters : null,
     });
     const slots = await resolveSlots(tx, ctx.tenantId, settings, input);
+    if (schedule.dates.length > 0) {
+      await resolveCustomDates(tx, ctx.tenantId, schedule.dates, today);
+    }
     const linked = await tx.customerSubscriptionService.findMany({
       where: { tenantId: ctx.tenantId, subscriptionId },
       select: { serviceId: true },
@@ -726,7 +863,7 @@ export async function updateCareContractDraft(
         customerAddressId: input.customerAddressId,
         frequency: input.frequency,
         seats: input.seats,
-        startDate: dbDate(input.startDate),
+        startDate: dbDate(schedule.startDate),
         distanceMeters: site.distanceMeters,
         outOfRange: site.outOfRange,
         contactName: input.contactName,
@@ -741,6 +878,7 @@ export async function updateCareContractDraft(
       subscription.id,
       slots.map((slot) => slot.id),
     );
+    await replaceDraftDates(tx, ctx.tenantId, subscription.id, schedule.dates);
     await replaceServiceLinks(tx, ctx.tenantId, subscription.id, services);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.subscriptionUpdated,
@@ -751,6 +889,7 @@ export async function updateCareContractDraft(
         draft: true,
         frequency: input.frequency,
         slots: slots.length,
+        ...(schedule.dates.length > 0 ? { dates: schedule.dates.length } : {}),
         services: services.length,
         siteChanged: !sameSite,
       },
@@ -1054,7 +1193,8 @@ export async function removeCarePlant(ctx: TenantContext, plantId: string): Prom
 
 /**
  * Conferma la bozza: il server calcola il prezzo con l'offerta di oggi e lo copia nel contratto,
- * poi crea le visite dei prossimi 60 giorni nelle fasce scelte.
+ * poi crea le visite dei prossimi 60 giorni nelle fasce scelte (con le date scelte a mano, una
+ * visita per data).
  */
 export async function confirmCareContract(
   ctx: TenantContext,
@@ -1085,6 +1225,10 @@ export async function confirmCareDraftTx(
   if (subscription.status !== 'DRAFT') throw new ConflictError('care_contract_not_editable');
   const settings = await requireCareSettings(tx, ctx.tenantId);
   const slots = subscription.slots.map((link) => link.slot);
+  const custom = subscription.frequency === 'CUSTOM';
+  const today = todayInTimeZone(ctx.timezone);
+  // M6-2b: le date della bozza, ancora tutte da oggi in poi e nelle loro fasce attive.
+  const dates = custom ? await draftDatesTx(tx, ctx.tenantId, subscriptionId) : [];
   const address = subscription.customerAddressId
     ? await tx.customerAddress.findFirst({
         where: {
@@ -1100,9 +1244,14 @@ export async function confirmCareDraftTx(
     !address ||
     !settings.frequencies.includes(subscription.frequency) ||
     slots.some((slot) => slot.status !== 'ACTIVE') ||
-    careScheduleProblem(subscription.frequency, slots) !== null
+    careScheduleProblem(subscription.frequency, slots) !== null ||
+    dates.some((item) => !item.active || item.weekday !== dayOfWeek(item.date))
   ) {
     throw new ConflictError('care_schedule_outdated');
+  }
+  if (custom && dates.length === 0) throw new ConflictError('care_no_dates');
+  if (dates.some((item) => compareDates(item.date, today) < 0)) {
+    throw new ConflictError('care_draft_date_past');
   }
   const plants = await tx.carePlant.count({
     where: { tenantId: ctx.tenantId, subscriptionId, status: 'ACTIVE' },
@@ -1113,8 +1262,8 @@ export async function confirmCareDraftTx(
     throw new ConflictError('care_out_of_range');
   }
   await refreshServiceSnapshots(tx, ctx.tenantId, subscriptionId);
-  const today = todayInTimeZone(ctx.timezone);
-  const start = laterDate(requiredParts(subscription.startDate), today);
+  // Il contratto a date parte dal giorno della conferma: l'addebito del mese conta le sue visite.
+  const start = custom ? today : laterDate(requiredParts(subscription.startDate), today);
   await tx.customerSubscription.update({
     where: { id: subscription.id, tenantId: ctx.tenantId },
     data: {
@@ -1141,7 +1290,20 @@ export async function confirmCareDraftTx(
     },
   });
   const scope = memberScope(ctx);
-  const generated = await extendCareVisitsTx(tx, scope, subscription.id);
+  const generated = custom
+    ? await createCareDateVisitsTx(
+        tx,
+        scope,
+        {
+          id: subscription.id,
+          seats: subscription.seats,
+          scheduleVersion: subscription.scheduleVersion,
+          endDate: dateToParts(subscription.endDate),
+        },
+        dates,
+        { strict: false },
+      )
+    : await extendCareVisitsTx(tx, scope, subscription.id);
   // Il cargo del mese in corso con le visite che restano (se il contratto parte già adesso).
   const chargesIssued = await catchUpCareChargesTx(tx, scope, subscription.id);
   await recordAudit(tx, ctx, {
@@ -1153,11 +1315,31 @@ export async function confirmCareDraftTx(
       perVisitMinor: pricing.price.perVisitMinor,
       oneTimeMinor: pricing.price.oneTimeMinor,
       startDate: toIsoDate(start),
+      ...(custom ? { dates: dates.length } : {}),
       ...generated,
       chargesIssued,
     },
   });
   return generated;
+}
+
+/** M6-2b: le date della bozza in ordine, con la loro fascia (attiva o no, e il suo giorno). */
+async function draftDatesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+): Promise<(CareCustomDate & { readonly weekday: number; readonly active: boolean })[]> {
+  const rows = await tx.careContractDate.findMany({
+    where: { tenantId, subscriptionId },
+    orderBy: { date: 'asc' },
+    select: { date: true, slotId: true, slot: { select: { weekday: true, status: true } } },
+  });
+  return rows.map((row) => ({
+    date: requiredParts(row.date),
+    slotId: row.slotId,
+    weekday: row.slot.weekday,
+    active: row.slot.status === 'ACTIVE',
+  }));
 }
 
 /**
@@ -1251,7 +1433,8 @@ export async function changeCareSchedule(
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
   const today = todayInTimeZone(ctx.timezone);
-  assertStartInRange(input.startDate, today);
+  const toDates = input.frequency === 'CUSTOM';
+  if (!toDates) assertStartInRange(repeatingStart(input), today);
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
     if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return null;
@@ -1264,9 +1447,12 @@ export async function changeCareSchedule(
     if (subscription.status !== 'ACTIVE') throw new ConflictError('care_contract_not_editable');
     const settings = await requireCareSettings(tx, ctx.tenantId);
     const slots = await resolveSlots(tx, ctx.tenantId, settings, input);
+    // M6-2b: verso le date scelte a mano le visite in agenda restano e non se ne creano altre.
+    if (toDates) return switchToDatesTx(tx, ctx, subscription, input.seats, today);
+    const startDate = repeatingStart(input);
     const contractStart = requiredParts(subscription.startDate);
     const notStarted = compareDates(contractStart, today) > 0;
-    const from = notStarted ? input.startDate : laterDate(input.startDate, contractStart);
+    const from = notStarted ? startDate : laterDate(startDate, contractStart);
     const end = dateToParts(subscription.endDate);
     if (end && compareDates(from, end) > 0) {
       throw new ValidationError({ startDate: 'care_start_out_of_range' });
@@ -1327,6 +1513,250 @@ export async function changeCareSchedule(
   });
   if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   return result;
+}
+
+/**
+ * M6-2b: un contratto passa alle date scelte a mano. Le visite già in agenda restano (anche quelle
+ * del calendario di prima) e non se ne creano altre: le date si aggiungono con «Aggiungi date».
+ * Nuova versione del calendario (le date nuove non si scontrano con le visite di prima); il prezzo
+ * al mese mandato al cliente non vale più (M6-2a). Nessuna visita toccata: niente avviso.
+ */
+async function switchToDatesTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  subscription: {
+    readonly id: string;
+    readonly number: number;
+    readonly frequency: CareFrequency | null;
+    readonly seats: number;
+    readonly scheduleVersion: number;
+    readonly slots: readonly { readonly slotId: string }[];
+  },
+  seats: number,
+  today: CalendarDate,
+): Promise<CareScheduleChangeResult> {
+  const nothing = { cancelled: 0, scheduled: 0, toReschedule: 0, cancelledByBlock: 0 };
+  const already = subscription.frequency === 'CUSTOM';
+  if (already && subscription.seats === seats) return nothing;
+  const scope = memberScope(ctx);
+  await replaceSlotLinks(tx, ctx.tenantId, subscription.id, []);
+  await tx.customerSubscription.update({
+    where: { id: subscription.id, tenantId: ctx.tenantId },
+    data: {
+      frequency: 'CUSTOM',
+      seats,
+      ...(already ? {} : { scheduleVersion: subscription.scheduleVersion + 1 }),
+    },
+  });
+  if (!already) await withdrawPendingPriceChangeTx(tx, scope, subscription, 'schedule');
+  await recordAudit(tx, ctx, {
+    action: AUDIT_ACTIONS.subscriptionScheduleChanged,
+    entityType: 'CustomerSubscription',
+    entityId: subscription.id,
+    metadata: {
+      number: formatSubscriptionNumber(subscription.number),
+      from: {
+        frequency: subscription.frequency,
+        seats: subscription.seats,
+        slotIds: subscription.slots.map((link) => link.slotId).sort(),
+      },
+      to: { frequency: 'CUSTOM', seats, slotIds: [] },
+      effectiveFrom: toIsoDate(today),
+      scheduleVersion: already ? subscription.scheduleVersion : subscription.scheduleVersion + 1,
+      ...nothing,
+      customerNotified: false,
+    },
+  });
+  return nothing;
+}
+
+/**
+ * M6-2b «Aggiungi date» a un contratto a date: le visite nascono subito, una per data, nella fascia
+ * scelta. I controlli sono stretti: un giorno passato o oltre 12 mesi (o dopo l'ultimo giorno del
+ * contratto), una data già in programma (anche una visita annullata: la stessa data non si
+ * rimette), una fascia piena o un giorno chiuso fermano tutto. Cambia quanto paga il cliente:
+ * serve «Sì, ho avvisato il cliente»; l'addebito dopo conta le visite nuove.
+ */
+export async function addCareContractDates(
+  ctx: TenantContext,
+  subscriptionId: string,
+  rawInput: unknown,
+): Promise<CareGenerationResult> {
+  requirePermission(ctx, 'subscriptions:write');
+  if (!isUuid(subscriptionId)) throw new NotFoundError('CustomerSubscription');
+  const parsed = careAddDatesSchema.safeParse(rawInput);
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const input = parsed.data;
+  if (!input.customerNotified) {
+    throw new ValidationError({ customerNotified: 'care_notice_required' });
+  }
+  const today = todayInTimeZone(ctx.timezone);
+  const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    await requireEntitlement(ctx, 'floralCare', tx);
+    if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return null;
+    const subscription = await tx.customerSubscription.findFirst({
+      where: { tenantId: ctx.tenantId, id: subscriptionId, kind: 'CARE' },
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        frequency: true,
+        seats: true,
+        scheduleVersion: true,
+        endDate: true,
+      },
+    });
+    if (!subscription) return null;
+    if (subscription.status !== 'ACTIVE') throw new ConflictError('care_contract_not_editable');
+    if (subscription.frequency !== 'CUSTOM') throw new ConflictError('care_contract_not_custom');
+    await resolveCustomDates(tx, ctx.tenantId, input.customDates, today);
+    const end = dateToParts(subscription.endDate);
+    if (end && input.customDates.some((item) => compareDates(item.date, end) > 0)) {
+      throw new ValidationError({ customDates: 'care_date_after_end' });
+    }
+    const days = input.customDates.map((item) => dbDate(item.date));
+    const used = await tx.careVisit.count({
+      where: {
+        tenantId: ctx.tenantId,
+        subscriptionId,
+        isExtra: false,
+        OR: [
+          // La chiave delle visite: la stessa data della stessa versione non si rimette.
+          { scheduleVersion: subscription.scheduleVersion, originalDate: { in: days } },
+          // Una visita del contratto già in quel giorno.
+          { status: { in: [...CARE_VISIT_HOLDING_STATUSES] }, scheduledDate: { in: days } },
+        ],
+      },
+    });
+    if (used > 0) throw new ValidationError({ customDates: 'care_date_used' });
+    const generated = await createCareDateVisitsTx(
+      tx,
+      memberScope(ctx),
+      {
+        id: subscription.id,
+        seats: subscription.seats,
+        scheduleVersion: subscription.scheduleVersion,
+        endDate: end,
+      },
+      input.customDates,
+      { strict: true },
+    );
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.subscriptionDatesAdded,
+      entityType: 'CustomerSubscription',
+      entityId: subscription.id,
+      metadata: {
+        number: formatSubscriptionNumber(subscription.number),
+        dates: input.customDates.length,
+        first: toIsoDate(input.customDates[0]!.date),
+        last: toIsoDate(input.customDates[input.customDates.length - 1]!.date),
+        ...generated,
+        customerNotified: true,
+      },
+    });
+    return generated;
+  });
+  if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
+  return result;
+}
+
+/** M6-2b: le fasce di un giorno per il calendario delle date, con il posto («C'è posto», «Piena»). */
+export interface CareDateSlotsDto {
+  /** `AAAA-MM-GG`. */
+  readonly date: string;
+  readonly slots: readonly {
+    readonly id: string;
+    readonly start: string;
+    readonly end: string;
+    readonly available: boolean;
+  }[];
+  /** Il giorno è chiuso con un blocco di tutto il giorno. */
+  readonly closed: boolean;
+  /** Il contratto ha già una visita quel giorno (o la data è già stata usata). */
+  readonly used: boolean;
+}
+
+/**
+ * M6-2b: le fasce attive di un giorno con il posto di adesso per `seats` posti (il calendario del
+ * modulo e di «Aggiungi date»). Solo lettura, senza bloccare le fasce: chi salva ricontrolla. Con
+ * `subscriptionId` dice anche se il contratto ha già quel giorno. Null se la data non è valida o
+ * fuori dai 12 mesi.
+ */
+export async function previewCareDateSlots(
+  ctx: TenantContext,
+  input: { readonly date: unknown; readonly seats?: unknown; readonly subscriptionId?: unknown },
+): Promise<CareDateSlotsDto | null> {
+  requirePermission(ctx, 'subscriptions:write');
+  const date = careDateField.safeParse(input.date);
+  if (!date.success) return null;
+  const seatsValue = Number(input.seats);
+  const seats =
+    Number.isInteger(seatsValue) && seatsValue >= 1 && seatsValue <= CARE_LIMITS.visitSeats
+      ? seatsValue
+      : 1;
+  const subscriptionId =
+    input.subscriptionId === undefined ||
+    input.subscriptionId === null ||
+    input.subscriptionId === ''
+      ? null
+      : String(input.subscriptionId);
+  if (subscriptionId !== null && !isUuid(subscriptionId)) {
+    throw new NotFoundError('CustomerSubscription');
+  }
+  const today = todayInTimeZone(ctx.timezone);
+  const bounds = customDateBounds(today);
+  if (compareDates(date.data, bounds.min) < 0 || compareDates(date.data, bounds.max) > 0) {
+    return null;
+  }
+  const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    await requireEntitlement(ctx, 'floralCare', tx);
+    let used = false;
+    let contractSeats = seats;
+    if (subscriptionId) {
+      const subscription = await tx.customerSubscription.findFirst({
+        where: { tenantId: ctx.tenantId, id: subscriptionId, kind: 'CARE' },
+        select: { id: true, seats: true, scheduleVersion: true },
+      });
+      if (!subscription) return null;
+      contractSeats = subscription.seats;
+      const busy = await busyDays(tx, ctx.tenantId, [subscription.id], {
+        from: date.data,
+        until: date.data,
+      });
+      const sameDay = await tx.careVisit.count({
+        where: {
+          tenantId: ctx.tenantId,
+          subscriptionId: subscription.id,
+          isExtra: false,
+          scheduleVersion: subscription.scheduleVersion,
+          originalDate: dbDate(date.data),
+        },
+      });
+      used = Boolean(busy.get(subscription.id)?.has(toIsoDate(date.data))) || sameDay > 0;
+    }
+    const book = await openSlotBook(
+      tx,
+      ctx.tenantId,
+      { from: date.data, until: date.data },
+      { lock: false },
+    );
+    const weekday = dayOfWeek(date.data);
+    const slots = book
+      .activeSlots()
+      .filter((slot) => slot.weekday === weekday)
+      .map((slot) => ({
+        id: slot.id,
+        start: formatTimeOfDay(slot.startMinutes),
+        end: formatTimeOfDay(slot.endMinutes),
+        available:
+          !book.blockFor(slot.id, date.data) && book.free(slot.id, date.data) >= contractSeats,
+      }));
+    return { slots, closed: book.dayBlock(date.data) !== null, used };
+  });
+  if (found === null) {
+    return subscriptionId ? notFound(ctx, 'CustomerSubscription', subscriptionId) : null;
+  }
+  return { date: toIsoDate(date.data), ...found };
 }
 
 export interface CareEndResult {
@@ -1549,13 +1979,11 @@ export async function getCareContract(
         travel = pricing.travel;
         current = {
           ...pricing.price,
-          monthly: subscription.frequency
-            ? estimateCareMonth(
-                pricing.price.perVisitMinor,
-                subscription.frequency,
-                careWeekdayCount(subscription.frequency, slotCount),
-              )
-            : { minMinor: 0, maxMinor: 0 },
+          monthly: careMonthlyEstimate(
+            pricing.price.perVisitMinor,
+            subscription.frequency,
+            slotCount,
+          ),
         };
       } catch (error) {
         if (!(error instanceof ValidationError)) throw error;
@@ -1565,6 +1993,23 @@ export async function getCareContract(
     const priceRecipients = subscription.confirmedAt
       ? await portalMoneyCountTx(tx, ctx.tenantId, subscriptionId, subscription.customerId)
       : 0;
+    // M6-2b: le date della bozza; dopo la conferma, le visite da fare per il mese.
+    const custom = subscription.frequency === 'CUSTOM';
+    const [draftDates, dateVisits] = await Promise.all([
+      custom && subscription.status === 'DRAFT'
+        ? tx.careContractDate.findMany({
+            where: { tenantId: ctx.tenantId, subscriptionId },
+            orderBy: { date: 'asc' },
+            include: { slot: true },
+          })
+        : Promise.resolve([]),
+      custom && subscription.status !== 'DRAFT'
+        ? tx.careVisit.findMany({
+            where: { ...open, isExtra: false },
+            select: { scheduledDate: true, originalDate: true },
+          })
+        : Promise.resolve([]),
+    ]);
     return {
       subscription,
       plants,
@@ -1577,6 +2022,8 @@ export async function getCareContract(
       travel,
       priceChange,
       priceRecipients,
+      draftDates,
+      dateVisits,
     };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
@@ -1589,15 +2036,19 @@ export async function getCareContract(
         travelSurchargeMinor: subscription.travelSurchargeMinor,
         perVisitMinor: subscription.perVisitMinor,
         oneTimeMinor: subscription.oneTimeMinor,
-        monthly: subscription.frequency
-          ? estimateCareMonth(
-              subscription.perVisitMinor,
-              subscription.frequency,
-              careWeekdayCount(subscription.frequency, slotCount),
-            )
-          : { minMinor: 0, maxMinor: 0 },
+        monthly: careMonthlyEstimate(subscription.perVisitMinor, subscription.frequency, slotCount),
       }
     : null;
+  const dateMonths = confirmed
+    ? careCustomMonths(
+        found.dateVisits.map((visit) => requiredParts(visit.scheduledDate ?? visit.originalDate)),
+        subscription.perVisitMinor,
+      )
+    : careCustomMonths(
+        found.draftDates.map((row) => requiredParts(row.date)),
+        current?.perVisitMinor ?? 0,
+      );
+  const datesBounds = customDateBounds(today);
   const live = EDITABLE.includes(subscription.status);
   const open = subscription.status === 'ACTIVE' || subscription.status === 'PAUSED';
   const priceChangeOpen =
@@ -1690,7 +2141,10 @@ export async function getCareContract(
     createdAt: subscription.createdAt,
     currency: subscription.currency,
     issues: {
-      archivedSlots: live && subscription.slots.some((link) => link.slot.status !== 'ACTIVE'),
+      archivedSlots:
+        live &&
+        (subscription.slots.some((link) => link.slot.status !== 'ACTIVE') ||
+          found.draftDates.some((row) => row.slot.status !== 'ACTIVE')),
       frequencyUnavailable:
         live &&
         settings !== null &&
@@ -1721,6 +2175,21 @@ export async function getCareContract(
       current.perVisitMinor !== saved.perVisitMinor &&
       !priceChangeOpen &&
       found.priceRecipients > 0,
+    customDates: found.draftDates.map((row) => ({
+      date: isoOf(row.date) ?? '',
+      slotId: row.slotId,
+      weekday: row.slot.weekday,
+      start: formatTimeOfDay(row.slot.startMinutes),
+      end: formatTimeOfDay(row.slot.endMinutes),
+      active: row.slot.status === 'ACTIVE',
+    })),
+    dateMonths: subscription.frequency === 'CUSTOM' ? dateMonths : [],
+    canAddDates:
+      hasPermission(ctx, 'subscriptions:write') &&
+      subscription.status === 'ACTIVE' &&
+      subscription.frequency === 'CUSTOM',
+    datesMin: toIsoDate(datesBounds.min),
+    datesMax: toIsoDate(datesBounds.max),
   };
 }
 

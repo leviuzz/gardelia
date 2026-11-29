@@ -767,7 +767,8 @@
         "declineReason": "Motivo",
         "declineConfirm": "Enviar",
         "accepted": "Listo: le avisamos a la florería.",
-        "declined": "Le dijimos a la florería que no te queda."
+        "declined": "Le dijimos a la florería que no te queda.",
+        "datesTotal": "{count, plural, one {# fecha} other {# fechas}}: {amount} en total"
       }
     }
   },
@@ -1313,7 +1314,8 @@
       "schedule_changed": "{actor} cambió el calendario de {number}",
       "ended": "Se registró el fin del contrato {number}",
       "repriced": "{actor} actualizó el precio de {number}",
-      "discarded": "{actor} descartó el borrador {number}"
+      "discarded": "{actor} descartó el borrador {number}",
+      "dates_added": "{actor} agregó fechas a {number}"
     },
     "storefront_service": {
       "saved": "{actor} actualizó un servicio de la tienda en línea",
@@ -4001,12 +4003,14 @@
       "frequencyNames": {
         "MONTHLY_1": "1 vez al mes",
         "MONTHLY_2": "2 veces al mes",
-        "WEEKLY": "Cada semana"
+        "WEEKLY": "Cada semana",
+        "CUSTOM": "Fechas elegidas"
       },
       "frequencyHints": {
         "MONTHLY_1": "El primer día elegido de cada mes (por ejemplo, el 1.er martes).",
         "MONTHLY_2": "El 1.º y el 3.º día elegido de cada mes.",
-        "WEEKLY": "De 1 a 3 días por semana: 4 o 5 visitas al mes por día."
+        "WEEKLY": "De 1 a 3 días por semana: 4 o 5 visitas al mes por día.",
+        "CUSTOM": "Eliges cada fecha en el calendario, con su horario: las visitas se crean al confirmar."
       },
       "maxDistanceKm": "Zona de servicio (km)",
       "maxDistanceHint": "Desde tu tienda, en línea recta. Vacío = sin límite.",
@@ -4455,7 +4459,8 @@
       "dates": "Fechas",
       "fromTo": "Del {from} al {to}",
       "from": "Desde el {from}",
-      "noServices": "Sin servicios."
+      "noServices": "Sin servicios.",
+      "monthByDates": "Según las visitas del mes"
     },
     "customerCard": {
       "title": "Floral Care",
@@ -5803,7 +5808,8 @@
     "frequencies": {
       "MONTHLY_1": "Una vez al mes",
       "MONTHLY_2": "Dos veces al mes",
-      "WEEKLY": "Cada semana"
+      "WEEKLY": "Cada semana",
+      "CUSTOM": "Fechas que tú eliges"
     },
     "date": "Fecha",
     "startDate": "A partir de",
@@ -5864,7 +5870,8 @@
       "termsTitle": "Términos de la florería",
       "termsAccept": "Acepto los términos de la florería",
       "notHeld": "El lugar no se aparta hasta que la florería acepte tu reserva.",
-      "priceFrom": "Desde {amount} por visita, con tus plantas y la distancia."
+      "priceFrom": "Desde {amount} por visita, con tus plantas y la distancia.",
+      "datesTotal": "{count, plural, one {# fecha} other {# fechas}}: {amount} en total"
     }
   },
   "requestDetails": {

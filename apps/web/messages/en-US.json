@@ -767,7 +767,8 @@
         "declineReason": "Reason",
         "declineConfirm": "Send",
         "accepted": "Done: we let the shop know.",
-        "declined": "We told the shop it doesn't work for you."
+        "declined": "We told the shop it doesn't work for you.",
+        "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total"
       }
     }
   },
@@ -1313,7 +1314,8 @@
       "schedule_changed": "{actor} changed the schedule of {number}",
       "ended": "End of contract {number} recorded",
       "repriced": "{actor} updated the price of {number}",
-      "discarded": "{actor} discarded the draft {number}"
+      "discarded": "{actor} discarded the draft {number}",
+      "dates_added": "{actor} added dates to {number}"
     },
     "storefront_service": {
       "saved": "{actor} updated a service in the online store",
@@ -4001,12 +4003,14 @@
       "frequencyNames": {
         "MONTHLY_1": "Once a month",
         "MONTHLY_2": "Twice a month",
-        "WEEKLY": "Every week"
+        "WEEKLY": "Every week",
+        "CUSTOM": "Hand-picked dates"
       },
       "frequencyHints": {
         "MONTHLY_1": "The first chosen weekday of each month (for example, the 1st Tuesday).",
         "MONTHLY_2": "The 1st and 3rd chosen weekday of each month.",
-        "WEEKLY": "1 to 3 days a week: 4 or 5 visits a month per day."
+        "WEEKLY": "1 to 3 days a week: 4 or 5 visits a month per day.",
+        "CUSTOM": "You pick each date on the calendar, with its time slot: the visits are created when you confirm."
       },
       "maxDistanceKm": "Service area (km)",
       "maxDistanceHint": "From your shop, in a straight line. Empty = no limit.",
@@ -4455,7 +4459,8 @@
       "dates": "Dates",
       "fromTo": "From {from} to {to}",
       "from": "From {from}",
-      "noServices": "No services."
+      "noServices": "No services.",
+      "monthByDates": "Based on the month's visits"
     },
     "customerCard": {
       "title": "Floral Care",
@@ -5803,7 +5808,8 @@
     "frequencies": {
       "MONTHLY_1": "Once a month",
       "MONTHLY_2": "Twice a month",
-      "WEEKLY": "Every week"
+      "WEEKLY": "Every week",
+      "CUSTOM": "Dates you choose"
     },
     "date": "Date",
     "startDate": "Starting on",
@@ -5864,7 +5870,8 @@
       "termsTitle": "The shop's terms",
       "termsAccept": "I accept the shop's terms",
       "notHeld": "The slot isn't held until the shop accepts your booking.",
-      "priceFrom": "From {amount} per visit, depending on your plants and distance."
+      "priceFrom": "From {amount} per visit, depending on your plants and distance.",
+      "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total"
     }
   },
   "requestDetails": {

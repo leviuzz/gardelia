@@ -10,7 +10,7 @@ import { addDays, addMonths, compareDates, type CalendarDate } from './calendar'
 import { customerAddressSchema, optionalPhoneField } from './customer';
 import type { MarketCountry } from './markets';
 import type { CurrencyCode } from './money';
-import { CARE_FREQUENCIES } from './floral-care';
+import { CARE_FREQUENCIES, refineCareSchedule } from './floral-care';
 import { careBookingPlantCount, careBookingShape } from './floral-care-booking';
 import { orderDateField, optionalUuidField, parseTimeInput, paymentDateField } from './order';
 import {
@@ -334,13 +334,16 @@ export function serviceRequestSchema(
         budget,
       });
     case 'CARE':
-      return z.object({
-        ...commonFields(country, false),
-        kind: z.literal('CARE').default('CARE'),
-        buyerAddressId: optionalUuidField,
-        // M6-1: la prenotazione (piante per misura, frequenza, fasce, primo giorno, termini).
-        ...careBookingShape,
-      });
+      return z
+        .object({
+          ...commonFields(country, false),
+          kind: z.literal('CARE').default('CARE'),
+          buyerAddressId: optionalUuidField,
+          // M6-1: la prenotazione (piante per misura, frequenza, fasce, primo giorno, termini);
+          // M6-2b: con «Fechas que tú eliges» le date al posto di fasce e primo giorno.
+          ...careBookingShape,
+        })
+        .superRefine(refineCareSchedule);
     case 'CUSTOM':
       return z.object({
         ...commonFields(country, true),

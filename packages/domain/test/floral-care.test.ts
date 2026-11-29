@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CARE_CUSTOM_LIMITS,
+  careAddDatesSchema,
   careContractListFiltersSchema,
   careContractSchema,
+  careCustomDatesMax,
+  careCustomDatesProblem,
+  careCustomMonthRange,
+  careCustomMonths,
+  isRepeatingCareFrequency,
   careEndSchema,
   careScheduleChangeSchema,
   careTravelForDistance,
@@ -111,6 +118,132 @@ describe('fasce scelte per un contratto', () => {
       'care_repeated_weekday',
     );
     expect(careScheduleProblem('WEEKLY', [])).toBe('required');
+  });
+
+  it('date scelte a mano: nessuna fascia del contratto, nessun calendario (M6-2b)', () => {
+    expect(careScheduleProblem('CUSTOM', [])).toBeNull();
+    expect(careScheduleProblem('CUSTOM', [{ id: 'a', weekday: 2 }])).toBe('care_custom_no_slots');
+    expect(
+      careVisitDates({
+        frequency: 'CUSTOM',
+        weekdays: [2],
+        from: day('2026-12-01'),
+        until: day('2027-01-31'),
+      }),
+    ).toEqual([]);
+    expect(isRepeatingCareFrequency('CUSTOM')).toBe(false);
+    expect(isRepeatingCareFrequency('WEEKLY')).toBe(true);
+  });
+});
+
+describe('date scelte a mano (M6-2b)', () => {
+  const TUE = '018f0000-0000-7000-8000-000000000002';
+  const THU = '018f0000-0000-7000-8000-000000000004';
+  const OLD = '018f0000-0000-7000-8000-000000000009';
+  const slots = new Map([
+    [TUE, { weekday: 2, active: true }],
+    [THU, { weekday: 4, active: true }],
+    [OLD, { weekday: 2, active: false }],
+  ]);
+  const today = day('2026-11-28');
+  const check = (date: string, slotId: string, min = today) =>
+    careCustomDatesProblem({
+      dates: [{ date: day(date), slotId }],
+      today,
+      min,
+      max: careCustomDatesMax(today, CARE_CUSTOM_LIMITS.monthsAhead),
+      slots,
+    });
+
+  it('fino a 12 mesi: lo stesso giorno, o l’ultimo del mese se non c’è', () => {
+    expect(toIsoDate(careCustomDatesMax(today, 12))).toBe('2027-11-28');
+    expect(toIsoDate(careCustomDatesMax(day('2027-01-31'), 1))).toBe('2027-02-28');
+    expect(toIsoDate(careCustomDatesMax(day('2028-02-29'), 12))).toBe('2029-02-28');
+    expect(toIsoDate(careCustomDatesMax(day('2026-12-15'), 1))).toBe('2027-01-15');
+  });
+
+  it('ogni data: da oggi a 12 mesi, in una fascia attiva del suo giorno', () => {
+    expect(check('2026-12-01', TUE)).toBeNull();
+    expect(check('2026-11-27', TUE)).toEqual({
+      problem: 'care_date_past',
+      date: day('2026-11-27'),
+    });
+    // Prima del primo giorno possibile ma non passata (il preavviso della prenotazione).
+    expect(check('2026-11-29', TUE, day('2026-11-30'))).toMatchObject({
+      problem: 'care_date_too_soon',
+    });
+    expect(check('2027-11-30', TUE)).toMatchObject({ problem: 'care_date_too_far' });
+    expect(check('2026-12-01', THU)).toMatchObject({ problem: 'care_slot_weekday' });
+    expect(check('2026-12-01', OLD)).toMatchObject({ problem: 'care_date_slot' });
+    expect(check('2026-12-01', '018f0000-0000-7000-8000-00000000000f')).toMatchObject({
+      problem: 'care_date_slot',
+    });
+    expect(careCustomDatesProblem({ dates: [], today, min: today, max: today, slots })).toEqual({
+      problem: 'care_dates_required',
+      date: null,
+    });
+  });
+
+  it('i mesi delle date: quante visite e il totale; al mese da–a', () => {
+    const dates = ['2026-12-01', '2026-12-15', '2027-01-05', '2026-12-29'].map(day);
+    expect(careCustomMonths(dates, 50_000)).toEqual([
+      { year: 2026, month: 12, visits: 3, totalMinor: 150_000 },
+      { year: 2027, month: 1, visits: 1, totalMinor: 50_000 },
+    ]);
+    expect(careCustomMonthRange(dates, 50_000)).toEqual({ minMinor: 50_000, maxMinor: 150_000 });
+    expect(careCustomMonthRange([], 50_000)).toBeNull();
+  });
+
+  it('contratto: le date al posto di fasce e primo giorno, in ordine e senza giorni ripetuti', () => {
+    const schema = careContractSchema('MX');
+    const base = { customerAddressId: '018f0000-0000-7000-8000-000000000001', frequency: 'CUSTOM' };
+    // Il modulo manda il primo giorno vuoto: con le date non serve.
+    const parsed = schema.parse({
+      ...base,
+      startDate: '',
+      customDates: [`2026-12-15|${TUE}`, `2026-12-03|${THU}`],
+    });
+    expect(parsed.customDates).toEqual([
+      { date: day('2026-12-03'), slotId: THU },
+      { date: day('2026-12-15'), slotId: TUE },
+    ]);
+    expect(parsed.startDate).toBeUndefined();
+    expect(parsed.slotIds).toEqual([]);
+    const missing = schema.safeParse(base);
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      expect(toFieldErrors(missing.error)).toEqual({ customDates: 'care_dates_required' });
+    }
+    const repeated = schema.safeParse({
+      ...base,
+      customDates: [`2026-12-15|${TUE}`, `2026-12-15|${OLD}`],
+    });
+    expect(repeated.success).toBe(false);
+    if (!repeated.success) {
+      expect(toFieldErrors(repeated.error).customDates).toBe('care_date_repeated');
+    }
+    const bad = schema.safeParse({ ...base, customDates: ['2026-12-15|nope'] });
+    expect(bad.success).toBe(false);
+    const many = Array.from(
+      { length: CARE_CUSTOM_LIMITS.datesMax + 1 },
+      (_, index) => `2027-01-${String(index + 1).padStart(2, '0')}|${TUE}`,
+    );
+    const tooMany = schema.safeParse({ ...base, customDates: many });
+    expect(tooMany.success).toBe(false);
+    if (!tooMany.success) expect(toFieldErrors(tooMany.error).customDates).toBe('too_many_items');
+    // Il cambio di calendario verso le date non vuole date: le visite in agenda restano.
+    const change = careScheduleChangeSchema.parse({ frequency: 'CUSTOM', customerNotified: 'on' });
+    expect(change).toMatchObject({ frequency: 'CUSTOM', customDates: [], customerNotified: true });
+    expect(change.startDate).toBeUndefined();
+    // «Aggiungi date»: almeno una, con la casella dell'avviso.
+    expect(careAddDatesSchema.parse({ customDates: `2026-12-03|${THU}` })).toEqual({
+      customDates: [{ date: day('2026-12-03'), slotId: THU }],
+      customerNotified: false,
+    });
+    const none = careAddDatesSchema.safeParse({ customerNotified: 'on' });
+    expect(none.success).toBe(false);
+    if (!none.success)
+      expect(toFieldErrors(none.error)).toEqual({ customDates: 'care_dates_required' });
   });
 });
 
@@ -258,7 +391,7 @@ describe('moduli di Floral Care', () => {
     const parsed = careSettingsSchema('MXN').parse({
       visitFee: '450',
       careFeeMedium: '20',
-      frequencies: ['WEEKLY', 'MONTHLY_2'],
+      frequencies: ['WEEKLY', 'CUSTOM', 'MONTHLY_2'],
       maxDistanceKm: '',
       minNoticeHours: '24',
       missedVisitPolicy: 'COUNTS',
@@ -269,7 +402,8 @@ describe('moduli di Floral Care', () => {
       visitFee: 45_000,
       careFeeSmall: 0,
       careFeeMedium: 2_000,
-      frequencies: ['MONTHLY_2', 'WEEKLY'],
+      // Nell'ordine dell'offerta, «Date scelte a mano» per ultima.
+      frequencies: ['MONTHLY_2', 'WEEKLY', 'CUSTOM'],
       maxDistanceKm: null,
       minNoticeHours: 24,
     });

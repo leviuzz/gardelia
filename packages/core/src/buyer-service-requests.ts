@@ -41,6 +41,7 @@ import {
   toFieldErrors,
   toIsoDate,
   todayInTimeZone,
+  type CalendarDate,
   type CareFrequency,
   type CurrencyCode,
   type ServiceRequestAddressInput,
@@ -364,6 +365,15 @@ function throwCareBookingProblem(problem: string | null): void {
     case 'care_booking_start_too_soon':
     case 'care_booking_start_too_far':
       throw new ValidationError({ startDate: problem });
+    // M6-2b: le date scelte a mano.
+    case 'care_dates_required':
+    case 'care_date_past':
+    case 'care_date_too_soon':
+    case 'care_date_too_far':
+    case 'care_date_slot':
+    case 'care_slot_weekday':
+    case 'care_booking_date_unavailable':
+      throw new ValidationError({ customDates: problem });
     case 'care_booking_terms_required':
       throw new ValidationError({ termsAccepted: problem });
     case 'care_out_of_range':
@@ -517,6 +527,7 @@ export async function submitServiceRequest(
       let booking: {
         readonly place: Awaited<ReturnType<typeof bookingPlaceTx>>;
         readonly evaluation: NonNullable<Awaited<ReturnType<typeof evaluateCareBookingTx>>>;
+        readonly startDate: CalendarDate;
       } | null = null;
       if (input.kind === 'CARE') {
         const place = await bookingPlaceTx(tx, buyer, raw, buyerAddressId);
@@ -526,14 +537,19 @@ export async function submitServiceRequest(
             plants: input,
             frequency: input.frequency,
             slotIds: input.slotIds,
-            startDate: input.startDate,
+            customDates: input.frequency === 'CUSTOM' ? input.customDates : [],
+            startDate: input.startDate ?? null,
             termsAccepted: input.termsAccepted,
           },
           destination: bookingDestination(place),
         });
         if (!evaluation) throw new ConflictError('service_care_not_ready');
         throwCareBookingProblem(evaluation.problem);
-        booking = { place, evaluation };
+        // Con le date scelte a mano il primo giorno è la prima data (le date arrivano in ordine).
+        const startDate =
+          input.frequency === 'CUSTOM' ? input.customDates[0]?.date : input.startDate;
+        if (!startDate) throw new ValidationError({ startDate: 'required' });
+        booking = { place, evaluation, startDate };
       }
 
       // Cliente del CRM della fioreria: quello con la stessa email, o uno nuovo (il telefono si
@@ -555,11 +571,7 @@ export async function submitServiceRequest(
           status: 'NEW',
           buyerUserId: buyer.userId,
           customerId: crm.customerId,
-          preferredDate: date
-            ? partsToDate(date)
-            : input.kind === 'CARE'
-              ? partsToDate(input.startDate)
-              : null,
+          preferredDate: date ? partsToDate(date) : booking ? partsToDate(booking.startDate) : null,
           addressLine1: address?.addressLine1 ?? null,
           addressLine2: address?.addressLine2 ?? null,
           neighborhood: address?.neighborhood ?? null,
@@ -587,8 +599,14 @@ export async function submitServiceRequest(
             plantsMedium: input.plantsMedium,
             plantsLarge: input.plantsLarge,
             frequency: input.frequency,
-            slotIds: [...new Set(input.slotIds)],
-            startDate: partsToDate(input.startDate),
+            // M6-2b: con le date scelte a mano la fascia di ogni data, nella stessa posizione.
+            ...(input.frequency === 'CUSTOM'
+              ? {
+                  slotIds: input.customDates.map((item) => item.slotId),
+                  customDates: input.customDates.map((item) => partsToDate(item.date)),
+                }
+              : { slotIds: [...new Set(input.slotIds)], customDates: [] }),
+            startDate: partsToDate(booking.startDate),
             currency: tenant.currency,
             ...bookingPriceData(quote),
             termsText: terms === '' ? null : terms,

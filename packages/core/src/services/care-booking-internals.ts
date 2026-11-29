@@ -2,9 +2,10 @@
  * Marketplace M6-1 «Prenota Floral Care» (ADR-090): i pezzi comuni a chi compra e alla fioreria.
  *
  * - `evaluateCareBookingTx`: fasce «Disponible» o no (mai i posti), prezzo dalle tariffe di adesso
- *   (traslado dalla distanza in linea d'aria), prima visita, il problema se c'è. Nel contesto della
- *   fioreria (RLS attiva): lo usano il modulo della vetrina, l'invio, la scheda della fioreria,
- *   «Accetta» e «Proponi».
+ *   (traslado dalla distanza in linea d'aria), prima visita, il problema se c'è. Con «Fechas que tú
+ *   eliges» (M6-2b) il posto di ogni data scelta e le fasce del giorno guardato nel calendario. Nel
+ *   contesto della fioreria (RLS attiva): lo usano il modulo della vetrina, l'invio, la scheda della
+ *   fioreria, «Accetta» e «Proponi».
  * - `careAddressFromRequestTx`: l'indirizzo della richiesta nella rubrica del cliente (trovato o
  *   aggiunto, con la posizione se è ancora fresca).
  * - `grantBookingPortalAccessTx`: Mi Floral Care per chi ha prenotato, con un invito già accettato
@@ -16,6 +17,7 @@ import {
   CARE_PORTAL_LIMITS,
   CUSTOMER_LIMITS,
   addDays,
+  careBookingDatesMax,
   careBookingEarliestStart,
   careBookingFirstVisitDate,
   careBookingPlantCount,
@@ -23,9 +25,12 @@ import {
   careBookingSlotAvailable,
   carePortalInviteExpiresAt,
   careTravelForDistance,
+  compareDates,
+  dayOfWeek,
   formatServiceRequestNumber,
   formatTimeOfDay,
   freshCoordinates,
+  isRepeatingCareFrequency,
   quoteCareBooking,
   quoteCareTravel,
   toIsoDate,
@@ -35,6 +40,7 @@ import {
   type CareBookingProblem,
   type CareBookingQuote,
   type CareBookingQuoteProblem,
+  type CareCustomDate,
   type CareFrequency,
   type Coordinates,
 } from '@floral/domain';
@@ -54,10 +60,29 @@ export interface CareBookingSlotOption {
   readonly available: boolean;
 }
 
+/** M6-2b: una data scelta a mano, con la sua fascia e il posto di adesso. */
+export interface CareBookingDateOption {
+  /** `AAAA-MM-GG`. */
+  readonly date: string;
+  readonly slotId: string;
+  readonly weekday: number;
+  /** `HH:MM`; vuoto se la fascia non è (più) fra quelle attive. */
+  readonly start: string;
+  readonly end: string;
+  /** C'è un posto quel giorno nella sua fascia. */
+  readonly available: boolean;
+}
+
 export interface CareBookingEvaluation {
   readonly settings: CareSettings;
-  /** Tutte le fasce attive della fioreria, con la disponibilità. */
+  /** Tutte le fasce attive della fioreria, con la disponibilità (per le frequenze che si ripetono). */
   readonly slots: readonly CareBookingSlotOption[];
+  /** M6-2b: le date scelte con il posto di adesso (vuoto per le altre frequenze). */
+  readonly dates: readonly CareBookingDateOption[];
+  /** M6-2b: le fasce del giorno guardato nel calendario delle date, con «Disponible». */
+  readonly daySlots: readonly CareBookingSlotOption[];
+  /** M6-2b: l'ultimo giorno per le date (12 mesi da oggi). */
+  readonly datesMaxDate: CalendarDate;
   readonly quote: CareBookingQuote | null;
   readonly quoteProblem: CareBookingQuoteProblem | null;
   /** Il primo problema della prenotazione (scelte, posti, primo giorno, termini, raggio). */
@@ -72,9 +97,22 @@ export interface CareBookingChoice {
   readonly plants: CareBookingPlants;
   readonly frequency: CareFrequency;
   readonly slotIds: readonly string[];
+  /** M6-2b: le date scelte a mano con la loro fascia (contano solo con `CUSTOM`). */
+  readonly customDates: readonly CareCustomDate[];
   /** null = non scelto (il modulo appena aperto): la disponibilità si guarda dal primo giorno possibile. */
   readonly startDate: CalendarDate | null;
   readonly termsAccepted: boolean;
+  /** M6-2b: il giorno guardato nel calendario delle date (per le sue fasce), o null. */
+  readonly pickDate?: CalendarDate | null;
+}
+
+/** Il periodo del libro dei posti per le date scelte: dal primo giorno o dalla prima data all'ultima. */
+function datesBookRange(
+  earliest: CalendarDate,
+  days: readonly CalendarDate[],
+): { readonly from: CalendarDate; readonly until: CalendarDate } {
+  const all = [earliest, ...days].sort(compareDates);
+  return { from: all[0]!, until: all[all.length - 1]! };
 }
 
 /**
@@ -99,12 +137,27 @@ export async function evaluateCareBookingTx(
   const today = todayInTimeZone(input.timezone);
   const earliest = careBookingEarliestStart(today, settings.minNoticeHours);
   const maxDate = addDays(today, 90);
+  const datesMaxDate = careBookingDatesMax(today);
   const { choice } = input;
   const from = choice.startDate ?? earliest;
+  // M6-2b: con le date scelte a mano contano le date (e il giorno guardato nel calendario).
+  const customDates = choice.frequency === 'CUSTOM' ? choice.customDates : [];
+  const pickDate =
+    choice.frequency === 'CUSTOM' &&
+    choice.pickDate &&
+    compareDates(choice.pickDate, earliest) >= 0 &&
+    compareDates(choice.pickDate, datesMaxDate) <= 0
+      ? choice.pickDate
+      : null;
   const book = await openSlotBook(
     tx,
     tenantId,
-    { from, until: addDays(from, 70) },
+    choice.frequency === 'CUSTOM'
+      ? datesBookRange(earliest, [
+          ...customDates.map((item) => item.date),
+          ...(pickDate ? [pickDate] : []),
+        ])
+      : { from, until: addDays(from, 70) },
     { lock: input.lock ?? false },
   );
   const rows = await tx.careSlot.findMany({
@@ -112,20 +165,42 @@ export async function evaluateCareBookingTx(
     orderBy: [{ weekday: 'asc' }, { startMinutes: 'asc' }],
     select: { id: true, weekday: true, startMinutes: true, endMinutes: true },
   });
+  const { frequency } = choice;
   const slots = rows.map((slot) => ({
     id: slot.id,
     weekday: slot.weekday,
     start: formatTimeOfDay(slot.startMinutes),
     end: formatTimeOfDay(slot.endMinutes),
-    available: careBookingSlotAvailable({
-      frequency: choice.frequency,
-      slot,
-      startDate: from,
-      free: (date) => book.free(slot.id, date),
-    }),
+    available: isRepeatingCareFrequency(frequency)
+      ? careBookingSlotAvailable({
+          frequency,
+          slot,
+          startDate: from,
+          free: (date) => book.free(slot.id, date),
+        })
+      : false,
   }));
-  const chosenIds = new Set(choice.slotIds);
+  const chosenIds = new Set(
+    frequency === 'CUSTOM' ? customDates.map((item) => item.slotId) : choice.slotIds,
+  );
   const chosen = slots.filter((slot) => chosenIds.has(slot.id));
+  const byId = new Map(slots.map((slot) => [slot.id, slot]));
+  const dates: CareBookingDateOption[] = customDates.map((item) => {
+    const slot = byId.get(item.slotId);
+    return {
+      date: toIsoDate(item.date),
+      slotId: item.slotId,
+      weekday: slot?.weekday ?? dayOfWeek(item.date),
+      start: slot?.start ?? '',
+      end: slot?.end ?? '',
+      available: slot ? book.free(slot.id, item.date) >= 1 : false,
+    };
+  });
+  const daySlots = pickDate
+    ? slots
+        .filter((slot) => slot.weekday === dayOfWeek(pickDate))
+        .map((slot) => ({ ...slot, available: book.free(slot.id, pickDate) >= 1 }))
+    : [];
 
   const [place, tiers] = await Promise.all([
     loadShopPlace(tx, tenantId),
@@ -154,6 +229,7 @@ export async function evaluateCareBookingTx(
           travel,
           frequency: choice.frequency,
           weekdayCount: new Set(chosen.map((slot) => slot.weekday)).size,
+          dateCount: customDates.length,
         })
       : null;
   const quote = priced?.ok ? priced.quote : null;
@@ -167,6 +243,10 @@ export async function evaluateCareBookingTx(
       chosenSlotIds: [...chosenIds],
       slots: chosen,
       startDate: from,
+      customDates: customDates.map((item, index) => ({
+        ...item,
+        available: dates[index]?.available ?? false,
+      })),
       today,
       earliest,
       hasTerms,
@@ -175,6 +255,9 @@ export async function evaluateCareBookingTx(
   return {
     settings,
     slots,
+    dates,
+    daySlots,
+    datesMaxDate,
     quote,
     quoteProblem,
     problem,
@@ -184,6 +267,7 @@ export async function evaluateCareBookingTx(
             frequency: choice.frequency,
             slots: chosen,
             startDate: from,
+            customDates: customDates.map((item) => item.date),
           })
         : null,
     earliest,
@@ -382,7 +466,16 @@ export interface CareBookingViewDto {
     readonly start: string;
     readonly end: string;
   }[];
-  /** `YYYY-MM-DD`. */
+  /** M6-2b: con «Fechas que tú eliges», le date con la loro fascia, in ordine. */
+  readonly dates: readonly {
+    /** `YYYY-MM-DD`. */
+    readonly date: string;
+    readonly slotId: string;
+    readonly weekday: number;
+    readonly start: string;
+    readonly end: string;
+  }[];
+  /** `YYYY-MM-DD` (con le date, la prima data). */
   readonly startDate: string;
   /** La prima visita con queste fasce dal primo giorno (`YYYY-MM-DD`). */
   readonly firstVisit: string | null;
@@ -393,8 +486,11 @@ export interface CareBookingViewDto {
     readonly careMinor: number;
     readonly travelSurchargeMinor: number;
     readonly perVisitMinor: number;
-    readonly monthMinMinor: number;
-    readonly monthMaxMinor: number;
+    /** Al mese da–a; null con le date scelte a mano. */
+    readonly monthMinMinor: number | null;
+    readonly monthMaxMinor: number | null;
+    /** Con le date scelte a mano: il totale delle date (per visita × date). */
+    readonly datesTotalMinor: number | null;
   };
   /** null = distanza sconosciuta: il traslado lo conferma la fioreria. */
   readonly distanceKm: number | null;
@@ -424,10 +520,25 @@ export async function readCareBookingViewTx(
     select: { id: true, weekday: true, startMinutes: true, endMinutes: true },
   });
   const startDate = dateToParts(row.startDate)!;
+  // M6-2b: le date scelte a mano, ognuna con la fascia nella stessa posizione di `slotIds`.
+  const slotById = new Map(slots.map((slot) => [slot.id, slot]));
+  const customDates = row.customDates.map((value) => dateToParts(value)!);
+  const dates = customDates.map((date, index) => {
+    const slotId = row.slotIds[index] ?? '';
+    const slot = slotById.get(slotId);
+    return {
+      date: toIsoDate(date),
+      slotId,
+      weekday: slot?.weekday ?? dayOfWeek(date),
+      start: slot ? formatTimeOfDay(slot.startMinutes) : '',
+      end: slot ? formatTimeOfDay(slot.endMinutes) : '',
+    };
+  });
   const firstVisit = careBookingFirstVisitDate({
     frequency: row.frequency,
     slots,
     startDate,
+    customDates,
   });
   return {
     id: row.id,
@@ -441,6 +552,7 @@ export async function readCareBookingViewTx(
       start: formatTimeOfDay(slot.startMinutes),
       end: formatTimeOfDay(slot.endMinutes),
     })),
+    dates,
     startDate: toIsoDate(startDate),
     firstVisit: firstVisit ? toIsoDate(firstVisit) : null,
     price: {
@@ -451,6 +563,7 @@ export async function readCareBookingViewTx(
       perVisitMinor: row.perVisitMinor,
       monthMinMinor: row.monthMinMinor,
       monthMaxMinor: row.monthMaxMinor,
+      datesTotalMinor: row.frequency === 'CUSTOM' ? row.perVisitMinor * dates.length : null,
     },
     distanceKm: row.distanceMeters === null ? null : Math.round(row.distanceMeters / 100) / 10,
     termsAcceptedAt: row.termsAcceptedAt,

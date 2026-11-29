@@ -7,10 +7,12 @@
 import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  CARE_BOOKING_LIMITS,
   CARE_FREQUENCIES,
   careBookingAnswerSchema,
   careBookingPriceFrom,
   careBookingShape,
+  careDateField,
   formatServiceRequestNumber,
   freshCoordinates,
   isUuid,
@@ -33,6 +35,7 @@ import {
   evaluateCareBookingTx,
   readCareBookingViewTx,
   type CareBookingChoice,
+  type CareBookingDateOption,
   type CareBookingSlotOption,
   type CareBookingViewDto,
 } from './services/care-booking-internals';
@@ -44,6 +47,9 @@ export interface CareBookingFormDto {
   /** Il primo giorno possibile e l'ultimo (`YYYY-MM-DD`, ora della fioreria). */
   readonly earliestDate: string;
   readonly maxDate: string;
+  /** M6-2b «Fechas que tú eliges»: l'ultimo giorno per le date (12 mesi) e quante al massimo. */
+  readonly datesMaxDate: string;
+  readonly datesLimit: number;
   /** I termini di Floral Care della fioreria (da accettare), o null. */
   readonly termsText: string | null;
   /** «Desde $X por visita» (unità minime). */
@@ -65,6 +71,7 @@ export async function getCareBookingFormTx(
       plants: { plantsSmall: 0, plantsMedium: 0, plantsLarge: 0 },
       frequency: CARE_FREQUENCIES[0],
       slotIds: [],
+      customDates: [],
       startDate: null,
       termsAccepted: false,
     },
@@ -82,6 +89,7 @@ export async function getCareBookingFormTx(
             plants: { plantsSmall: 0, plantsMedium: 0, plantsLarge: 0 },
             frequency: frequencies[0],
             slotIds: [],
+            customDates: [],
             startDate: null,
             termsAccepted: false,
           },
@@ -100,6 +108,8 @@ export async function getCareBookingFormTx(
     slots: (evaluation ?? first).slots,
     earliestDate: toIsoDate(first.earliest),
     maxDate: toIsoDate(first.maxDate),
+    datesMaxDate: toIsoDate(first.datesMaxDate),
+    datesLimit: CARE_BOOKING_LIMITS.datesMax,
     termsText: terms === '' ? null : terms,
     priceFromMinor: careBookingPriceFrom({
       visitFeeMinor: settings.visitFeeMinor,
@@ -121,7 +131,9 @@ export function previewChoice(
   };
   const frequency = careBookingShape.frequency.safeParse(raw.frequency);
   const slots = careBookingShape.slotIds.safeParse(raw.slotIds);
+  const dates = careBookingShape.customDates.safeParse(raw.customDates);
   const start = careBookingShape.startDate.safeParse(raw.startDate);
+  const pick = careDateField.safeParse(raw.pickDate);
   return {
     plants: {
       plantsSmall: count(raw.plantsSmall),
@@ -133,8 +145,11 @@ export function previewChoice(
         ? frequency.data
         : (offered[0] ?? CARE_FREQUENCIES[0]),
     slotIds: slots.success ? slots.data : [],
-    startDate: start.success ? start.data : null,
+    // A metà (una data ripetuta o una di troppo) l'anteprima non le guarda: lo dice l'invio.
+    customDates: dates.success ? dates.data : [],
+    startDate: start.success ? (start.data ?? null) : null,
     termsAccepted: careBookingShape.termsAccepted.safeParse(raw.termsAccepted).data ?? false,
+    pickDate: pick.success ? pick.data : null,
   };
 }
 
@@ -179,6 +194,10 @@ function destinationOf(place: {
 
 export interface CareBookingPreviewDto {
   readonly slots: readonly CareBookingSlotOption[];
+  /** M6-2b: le date scelte con il posto di adesso. */
+  readonly dates: readonly CareBookingDateOption[];
+  /** M6-2b: le fasce del giorno guardato nel calendario delle date. */
+  readonly daySlots: readonly CareBookingSlotOption[];
   readonly quote: CareBookingQuote | null;
   /** Il codice del problema di adesso (per il testo accanto al pulsante), o null. */
   readonly problem: string | null;
@@ -220,6 +239,8 @@ export async function previewCareBooking(
     if (!evaluation) return null;
     return {
       slots: evaluation.slots,
+      dates: evaluation.dates,
+      daySlots: evaluation.daySlots,
       quote: evaluation.quote,
       problem: evaluation.problem,
       firstVisit: evaluation.firstVisit ? toIsoDate(evaluation.firstVisit) : null,

@@ -143,6 +143,9 @@ export type ConflictReason =
   | 'care_travel_tier_limit'
   /** Il contratto non è nello stato giusto per questo passo (bozza, attivo, finito). */
   | 'care_contract_not_editable'
+  | 'care_contract_not_custom'
+  | 'care_draft_date_past'
+  | 'care_no_dates'
   /** Cliente archiviato: niente contratti nuovi. */
   | 'care_customer_archived'
   /** Conferma: servono piante, e fasce e frequenza ancora offerte. */
@@ -152,6 +155,7 @@ export type ConflictReason =
   | 'care_out_of_range'
   // M6-1: la prenotazione di Floral Care dalla vetrina (ADR-090).
   | 'care_booking_slot_unavailable'
+  | 'care_booking_date_unavailable'
   | 'care_booking_price_changed'
   | 'care_booking_proposal_changed'
   | 'care_booking_not_open'

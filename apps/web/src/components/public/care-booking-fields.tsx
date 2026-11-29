@@ -208,12 +208,18 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
               {t('perVisit', { amount: money(quote.perVisitMinor) })}
             </p>
             <p className="text-muted-foreground tabular-nums">
-              {quote.monthMinMinor === quote.monthMaxMinor
-                ? t('perMonth', { amount: money(quote.monthMinMinor) })
-                : t('perMonthRange', {
-                    min: money(quote.monthMinMinor),
-                    max: money(quote.monthMaxMinor),
-                  })}
+              {quote.monthMinMinor === null || quote.monthMaxMinor === null
+                ? // M6-2b: con le date scelte a mano, il totale delle date.
+                  t('datesTotal', {
+                    count: quote.dates?.count ?? 0,
+                    amount: money(quote.dates?.totalMinor ?? 0),
+                  })
+                : quote.monthMinMinor === quote.monthMaxMinor
+                  ? t('perMonth', { amount: money(quote.monthMinMinor) })
+                  : t('perMonthRange', {
+                      min: money(quote.monthMinMinor),
+                      max: money(quote.monthMaxMinor),
+                    })}
             </p>
             <p className="text-muted-foreground">
               {t('breakdown', {

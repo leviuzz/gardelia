@@ -2225,7 +2225,7 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
       ];
       for (const extra of bad) {
         await expect(create(booking(ownRequest, extra))).rejects.toThrow(
-          /CareBookingRequest_(values|proposal)_check/,
+          /CareBookingRequest_(values|proposal|schedule)_check/,
         );
       }
       // Settimanale con tre giorni, termini accettati e una proposta rifiutata con il motivo: va.
@@ -2251,6 +2251,54 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
       expect(ok.id).toBeTruthy();
       // Una per richiesta.
       await expect(create(booking(ownRequest))).rejects.toThrow();
+    });
+
+    it('M6-2b: con le date scelte a mano da 1 a 12 date in ordine, ognuna con la sua fascia', async () => {
+      const ownRequest = await request(tenantA.tenantId, serviceA, buyer);
+      const SLOT2 = '01936f3e-0000-7000-8000-0000000000a2';
+      const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+      const custom = (extra: Record<string, unknown> = {}) =>
+        booking(ownRequest, {
+          frequency: 'CUSTOM',
+          slotIds: [SLOT, SLOT2],
+          customDates: [day('2027-01-04'), day('2027-01-07')],
+          startDate: day('2027-01-04'),
+          monthMinMinor: null,
+          monthMaxMinor: null,
+          ...extra,
+        });
+      const thirteen = Array.from({ length: 13 }, (_, index) =>
+        day(`2027-02-${String(index + 1).padStart(2, '0')}`),
+      );
+      const bad = [
+        { customDates: [], slotIds: [] },
+        // Una data senza la sua fascia.
+        { slotIds: [SLOT] },
+        // Non in ordine, o un giorno ripetuto.
+        { customDates: [day('2027-01-07'), day('2027-01-04')], startDate: day('2027-01-07') },
+        { customDates: [day('2027-01-04'), day('2027-01-04')] },
+        // Il primo giorno è la prima data.
+        { startDate: day('2027-01-05') },
+        // Niente prezzo al mese: conta il totale delle date.
+        { monthMinMinor: 120000, monthMaxMinor: 120000 },
+        {
+          customDates: thirteen,
+          slotIds: thirteen.map(() => SLOT),
+          startDate: thirteen[0],
+        },
+      ];
+      for (const extra of bad) {
+        await expect(create(custom(extra))).rejects.toThrow(/CareBookingRequest_schedule_check/);
+      }
+      // Le altre frequenze non hanno date e vogliono il prezzo al mese.
+      await expect(
+        create(booking(ownRequest, { customDates: [day('2027-01-04')] })),
+      ).rejects.toThrow(/CareBookingRequest_schedule_check/);
+      await expect(
+        create(booking(ownRequest, { monthMinMinor: null, monthMaxMinor: null })),
+      ).rejects.toThrow(/CareBookingRequest_schedule_check/);
+      const ok = await create(custom());
+      expect(ok.id).toBeTruthy();
     });
 
     it('con la guardia, chi compra vede e cambia solo la prenotazione della sua richiesta', async () => {
@@ -2501,5 +2549,90 @@ describe('M6-2: il prezzo nuovo del contratto in Mi Floral Care (ADR-090)', () =
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ answer: 'DECLINED', decline_reason: 'Son menos' });
     expect(await answers(noMoney)).toEqual([]);
+  });
+});
+
+describe('M6-2b: le date scelte a mano dei contratti (ADR-090)', () => {
+  function slot(tenantId: string, weekday: number) {
+    return withSystemContext(db, { reason: 'test fixture: fascia' }, (tx) =>
+      tx.careSlot.create({
+        data: { tenantId, weekday, startMinutes: 540, endMinutes: 660, capacity: 2 },
+        select: { id: true },
+      }),
+    );
+  }
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+  it('le date della bozza: una per giorno, con una fascia della stessa fioreria, isolate', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente date bozza');
+    const monday = await slot(tenantA.tenantId, 1);
+    const foreign = await slot(tenantB.tenantId, 1);
+    const asA = { tenantId: tenantA.tenantId, userId: tenantA.owner.id };
+    const asB = { tenantId: tenantB.tenantId, userId: tenantB.owner.id };
+    const data = {
+      tenantId: tenantA.tenantId,
+      subscriptionId: contract.subscriptionId,
+      date: day('2027-01-04'),
+      slotId: monday.id,
+    };
+    await withTenantContext(db, asA, (tx) => tx.careContractDate.create({ data }));
+    // Lo stesso giorno due volte no.
+    await expect(
+      withTenantContext(db, asA, (tx) => tx.careContractDate.create({ data })),
+    ).rejects.toThrow();
+    // La fascia di un'altra fioreria no (FK composita).
+    await expect(
+      withSystemContext(db, { reason: 'test: fascia di un altro' }, (tx) =>
+        tx.careContractDate.create({
+          data: { ...data, date: day('2027-01-11'), slotId: foreign.id },
+        }),
+      ),
+    ).rejects.toThrow();
+    // L'altra fioreria non le vede e non scrive con l'ID della prima.
+    expect(
+      await withTenantContext(db, asB, (tx) =>
+        tx.careContractDate.count({ where: { subscriptionId: contract.subscriptionId } }),
+      ),
+    ).toBe(0);
+    await expect(
+      withTenantContext(db, asB, (tx) =>
+        tx.careContractDate.create({ data: { ...data, date: day('2027-01-18') } }),
+      ),
+    ).rejects.toThrow();
+    expect(
+      await withTenantContext(db, asA, (tx) =>
+        tx.careContractDate.count({ where: { subscriptionId: contract.subscriptionId } }),
+      ),
+    ).toBe(1);
+  });
+
+  it('fino a 4 frequenze offerte; il lavoro di ogni giorno non estende i contratti a date', async () => {
+    const settings = (frequencies: ('MONTHLY_1' | 'MONTHLY_2' | 'WEEKLY' | 'CUSTOM')[]) =>
+      withSystemContext(db, { reason: 'test: frequenze offerte' }, (tx) =>
+        tx.careSettings.upsert({
+          where: { tenantId: tenantB.tenantId },
+          create: { tenantId: tenantB.tenantId, visitFeeMinor: 25000, frequencies },
+          update: { frequencies },
+          select: { tenantId: true },
+        }),
+      );
+    await settings(['MONTHLY_1', 'MONTHLY_2', 'WEEKLY', 'CUSTOM']);
+    await expect(
+      settings(['MONTHLY_1', 'MONTHLY_2', 'WEEKLY', 'CUSTOM', 'CUSTOM']),
+    ).rejects.toThrow(/CareSettings_rules_check/);
+
+    const dated = await careContract(tenantA.tenantId, 'Cliente a date');
+    const monthly = await careContract(tenantA.tenantId, 'Cliente mensile');
+    await withSystemContext(db, { reason: 'test: contratto a date' }, (tx) =>
+      tx.customerSubscription.update({
+        where: { id: dated.subscriptionId },
+        data: { frequency: 'CUSTOM' },
+      }),
+    );
+    const rows = await db.$queryRaw<{ subscription_id: string }[]>`
+      SELECT subscription_id FROM app_care_contracts_to_extend(60, 100000)`;
+    const ids = rows.map((row) => row.subscription_id);
+    expect(ids).toContain(monthly.subscriptionId);
+    expect(ids).not.toContain(dated.subscriptionId);
   });
 });

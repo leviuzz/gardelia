@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
-import { addDays, toIsoDate, todayInTimeZone } from '@floral/domain';
+import { addDays, dayOfWeek, toIsoDate, todayInTimeZone } from '@floral/domain';
 import {
   ConflictError,
   ForbiddenError,
@@ -103,13 +103,17 @@ async function openShop(target: TestShop, name: string): Promise<void> {
   await setOnlineStorePublished(target.owner, true);
 }
 
-async function careSettings(target: TestShop, visitFee = '450'): Promise<void> {
+async function careSettings(
+  target: TestShop,
+  visitFee = '450',
+  frequencies: readonly string[] = ['MONTHLY_1', 'WEEKLY'],
+): Promise<void> {
   await updateCareSettings(target.owner, {
     visitFee,
     careFeeSmall: '10',
     careFeeMedium: '20',
     careFeeLarge: '40',
-    frequencies: ['MONTHLY_1', 'WEEKLY'],
+    frequencies,
     maxDistanceKm: '20',
     minNoticeHours: '24',
     missedVisitPolicy: 'COUNTS',
@@ -453,6 +457,143 @@ describe('fascia piena e prezzo cambiato: si propone', () => {
     } finally {
       await careSettings(shop);
     }
+  });
+});
+
+describe('«Fechas que tú eliges» (M6-2b)', () => {
+  /** Il primo `weekday` da `offset` giorni in poi (`AAAA-MM-GG`). */
+  const nextWeekday = (weekday: number, offset: number) => {
+    let day = addDays(todayInTimeZone(TZ), offset);
+    while (dayOfWeek(day) !== weekday) day = addDays(day, 1);
+    return toIsoDate(day);
+  };
+  const dated = (dates: readonly string[], extra: Record<string, unknown> = {}) => ({
+    frequency: 'CUSTOM',
+    slotIds: '',
+    startDate: '',
+    customDates: dates,
+    ...extra,
+  });
+
+  it('anteprima e invio con le date; «Accetta» crea una visita per data', async () => {
+    await careSettings(shop, '450', ['MONTHLY_1', 'WEEKLY', 'CUSTOM']);
+    // Lontano dalle visite degli altri test (60 giorni): i posti sono quelli della fascia.
+    const thu1 = nextWeekday(4, 80);
+    const second = nextWeekday(4, 87);
+    const tue = nextWeekday(2, 80);
+    const who = await buyer('Fer Fechas');
+    const preview = await previewCareBooking(
+      who,
+      shop.tenant.slug,
+      careService,
+      bookingInput(dated([`${second}|${slotThu}`, `${thu1}|${slotThu}`], { pickDate: tue })),
+    );
+    expect(preview?.problem).toBeNull();
+    // In ordine, con il posto di adesso; il giorno guardato con le sue fasce.
+    expect(preview?.dates.map((item) => [item.date, item.slotId, item.available])).toEqual([
+      [thu1, slotThu, true],
+      [second, slotThu, true],
+    ]);
+    expect(preview?.daySlots.map((slot) => slot.id)).toEqual([slotTue]);
+    expect(preview?.quote).toMatchObject({ monthMinMinor: null, monthMaxMinor: null });
+    expect(preview?.quote?.dates).toEqual({
+      count: 2,
+      totalMinor: 2 * (preview?.quote?.perVisitMinor ?? 0),
+    });
+
+    // Una data passata non si manda.
+    const yesterday = toIsoDate(addDays(todayInTimeZone(TZ), -1));
+    expect(await fieldErrorsOf(book(who, dated([`${yesterday}|${slotTue}`])))).toMatchObject({
+      customDates: 'care_date_past',
+    });
+
+    const sent = await book(who, dated([`${second}|${slotThu}`, `${thu1}|${slotThu}`]));
+    const card = await getServiceRequest(shop.owner, sent.requestId);
+    expect(card.booking).toMatchObject({
+      frequency: 'CUSTOM',
+      startDate: thu1,
+      canAccept: true,
+      price: { monthMinMinor: null, monthMaxMinor: null },
+    });
+    expect(card.booking?.dates.map((item) => [item.date, item.slotId])).toEqual([
+      [thu1, slotThu],
+      [second, slotThu],
+    ]);
+    expect(card.booking?.price.datesTotalMinor).toBe(2 * (card.booking?.price.perVisitMinor ?? 0));
+
+    const { subscriptionId } = await acceptCareBooking(shop.owner, sent.requestId, deps);
+    drain();
+    const visits = await withSystemContext(db, { reason: 'test: visite a date' }, (tx) =>
+      tx.careVisit.findMany({
+        where: { subscriptionId },
+        orderBy: { scheduledDate: 'asc' },
+        select: { scheduledDate: true, slotId: true, status: true },
+      }),
+    );
+    expect(
+      visits.map((visit) => [visit.scheduledDate?.toISOString().slice(0, 10), visit.slotId]),
+    ).toEqual([
+      [thu1, slotThu],
+      [second, slotThu],
+    ]);
+    const contract = await withSystemContext(db, { reason: 'test: contratto a date' }, (tx) =>
+      tx.customerSubscription.findUniqueOrThrow({
+        where: { id: subscriptionId },
+        select: { frequency: true, status: true },
+      }),
+    );
+    expect(contract).toEqual({ frequency: 'CUSTOM', status: 'ACTIVE' });
+  });
+
+  it('senza posto in una data non si accetta: si propongono altre date', async () => {
+    const tue = nextWeekday(2, 94);
+    const thu = nextWeekday(4, 94);
+    const first = await buyer('Gil Martes');
+    const late = await buyer('Hana Martes');
+    // Il martedì ha un posto solo: la seconda prenotazione resta senza.
+    const a = await book(first, dated([`${tue}|${slotTue}`]));
+    const b = await book(late, dated([`${tue}|${slotTue}`]));
+    await acceptCareBooking(shop.owner, a.requestId, deps);
+    drain();
+    const full = await getServiceRequest(shop.owner, b.requestId);
+    expect(full.booking).toMatchObject({
+      canAccept: false,
+      canPropose: true,
+      now: { slotsAvailable: false, problem: 'care_booking_date_unavailable' },
+    });
+    expect(await conflictOf(acceptCareBooking(shop.owner, b.requestId, deps))).toBe(
+      'care_booking_date_unavailable',
+    );
+    // La proposta vuole le date (non fasce e primo giorno) e con posto.
+    expect(
+      await fieldErrorsOf(
+        proposeCareBooking(shop.owner, b.requestId, { slotIds: slotThu, startDate: thu }, deps),
+      ),
+    ).toMatchObject({ customDates: 'care_dates_required' });
+    expect(
+      await fieldErrorsOf(
+        proposeCareBooking(shop.owner, b.requestId, { customDates: `${tue}|${slotTue}` }, deps),
+      ),
+    ).toMatchObject({ customDates: 'care_booking_date_unavailable' });
+    await proposeCareBooking(
+      shop.owner,
+      b.requestId,
+      { customDates: `${thu}|${slotThu}`, message: 'El martes ya no hay lugar.' },
+      deps,
+    );
+    const proposed = await getBuyerServiceRequest(late, b.requestId);
+    expect(proposed.booking).toMatchObject({
+      canAnswerProposal: true,
+      startDate: thu,
+      proposal: { round: 1, answer: null },
+    });
+    expect(proposed.booking?.dates.map((item) => item.date)).toEqual([thu]);
+    drain();
+    await answerCareBookingProposal(late, b.requestId, { round: '1' }, true, deps);
+    await acceptCareBooking(shop.owner, b.requestId, deps);
+    expect((await getBuyerServiceRequest(late, b.requestId)).request.status).toBe('CLOSED');
+    drain();
+    await careSettings(shop);
   });
 });
 

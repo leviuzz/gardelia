@@ -126,12 +126,18 @@ export function BuyerCareBookingCard({
             {t('perVisit', { amount: money(booking.price.perVisitMinor) })}
           </p>
           <p className="text-muted-foreground tabular-nums">
-            {booking.price.monthMinMinor === booking.price.monthMaxMinor
-              ? t('perMonth', { amount: money(booking.price.monthMinMinor) })
-              : t('perMonthRange', {
-                  min: money(booking.price.monthMinMinor),
-                  max: money(booking.price.monthMaxMinor),
-                })}
+            {booking.price.monthMinMinor === null || booking.price.monthMaxMinor === null
+              ? // M6-2b: con le date scelte a mano, il totale delle date.
+                t('datesTotal', {
+                  count: booking.dates.length,
+                  amount: money(booking.price.datesTotalMinor ?? 0),
+                })
+              : booking.price.monthMinMinor === booking.price.monthMaxMinor
+                ? t('perMonth', { amount: money(booking.price.monthMinMinor) })
+                : t('perMonthRange', {
+                    min: money(booking.price.monthMinMinor),
+                    max: money(booking.price.monthMaxMinor),
+                  })}
           </p>
           <p className="text-muted-foreground">
             {booking.distanceKm === null

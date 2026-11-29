@@ -3,7 +3,9 @@
  * «Prenotazione» nella pagina della richiesta (con posti e prezzo di adesso), «Accetta la
  * prenotazione» (indirizzo in rubrica, contratto con le piante dichiarate, confermato con visite e
  * addebito, Mi Floral Care aperto, richiesta chiusa: tutto in una transazione) e «Proponi un'altra
- * fascia». Proprietario e gerente (`requests:write` e `subscriptions:write`), Floral Care nel piano.
+ * fascia». Con «Fechas que tú eliges» (M6-2b) si accetta solo se c'è ancora posto in tutte le date
+ * (una visita per data), se no si propongono altre date. Proprietario e gerente (`requests:write` e
+ * `subscriptions:write`), Floral Care nel piano.
  */
 import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
@@ -19,7 +21,9 @@ import {
   sameCareBookingPrice,
   toFieldErrors,
   toIsoDate,
+  type CalendarDate,
   type CareBookingQuote,
+  type CareCustomDate,
   type CurrencyCode,
   type PlantSize,
 } from '@floral/domain';
@@ -44,7 +48,7 @@ import {
   type CareBookingViewDto,
 } from './care-booking-internals';
 import { confirmCareDraftTx, createCareDraftTx } from './care-contracts';
-import { dateToParts } from './quote-internals';
+import { dateToParts, partsToDate } from './quote-internals';
 
 /** Il nome delle righe delle piante dichiarate (lingua del mercato: lo leggono anche i clienti). */
 const PLANT_ROW_NAMES: Record<PlantSize, string> = {
@@ -84,7 +88,7 @@ async function evaluateBookingNowTx(
   });
   const booking = await tx.careBookingRequest.findFirstOrThrow({
     where: { tenantId: ctx.tenantId, requestId },
-    select: { slotIds: true, startDate: true, distanceMeters: true },
+    select: { slotIds: true, customDates: true, startDate: true, distanceMeters: true },
   });
   return evaluateCareBookingTx(tx, ctx.tenantId, {
     timezone: ctx.timezone,
@@ -92,6 +96,7 @@ async function evaluateBookingNowTx(
       plants: view,
       frequency: view.frequency,
       slotIds: booking.slotIds,
+      customDates: bookingDates(booking),
       startDate: dateToParts(booking.startDate),
       // I termini li ha già accettati inviando.
       termsAccepted: true,
@@ -100,6 +105,17 @@ async function evaluateBookingNowTx(
     savedDistanceMeters: booking.distanceMeters,
     lock,
   });
+}
+
+/** M6-2b: le date della prenotazione, ognuna con la fascia nella stessa posizione. */
+function bookingDates(booking: {
+  readonly customDates: readonly Date[];
+  readonly slotIds: readonly string[];
+}): CareCustomDate[] {
+  return booking.customDates.map((value, index) => ({
+    date: dateToParts(value)!,
+    slotId: booking.slotIds[index] ?? '',
+  }));
 }
 
 /** La scheda «Prenotazione» nella pagina della richiesta (null se la richiesta non ne ha). */
@@ -128,7 +144,8 @@ export async function readShopCareBookingTx(
   return {
     ...view,
     now: {
-      slotsAvailable: problem !== 'care_booking_slot_unavailable',
+      slotsAvailable:
+        problem !== 'care_booking_slot_unavailable' && problem !== 'care_booking_date_unavailable',
       quote,
       priceChanged,
       problem,
@@ -147,10 +164,42 @@ export async function readShopCareBookingTx(
 /** Il problema di adesso come errore per la fioreria. */
 function bookingConflict(problem: string): ConflictError {
   if (problem === 'care_out_of_range') return new ConflictError('care_out_of_range');
-  if (problem === 'care_booking_start_too_soon' || problem === 'care_booking_start_too_far') {
+  if (
+    problem === 'care_booking_start_too_soon' ||
+    problem === 'care_booking_start_too_far' ||
+    problem === 'care_date_past' ||
+    problem === 'care_date_too_soon'
+  ) {
     return new ConflictError('care_booking_start_passed');
   }
+  if (problem === 'care_booking_date_unavailable') {
+    return new ConflictError('care_booking_date_unavailable');
+  }
   return new ConflictError('care_booking_slot_unavailable');
+}
+
+/** I problemi del calendario che il modulo della proposta mostra sul suo campo. */
+function proposalFieldError(problem: string): ValidationError | null {
+  switch (problem) {
+    case 'required':
+    case 'care_one_slot':
+    case 'care_repeated_weekday':
+    case 'too_many_items':
+      return new ValidationError({ slotIds: problem });
+    case 'care_booking_start_too_soon':
+    case 'care_booking_start_too_far':
+      return new ValidationError({ startDate: problem });
+    case 'care_dates_required':
+    case 'care_date_past':
+    case 'care_date_too_soon':
+    case 'care_date_too_far':
+    case 'care_date_slot':
+    case 'care_slot_weekday':
+    case 'care_booking_date_unavailable':
+      return new ValidationError({ customDates: problem });
+    default:
+      return null;
+  }
 }
 
 function priceLabel(quote: { readonly perVisitMinor: number }, currency: string): string {
@@ -222,11 +271,16 @@ export async function acceptCareBooking(
       where: { tenantId: ctx.tenantId, status: 'ACTIVE', pricing: 'INCLUDED' },
       select: { id: true },
     });
+    const custom = view.frequency === 'CUSTOM';
     const subscriptionId = await createCareDraftTx(tx, ctx, customer.id, {
       customerAddressId,
       frequency: view.frequency,
-      slotIds: view.slots.map((slot) => slot.id),
-      startDate: dateToParts(new Date(`${view.startDate}T00:00:00Z`))!,
+      slotIds: custom ? [] : view.slots.map((slot) => slot.id),
+      // M6-2b: le date della prenotazione diventano le date della bozza (una visita per data).
+      customDates: custom
+        ? view.dates.map((item) => ({ date: isoParts(item.date), slotId: item.slotId }))
+        : [],
+      startDate: isoParts(view.startDate),
       seats: 1,
       serviceIds: included.map((service) => service.id),
       contactName: null,
@@ -273,6 +327,7 @@ export async function acceptCareBooking(
         contract: formatSubscriptionNumber(contract.number),
         plants: careBookingPlantCount(view),
         frequency: view.frequency,
+        ...(custom ? { dates: view.dates.length } : {}),
         portalAccess: portal,
       },
     });
@@ -312,6 +367,11 @@ export async function acceptCareBooking(
   return { subscriptionId: result.subscriptionId };
 }
 
+/** `AAAA-MM-GG` → data (le date della prenotazione arrivano già controllate). */
+function isoParts(iso: string): CalendarDate {
+  return dateToParts(new Date(`${iso}T00:00:00Z`))!;
+}
+
 /** «martes 8 de diciembre, 9:00–11:00» (lingua del mercato). */
 function visitLabel(date: Date, start: number | null, end: number | null): string {
   const day = new Intl.DateTimeFormat('es-MX', {
@@ -327,7 +387,8 @@ function visitLabel(date: Date, start: number | null, end: number | null): strin
 
 /**
  * «Proponi un'altra fascia»: fasce e primo giorno nuovi con il prezzo di adesso e un messaggio;
- * la prenotazione aspetta chi compra (la richiesta è «con proposta») e riceve un'email.
+ * la prenotazione aspetta chi compra (la richiesta è «con proposta») e riceve un'email. Con le date
+ * scelte a mano (M6-2b) si propongono altre date, ognuna con la sua fascia e con posto adesso.
  */
 export async function proposeCareBooking(
   ctx: TenantContext,
@@ -338,9 +399,6 @@ export async function proposeCareBooking(
   requirePermission(ctx, 'requests:write');
   requirePermission(ctx, 'subscriptions:write');
   if (!isUuid(requestId)) throw new NotFoundError('ServiceRequest');
-  const parsed = careBookingProposalSchema.safeParse(rawInput);
-  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
-  const input = parsed.data;
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
     const request = await lockServiceRequestTx(tx, ctx.tenantId, requestId);
@@ -352,6 +410,11 @@ export async function proposeCareBooking(
     if (request.status !== 'NEW' || booking.subscriptionId !== null) {
       throw new ConflictError('care_booking_not_open');
     }
+    // Le regole del calendario dipendono dalla frequenza della prenotazione (che non cambia).
+    const parsed = careBookingProposalSchema(booking.frequency).safeParse(rawInput);
+    if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+    const input = parsed.data;
+    const custom = booking.frequency === 'CUSTOM';
     const row = await tx.serviceRequest.findFirstOrThrow({
       where: { tenantId: ctx.tenantId, id: requestId },
       select: { latitude: true, longitude: true, coordinatesAt: true },
@@ -362,34 +425,30 @@ export async function proposeCareBooking(
         plants: booking,
         frequency: booking.frequency,
         slotIds: input.slotIds,
-        startDate: input.startDate,
+        customDates: custom ? input.customDates : [],
+        startDate: input.startDate ?? null,
         termsAccepted: true,
       },
       destination: requestDestination(row),
       savedDistanceMeters: booking.distanceMeters,
     });
     if (!evaluation) throw new ConflictError('care_not_configured');
-    switch (evaluation.problem) {
-      case null:
-        break;
-      case 'required':
-      case 'care_one_slot':
-      case 'care_repeated_weekday':
-      case 'too_many_items':
-        throw new ValidationError({ slotIds: evaluation.problem });
-      case 'care_booking_start_too_soon':
-      case 'care_booking_start_too_far':
-        throw new ValidationError({ startDate: evaluation.problem });
-      default:
-        throw bookingConflict(evaluation.problem);
+    if (evaluation.problem) {
+      throw proposalFieldError(evaluation.problem) ?? bookingConflict(evaluation.problem);
     }
+    const startDate = custom ? input.customDates[0]?.date : input.startDate;
+    if (!startDate) throw new ValidationError({ startDate: 'required' });
     const now = new Date();
     const round = booking.proposalRound + 1;
     await tx.careBookingRequest.update({
       where: { id: booking.id, tenantId: ctx.tenantId },
       data: {
-        slotIds: [...new Set(input.slotIds)],
-        startDate: new Date(`${toIsoDate(input.startDate)}T00:00:00Z`),
+        // Con le date, la fascia di ogni data nella stessa posizione.
+        slotIds: custom
+          ? input.customDates.map((item) => item.slotId)
+          : [...new Set(input.slotIds)],
+        customDates: custom ? input.customDates.map((item) => partsToDate(item.date)) : [],
+        startDate: partsToDate(startDate),
         ...bookingPriceData(evaluation.quote!),
         // Senza la posizione resta la distanza misurata all'invio.
         distanceMeters:
@@ -413,8 +472,11 @@ export async function proposeCareBooking(
       metadata: {
         number: formatServiceRequestNumber(request.number),
         round,
-        slots: new Set(input.slotIds).size,
-        startDate: toIsoDate(input.startDate),
+        slots: custom
+          ? new Set(input.customDates.map((item) => item.slotId)).size
+          : new Set(input.slotIds).size,
+        ...(custom ? { dates: input.customDates.length } : {}),
+        startDate: toIsoDate(startDate),
         withMessage: input.message !== null,
       },
     });

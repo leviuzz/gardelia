@@ -311,6 +311,8 @@ export const AUDIT_ACTIONS = {
   subscriptionUpdated: 'customer_subscription.updated',
   subscriptionConfirmed: 'customer_subscription.confirmed',
   subscriptionScheduleChanged: 'customer_subscription.schedule_changed',
+  /** M6-2b «Aggiungi date»: le visite nuove di un contratto a date. */
+  subscriptionDatesAdded: 'customer_subscription.dates_added',
   subscriptionEnded: 'customer_subscription.ended',
   /** Prezzo ricalcolato su piante, servizi e tariffe attuali (nuova versione del prezzo). */
   subscriptionRepriced: 'customer_subscription.repriced',

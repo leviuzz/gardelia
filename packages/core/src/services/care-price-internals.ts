@@ -12,6 +12,7 @@ import {
   carePriceChangeEffectiveMonth,
   estimateCareMonth,
   formatSubscriptionNumber,
+  isRepeatingCareFrequency,
   parseCarePriceSnapshot,
   sameCarePlants,
   todayInTimeZone,
@@ -29,13 +30,16 @@ export function careWeekdayCount(frequency: CareFrequency | null, slots: number)
   return frequency === 'WEEKLY' ? Math.max(1, slots) : 1;
 }
 
-/** Al mese da–a, o null quando non si stima (contratto senza frequenza). */
+/**
+ * Al mese da–a, o null quando non si stima: contratto senza frequenza, o con le date scelte a mano
+ * (M6-2b: lì il mese è quello delle visite, non una stima).
+ */
 export function careMonthlyEstimate(
   perVisitMinor: number,
   frequency: CareFrequency | null,
   slotCount: number,
 ): { readonly minMinor: number; readonly maxMinor: number } | null {
-  return frequency
+  return frequency && isRepeatingCareFrequency(frequency)
     ? estimateCareMonth(perVisitMinor, frequency, careWeekdayCount(frequency, slotCount))
     : null;
 }

@@ -323,6 +323,7 @@ model Tenant {
   careSlots                  CareSlot[]
   subscriptions              CustomerSubscription[]
   subscriptionSlots          CustomerSubscriptionSlot[]
+  careContractDates          CareContractDate[]
   subscriptionServices       CustomerSubscriptionService[]
   carePlants                 CarePlant[]
   careVisits                 CareVisit[]
@@ -2047,18 +2048,24 @@ model CareBookingRequest {
   plantsMedium          Int           @default(0)
   plantsLarge           Int           @default(0)
   frequency             CareFrequency
-  /// Le fasce scelte (1 per le mensili, 1–3 in giorni diversi per la settimanale): si
-  /// ricontrollano quando la fioreria accetta (una fascia archiviata non va).
+  /// Le fasce scelte (1 per le mensili, 1–3 in giorni diversi per la settimanale; con le date
+  /// scelte a mano la fascia di ogni data, nello stesso ordine): si ricontrollano quando la
+  /// fioreria accetta (una fascia archiviata non va).
   slotIds               String[]      @db.Uuid
+  /// M6-2b: le date scelte a mano (in ordine, una per giorno, fino a 12); vuoto per le altre
+  /// frequenze (CHECK nel SQL).
+  customDates           DateTime[]    @default([]) @db.Date
+  /// Il primo giorno; con le date scelte a mano la prima data.
   startDate             DateTime      @db.Date
   currency              String        @db.Char(3)
-  /// Il prezzo visto, per visita e al mese (unità minime): visita, cura, traslado.
+  /// Il prezzo visto, per visita e al mese (unità minime): visita, cura, traslado. Al mese è
+  /// vuoto con le date scelte a mano (si mostra il totale delle date).
   visitFeeMinor         Int
   careMinor             Int
   travelSurchargeMinor  Int
   perVisitMinor         Int
-  monthMinMinor         Int
-  monthMaxMinor         Int
+  monthMinMinor         Int?
+  monthMaxMinor         Int?
   /// La distanza misurata (null = sconosciuta: il traslado lo conferma la fioreria).
   distanceMeters        Int?
   /// I termini di Floral Care della fioreria accettati, con la data (null se non ne aveva).
@@ -2460,6 +2467,8 @@ enum CareFrequency {
   MONTHLY_1
   MONTHLY_2
   WEEKLY
+  /// «Date scelte a mano» (M6-2b, ADR-090): le visite sono le date scelte, una per data.
+  CUSTOM
 }
 
 enum CareMissedVisitPolicy {
@@ -2727,6 +2736,7 @@ model CareSlot {
 
   tenant        Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   subscriptions CustomerSubscriptionSlot[]
+  contractDates CareContractDate[]
   visits        CareVisit[]
   blocks        CareBlock[]
 
@@ -2793,6 +2803,8 @@ model CustomerSubscription {
   customer        Customer                      @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
   customerAddress CustomerAddress?              @relation(fields: [tenantId, customerAddressId], references: [tenantId, id], onDelete: Restrict)
   slots           CustomerSubscriptionSlot[]
+  /// M6-2b: le date scelte a mano della bozza.
+  customDates     CareContractDate[]
   careBooking     CareBookingRequest?
   priceChanges    CarePriceChange[]
   services        CustomerSubscriptionService[]
@@ -2837,6 +2849,26 @@ model CustomerSubscriptionSlot {
 
   @@unique([tenantId, id])
   @@unique([tenantId, subscriptionId, slotId])
+  @@index([tenantId, slotId])
+}
+
+/// «Date scelte a mano» (M6-2b, ADR-090): le date della bozza di un contratto, una per giorno, con
+/// la sua fascia. Non tengono posti; «Conferma contratto» crea una visita per data (dopo la
+/// conferma le visite sono la verità e «Aggiungi date» crea subito le visite).
+model CareContractDate {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @db.Uuid
+  subscriptionId String   @db.Uuid
+  date           DateTime @db.Date
+  slotId         String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  slot         CareSlot             @relation(fields: [tenantId, slotId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, subscriptionId, date])
   @@index([tenantId, slotId])
 }
 

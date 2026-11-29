@@ -2,14 +2,23 @@ import { z } from 'zod';
 import { addDays, compareDates, dayOfWeek, type CalendarDate } from './calendar';
 import type { Weekday } from './delivery';
 import {
+  CARE_CUSTOM_LIMITS,
   CARE_FREQUENCIES,
   CARE_LIMITS,
-  careDateField,
+  careCustomDatesField,
+  careCustomDatesMax,
+  careCustomDatesProblem,
   careScheduleProblem,
   careVisitDates,
   estimateCareMonth,
+  isRepeatingCareFrequency,
+  optionalCareDateField,
   priceCareVisit,
+  refineCareSchedule,
+  type CareCustomDate,
+  type CareCustomDateProblem,
   type CareFrequency,
+  type CareRepeatingFrequency,
   type CareSlotLike,
   type CareTravelQuote,
   type PlantSize,
@@ -27,8 +36,9 @@ import {
  * Marketplace M6-1 «Prenota Floral Care» (ADR-090): chi compra dichiara le piante (quante chicas,
  * medianas e grandes), sceglie frequenza, fasce e primo giorno, vede il prezzo subito (dalle
  * tariffe della fioreria, traslado compreso) e manda la prenotazione; la fioreria accetta (il
- * contratto parte da solo), propone un'altra fascia o rifiuta. Regole pure: le usano il modulo, il
- * server e i test.
+ * contratto parte da solo), propone un'altra fascia o rifiuta. Con «Fechas que tú eliges» (M6-2b)
+ * chi compra sceglie le date una per una, ognuna con la sua fascia, al posto di fasce e primo
+ * giorno. Regole pure: le usano il modulo, il server e i test.
  */
 
 export const CARE_BOOKING_LIMITS = {
@@ -40,6 +50,9 @@ export const CARE_BOOKING_LIMITS = {
   declineReason: 300,
   /** Il primo giorno: fino a 90 giorni da oggi, come il contratto. */
   startDaysMax: CARE_LIMITS.startDaysMax,
+  /** M6-2b: le date scelte a mano di una prenotazione, fino a 12 mesi da oggi. */
+  datesMax: CARE_CUSTOM_LIMITS.bookingDatesMax,
+  datesMonthsAhead: CARE_CUSTOM_LIMITS.monthsAhead,
 } as const;
 
 /** Le misure nell'ordine in cui le chiede il modulo. */
@@ -56,7 +69,9 @@ const plantCountField = optionalInteger({
 
 /**
  * La parte della prenotazione nel modulo della richiesta di Floral Care (gli altri campi, indirizzo,
- * telefono e messaggio, sono quelli di tutte le richieste). Almeno una pianta.
+ * telefono e messaggio, sono quelli di tutte le richieste). Almeno una pianta. Le regole del
+ * calendario dipendono dalla frequenza: lo schema che usa questi campi aggiunge
+ * `refineCareSchedule` (fasce e primo giorno, oppure le date).
  */
 export const careBookingShape = {
   plantsSmall: plantCountField,
@@ -64,11 +79,11 @@ export const careBookingShape = {
   plantsLarge: plantCountField,
   frequency: z.preprocess(toTrimmedString, z.enum(CARE_FREQUENCIES, { error: 'required' })),
   /** Una fascia per le frequenze mensili, una per giorno (fino a 3) per quella settimanale. */
-  slotIds: multiValueField(z.uuid({ error: 'invalid_option' }), CARE_LIMITS.weeklyDaysMax).refine(
-    (list) => list.length > 0,
-    { error: 'required' },
-  ),
-  startDate: careDateField,
+  slotIds: multiValueField(z.uuid({ error: 'invalid_option' }), CARE_LIMITS.weeklyDaysMax),
+  /** M6-2b «Fechas que tú eliges»: le date con la loro fascia, al posto di fasce e primo giorno. */
+  customDates: careCustomDatesField(CARE_BOOKING_LIMITS.datesMax),
+  /** Il primo giorno (con le date scelte a mano vale la prima data). */
+  startDate: optionalCareDateField,
   /** «Acepto los términos de la florería» (obbligatoria solo se la fioreria li ha scritti). */
   termsAccepted: checkboxField(),
 };
@@ -115,8 +130,11 @@ export interface CareBookingQuote {
   readonly careMinor: number;
   readonly travelSurchargeMinor: number;
   readonly perVisitMinor: number;
-  readonly monthMinMinor: number;
-  readonly monthMaxMinor: number;
+  /** Al mese da–a; null con le date scelte a mano (conta il totale delle date). */
+  readonly monthMinMinor: number | null;
+  readonly monthMaxMinor: number | null;
+  /** Con le date scelte a mano: quante date e il totale; null per le altre frequenze. */
+  readonly dates: { readonly count: number; readonly totalMinor: number } | null;
   /** null = distanza sconosciuta: il traslado lo conferma la fioreria. */
   readonly distanceKm: number | null;
 }
@@ -125,9 +143,9 @@ export type CareBookingQuoteProblem = 'care_out_of_range' | 'amount_too_large';
 
 /**
  * Il prezzo che chi compra vede prenotando: visita + cura per misura + traslado secondo la distanza
- * (sconosciuta = 0, «lo confirma la florería»); al mese da–a con la frequenza. Gli extra a
- * pagamento non ci sono: li aggiunge la fioreria dopo, con il suo prezzo. Fuori raggio non si
- * prenota.
+ * (sconosciuta = 0, «lo confirma la florería»); al mese da–a con la frequenza, o il totale delle
+ * date scelte a mano. Gli extra a pagamento non ci sono: li aggiunge la fioreria dopo, con il suo
+ * prezzo. Fuori raggio non si prenota.
  */
 export function quoteCareBooking(input: {
   readonly rates: CareBookingRates;
@@ -136,6 +154,8 @@ export function quoteCareBooking(input: {
   readonly frequency: CareFrequency;
   /** Giorni della settimana scelti (contano solo per la frequenza settimanale). */
   readonly weekdayCount: number;
+  /** Le date scelte a mano (contano solo con «Fechas que tú eliges»). */
+  readonly dateCount?: number;
 }):
   | { readonly ok: true; readonly quote: CareBookingQuote }
   | { readonly ok: false; readonly error: CareBookingQuoteProblem } {
@@ -149,11 +169,16 @@ export function quoteCareBooking(input: {
     extras: [],
   });
   if (!priced.ok) return priced;
-  const month = estimateCareMonth(
-    priced.price.perVisitMinor,
-    input.frequency,
-    input.frequency === 'WEEKLY' ? Math.max(1, input.weekdayCount) : 1,
-  );
+  const { perVisitMinor } = priced.price;
+  // Date scelte a mano: nessuna stima al mese, il totale delle date.
+  const month = isRepeatingCareFrequency(input.frequency)
+    ? estimateCareMonth(
+        perVisitMinor,
+        input.frequency,
+        input.frequency === 'WEEKLY' ? Math.max(1, input.weekdayCount) : 1,
+      )
+    : null;
+  const dateCount = input.frequency === 'CUSTOM' ? Math.max(0, input.dateCount ?? 0) : null;
   return {
     ok: true,
     quote: {
@@ -161,9 +186,11 @@ export function quoteCareBooking(input: {
       visitFeeMinor: priced.price.visitFeeMinor,
       careMinor: priced.price.careMinor,
       travelSurchargeMinor,
-      perVisitMinor: priced.price.perVisitMinor,
-      monthMinMinor: month.minMinor,
-      monthMaxMinor: month.maxMinor,
+      perVisitMinor,
+      monthMinMinor: month?.minMinor ?? null,
+      monthMaxMinor: month?.maxMinor ?? null,
+      dates:
+        dateCount === null ? null : { count: dateCount, totalMinor: dateCount * perVisitMinor },
       distanceKm: input.travel.kind === 'in_range' ? input.travel.distanceKm : null,
     },
   };
@@ -180,10 +207,11 @@ export function sameCareBookingPrice(
 /**
  * Le visite del primo mese di una fascia (quelle che devono avere posto perché la fascia sia
  * «Disponible»): 1 per la mensile, 2 per la bimensile, 4 per la settimanale, dalla prima data in
- * poi (`startDate` incluso).
+ * poi (`startDate` incluso). Con le date scelte a mano conta il posto di ogni data
+ * (`careBookingProblem`).
  */
 export function careBookingFirstVisits(input: {
-  readonly frequency: CareFrequency;
+  readonly frequency: CareRepeatingFrequency;
   readonly weekday: Weekday;
   readonly startDate: CalendarDate;
 }): CalendarDate[] {
@@ -202,7 +230,7 @@ export function careBookingFirstVisits(input: {
  * dice i posti liberi di quella fascia quel giorno, blocchi compresi). Chi compra vede solo sì o no.
  */
 export function careBookingSlotAvailable(input: {
-  readonly frequency: CareFrequency;
+  readonly frequency: CareRepeatingFrequency;
   readonly slot: CareSlotLike;
   readonly startDate: CalendarDate;
   readonly free: (date: CalendarDate) => number;
@@ -215,6 +243,16 @@ export function careBookingSlotAvailable(input: {
   return dates.length > 0 && dates.every((date) => input.free(date) >= 1);
 }
 
+/** Il primo giorno possibile: da domani, o più tardi se il preavviso lo chiede (`earliest`). */
+function careBookingEarliestFrom(input: {
+  readonly today: CalendarDate;
+  readonly earliest: CalendarDate;
+}): CalendarDate {
+  return compareDates(input.earliest, addDays(input.today, 1)) > 0
+    ? input.earliest
+    : addDays(input.today, 1);
+}
+
 /** Il primo giorno: da `earliest` (domani o più tardi, col preavviso) a 90 giorni da oggi. */
 export function careBookingStartProblem(input: {
   readonly startDate: CalendarDate;
@@ -222,15 +260,18 @@ export function careBookingStartProblem(input: {
   /** Il primo giorno possibile: domani, o più tardi se il preavviso della fioreria lo chiede. */
   readonly earliest: CalendarDate;
 }): 'care_booking_start_too_soon' | 'care_booking_start_too_far' | null {
-  const earliest =
-    compareDates(input.earliest, addDays(input.today, 1)) > 0
-      ? input.earliest
-      : addDays(input.today, 1);
-  if (compareDates(input.startDate, earliest) < 0) return 'care_booking_start_too_soon';
+  if (compareDates(input.startDate, careBookingEarliestFrom(input)) < 0) {
+    return 'care_booking_start_too_soon';
+  }
   if (compareDates(input.startDate, addDays(input.today, CARE_BOOKING_LIMITS.startDaysMax)) > 0) {
     return 'care_booking_start_too_far';
   }
   return null;
+}
+
+/** M6-2b: l'ultimo giorno per le date scelte dalla vetrina (12 mesi da oggi). */
+export function careBookingDatesMax(today: CalendarDate): CalendarDate {
+  return careCustomDatesMax(today, CARE_BOOKING_LIMITS.datesMonthsAhead);
 }
 
 /** Il primo giorno possibile secondo il preavviso (ore) a partire da adesso, nel fuso della fioreria. */
@@ -244,15 +285,24 @@ export type CareBookingProblem =
   | 'care_booking_no_plants'
   | 'care_frequency_not_offered'
   | 'care_booking_slot_unavailable'
+  | 'care_booking_date_unavailable'
   | 'care_booking_terms_required'
   | 'care_booking_start_too_soon'
   | 'care_booking_start_too_far'
+  | CareCustomDateProblem
   | ReturnType<typeof careScheduleProblem>;
+
+/** Una data scelta a mano con il posto di adesso nella sua fascia (dal libro dei posti). */
+export interface CareBookingDateChoice extends CareCustomDate {
+  readonly available: boolean;
+}
 
 /**
  * Perché la prenotazione non si può mandare (o accettare) così; null = va bene. Le fasce devono
  * essere attive e della fioreria (`slots` sono quelle trovate fra le scelte), adatte alla frequenza
- * e libere nel primo mese; i termini accettati se la fioreria li ha scritti.
+ * e libere nel primo mese; con le date scelte a mano (`customDates`) ogni data va dal primo giorno
+ * possibile a 12 mesi, nella sua fascia attiva del giorno giusto e con un posto libero; i termini
+ * accettati se la fioreria li ha scritti.
  */
 export function careBookingProblem(input: {
   readonly plants: CareBookingPlants;
@@ -261,6 +311,8 @@ export function careBookingProblem(input: {
   readonly chosenSlotIds: readonly string[];
   readonly slots: readonly (CareSlotLike & { readonly available: boolean })[];
   readonly startDate: CalendarDate;
+  /** Le date scelte a mano (solo con `CUSTOM`), con il posto di adesso. */
+  readonly customDates?: readonly CareBookingDateChoice[];
   readonly today: CalendarDate;
   readonly earliest: CalendarDate;
   readonly hasTerms: boolean;
@@ -271,22 +323,43 @@ export function careBookingProblem(input: {
   if (input.slots.length !== new Set(input.chosenSlotIds).size) {
     return 'care_booking_slot_unavailable';
   }
-  const schedule = careScheduleProblem(input.frequency, input.slots);
-  if (schedule) return schedule;
-  if (input.slots.some((slot) => !slot.available)) return 'care_booking_slot_unavailable';
-  const start = careBookingStartProblem(input);
-  if (start) return start;
+  if (input.frequency === 'CUSTOM') {
+    const dates = input.customDates ?? [];
+    const dateProblem = careCustomDatesProblem({
+      dates,
+      today: input.today,
+      min: careBookingEarliestFrom(input),
+      max: careBookingDatesMax(input.today),
+      slots: new Map(input.slots.map((slot) => [slot.id, { weekday: slot.weekday, active: true }])),
+    });
+    if (dateProblem) return dateProblem.problem;
+    if (dates.some((item) => !item.available)) return 'care_booking_date_unavailable';
+  } else {
+    const schedule = careScheduleProblem(input.frequency, input.slots);
+    if (schedule) return schedule;
+    if (input.slots.some((slot) => !slot.available)) return 'care_booking_slot_unavailable';
+    const start = careBookingStartProblem(input);
+    if (start) return start;
+  }
   if (input.hasTerms && !input.termsAccepted) return 'care_booking_terms_required';
   return null;
 }
 
-/** La fioreria propone un'altra fascia (e primo giorno), con un messaggio facoltativo. */
-export const careBookingProposalSchema = z.object({
-  slotIds: careBookingShape.slotIds,
-  startDate: careDateField,
-  message: optionalText(CARE_BOOKING_LIMITS.proposalMessage),
-});
-export type CareBookingProposalInput = z.infer<typeof careBookingProposalSchema>;
+/**
+ * La fioreria propone un'altra fascia e primo giorno (o, con le date scelte a mano, altre date),
+ * con un messaggio facoltativo. La frequenza resta quella della prenotazione.
+ */
+export function careBookingProposalSchema(frequency: CareFrequency) {
+  return z
+    .object({
+      slotIds: careBookingShape.slotIds,
+      customDates: careBookingShape.customDates,
+      startDate: careBookingShape.startDate,
+      message: optionalText(CARE_BOOKING_LIMITS.proposalMessage),
+    })
+    .superRefine((value, ctx) => refineCareSchedule({ ...value, frequency }, ctx));
+}
+export type CareBookingProposalInput = z.infer<ReturnType<typeof careBookingProposalSchema>>;
 
 /** La risposta di chi compra alla proposta: sul giro che ha visto (uno nuovo la rende vecchia). */
 export const careBookingAnswerSchema = z.object({
@@ -300,12 +373,21 @@ export function careBookingWeekdays(slots: readonly CareSlotLike[]): Weekday[] {
   return [...new Set(slots.map((slot) => slot.weekday as Weekday))];
 }
 
-/** La prima visita dal primo giorno, con le fasce scelte (la più vicina). */
+/**
+ * La prima visita dal primo giorno, con le fasce scelte (la più vicina); con le date scelte a mano
+ * la prima delle date.
+ */
 export function careBookingFirstVisitDate(input: {
   readonly frequency: CareFrequency;
   readonly slots: readonly CareSlotLike[];
   readonly startDate: CalendarDate;
+  /** Le date scelte a mano (solo con `CUSTOM`). */
+  readonly customDates?: readonly CalendarDate[];
 }): CalendarDate | null {
+  if (input.frequency === 'CUSTOM') {
+    const sorted = [...(input.customDates ?? [])].sort(compareDates);
+    return sorted[0] ?? null;
+  }
   const dates = careVisitDates({
     frequency: input.frequency,
     weekdays: careBookingWeekdays(input.slots),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   careBookingAnswerSchema,
+  careBookingDatesMax,
   careBookingEarliestStart,
   careBookingFirstVisitDate,
   careBookingFirstVisits,
@@ -13,11 +14,15 @@ import {
   careBookingStartProblem,
   quoteCareBooking,
   sameCareBookingPrice,
+  serviceRequestSchema,
   toIsoDate,
   type CalendarDate,
 } from '../src/index';
 
-/** Marketplace M6-1 «Prenota Floral Care» (ADR-090): le regole pure della prenotazione. */
+/**
+ * Marketplace M6-1 «Prenota Floral Care» (ADR-090): le regole pure della prenotazione; con M6-2b
+ * anche «Fechas que tú eliges» (le date una per una, ognuna con la sua fascia).
+ */
 
 const rates = { visitFeeMinor: 45000, careFees: { SMALL: 1000, MEDIUM: 2000, LARGE: 4000 } };
 const plants = { plantsSmall: 8, plantsMedium: 0, plantsLarge: 2 };
@@ -59,9 +64,39 @@ describe('prezzo subito', () => {
         perVisitMinor: 45000 + 16000 + 8000,
         monthMinMinor: 2 * 69000,
         monthMaxMinor: 2 * 69000,
+        dates: null,
         distanceKm: 6.2,
       },
     });
+  });
+
+  it('date scelte a mano: niente prezzo al mese, il totale delle date', () => {
+    const result = quoteCareBooking({
+      rates,
+      plants,
+      travel: { kind: 'in_range', surchargeMinor: 8000, distanceKm: 6.2 },
+      frequency: 'CUSTOM',
+      weekdayCount: 3,
+      dateCount: 3,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      quote: {
+        perVisitMinor: 69000,
+        monthMinMinor: null,
+        monthMaxMinor: null,
+        dates: { count: 3, totalMinor: 3 * 69000 },
+      },
+    });
+    // Il modulo appena aperto: ancora nessuna data.
+    const empty = quoteCareBooking({
+      rates,
+      plants,
+      travel: { kind: 'unknown' },
+      frequency: 'CUSTOM',
+      weekdayCount: 0,
+    });
+    expect(empty.ok && empty.quote.dates).toEqual({ count: 0, totalMinor: 0 });
   });
 
   it('settimanale in due giorni: da 8 a 10 visite al mese', () => {
@@ -160,6 +195,26 @@ describe('fasce «Disponible» nel primo mese', () => {
       ),
     ).toBe('2026-12-03');
   });
+
+  it('con le date scelte a mano la prima visita è la prima data', () => {
+    expect(
+      toIsoDate(
+        careBookingFirstVisitDate({
+          frequency: 'CUSTOM',
+          slots: [SLOT_TUE, SLOT_THU],
+          startDate: day(2026, 12, 10),
+          customDates: [day(2026, 12, 10), day(2026, 12, 3)],
+        })!,
+      ),
+    ).toBe('2026-12-03');
+    expect(
+      careBookingFirstVisitDate({
+        frequency: 'CUSTOM',
+        slots: [],
+        startDate: day(2026, 12, 10),
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('primo giorno', () => {
@@ -228,16 +283,159 @@ describe('si può mandare?', () => {
   });
 });
 
+describe('date scelte a mano dalla vetrina (M6-2b)', () => {
+  // Oggi sabato 28/11/2026; col preavviso di 48 ore il primo giorno possibile è lunedì 30.
+  const today = day(2026, 11, 28);
+  const earliest = careBookingEarliestStart(today, 48);
+  const dates = [
+    { date: day(2026, 12, 1), slotId: SLOT_TUE.id, available: true },
+    { date: day(2026, 12, 3), slotId: SLOT_THU.id, available: true },
+    { date: day(2026, 12, 8), slotId: SLOT_TUE.id, available: true },
+  ];
+  const ok = {
+    plants,
+    frequency: 'CUSTOM' as const,
+    offeredFrequencies: ['MONTHLY_1', 'CUSTOM'] as const,
+    // Le fasce delle date (una volta sola ciascuna), trovate fra quelle attive della fioreria.
+    chosenSlotIds: [SLOT_TUE.id, SLOT_THU.id, SLOT_TUE.id],
+    slots: [
+      { ...SLOT_TUE, available: false },
+      { ...SLOT_THU, available: false },
+    ],
+    startDate: day(2026, 12, 1),
+    customDates: dates,
+    today,
+    earliest,
+    hasTerms: false,
+    termsAccepted: false,
+  };
+
+  it('fino a 12 mesi da oggi', () => {
+    expect(toIsoDate(careBookingDatesMax(today))).toBe('2027-11-28');
+    expect(toIsoDate(careBookingDatesMax(day(2027, 2, 28)))).toBe('2028-02-28');
+  });
+
+  it('va bene con un posto in ogni data: la disponibilità delle fasce non conta', () => {
+    expect(careBookingProblem(ok)).toBeNull();
+  });
+
+  it('ogni problema delle date ha il suo codice', () => {
+    expect(careBookingProblem({ ...ok, customDates: [] })).toBe('care_dates_required');
+    expect(careBookingProblem({ ...ok, offeredFrequencies: ['MONTHLY_1'] })).toBe(
+      'care_frequency_not_offered',
+    );
+    // Domenica 29: dopo oggi ma prima del preavviso; venerdì 27: già passato.
+    expect(
+      careBookingProblem({
+        ...ok,
+        customDates: [{ date: day(2026, 11, 29), slotId: SLOT_TUE.id, available: true }],
+      }),
+    ).toBe('care_date_too_soon');
+    expect(
+      careBookingProblem({
+        ...ok,
+        customDates: [{ date: day(2026, 11, 27), slotId: SLOT_TUE.id, available: true }],
+      }),
+    ).toBe('care_date_past');
+    expect(
+      careBookingProblem({
+        ...ok,
+        customDates: [{ date: day(2027, 11, 30), slotId: SLOT_TUE.id, available: true }],
+      }),
+    ).toBe('care_date_too_far');
+    // Il martedì 1° con la fascia del giovedì.
+    expect(
+      careBookingProblem({
+        ...ok,
+        customDates: [{ date: day(2026, 12, 1), slotId: SLOT_THU.id, available: true }],
+      }),
+    ).toBe('care_slot_weekday');
+    // Una fascia che non è della fioreria (o archiviata) non si trova.
+    expect(careBookingProblem({ ...ok, slots: [ok.slots[0]!] })).toBe(
+      'care_booking_slot_unavailable',
+    );
+    expect(
+      careBookingProblem({
+        ...ok,
+        customDates: [dates[0]!, { ...dates[1]!, available: false }],
+      }),
+    ).toBe('care_booking_date_unavailable');
+    expect(careBookingProblem({ ...ok, hasTerms: true })).toBe('care_booking_terms_required');
+  });
+
+  it('il modulo della richiesta: le date al posto di fasce e primo giorno', () => {
+    const schema = serviceRequestSchema(
+      { kind: 'CARE', askDate: false, askAddress: false },
+      'MX',
+      'MXN',
+    );
+    const base = {
+      kind: 'CARE',
+      contactPhone: '5512345678',
+      submitKey: '01936f3e-0000-7000-8000-0000000000aa',
+      plantsSmall: '3',
+      frequency: 'CUSTOM',
+    };
+    const parsed = schema.safeParse({
+      ...base,
+      customDates: [`2026-12-08|${SLOT_TUE.id}`, `2026-12-01|${SLOT_TUE.id}`],
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && 'customDates' in parsed.data && parsed.data.customDates).toEqual([
+      { date: day(2026, 12, 1), slotId: SLOT_TUE.id },
+      { date: day(2026, 12, 8), slotId: SLOT_TUE.id },
+    ]);
+    const missing = schema.safeParse(base);
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues.map((issue) => [issue.path.join('.'), issue.message])).toEqual([
+      ['customDates', 'care_dates_required'],
+    ]);
+    // Un giorno ripetuto.
+    expect(
+      schema.safeParse({
+        ...base,
+        customDates: [`2026-12-01|${SLOT_TUE.id}`, `2026-12-01|${SLOT_THU.id}`],
+      }).error?.issues[0]?.message,
+    ).toBe('care_date_repeated');
+    // Più di 12 date.
+    const many = Array.from(
+      { length: 13 },
+      (_, index) => `2027-01-${String(index + 1).padStart(2, '0')}|${SLOT_TUE.id}`,
+    );
+    expect(schema.safeParse({ ...base, customDates: many }).error?.issues[0]?.message).toBe(
+      'too_many_items',
+    );
+    // Le altre frequenze vogliono ancora fasce e primo giorno.
+    const weekly = schema.safeParse({ ...base, frequency: 'WEEKLY' });
+    expect(weekly.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
+      'slotIds',
+      'startDate',
+    ]);
+  });
+});
+
 describe('proposta e risposta', () => {
   it('la proposta vuole fascia e primo giorno; la risposta il giro', () => {
     expect(
-      careBookingProposalSchema.parse({
+      careBookingProposalSchema('WEEKLY').parse({
         slotIds: SLOT_TUE.id,
         startDate: '2026-12-08',
         message: ' Ese día ya no tenemos lugar. ',
       }),
     ).toMatchObject({ slotIds: [SLOT_TUE.id], message: 'Ese día ya no tenemos lugar.' });
-    expect(careBookingProposalSchema.safeParse({ slotIds: '', startDate: '' }).success).toBe(false);
+    expect(careBookingProposalSchema('WEEKLY').safeParse({ slotIds: '' }).success).toBe(false);
+    // Con le date scelte a mano la fioreria propone altre date.
+    expect(
+      careBookingProposalSchema('CUSTOM').parse({
+        customDates: [`2026-12-10|${SLOT_THU.id}`],
+      }),
+    ).toMatchObject({ customDates: [{ date: day(2026, 12, 10), slotId: SLOT_THU.id }] });
+    expect(
+      careBookingProposalSchema('CUSTOM').safeParse({
+        slotIds: SLOT_TUE.id,
+        startDate: '2026-12-08',
+      }).error?.issues[0]?.message,
+    ).toBe('care_dates_required');
     expect(careBookingAnswerSchema.parse({ round: '2', reason: '' })).toEqual({
       round: 2,
       reason: null,

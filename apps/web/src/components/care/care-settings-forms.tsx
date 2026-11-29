@@ -11,9 +11,11 @@ import {
   DEAD_PLANT_POLICIES,
   MISSED_VISIT_POLICIES,
   estimateCareMonth,
+  isRepeatingCareFrequency,
   priceCareVisit,
   SUPPORTED_LOCALES,
   type CareFrequency,
+  type CareRepeatingFrequency,
   type CareServicePricing,
   type CareServiceTranslations,
   type CareServiceUnit,
@@ -311,7 +313,10 @@ export function CareSimulator({
     MEDIUM: '10',
     LARGE: '',
   });
-  const [frequency, setFrequency] = useState<CareFrequency>(frequencies[0] ?? 'MONTHLY_2');
+  // Il simulatore stima il mese: le date scelte a mano (M6-2b) non hanno una stima, non ci sono.
+  const [frequency, setFrequency] = useState<CareRepeatingFrequency>(
+    frequencies.find(isRepeatingCareFrequency) ?? 'MONTHLY_2',
+  );
   const [days, setDays] = useState('1');
   const count = (value: string) => {
     const parsed = Number.parseInt(value, 10);
@@ -354,9 +359,9 @@ export function CareSimulator({
           <NativeSelect
             id="sim-frequency"
             value={frequency}
-            onChange={(event) => setFrequency(event.target.value as CareFrequency)}
+            onChange={(event) => setFrequency(event.target.value as CareRepeatingFrequency)}
           >
-            {CARE_FREQUENCIES.map((value) => (
+            {CARE_FREQUENCIES.filter(isRepeatingCareFrequency).map((value) => (
               <option key={value} value={value}>
                 {to(`frequencyNames.${value}`)}
               </option>
