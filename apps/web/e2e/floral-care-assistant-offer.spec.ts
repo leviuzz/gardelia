@@ -235,6 +235,9 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
         /\+ \$49.* al mes por el Asistente de plantas \(2 consultas\)/,
       );
       await expectFitsAt320(shopper, 'assistant-offer-booking');
+      // Il contratto parte dal primo giorno della prenotazione (il primo possibile del modulo), non
+      // dal giorno della fascia: da lì le domande del mese.
+      const startDay = await shopper.locator('#care-start').inputValue();
       const terms = shopper.getByRole('checkbox', { name: 'Acepto los términos de la florería' });
       if ((await terms.count()) > 0) await terms.check();
       await shopper.getByLabel('Tu teléfono').fill('449 555 0178');
@@ -260,7 +263,7 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
         /2 consultas al mes por \$49/,
       );
       await expect(card.getByTestId('assistant-credits-given')).toHaveText(
-        String(monthlyIfStartsThisMonth(firstDay)),
+        String(monthlyIfStartsThisMonth(startDay)),
       );
     } finally {
       await visitor.close();
