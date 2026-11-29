@@ -112,6 +112,13 @@ che si registra con ogni ordine online.
   pacchetto di domande (prezzo della fioreria) dopo aver letto che non si rimborsa a fine
   contratto: basta l'avviso nell'app prima di chiedere, e l'approvazione della fioreria?
 
+- **Tamaños, colori e confezione nel carrello (M2, ADR-091, bozze del 29/11/2026):** il cookie
+  del carrello di una fioreria tiene anche il tamaño, i colori scelti e la confezione «Ármalo en
+  ramo» con il colore della carta (solo chiavi, mai prezzi né dati personali): basta l'aviso §7, come
+  cookie tecnica? Il prezzo della confezione lo decide la fioreria e chi compra lo vede prima di
+  inviare; se la fioreria lo cambia prima dell'invio, l'ordine non parte (termini §5.4): basta così
+  per PROFECO? Un colore scelto che finisce segue la domanda «Sí / No» (termini §5.3).
+
 - **Prezzo nuovo in Mi Floral Care (M6-2a, ADR-090, bozze del 29/11/2026):** dopo la prima visita
   la fioreria propone il prezzo nuovo e la persona che vede i prezzi lo accetta o dice no nell'app,
   con un motivo facoltativo; accettato vale dal mese dopo. Basta l'accettazione nell'app per il

@@ -3285,7 +3285,8 @@ niente codice nuovo»):**
   blocco) su staging; M5 «Servizi in vetrina e richieste» (ADR-089: M5-1, M5-2 e la revisione
   di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» (ADR-090: M6-1, M6-2,
   M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» in corso
-  (ADR-091: M2-1 «Tamaños e colori» sul ramo di lavoro; piano in `docs/MARKETPLACE_FLOWS.md` §9),
+  (ADR-091: M2-1 «Tamaños e colori» e M2-2 «Complementi, confezione e Floral Care» sul ramo di
+  lavoro; piano in `docs/MARKETPLACE_FLOWS.md` §9),
   poi M9, M4, M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
@@ -3845,7 +3846,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     chi compra potrebbe falsarle: la fioreria vede indirizzo, distanza e traslado prima di
     accettare. La verifica sul server del place ID è un lavoro a parte.
 
-### ADR-091 — Marketplace M2: opzioni ed extra — IN CORSO (M2-1 sul ramo di lavoro, 29/11/2026)
+### ADR-091 — Marketplace M2: opzioni ed extra — IN CORSO (M2-1 e M2-2 sul ramo di lavoro, 29/11/2026)
 
 - **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C3, C4, C9, F2 e §9):
   un prodotto aveva un prezzo solo, nessuna misura né colore a scelta, e «Incluye» mostrava tutta
@@ -3922,8 +3923,61 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
 - **DA VALIDARE (M2-1):** aviso de privacidad §7 (il cookie del carrello tiene anche tamaño e
   colori); termini per chi compra (un colore scelto che finisce segue la politica di sostituzione
   della fioreria, con la domanda «sì / no» di M3-2).
-- **Stato:** M2-1 sul ramo di lavoro (dominio, migrazione, servizi, pagine, E2E
-  `storefront-options.spec.ts`); poi il piano di dettaglio di M2-2, la revisione di tutto M2 e
+- **M2-2, i complementi (in it-IT «Complementi»):**
+  - **tabella `CatalogItemExtra`** (prodotto, complemento, ordine) nella migrazione
+    `catalog_extras_arrange`: FK composite verso `CatalogItem` (`CASCADE`), unica per coppia, CHECK
+    «non sé stesso» e ordine da 0 a 5, RLS. La legge la vetrina con il contesto della fioreria, come
+    i prodotti: chi compra non la tocca;
+  - **regole nel servizio** (`catalog-extras.ts`, `catalog:read` per vedere, `catalog:write` per
+    aggiungere, togliere e spostare) con il prodotto bloccato (`FOR UPDATE`): li hanno ramos, piante
+    e fiori; lo sono accessori e floreros attivi, da soli o principali; mai sé stesso né un tamaño;
+    fino a 6. Un gruppo di tamaños usa quelli del principale (sulla pagina di un tamaño la scheda
+    porta lì). Le frecce non vanno nel registro; aggiungere e togliere sì
+    (`catalog_item.extra_added`, `.extra_removed`, con i nomi del catalogo come M2-1);
+  - **vetrina:** «Complementos» nella pagina del prodotto con quelli nel negozio e non esauriti,
+    nell'ordine della fioreria (anche nell'anteprima); nel modulo d'ordine «Agrega a tu pedido» con
+    i complementi dei prodotti del carrello non già scelti, ordinabili, al massimo 6;
+  - **i floreros vanno nel negozio** (tipo `CONTAINER`), nella scheda «Accesorios»: il CHECK
+    `CatalogItem_isOnline_type_check` e le funzioni della ricerca e della sitemap li ammettono.
+- **M2-2, «Ármalo en ramo» (in it-IT «Confezione a mazzo»):**
+  - **Impostazioni → Negozio online:** accesa o spenta, il prezzo per mazzo (anche 0) e la carta
+    facoltativa, un articolo di tipo incarto attivo della fioreria (`OnlineStore.arrangeEnabled`,
+    `arrangeFeeMinor`, `arrangePaperItemId` con FK composita `NO ACTION`, così la cancellazione
+    della fioreria non si blocca; CHECK: prezzo ≥ 0 e obbligatorio se accesa).
+    `tenant:settings:update`; registro `store.arrange_updated` con i valori di prima e dopo;
+  - **chi compra:** sui fiori sciolti (`CUT_FLOWER`) la casella «Ármalo en ramo (+ $80)», da 3
+    tallos per quelli a stelo (i manojos sempre), con il colore della carta se ne ha almeno due e
+    «Que elija la florería» per prima; nel carrello `~a` o `~a<colore>` sulla riga dei fiori; nel
+    modulo d'ordine la casella e il colore anche lì, il totale la conta;
+  - **l'ordine:** il server ricontrolla tutto all'invio; se la confezione non vale più (spenta,
+    meno di 3 tallos, non sono fiori) l'invio si ferma con il motivo accanto al prodotto, perché
+    cambierebbe il prezzo visto. Una confezione è una riga `CUSTOM` subito dopo i suoi fiori, al
+    prezzo delle Impostazioni di adesso, con la descrizione nella lingua del mercato («Armado en ramo
+    · Rosa roja · papel rosa») e `snapshot.arrangement` (fiori, carta, colore); un colore che la
+    carta non ha lo decide la fioreria. La carta non si mette da parte né si scarica
+    dall'inventario (le righe libere non lo toccano). «Pedir de nuevo» la rimette sulla riga dei
+    fiori e non la conta fra gli «omitidos».
+- **M2-2, l'invito a Floral Care:** «¿Te la cuidamos?» nella pagina delle piante, «¿Tienes
+  plantas?» in «¡Listo!» e nell'email di accettazione, con il «desde» della prenotazione (visita +
+  una pianta chica) e il link alla pagina del servizio. Solo con il servizio pubblicato e l'offerta
+  pronta; fuori dalla vetrina (link di stato, email) anche con il negozio pubblicato.
+- **M2-2, dati:** `catalogo_complementos.csv` nell'esportazione; la confezione nella fotografia
+  della riga (le Impostazioni del negozio non hanno un file loro nell'esportazione, come oggi).
+- **PROPOSTO di M2-2 (da confermare in staging):**
+  1. complementi fino a 6 per ramo, pianta o fiore, fra accessori e floreros; in vetrina solo quelli
+     nel negozio; un tamaño usa quelli del principale;
+  2. i floreros possono andare nel negozio, nella scheda «Accesorios»;
+  3. «Agrega a tu pedido» con al massimo 6 complementi dei prodotti scelti;
+  4. la confezione per i fiori sciolti: un prezzo per mazzo deciso dal fiorista (anche 0), da 3
+     tallos (i manojos sempre), la carta facoltativa con il colore a scelta; una riga a parte; la
+     carta non si scarica dall'inventario; se le regole non tornano all'invio, l'ordine si ferma;
+  5. l'invito a Floral Care solo con il servizio pubblicato e l'offerta pronta: pagina delle piante,
+     «¡Listo!», email di accettazione.
+- **DA VALIDARE (M2-2):** aviso de privacidad §7 (il cookie del carrello tiene anche la
+  confezione); termini per chi compra (il prezzo della confezione si vede prima di ordinare e la
+  decide la fioreria).
+- **Stato:** M2-1 e M2-2 sul ramo di lavoro (dominio, migrazioni, servizi, pagine, E2E
+  `storefront-options.spec.ts` e `storefront-extras.spec.ts`); poi la revisione di tutto M2 e
   staging.
 
 ## 3. Proposte da approvare

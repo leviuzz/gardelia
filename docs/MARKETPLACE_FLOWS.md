@@ -565,7 +565,7 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
   dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
 
-## 9. M2, opzioni ed extra (piano di dettaglio del 29/11; M2-1 sul ramo di lavoro)
+## 9. M2, opzioni ed extra (piano di dettaglio del 29/11; M2-1 e M2-2 sul ramo di lavoro)
 
 - **Due rilasci:** M2-1 «Tamaños e colori», M2-2 «Complementi, armado e upsell».
 - **M2-1, i tamaños e i colori:**
@@ -619,6 +619,23 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **upsell:** servizio `CARE` pubblicato e offerta pronta, «desde» = visita + una pianta chica,
     come la scheda del servizio;
   - **E2E** `storefront-extras.spec.ts`; dettagli e PROPOSTO nel piano e in ADR-091.
+- **M2-2 com'è fatto (29/11, ADR-091):**
+  - **il fiorista**, nella pagina del prodotto: la scheda «Complementi» con «Aggiungi complemento»
+    (un accessorio o un vaso attivo), le frecce su e giù e «Togli»; un complemento fuori dal negozio
+    o archiviato ha il suo segno e la scheda dice quanti non si vedono; su una misura il riquadro che
+    porta al principale. In Impostazioni → Negozio online la scheda «Confezione a mazzo»: accesa, il
+    prezzo per mazzo, la carta con i suoi colori (e l'avviso se la carta salvata non è più attiva);
+  - **chi compra:** «Complementos» sotto il prodotto, con «Agregar» o «Elegir»; sui fiori sciolti
+    la casella «Ármalo en ramo (+ $80)» con «Desde 3 tallos» e il colore della carta (con meno
+    steli i pulsanti si spengono); nel modulo d'ordine «Agrega a tu pedido» sotto i prodotti scelti,
+    la confezione sulla riga dei fiori (casella e colore), il riepilogo con «Armado en ramo · papel
+    rosa» e il prezzo; sulle piante «¿Te la cuidamos?», in «¡Listo!» «¿Tienes plantas? Te las
+    cuidamos», tutti e due con il link al servizio;
+  - **la fioreria** legge la confezione come una riga sotto i fiori (pagina dell'ordine, comanda,
+    email del nuovo ordine); l'email di accettazione a chi compra ha l'invito a Floral Care;
+  - **cambio rispetto al piano:** l'invito fuori dalla vetrina (link di stato, email) vale solo con
+    il negozio pubblicato, perché il link porta alla pagina del servizio;
+  - **E2E** `storefront-extras.spec.ts`: il giro completo, a 320 px.
 - **PROPOSTO:** tamaños come prodotti collegati; colori a scelta senza cambio di prezzo; uno stesso
   prodotto una volta per ordine; «Incluye» con le righe accese; complementi fino a 6; armado per
   ramo, almeno 3 steli, la carta non scaricata dall'inventario; upsell solo con Floral Care in

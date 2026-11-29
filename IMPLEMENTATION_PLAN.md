@@ -1770,6 +1770,50 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — sul ramo di lavoro
+
+- **Fatto (Catalogo → un prodotto):** la scheda «Complementi» per ramos, piante e fiori: «Aggiungi
+  complemento» (un accessorio o un vaso attivo, fino a 6), le frecce per l'ordine e «Togli»; il
+  segno dei complementi fuori dal negozio o archiviati; su una misura il rimando al principale. I
+  vasi (`CONTAINER`) possono andare nel negozio, nella scheda «Accesorios».
+- **Impostazioni → Negozio online → «Confezione a mazzo»** (es-MX «Ármalo en ramo»): accesa, prezzo
+  per mazzo (anche 0), carta facoltativa con i suoi colori; l'avviso se la carta salvata non è più
+  attiva.
+- **Chi compra:** «Complementos» sotto il prodotto; sui fiori sciolti «Ármalo en ramo (+ $80)» con
+  «Desde 3 tallos» e il colore della carta; nel modulo d'ordine «Agrega a tu pedido», la confezione
+  sulla riga dei fiori e nel totale; «¿Te la cuidamos?» sulle piante e «¿Tienes plantas?» in
+  «¡Listo!» con il link al servizio di Floral Care; l'email di accettazione con lo stesso invito.
+- **Dominio** (`catalog-extras.ts`, `arrange.ts`, `storefront.ts`, `marketplace-order.ts`,
+  `online-store.ts`): regole dei complementi e dei suggeriti, la confezione (steli minimi, carta,
+  colore, descrizione nella lingua del mercato, fotografia), il pezzo `~a` del carrello, il campo
+  `arrange.<id>`, i vasi online.
+- **Database** (migrazione `catalog_extras_arrange`): `CatalogItemExtra` con RLS, FK composite e
+  CHECK; le tre colonne della confezione su `OnlineStore` con CHECK e FK composita; il CHECK del
+  negozio e le funzioni della ricerca e della sitemap con i vasi.
+- **Servizi:** `catalog-extras.ts` (elenco, aggiungi, togli, sposta, con il prodotto bloccato),
+  `updateStoreArrange`, la vetrina (complementi, confezione, invito), il modulo d'ordine (suggeriti,
+  confezione), l'invio con la riga `CUSTOM` della confezione al prezzo del server, «Pedir de
+  nuevo», il link di stato e l'email con l'invito (solo con il negozio pubblicato),
+  `catalogo_complementos.csv`; le frasi del registro nelle tre lingue.
+- **Web:** la scheda «Complementi», la scheda della confezione, la pagina del prodotto, la scatola
+  dell'ordine, il modulo d'ordine, «¡Listo!»; testi nelle tre lingue.
+- **Test:** dominio, RLS (FK di un'altra fioreria rifiutata anche nel contesto di sistema, CHECK,
+  vasi online, funzioni), integrazione (`catalog-extras.test.ts`, `marketplace-extras.test.ts`:
+  regole, doppio clic e ultimo posto insieme, staff, isolamento A↔B con l'evento, vetrina,
+  suggeriti, la riga della confezione con il prezzo di adesso, colore strano, regole all'invio,
+  inventario, invito, «Pedir de nuevo», esportazione; cancellazione della fioreria con complementi
+  e carta), E2E `storefront-extras.spec.ts` a 320 px. In locale 1706 test verdi; E2E dei flussi
+  toccati 27 su 27.
+- **Correzione durante il lavoro:** un test del portale di Floral Care contava le chiusure di
+  accesso del lavoro di ogni giorno, che un altro file poteva fare prima; ora controlla l'esito.
+- **PROPOSTO e DA VALIDARE:** in ADR-091; bozze legali aggiornate (aviso de privacidad §7 con la
+  confezione nel cookie, termini per chi compra con il prezzo della confezione) e `legal:sync`.
+- **Commit:** `28680fc` dominio, `7bdf18e` migrazione, `894eadb` test del portale, `18c4488`
+  servizi, poi pagine ed E2E e documenti.
+- **Prossimo:** la revisione minuziosa di tutto M2 (`/code-review` xhigh e l'elenco fisso), le
+  correzioni con un test ciascuna, controlli completi ed E2E, CI, staging e il recap; poi il piano
+  di M9.
+
 ### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — sul ramo di lavoro
 
 - **Fatto (Catalogo → un prodotto):** la scheda «Misure» con «Aggiungi una misura» (una copia del
@@ -1804,10 +1848,13 @@ founder il 26/11, in cinque passi come M3-1.
   l'email della fioreria, «Pedir de nuevo»).
 - **PROPOSTO e DA VALIDARE:** in ADR-091; bozze legali aggiornate (aviso de privacidad §7 col
   cookie, termini per chi compra §5.3) e `legal:sync`.
-- **Commit:** `f832053` dominio, `cec282d` migrazione, `00d89cc` e `a9aff0e` servizi, poi pagine e
-  documenti.
-- **Prossimo:** il piano di dettaglio di M2-2 «Complementi, armado e upsell», poi la revisione
-  minuziosa di tutto M2, staging e il recap.
+- **Commit:** `f832053` dominio, `cec282d` migrazione, `00d89cc` e `a9aff0e` servizi, `14a352a`
+  pagine, `81b9818` documenti. CI run 337 verde su `81b9818`, E2E compreso.
+- **E2E completo in locale:** 135 su 136; l'unico rosso, «Approva» in
+  `floral-care-assistant-offer.spec.ts`, veniva dai 100 crediti dell'assistente della fioreria di
+  prova finiti dopo molti giri in locale (nella CI il database è nuovo). Ricaricati in locale, 5 su
+  5 verdi. Da valutare: ricaricarli nel seed.
+- **Prossimo:** M2-2 (sotto), poi la revisione minuziosa di tutto M2, staging e il recap.
 
 ### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090) — su staging
 

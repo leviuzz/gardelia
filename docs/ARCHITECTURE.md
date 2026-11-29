@@ -137,6 +137,17 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   saltano. All'invio `catalogLineDraft` ricontrolla le scelte sulla ricetta di oggi e le scrive nella
   fotografia della riga (`snapshot.recipe[].color`, `snapshot.item.sizeLabel`) e nella descrizione:
   nessuna colonna nuova sulle righe.
+  **Complementi, confezione e Floral Care (M2-2, ADR-091):** i complementi sono righe di
+  `CatalogItemExtra` (prodotto → accessorio o florero, ordine 0–5, RLS) che la vetrina legge nel
+  contesto della fioreria con `gridItemsTx` (solo quelli online, con il «desde» dei gruppi); un
+  tamaño usa quelli del principale. «Ármalo en ramo» sta in `OnlineStore` (`arrangeEnabled`,
+  `arrangeFeeMinor`, `arrangePaperItemId`) e si legge con `readStoreArrangeTx`; nel carrello è il
+  pezzo `~a` o `~a<colore>` della riga dei fiori, nel modulo il campo `arrange.<id>`. All'invio
+  `draftLines` ricontrolla le regole (`arrangeProblem`) e aggiunge dopo i fiori una riga `CUSTOM` al
+  prezzo di adesso, con `snapshot.arrangement` (la usa «Pedir de nuevo»); le righe libere non toccano
+  l'inventario. L'invito a Floral Care (`careUpsellTx`) riusa l'offerta della prenotazione (servizio
+  `CARE` pubblicato, `careOfferReadyTx`, `careBookingPriceFrom`); il link di stato e l'email lo
+  chiedono con il negozio pubblicato (`publishedStore`).
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel
