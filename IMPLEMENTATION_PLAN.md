@@ -1770,6 +1770,18 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M9 «Disegna il tuo ramo» (29/11, piano di dettaglio) — da fare
+
+- **Piano:** `docs/MARKETPLACE_FLOWS.md` §10. Due rilasci: M9-1 «Componi e ordina» (il fiorista
+  sceglie cosa offrire con un consenso per articolo; chi compra compone con le foto, vede prezzo e
+  boceto, ordina; nessuna IA) e M9-2 «Vista realistica con l'IA» sui crediti della fioreria, con i
+  limiti al giorno e un budget suo.
+- **Da confermare dal founder:** se M9 serve per il lancio (`docs/V1_SCOPE.md` §4 lo metteva dopo la
+  V1, l'ordine dei blocchi del 25/11 subito dopo M2); per M9-2 il budget delle viste dei clienti,
+  i tentativi non verificati pagati dalla piattaforma, i crediti compresi nel piano o solo quelli
+  comprati.
+- **Prossimo:** M9-1 S1, il dominio.
+
 ### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M2 (M2-1 e M2-2, da
@@ -1803,7 +1815,7 @@ founder il 26/11, in cinque passi come M3-1.
   su `190b251` era verde. Merge `6eaa169` su `staging` (`--no-ff`, autore il founder), CI run 342
   verde su `staging`. Le migrazioni `catalog_sizes_colors` e `catalog_extras_arrange` le applica il
   deploy di Vercel; nessuna variabile nuova.
-- **Prossimo:** il piano di dettaglio di M9 «Disegna il tuo ramo», poi M9-1.
+- **Prossimo:** M9 «Disegna il tuo ramo» (sopra).
 
 ### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — su staging
 

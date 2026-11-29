@@ -643,6 +643,49 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE:** aviso de privacidad (il cookie del carrello con tamaño, colori e armado); termini
   per chi compra (un colore scelto che finisce segue la politica di sostituzione).
 
+## 10. M9, «Disegna il tuo ramo» (piano di dettaglio del 29/11)
+
+- **Due rilasci:** M9-1 «Componi e ordina» (senza IA), M9-2 «Vista realistica con l'IA» sui crediti
+  della fioreria. M9-2 aspetta le risposte del founder sui costi (sotto); intanto si costruisce
+  M9-1.
+- **Conflitto da confermare:** `docs/V1_SCOPE.md` §4 e `docs/ORDERS_MARKETPLACE_PLAN.md` mettono
+  ancora il «Diseñador pubblico» dopo la V1 (22–23/11); l'ordine dei blocchi approvato il 25/11 lo
+  mette dopo M2. Si segue l'ordine dei blocchi; il founder dice se M9 serve per il lancio.
+- **M9-1, il fiorista:**
+  - Impostazioni → Negozio online, scheda «Disegna il tuo ramo»: accesa solo con gli ordini online;
+    la manodopera è il «Costo di realizzazione» del Designer di bouquet; quanti articoli offre per
+    tipo e gli avvisi (senza foto, fiori senza ritaglio);
+  - Catalogo: la casella «Offri in "Disegna il tuo ramo"» (fiori, verde, carta, vasi, accessori; il
+    prezzo per pezzo si vedrà ai clienti), il filtro e le azioni insieme; un archiviato esce, una
+    misura non si offre. Il flag «usabile nel Designer» non vale come consenso;
+  - l'ordine arriva «Da accettare» con la riga «Ramo personalizado»: boceto, ricetta, prezzo; per
+    comanda, produzione, inventario e «Mancano fiori» è una riga del Designer.
+- **M9-1, chi compra:**
+  - la scheda «Diseña tu ramo» in vetrina; `/f/<slug>/disena` in quattro passi (Flores, Verde,
+    Papel o florero, Listón y detalles) con le foto, − e +, i colori e la barra «12 flores · $560»;
+  - «Ver mi ramo»: boceto (con il conto), ricetta, armado, totale; senza boceto possibile (più di 24
+    steli, un fiore senza ritaglio) la ricetta;
+  - modulo d'ordine con «Ramo personalizado» (quantità 1–10, «Editar», «Quitar»); l'invio si ferma
+    se prezzo o disponibilità sono cambiati; «Pedir de nuevo» rimette il disegno.
+- **M9-1, tecnica:** consenso `CatalogItem.isDesignerOnline` con CHECK; `OnlineStore.designerEnabled`;
+  la composizione nel cookie `gardelia_design` (solo ID, quantità e colori) fino all'invio;
+  all'invio un `BouquetConfiguration` con `origin = STOREFRONT` e la riga `BUILDER` di sempre, il
+  boceto salvato (`OrderLine.sketchKey`); `Order.submitKey` contro il doppio invio di ogni ordine
+  dalla vetrina (oggi mancava). Regole e prezzi del Designer (`domain/src/builder.ts`) così come
+  sono; nessuna tabella nuova.
+- **M9-2, schema:** «Vista realistica per i clienti (usa i tuoi crediti)» con i limiti per persona
+  (3) e per fioreria (20) al giorno; solo foto con il numero dei fiori verificato; stessa coda,
+  crediti e cache, una colonna `channel` e un budget suo.
+- **Domande al founder (M9-2, costi):** il budget delle viste dei clienti (proposta: 20 USD al mese
+  in più dei 50 di oggi); i tentativi che non passano il controllo pagati dalla piattaforma
+  (0,22–0,26 USD l'uno); se le viste usano anche i crediti compresi nel piano o solo quelli comprati.
+- **PROPOSTO:** consenso per articolo spento di default; solo articoli con foto; niente bozze nel
+  database; un ramo disegnato per ordine, quantità 1–10; boceto solo con il conto e salvato con
+  l'ordine; senza boceto si ordina con la ricetta; l'invio si ferma se cambia il prezzo; il disegno
+  del cliente fuori dai disegni del Designer.
+- **DA VALIDARE:** aviso de privacidad §7 (il cookie del disegno); termini per chi compra (il ramo
+  fatto su misura, PROFECO).
+
 ## PROPOSTO (da confermare)
 
 - In Floral Care i «Servizi» (irrigazione, pulizia delle foglie…) si chiamano «Lavori della visita»,

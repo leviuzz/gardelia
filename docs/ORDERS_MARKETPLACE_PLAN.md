@@ -196,7 +196,7 @@ sull'indirizzo dell'ordine: si riempiono con Google Places (ADR-059), le coordin
 | **M5** | ✅ Servizi della fioreria in vetrina e richieste con preventivo accettato nell'app: M5-1 (servizi in vetrina, richieste, «Mis solicitudes», «Richieste» con «Rifiuta») e M5-2 (preventivo dalla richiesta accettato dal conto, ordine nel conto di chi compra, contratto di Floral Care, messaggi) e la revisione, su staging (ADR-089)                           |
 | **M6** | ✅ Floral Care prenotabile dal cliente: M6-1 prenotazione con il prezzo subito e le fasce libere, M6-2 prezzo nuovo dopo aver corretto le piante e date scelte a mano, M6-3 l'Asistente de plantas col prezzo della fioreria, con la revisione, su staging (ADR-090)                                                                                              |
 | **M2** | ✅ Opzioni ed extra: M2-1 misure con il loro prezzo e colori scelti da chi compra, M2-2 complementi, «Ármalo en ramo» e l'invito a Floral Care, con la revisione, su staging (ADR-091)                                                                                                                                                                            |
-| **M9** | ⬜ Disegna il tuo ramo per il cliente, con l'IA sui crediti della fioreria e limiti                                                                                                                                                                                                                                                                               |
+| **M9** | 🟡 Disegna il tuo ramo per il cliente: piano di dettaglio del 29/11 (`docs/MARKETPLACE_FLOWS.md` §10), M9-1 senza IA, poi M9-2 con l'IA sui crediti della fioreria e limiti                                                                                                                                                                                       |
 | **M4** | ⬜ Calendario e capienza: giorni pieni e chiusi, festivi, ora limite, raggio                                                                                                                                                                                                                                                                                      |
 | **M8** | ⬜ Clienti e marketing (consenso, date speciali, promo online, recensioni) e report online                                                                                                                                                                                                                                                                        |
 | **M7** | ⬜ Fiori ogni settimana come abbonamento con ordini automatici                                                                                                                                                                                                                                                                                                    |
@@ -205,5 +205,7 @@ I blocchi M0–M9 (25/11/2026, D-30, ADR-086) vengono dallo studio del giro comp
 di chi vende in `docs/MARKETPLACE_FLOWS.md`, nell'ordine scritto lì.
 
 Ogni blocco segue la definizione di finito di CLAUDE.md §7 (test con isolamento A↔B, testi in tre
-lingue, 320 px, CI verde) e va su staging quando è finito. Dopo la V1: "Diseña tu ramo" pubblico,
-ordini mandati alle fiorerie in zona con priorità, pagamenti online.
+lingue, 320 px, CI verde) e va su staging quando è finito. Dopo la V1: ordini mandati alle
+fiorerie in zona con priorità, pagamenti online. «Diseña tu ramo» pubblico era qui; l'ordine dei
+blocchi del 25/11 lo mette in M9 (piano in `docs/MARKETPLACE_FLOWS.md` §10): da confermare se serve
+per il lancio.
