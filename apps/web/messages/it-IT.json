@@ -3973,7 +3973,11 @@
       "message_photo_removed": "{actor} ha tolto la foto di un messaggio di {number}",
       "assistant_credits_given": "{actor} ha dato {count, plural, one {# credito} other {# crediti}} dell'assistente delle piante a {number}",
       "assistant_offer_updated": "{actor} ha cambiato l’offerta dell’Assistente delle piante per i clienti",
-      "assistant_monthly_given": "{actor} ha dato {count, plural, one {# domanda} other {# domande}} del mese dell’Assistente delle piante a {number}"
+      "assistant_monthly_given": "{actor} ha dato {count, plural, one {# domanda} other {# domande}} del mese dell’Assistente delle piante a {number}",
+      "assistant_pack_requested": "{actor} ha chiesto {count, plural, one {# domanda} other {# domande}} dell’Assistente delle piante per {number}",
+      "assistant_pack_approved": "{actor} ha approvato {count, plural, one {# domanda} other {# domande}} dell’Assistente delle piante per {number}",
+      "assistant_pack_declined": "{actor} non ha approvato le domande chieste per {number}",
+      "assistant_pack_cancelled": "{actor} ha annullato le domande chieste per {number}"
     },
     "notice": {
       "label": "Sì, ho avvisato il cliente"

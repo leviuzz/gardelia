@@ -81,6 +81,8 @@ model User {
   assistantCases             AssistantCase[]             @relation("AssistantCaseAskedBy")
   assistantAnswers           AssistantAnswer[]           @relation("AssistantAnswerAskedBy")
   assistantCreditAllocations AssistantCreditAllocation[] @relation("AssistantCreditGivenBy")
+  assistantCreditRequests    AssistantCreditRequest[]    @relation("AssistantCreditRequestedBy")
+  assistantCreditDecisions   AssistantCreditRequest[]    @relation("AssistantCreditDecidedBy")
   assistantCreditHolds       AssistantCreditHold[]
   carePriceChangesSent       CarePriceChange[]           @relation("CarePriceChangeSentBy")
   carePriceChangesAnswered   CarePriceChange[]           @relation("CarePriceChangeAnsweredBy")
@@ -366,6 +368,7 @@ model Tenant {
   assistantCalls             AssistantCall[]
   assistantCreditAllocations AssistantCreditAllocation[]
   assistantCreditHolds       AssistantCreditHold[]
+  assistantCreditRequests    AssistantCreditRequest[]
 }
 
 /// Sede operativa. Indirizzo strutturato (mai concatenato in una stringa unica).
@@ -2844,6 +2847,7 @@ model CustomerSubscription {
 
   assistantCreditAllocations AssistantCreditAllocation[]
   assistantCreditHolds       AssistantCreditHold[]
+  assistantCreditRequests    AssistantCreditRequest[]
 
   @@unique([tenantId, id])
   /// Per le FK dei cargos: il cargo è dello stesso cliente del contratto.
@@ -3807,15 +3811,56 @@ model AssistantCreditAllocation {
   createdByUserId String?             @db.Uuid
   createdAt       DateTime            @default(now())
 
-  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
-  createdBy    User?                @relation("AssistantCreditGivenBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription    @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  createdBy    User?                   @relation("AssistantCreditGivenBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
   chargeLines  CareChargeLine[]
+  /// M6-3b `PACK`: la richiesta del cliente approvata con questi crediti.
+  request      AssistantCreditRequest?
 
   @@unique([tenantId, id])
   @@unique([tenantId, subscriptionId, id])
   @@index([tenantId, subscriptionId, createdAt])
   @@index([createdByUserId])
+}
+
+/// M6-3b: il cliente (chi vede i prezzi in Mi Floral Care) chiede il pacchetto dell'assistente del
+/// suo contratto; la fioreria lo approva (crediti `PACK` dal suo saldo, il prezzo nel prossimo
+/// addebito) o lo rifiuta. Una sola in attesa per contratto (indice parziale nel SQL). La scrive solo
+/// `app_portal_assistant_request`, con domande e prezzo letti dal contratto, mai dal browser.
+model AssistantCreditRequest {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @db.Uuid
+  subscriptionId    String    @db.Uuid
+  /// Chi l'ha chiesta (persona del portale); null se ha eliminato il conto.
+  requestedByUserId String?   @db.Uuid
+  credits           Int
+  priceMinor        Int
+  /// PENDING | APPROVED | DECLINED | CANCELLED (CHECK nel SQL).
+  status            String    @default("PENDING")
+  /// Il motivo per il cliente, solo sui rifiutati.
+  declineReason     String?
+  decidedAt         DateTime?
+  /// Chi ha approvato, rifiutato o annullato; null per il lavoro o se ha eliminato il conto.
+  decidedByUserId   String?   @db.Uuid
+  /// APPROVED: i crediti `PACK` dati con l'approvazione.
+  allocationId      String?   @db.Uuid
+  submitKey         String    @unique @db.Uuid
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant       Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription       @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  requestedBy  User?                      @relation("AssistantCreditRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  decidedBy    User?                      @relation("AssistantCreditDecidedBy", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+  allocation   AssistantCreditAllocation? @relation(fields: [tenantId, subscriptionId, allocationId], references: [tenantId, subscriptionId, id], onDelete: NoAction)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, subscriptionId, allocationId])
+  @@index([tenantId, subscriptionId, createdAt])
+  @@index([tenantId, status])
+  @@index([requestedByUserId])
+  @@index([decidedByUserId])
 }
 
 /// Un credito riservato prima di chiamare il modello per una domanda del cliente: si toglie con la

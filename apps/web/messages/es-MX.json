@@ -3973,7 +3973,11 @@
       "message_photo_removed": "{actor} quitó la foto de un mensaje de {number}",
       "assistant_credits_given": "{actor} dio {count, plural, one {# crédito} other {# créditos}} del Asistente de plantas a {number}",
       "assistant_offer_updated": "{actor} cambió la oferta del Asistente de plantas para sus clientes",
-      "assistant_monthly_given": "{actor} dio {count, plural, one {# consulta} other {# consultas}} del mes del Asistente de plantas a {number}"
+      "assistant_monthly_given": "{actor} dio {count, plural, one {# consulta} other {# consultas}} del mes del Asistente de plantas a {number}",
+      "assistant_pack_requested": "{actor} pidió {count, plural, one {# consulta} other {# consultas}} del Asistente de plantas para {number}",
+      "assistant_pack_approved": "{actor} aprobó {count, plural, one {# consulta} other {# consultas}} del Asistente de plantas para {number}",
+      "assistant_pack_declined": "{actor} no aprobó las consultas pedidas para {number}",
+      "assistant_pack_cancelled": "{actor} canceló las consultas pedidas para {number}"
     },
     "notice": {
       "label": "Sí, avisé al cliente"

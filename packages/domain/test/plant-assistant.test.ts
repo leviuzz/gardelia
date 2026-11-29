@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ASSISTANT_OFFER_LIMITS,
+  ASSISTANT_PACK_LIMITS,
+  CARE_CONTRACT_ASSISTANT_FILTERS,
+  assistantPackDeclineSchema,
+  assistantPackRequestSchema,
+  careContractListFiltersSchema,
+  isAssistantPackRequestProblem,
   careAssistantOfferColumns,
   careAssistantOfferOf,
   careAssistantOfferSchema,
@@ -392,5 +398,50 @@ describe("l'offerta dell'assistente ai clienti (M6-3)", () => {
     expect(sameCareAssistantOffer(offer, { ...offer, pack: null })).toBe(false);
     expect(sameCareAssistantOffer(null, null)).toBe(true);
     expect(sameCareAssistantOffer(offer, null)).toBe(false);
+  });
+});
+
+describe('i pacchetti chiesti dal cliente (M6-3b)', () => {
+  it('la richiesta porta solo la chiave d’invio: domande e prezzo li legge il database', () => {
+    const key = '0b6f3c56-2c1e-4c55-9a3e-0a3f6f1d2c11';
+    expect(assistantPackRequestSchema.parse({ submitKey: ` ${key} ` })).toEqual({ submitKey: key });
+    // Il browser non può mandare quantità o prezzo: lo schema li ignora.
+    expect(
+      assistantPackRequestSchema.parse({ submitKey: key, credits: '999', priceMinor: '1' }),
+    ).toEqual({ submitKey: key });
+    const missing = assistantPackRequestSchema.safeParse({});
+    expect(missing.success).toBe(false);
+    if (!missing.success) expect(toFieldErrors(missing.error)).toEqual({ submitKey: 'required' });
+  });
+
+  it('il rifiuto ha un motivo facoltativo, al massimo 300 caratteri', () => {
+    expect(assistantPackDeclineSchema.parse({ reason: '  ' })).toEqual({ reason: null });
+    expect(assistantPackDeclineSchema.parse({})).toEqual({ reason: null });
+    expect(assistantPackDeclineSchema.parse({ reason: ' Ya tienes muchas ' })).toEqual({
+      reason: 'Ya tienes muchas',
+    });
+    const long = assistantPackDeclineSchema.safeParse({
+      reason: 'x'.repeat(ASSISTANT_PACK_LIMITS.declineReason + 1),
+    });
+    expect(long.success).toBe(false);
+    if (!long.success) expect(toFieldErrors(long.error)).toEqual({ reason: 'too_long' });
+  });
+
+  it('i codici del database che non creano la richiesta', () => {
+    expect(isAssistantPackRequestProblem('assistant_pack_pending')).toBe(true);
+    expect(isAssistantPackRequestProblem('assistant_pack_unavailable')).toBe(true);
+    expect(isAssistantPackRequestProblem('assistant_contract_closed')).toBe(true);
+    // Un id (la richiesta creata) o altro testo non sono codici.
+    expect(isAssistantPackRequestProblem('0b6f3c56-2c1e-4c55-9a3e-0a3f6f1d2c11')).toBe(false);
+    expect(isAssistantPackRequestProblem(null)).toBe(false);
+  });
+
+  it("il filtro «Domande da approvare» dell'elenco dei contratti", () => {
+    expect(CARE_CONTRACT_ASSISTANT_FILTERS).toEqual(['requested']);
+    expect(careContractListFiltersSchema.parse({ assistant: 'requested' }).assistant).toBe(
+      'requested',
+    );
+    expect(careContractListFiltersSchema.parse({ assistant: 'other' }).assistant).toBeNull();
+    expect(careContractListFiltersSchema.parse({}).assistant).toBeNull();
   });
 });

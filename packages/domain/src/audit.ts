@@ -309,6 +309,11 @@ export const AUDIT_ACTIONS = {
    */
   careAssistantOfferUpdated: 'care.assistant_offer_updated',
   careAssistantMonthlyGiven: 'care.assistant_monthly_given',
+  /** M6-3b: il cliente chiede il pacchetto (autore la persona del portale); mai il motivo. */
+  careAssistantPackRequested: 'care.assistant_pack_requested',
+  careAssistantPackApproved: 'care.assistant_pack_approved',
+  careAssistantPackDeclined: 'care.assistant_pack_declined',
+  careAssistantPackCancelled: 'care.assistant_pack_cancelled',
   /**
    * Contratti con i clienti (CustomerSubscription): `customer_subscription.*`, da non confondere con
    * `subscription.assigned`, il piano della fioreria su Gardelia.

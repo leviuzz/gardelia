@@ -540,6 +540,9 @@ const PORTAL_READ_TABLES = [
   'CarePlant',
   // M6-2 (ADR-090): il prezzo nuovo del proprio contratto, solo con i soldi visibili.
   'CarePriceChange',
+  // M6-3b (ADR-085): le richieste di pacchetti e le allocazioni con un prezzo, solo con i soldi.
+  'AssistantCreditAllocation',
+  'AssistantCreditRequest',
   'CarePortalRead',
   'CareSlot',
   'CareVisit',
@@ -2742,7 +2745,9 @@ describe("M6-3: l'offerta dell'assistente e le domande del mese (ADR-085)", () =
       { priceMinor: -1 },
       { kind: 'GIVE', credits: 5 },
       { kind: 'GIVE', credits: 5, period: null, priceMinor: 100 },
-      { kind: 'PACK', credits: 100, period: null, priceMinor: 29900 },
+      // M6-3b: un pacchetto vuole un prezzo e niente mese.
+      { kind: 'PACK', credits: 100, period: null, priceMinor: 0 },
+      { kind: 'PACK', credits: 100, priceMinor: 29900 },
     ]) {
       await expect(allocate(data)).rejects.toThrow(/AssistantCreditAllocation_credits_check/);
     }
@@ -2796,5 +2801,238 @@ describe("M6-3: l'offerta dell'assistente e le domande del mese (ADR-085)", () =
       }),
     );
     expect(await due()).toEqual([]);
+  });
+});
+
+describe('M6-3b: i pacchetti chiesti dal cliente (ADR-085)', () => {
+  const OFFER = {
+    assistantEnabled: true,
+    assistantMonthlyCredits: 20,
+    assistantMonthlyFeeMinor: 9900,
+    assistantPackCredits: 100,
+    assistantPackPriceMinor: 29900,
+  };
+  const UUID = /^[0-9a-f-]{36}$/;
+
+  function updateContract(subscriptionId: string, data: Record<string, unknown>) {
+    return withSystemContext(db, { reason: "test: l'assistente nel contratto" }, (tx) =>
+      tx.customerSubscription.update({ where: { id: subscriptionId }, data, select: { id: true } }),
+    );
+  }
+
+  function ask(person: TestUser, subscriptionId: string, key: string) {
+    return withPortalContext(db, { userId: person.id, subscriptionId }, async (tx) => {
+      const rows = await tx.$queryRaw<{ result: string | null }[]>`
+        SELECT app_portal_assistant_request(${key}::uuid) AS result`;
+      return rows[0]?.result ?? null;
+    });
+  }
+
+  it('i CHECK della richiesta e del pacchetto; una sola in attesa per contratto', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente paquete check');
+    const request = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: 'test: richiesta di pacchetto' }, (tx) =>
+        tx.assistantCreditRequest.create({
+          data: {
+            tenantId: contract.tenantId,
+            subscriptionId: contract.subscriptionId,
+            credits: 100,
+            priceMinor: 29900,
+            submitKey: randomUUID(),
+            ...data,
+          },
+          select: { id: true },
+        }),
+      );
+    const decided = new Date();
+    for (const data of [
+      { credits: 0 },
+      { credits: 501 },
+      { priceMinor: 0 },
+      { status: 'OTHER', decidedAt: decided },
+      // In attesa senza decisione; deciso con la data.
+      { decidedAt: decided },
+      { status: 'DECLINED' },
+      // Approvata solo con i crediti dati; il motivo solo sui rifiutati, al massimo 300.
+      { status: 'APPROVED', decidedAt: decided },
+      { status: 'CANCELLED', decidedAt: decided, declineReason: 'No' },
+      { status: 'DECLINED', decidedAt: decided, declineReason: 'x'.repeat(301) },
+      { status: 'DECLINED', decidedAt: decided, declineReason: '' },
+    ]) {
+      await expect(request(data)).rejects.toThrow(/AssistantCreditRequest_values_check/);
+    }
+    await request({});
+    await expect(request({})).rejects.toThrow();
+    await request({ status: 'DECLINED', decidedAt: decided, declineReason: 'Ya tienes muchas' });
+    await request({ status: 'CANCELLED', decidedAt: decided });
+
+    // Il pacchetto approvato: crediti con un prezzo e senza mese, legati una volta sola.
+    const allocate = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: 'test: pacchetto' }, (tx) =>
+        tx.assistantCreditAllocation.create({
+          data: {
+            tenantId: contract.tenantId,
+            subscriptionId: contract.subscriptionId,
+            kind: 'PACK',
+            credits: 100,
+            priceMinor: 29900,
+            ...data,
+          },
+          select: { id: true },
+        }),
+      );
+    for (const data of [
+      { priceMinor: 0 },
+      { credits: 501 },
+      { period: new Date('2026-12-01T00:00:00Z') },
+    ]) {
+      await expect(allocate(data)).rejects.toThrow(/AssistantCreditAllocation_credits_check/);
+    }
+    const pack = await allocate({});
+    await request({ status: 'APPROVED', decidedAt: decided, allocationId: pack.id });
+    await expect(
+      request({ status: 'APPROVED', decidedAt: decided, allocationId: pack.id }),
+    ).rejects.toThrow();
+    // I crediti di un altro contratto non si legano (FK composita).
+    const other = await careContract(tenantA.tenantId, 'Cliente paquete ajeno');
+    const foreignPack = await withSystemContext(db, { reason: 'test: pacchetto' }, (tx) =>
+      tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: other.tenantId,
+          subscriptionId: other.subscriptionId,
+          kind: 'PACK',
+          credits: 100,
+          priceMinor: 29900,
+        },
+        select: { id: true },
+      }),
+    );
+    await expect(
+      request({ status: 'APPROVED', decidedAt: decided, allocationId: foreignPack.id }),
+    ).rejects.toThrow();
+  });
+
+  it('dal portale: solo con i soldi e solo con la funzione; il pacchetto dal contratto', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente paquete portal');
+    const withMoney = await createTestUser(db);
+    const noMoney = await createTestUser(db);
+    await grantPortal(contract, withMoney, { onlyContract: true, canSeeMoney: true });
+    await grantPortal(contract, noMoney, { onlyContract: true, canSeeMoney: false });
+    const key = randomUUID();
+
+    // Senza l'assistente (o senza pacchetto) non c'è niente da chiedere.
+    expect(await ask(withMoney, contract.subscriptionId, key)).toBe('assistant_pack_unavailable');
+    await updateContract(contract.subscriptionId, {
+      ...OFFER,
+      assistantPackCredits: null,
+      assistantPackPriceMinor: null,
+    });
+    expect(await ask(withMoney, contract.subscriptionId, key)).toBe('assistant_pack_unavailable');
+    await updateContract(contract.subscriptionId, OFFER);
+
+    // Senza i soldi visibili niente; con i soldi la richiesta, una volta con la stessa chiave.
+    expect(await ask(noMoney, contract.subscriptionId, key)).toBeNull();
+    const id = await ask(withMoney, contract.subscriptionId, key);
+    expect(id).toMatch(UUID);
+    expect(await ask(withMoney, contract.subscriptionId, key)).toBe(id);
+    expect(await ask(withMoney, contract.subscriptionId, randomUUID())).toBe(
+      'assistant_pack_pending',
+    );
+    const row = await withSystemContext(db, { reason: 'test: richiesta' }, (tx) =>
+      tx.assistantCreditRequest.findUniqueOrThrow({
+        where: { id: id! },
+        select: { credits: true, priceMinor: true, status: true, requestedByUserId: true },
+      }),
+    );
+    expect(row).toEqual({
+      credits: 100,
+      priceMinor: 29900,
+      status: 'PENDING',
+      requestedByUserId: withMoney.id,
+    });
+
+    // Il portale la legge solo con i soldi; non la scrive senza la funzione.
+    const read = (person: TestUser) =>
+      withPortalContext(db, { userId: person.id, subscriptionId: contract.subscriptionId }, (tx) =>
+        tx.assistantCreditRequest.findMany({ select: { id: true } }),
+      );
+    expect(await read(withMoney)).toEqual([{ id }]);
+    expect(await read(noMoney)).toEqual([]);
+    await expect(
+      withPortalWriteContext(
+        db,
+        {
+          userId: withMoney.id,
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+        },
+        (tx) =>
+          tx.assistantCreditRequest.create({
+            data: {
+              tenantId: contract.tenantId,
+              subscriptionId: contract.subscriptionId,
+              requestedByUserId: withMoney.id,
+              credits: 500,
+              priceMinor: 1,
+              submitKey: randomUUID(),
+            },
+          }),
+      ),
+    ).rejects.toThrow();
+
+    // Le allocazioni con un prezzo si leggono con i soldi; i regali no.
+    await withSystemContext(db, { reason: 'test: crediti' }, async (tx) => {
+      await tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+          kind: 'GIVE',
+          credits: 5,
+        },
+      });
+      await tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+          kind: 'PACK',
+          credits: 100,
+          priceMinor: 29900,
+        },
+      });
+    });
+    const kinds = (person: TestUser) =>
+      withPortalContext(db, { userId: person.id, subscriptionId: contract.subscriptionId }, (tx) =>
+        tx.assistantCreditAllocation.findMany({ select: { kind: true } }),
+      );
+    expect(await kinds(withMoney)).toEqual([{ kind: 'PACK' }]);
+    expect(await kinds(noMoney)).toEqual([]);
+
+    // «Descargar mis datos»: solo le richieste della persona.
+    const mine = (person: TestUser) =>
+      withUserContext(
+        db,
+        person.id,
+        (tx) =>
+          tx.$queryRaw<{ credits: number; status: string }[]>`
+          SELECT credits, status FROM app_buyer_assistant_requests()`,
+      );
+    expect(await mine(withMoney)).toEqual([{ credits: 100, status: 'PENDING' }]);
+    expect(await mine(noMoney)).toEqual([]);
+
+    // Contratto chiuso (in sola lettura per 30 giorni): niente richieste nuove.
+    await withSystemContext(db, { reason: 'test: chiusura' }, (tx) =>
+      tx.assistantCreditRequest.update({
+        where: { id: id! },
+        data: { status: 'CANCELLED', decidedAt: new Date() },
+      }),
+    );
+    await updateContract(contract.subscriptionId, {
+      status: 'ENDED',
+      endedAt: new Date(),
+      endDate: new Date(),
+    });
+    expect(await ask(withMoney, contract.subscriptionId, randomUUID())).toBe(
+      'assistant_contract_closed',
+    );
   });
 });

@@ -3973,7 +3973,11 @@
       "message_photo_removed": "{actor} removed the photo of a message on {number}",
       "assistant_credits_given": "{actor} gave {count, plural, one {# plant assistant credit} other {# plant assistant credits}} to {number}",
       "assistant_offer_updated": "{actor} changed the plant assistant offer for customers",
-      "assistant_monthly_given": "{actor} gave {count, plural, one {# question} other {# questions}} of the month from the plant assistant to {number}"
+      "assistant_monthly_given": "{actor} gave {count, plural, one {# question} other {# questions}} of the month from the plant assistant to {number}",
+      "assistant_pack_requested": "{actor} requested {count, plural, one {# plant assistant question} other {# plant assistant questions}} for {number}",
+      "assistant_pack_approved": "{actor} approved {count, plural, one {# plant assistant question} other {# plant assistant questions}} for {number}",
+      "assistant_pack_declined": "{actor} declined the questions requested for {number}",
+      "assistant_pack_cancelled": "{actor} cancelled the questions requested for {number}"
     },
     "notice": {
       "label": "Yes, I let the customer know"

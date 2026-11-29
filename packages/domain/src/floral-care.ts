@@ -807,11 +807,18 @@ export const CARE_PAGE_SIZE = 20;
 /** M6-2a: «No al prezzo nuovo» (`declined`), i contratti con un «no» ancora da gestire. */
 export const CARE_CONTRACT_PRICE_FILTERS = ['declined'] as const;
 export type CareContractPriceFilter = (typeof CARE_CONTRACT_PRICE_FILTERS)[number];
+/** M6-3b: «Domande da approvare» (`requested`), i contratti con un pacchetto chiesto in attesa. */
+export const CARE_CONTRACT_ASSISTANT_FILTERS = ['requested'] as const;
+export type CareContractAssistantFilter = (typeof CARE_CONTRACT_ASSISTANT_FILTERS)[number];
 
 export const careContractListFiltersSchema = z.object({
   view: z.preprocess(toTrimmedString, z.enum(CARE_CONTRACT_VIEWS).catch('active')),
   /** Qualsiasi altro valore = nessun filtro. */
   price: z.preprocess(toTrimmedString, z.enum(CARE_CONTRACT_PRICE_FILTERS).nullable().catch(null)),
+  assistant: z.preprocess(
+    toTrimmedString,
+    z.enum(CARE_CONTRACT_ASSISTANT_FILTERS).nullable().catch(null),
+  ),
   q: z.preprocess(toTrimmedString, z.string().max(80).catch('')),
   page: z.preprocess(
     (value) => (typeof value === 'string' ? Number(value) : value),

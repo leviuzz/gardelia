@@ -23,6 +23,7 @@ import {
   checkboxField,
   optionalInteger,
   optionalMoneyField,
+  optionalText,
   requiredInteger,
   toTrimmedString,
 } from './validation';
@@ -202,6 +203,63 @@ export function careAssistantOfferSchema(currency: CurrencyCode) {
           }
         : null,
     );
+}
+
+// -----------------------------------------------------------------------------
+// M6-3b «Pacchetti chiesti dal cliente» (founder, 25/11, DECISO)
+// -----------------------------------------------------------------------------
+
+/**
+ * Una richiesta di pacchetto: il cliente (chi vede i prezzi in Mi Floral Care) chiede il pacchetto
+ * del suo contratto, la fioreria lo approva (le domande escono dal suo saldo e il prezzo va nel
+ * prossimo addebito) o lo rifiuta. Annullata se il contratto finisce o perde l'assistente prima.
+ */
+export const ASSISTANT_PACK_REQUEST_STATUSES = [
+  'PENDING',
+  'APPROVED',
+  'DECLINED',
+  'CANCELLED',
+] as const;
+export type AssistantPackRequestStatus = (typeof ASSISTANT_PACK_REQUEST_STATUSES)[number];
+
+export const ASSISTANT_PACK_LIMITS = {
+  /** Caratteri del motivo di un rifiuto (lo legge il cliente in Mi Floral Care). */
+  declineReason: 300,
+} as const;
+
+/**
+ * «Pedir consultas»: solo la chiave d'invio (doppio clic = la stessa richiesta). Domande e prezzo
+ * li legge il database dal contratto, mai dal browser.
+ */
+export const assistantPackRequestSchema = z.object({
+  submitKey: z.preprocess(toTrimmedString, z.uuid({ error: 'required' })),
+});
+export type AssistantPackRequestInput = z.infer<typeof assistantPackRequestSchema>;
+
+/** «Rifiuta» della fioreria, con un motivo facoltativo per il cliente. */
+export const assistantPackDeclineSchema = z.object({
+  reason: optionalText(ASSISTANT_PACK_LIMITS.declineReason),
+});
+export type AssistantPackDeclineInput = z.infer<typeof assistantPackDeclineSchema>;
+
+/**
+ * I codici che `app_portal_assistant_request` restituisce quando non crea la richiesta (altrimenti
+ * restituisce l'id): contratto chiuso, nessun pacchetto da chiedere, una richiesta già in attesa.
+ */
+export const ASSISTANT_PACK_REQUEST_PROBLEMS = [
+  'assistant_contract_closed',
+  'assistant_pack_unavailable',
+  'assistant_pack_pending',
+] as const;
+export type AssistantPackRequestProblem = (typeof ASSISTANT_PACK_REQUEST_PROBLEMS)[number];
+
+export function isAssistantPackRequestProblem(
+  value: unknown,
+): value is AssistantPackRequestProblem {
+  return (
+    typeof value === 'string' &&
+    (ASSISTANT_PACK_REQUEST_PROBLEMS as readonly string[]).includes(value)
+  );
 }
 
 export const ASSISTANT_MODELS = [
