@@ -145,6 +145,12 @@ export interface MyAssistantDto {
   readonly photosLimitReached: boolean;
   /** Le ultime consultas della persona. */
   readonly cases: readonly MyAssistantCaseSummaryDto[];
+  /**
+   * M6-3: l'assistente nel contratto: le domande che arrivano ogni mese e, solo per chi vede i
+   * prezzi, il canone; null senza l'assistente.
+   */
+  readonly monthly: { readonly credits: number; readonly feeMinor: number | null } | null;
+  readonly currency: string;
 }
 
 /** La pagina dell'assistente: in più le piante del contratto e tutte le piante della lista. */
@@ -193,12 +199,26 @@ async function contractStatusTx(
   entry: PortalEntry,
   subscriptionId: string,
 ): Promise<CustomerSubscriptionStatus> {
+  return (await contractAssistantTx(tx, entry, subscriptionId)).status;
+}
+
+/** Stato del contratto e assistente con l'offerta copiata (M6-3). */
+async function contractAssistantTx(
+  tx: TransactionClient,
+  entry: PortalEntry,
+  subscriptionId: string,
+) {
   const contract = await tx.customerSubscription.findFirst({
     where: { tenantId: entry.tenantId, id: subscriptionId },
-    select: { status: true },
+    select: {
+      status: true,
+      assistantEnabled: true,
+      assistantMonthlyCredits: true,
+      assistantMonthlyFeeMinor: true,
+    },
   });
   if (!contract) throw new NotFoundError('CustomerSubscription');
-  return contract.status;
+  return contract;
 }
 
 /** I casi della persona su questo contratto (difesa in profondità: la RLS fa già lo stesso). */
@@ -405,7 +425,8 @@ async function loadMyAssistant(
 ) {
   const assistants = getPlantAssistants();
   const found = await openPortal(buyer, subscriptionId, async (tx, entry) => {
-    const status = await contractStatusTx(tx, entry, subscriptionId);
+    const contract = await contractAssistantTx(tx, entry, subscriptionId);
+    const status = contract.status;
     const credits = await portalCreditsTx(tx, entry.shop.timezone);
     const cases = await recentCasesTx(tx, entry, buyer, subscriptionId, locale);
     const plants = full
@@ -416,7 +437,7 @@ async function loadMyAssistant(
         })
       : [];
     const species = full ? await plantSpeciesTx(tx) : [];
-    return { entry, status, credits, cases, plants, species };
+    return { entry, status, contract, credits, cases, plants, species };
   });
   if (!found) throw new NotFoundError('CustomerSubscription');
   const summary: MyAssistantDto = {
@@ -429,6 +450,13 @@ async function loadMyAssistant(
     answersLimitReached: found.credits.answers_since >= ASSISTANT_LIMITS.contractAnswersPerDay,
     photosLimitReached: found.credits.cases_since >= ASSISTANT_LIMITS.contractCasesPerDay,
     cases: found.cases,
+    monthly: found.contract.assistantEnabled
+      ? {
+          credits: found.contract.assistantMonthlyCredits,
+          feeMinor: found.entry.canSeeMoney ? found.contract.assistantMonthlyFeeMinor : null,
+        }
+      : null,
+    currency: found.entry.shop.currency,
   };
   return { summary, plants: found.plants, species: found.species };
 }

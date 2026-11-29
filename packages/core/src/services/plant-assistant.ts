@@ -13,30 +13,57 @@
  *  - La fioreria vede quante risposte usa un contratto, non le domande del cliente: le vede solo se
  *    il cliente le manda con «Enviar a la florería» (un messaggio del filo).
  */
-import { getDb, withTenantContext } from '@floral/db';
+import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
   assistantContractAvailable,
   assistantCreditGiveSchema,
   assistantShopAvailable,
+  careAssistantOfferColumns,
+  careAssistantOfferOf,
+  careAssistantOfferSchema,
+  careNoticeSchema,
+  carePeriodOf,
   formatSubscriptionNumber,
   isUuid,
   toFieldErrors,
+  todayInTimeZone,
+  type CareAssistantOffer,
 } from '@floral/domain';
 import { getPlantAssistants } from '../ai/plant-assistant';
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { logger } from '../logger';
+import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
-import { lockSubscription } from './care-internals';
-import { contractAssistantCreditsTx, shopAssistantCreditsTx } from './assistant-credits-internals';
+import { dbDate, loadCareSettings, lockSubscription, requireCareSettings } from './care-internals';
+import {
+  contractAssistantCreditsTx,
+  grantMonthlyAssistantCreditsTx,
+  lockShopAssistantCredits,
+  shopAssistantCreditsTx,
+} from './assistant-credits-internals';
 
 export type { AssistantSpeciesDto } from './plant-assistant-internals';
 
 /** L'assistente è configurato: senza, l'interfaccia non lo mostra (niente funzioni finte). */
 export function isPlantAssistantAvailable(): boolean {
   return getPlantAssistants() !== null;
+}
+
+/**
+ * M6-3: l'offerta della fioreria ai clienti (Impostazioni → Floral Care), se c'è e se l'assistente
+ * di Gardelia è acceso: senza, non si sceglie nei contratti né in vetrina.
+ */
+export async function careAssistantOfferTx(
+  tx: TransactionClient,
+  tenantId: string,
+): Promise<CareAssistantOffer | null> {
+  if (!isPlantAssistantAvailable()) return null;
+  const settings = await loadCareSettings(tx, tenantId);
+  return settings ? careAssistantOfferOf(settings) : null;
 }
 
 /** Ajustes → Floral Care: i crediti della fioreria. */
@@ -53,6 +80,13 @@ export interface AssistantCreditsPanelDto {
   readonly remaining: number;
   /** Proprietario e gerente danno i crediti. */
   readonly canGive: boolean;
+  /** M6-3: l'offerta ai clienti salvata (anche con l'assistente spento, per cambiarla). */
+  readonly offer: CareAssistantOffer | null;
+  readonly canEditOffer: boolean;
+  /** Contratti attivi con l'assistente. */
+  readonly contractsWithAssistant: number;
+  /** Di questi, quanti non hanno ancora le domande di questo mese (di solito: saldo finito). */
+  readonly monthlyMissing: number;
 }
 
 export async function getAssistantCreditsPanel(
@@ -62,7 +96,23 @@ export async function getAssistantCreditsPanel(
   const assistants = getPlantAssistants();
   return withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
-    const shop = await shopAssistantCreditsTx(tx, ctx.tenantId);
+    const period = carePeriodOf(todayInTimeZone(ctx.timezone));
+    const withAssistant = {
+      tenantId: ctx.tenantId,
+      status: 'ACTIVE',
+      assistantEnabled: true,
+    } as const;
+    const [shop, settings, contractsWithAssistant, monthlyMissing] = await Promise.all([
+      shopAssistantCreditsTx(tx, ctx.tenantId),
+      loadCareSettings(tx, ctx.tenantId),
+      tx.customerSubscription.count({ where: withAssistant }),
+      tx.customerSubscription.count({
+        where: {
+          ...withAssistant,
+          assistantCreditAllocations: { none: { kind: 'MONTHLY', period: dbDate(period) } },
+        },
+      }),
+    ]);
     return {
       available: assistants !== null,
       simulated: assistants?.main.simulated ?? false,
@@ -70,8 +120,75 @@ export async function getAssistantCreditsPanel(
       allocated: shop.allocated,
       remaining: assistantShopAvailable(shop.purchased, shop.allocated),
       canGive: hasPermission(ctx, 'care:assistant'),
+      offer: settings ? careAssistantOfferOf(settings) : null,
+      canEditOffer: hasPermission(ctx, 'subscriptions:write') && settings !== null,
+      contractsWithAssistant,
+      monthlyMissing: assistants ? monthlyMissing : 0,
     };
   });
+}
+
+/**
+ * «La tua offerta» (Impostazioni → Floral Care): domande comprese ogni mese, canone, pacchetto.
+ * Vale per i contratti nuovi: quelli confermati tengono l'offerta copiata (ADR-082).
+ */
+export async function updateCareAssistantOffer(
+  ctx: TenantContext,
+  rawInput: unknown,
+): Promise<CareAssistantOffer | null> {
+  requirePermission(ctx, 'subscriptions:write');
+  const parsed = careAssistantOfferSchema(ctx.currency).safeParse(rawInput);
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const offer = parsed.data;
+  await withTenantContext(getDb(), ctx, async (tx) => {
+    await requireEntitlement(ctx, 'floralCare', tx);
+    await requireCareSettings(tx, ctx.tenantId);
+    await tx.careSettings.update({
+      where: { tenantId: ctx.tenantId },
+      data: careAssistantOfferColumns(offer),
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.careAssistantOfferUpdated,
+      entityType: 'CareSettings',
+      entityId: ctx.tenantId,
+      metadata: {
+        offered: offer !== null,
+        ...(offer
+          ? {
+              monthlyCredits: offer.monthlyCredits,
+              monthlyFeeMinor: offer.monthlyFeeMinor,
+              packCredits: offer.pack?.credits ?? null,
+              packPriceMinor: offer.pack?.priceMinor ?? null,
+            }
+          : {}),
+      },
+    });
+  });
+  return offer;
+}
+
+/**
+ * M6-3: le domande di questo mese a un contratto appena acceso (conferma, prenotazione accettata,
+ * «Attiva l'assistente»), in una transazione sua dopo quella del contratto: il lock della fioreria
+ * viene prima di quello del contratto. Se qualcosa va storto le riprova il lavoro di ogni giorno.
+ */
+export async function grantAssistantMonthNow(
+  ctx: TenantContext,
+  subscriptionId: string,
+): Promise<void> {
+  if (!isPlantAssistantAvailable()) return;
+  try {
+    await withTenantContext(getDb(), ctx, (tx) =>
+      grantMonthlyAssistantCreditsTx(
+        tx,
+        memberScope(ctx),
+        subscriptionId,
+        carePeriodOf(todayInTimeZone(ctx.timezone)),
+      ),
+    );
+  } catch (error) {
+    logger.warn({ err: error, subscriptionId }, "domande del mese dell'assistente non date");
+  }
 }
 
 /** La card «Asistente de plantas» della pagina del contratto. */
@@ -94,6 +211,19 @@ export interface ContractAssistantCreditsDto {
   readonly canGive: boolean;
   /** Qualcuno del cliente entra in Mi Floral Care per questo contratto (senza, i crediti non servono). */
   readonly hasPortalAccess: boolean;
+  /** M6-3: i crediti per tipo (regalati, del mese, dei pacchetti). */
+  readonly gifts: number;
+  readonly monthly: number;
+  readonly packs: number;
+  /** L'assistente nel contratto, con l'offerta copiata. */
+  readonly enabled: boolean;
+  readonly offer: CareAssistantOffer | null;
+  /** Le domande di questo mese sono arrivate (con l'assistente acceso). */
+  readonly monthlyThisMonth: boolean;
+  /** L'offerta di oggi delle Impostazioni, che «Attiva l'assistente» copierebbe. */
+  readonly shopOffer: CareAssistantOffer | null;
+  /** Proprietario e gerente accendono e tolgono l'assistente su un contratto attivo. */
+  readonly canToggle: boolean;
 }
 
 export async function getContractAssistantCredits(
@@ -107,10 +237,19 @@ export async function getContractAssistantCredits(
     await requireEntitlement(ctx, 'floralCare', tx);
     const contract = await tx.customerSubscription.findFirst({
       where: { tenantId: ctx.tenantId, id: subscriptionId, kind: 'CARE' },
-      select: { status: true, customerId: true },
+      select: {
+        status: true,
+        customerId: true,
+        assistantEnabled: true,
+        assistantMonthlyCredits: true,
+        assistantMonthlyFeeMinor: true,
+        assistantPackCredits: true,
+        assistantPackPriceMinor: true,
+      },
     });
     if (!contract) return null;
-    const [credits, shop, accesses] = await Promise.all([
+    const period = carePeriodOf(todayInTimeZone(ctx.timezone));
+    const [credits, shop, accesses, thisMonth, shopOffer] = await Promise.all([
       contractAssistantCreditsTx(tx, ctx.tenantId, subscriptionId),
       shopAssistantCreditsTx(tx, ctx.tenantId),
       tx.carePortalAccess.count({
@@ -121,8 +260,12 @@ export async function getContractAssistantCredits(
           OR: [{ subscriptionId }, { subscriptionId: null }],
         },
       }),
+      tx.assistantCreditAllocation.count({
+        where: { tenantId: ctx.tenantId, subscriptionId, kind: 'MONTHLY', period: dbDate(period) },
+      }),
+      careAssistantOfferTx(tx, ctx.tenantId),
     ]);
-    return { contract, credits, shop, accesses };
+    return { contract, credits, shop, accesses, thisMonth, shopOffer };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   const { contract, credits, shop } = found;
@@ -142,7 +285,102 @@ export async function getContractAssistantCredits(
     shopRemaining: assistantShopAvailable(shop.purchased, shop.allocated),
     canGive: hasPermission(ctx, 'care:assistant'),
     hasPortalAccess: found.accesses > 0,
+    gifts: credits.gifts,
+    monthly: credits.monthly,
+    packs: credits.packs,
+    enabled: contract.assistantEnabled,
+    offer: contract.assistantEnabled ? careAssistantOfferOf(contract) : null,
+    monthlyThisMonth: found.thisMonth > 0,
+    shopOffer: found.shopOffer,
+    canToggle: hasPermission(ctx, 'subscriptions:write') && contract.status === 'ACTIVE',
   };
+}
+
+/**
+ * M6-3 «Attiva l'assistente» su un contratto confermato: copia l'offerta di oggi; le domande del
+ * mese arrivano subito dopo (`grantAssistantMonthNow`). Il cliente pagherà il canone: serve «Sì, ho
+ * avvisato il cliente».
+ */
+export async function enableContractAssistant(
+  ctx: TenantContext,
+  subscriptionId: string,
+  rawInput: unknown,
+): Promise<void> {
+  requirePermission(ctx, 'subscriptions:write');
+  if (!isUuid(subscriptionId)) throw new NotFoundError('CustomerSubscription');
+  if (!careNoticeSchema.parse(rawInput ?? {}).customerNotified) {
+    throw new ValidationError({ customerNotified: 'care_notice_required' });
+  }
+  const done = await withTenantContext(getDb(), ctx, async (tx) => {
+    await requireEntitlement(ctx, 'floralCare', tx);
+    if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return false;
+    const contract = await tx.customerSubscription.findFirst({
+      where: { tenantId: ctx.tenantId, id: subscriptionId, kind: 'CARE' },
+      select: { number: true, status: true, assistantEnabled: true },
+    });
+    if (!contract) return false;
+    if (contract.status !== 'ACTIVE') throw new ConflictError('assistant_contract_closed');
+    if (contract.assistantEnabled) return true;
+    const offer = await careAssistantOfferTx(tx, ctx.tenantId);
+    if (!offer) throw new ConflictError('assistant_not_offered');
+    await tx.customerSubscription.update({
+      where: { id: subscriptionId, tenantId: ctx.tenantId },
+      data: { assistantEnabled: true, ...careAssistantOfferColumns(offer) },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.subscriptionAssistantEnabled,
+      entityType: 'CustomerSubscription',
+      entityId: subscriptionId,
+      metadata: {
+        number: formatSubscriptionNumber(contract.number),
+        monthlyCredits: offer.monthlyCredits,
+        monthlyFeeMinor: offer.monthlyFeeMinor,
+        customerNotified: true,
+      },
+    });
+    return true;
+  });
+  if (!done) return notFound(ctx, 'CustomerSubscription', subscriptionId);
+  await grantAssistantMonthNow(ctx, subscriptionId);
+}
+
+/**
+ * M6-3 «Togli l'assistente»: dal mese dopo niente domande né canone; i crediti rimasti restano fino
+ * alla fine del contratto (poi tornano alla fioreria). Con «Sì, ho avvisato il cliente».
+ */
+export async function disableContractAssistant(
+  ctx: TenantContext,
+  subscriptionId: string,
+  rawInput: unknown,
+): Promise<void> {
+  requirePermission(ctx, 'subscriptions:write');
+  if (!isUuid(subscriptionId)) throw new NotFoundError('CustomerSubscription');
+  if (!careNoticeSchema.parse(rawInput ?? {}).customerNotified) {
+    throw new ValidationError({ customerNotified: 'care_notice_required' });
+  }
+  const done = await withTenantContext(getDb(), ctx, async (tx) => {
+    await requireEntitlement(ctx, 'floralCare', tx);
+    if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return false;
+    const contract = await tx.customerSubscription.findFirst({
+      where: { tenantId: ctx.tenantId, id: subscriptionId, kind: 'CARE' },
+      select: { number: true, status: true, assistantEnabled: true },
+    });
+    if (!contract) return false;
+    if (!contract.assistantEnabled) return true;
+    if (contract.status !== 'ACTIVE') throw new ConflictError('assistant_contract_closed');
+    await tx.customerSubscription.update({
+      where: { id: subscriptionId, tenantId: ctx.tenantId },
+      data: { assistantEnabled: false, ...careAssistantOfferColumns(null) },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.subscriptionAssistantDisabled,
+      entityType: 'CustomerSubscription',
+      entityId: subscriptionId,
+      metadata: { number: formatSubscriptionNumber(contract.number), customerNotified: true },
+    });
+    return true;
+  });
+  if (!done) return notFound(ctx, 'CustomerSubscription', subscriptionId);
 }
 
 /**
@@ -161,7 +399,7 @@ export async function giveAssistantCredits(
   const { credits } = parsed.data;
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('floral:assistant-credits'), hashtext(${ctx.tenantId}))`;
+    await lockShopAssistantCredits(tx, ctx.tenantId);
     if (!(await lockSubscription(tx, ctx.tenantId, subscriptionId))) return null;
     const contract = await tx.customerSubscription.findFirst({
       where: { tenantId: ctx.tenantId, id: subscriptionId, kind: 'CARE' },

@@ -34,9 +34,11 @@ import {
   todayInTimeZone,
   type CalendarDate,
 } from '@floral/domain';
+import { getPlantAssistants } from '../ai/plant-assistant';
 import { careMessageDigestEmail } from '../care-email';
 import { logger } from '../logger';
 import { jobWriteScope, loadJobScope, recordJobAudit } from '../scope';
+import { grantMonthlyAssistantCreditsTx } from '../services/assistant-credits-internals';
 import { issueNextCareChargeTx } from '../services/care-charges';
 import { closeEndedCareContractTx, extendCareVisitsTx } from '../services/care-generation';
 import { applyCarePriceChangeTx } from '../services/care-price-changes';
@@ -49,6 +51,13 @@ import { dateToParts } from '../services/quote-internals';
 export interface CareMaintenanceResult {
   /** Prezzi nuovi accettati dal cliente e applicati (M6-2a): prima dei cargos del giro. */
   readonly priceChangesApplied: number;
+  /**
+   * M6-3: contratti che hanno ricevuto le domande del mese dell'assistente (prima dei cargos, così
+   * il canone entra nel cargo del mese) e quelli rimasti senza perché il saldo della fioreria non
+   * bastava (si riprova ogni giorno).
+   */
+  readonly assistantMonthlyGiven: number;
+  readonly assistantMonthlyShort: number;
   /** Cargos nati in questo giro (ADR-082). */
   readonly chargesIssued: number;
   /** Contratti con mesi ancora da emettere (tempo finito o più di 3 mesi indietro). */
@@ -93,6 +102,8 @@ export async function runCareMaintenance(
   // Prima i prezzi accettati dal cliente (M6-2a): il giorno 1 il cargo del mese nuovo deve
   // nascere già al prezzo nuovo.
   const priceChangesApplied = await applyCarePriceChanges(until);
+  // M6-3: le domande del mese dell'assistente, con il canone che il cargo del mese porta.
+  const assistantMonthly = await grantCareAssistantMonthly(until);
   // Poi i cargos: il giorno 1 sono il lavoro più importante e hanno il loro tetto di tempo.
   const charges = await issueCareCharges({
     deadline: stepDeadline(until, CARE_CHARGE_LIMITS.budgetMs),
@@ -164,6 +175,8 @@ export async function runCareMaintenance(
   });
   return {
     priceChangesApplied,
+    assistantMonthlyGiven: assistantMonthly.given,
+    assistantMonthlyShort: assistantMonthly.short,
     chargesIssued: charges.issued,
     chargesPending: charges.pending,
     contractsExtended,
@@ -211,6 +224,57 @@ async function applyCarePriceChanges(until: number): Promise<number> {
     }
   }
   return applied;
+}
+
+interface AssistantMonthlyCandidate {
+  readonly tenant_id: string;
+  readonly subscription_id: string;
+  readonly period: Date;
+}
+
+/**
+ * M6-3: le domande del mese ai contratti attivi con l'assistente (un contratto per transazione,
+ * con lo scope del lavoro). Con l'assistente di Gardelia spento non si dà niente: il cliente non le
+ * potrebbe usare e non pagherebbe il canone di un servizio fermo.
+ */
+async function grantCareAssistantMonthly(
+  until: number,
+): Promise<{ readonly given: number; readonly short: number }> {
+  if (getPlantAssistants() === null) return { given: 0, short: 0 };
+  const candidates = await getDb().$queryRaw<AssistantMonthlyCandidate[]>`
+    SELECT tenant_id, subscription_id, period
+    FROM app_care_assistant_monthly_due(${CARE_LIMITS.jobBatch}::int)`;
+  let given = 0;
+  let short = 0;
+  for (const candidate of candidates) {
+    if (Date.now() > until) break;
+    try {
+      const outcome = await withTenantContext(
+        getDb(),
+        { tenantId: candidate.tenant_id, userId: null },
+        async (tx) => {
+          const job = await loadJobScope(tx, candidate.tenant_id, 'care.assistant.monthly');
+          if (!job) return 'skip' as const;
+          const period = dateToParts(candidate.period);
+          if (!period) return 'skip' as const;
+          return grantMonthlyAssistantCreditsTx(
+            tx,
+            jobWriteScope(job),
+            candidate.subscription_id,
+            period,
+          );
+        },
+      );
+      if (outcome === 'given') given += 1;
+      if (outcome === 'short') short += 1;
+    } catch (error) {
+      logger.error(
+        { err: error, subscriptionId: candidate.subscription_id },
+        "domande del mese dell'assistente non date",
+      );
+    }
+  }
+  return { given, short };
 }
 
 interface AccessCandidate {

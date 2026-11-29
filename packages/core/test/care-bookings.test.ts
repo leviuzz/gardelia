@@ -7,6 +7,7 @@ import {
   ForbiddenError,
   MemoryMailer,
   NotFoundError,
+  SimulatedPlantAssistant,
   ValidationError,
   acceptCareBooking,
   addCareTravelTier,
@@ -21,8 +22,10 @@ import {
   quoteFromServiceRequest,
   saveStorefrontService,
   setOnlineStorePublished,
+  setPlantAssistant,
   setStorefrontServicePublished,
   submitServiceRequest,
+  updateCareAssistantOffer,
   updateCareSettings,
   updateOnlineStore,
   updatePrimaryLocation,
@@ -630,5 +633,94 @@ describe('isolamento', () => {
       NotFoundError,
     );
     drain();
+  });
+});
+
+describe("l'Asistente de plantas prenotando (M6-3)", () => {
+  const offer = (fee: string) => ({
+    offered: 'on',
+    monthlyCredits: '15',
+    monthlyFee: fee,
+    packCredits: '',
+    packPrice: '',
+  });
+
+  it('chi compra lo sceglie col canone visto; offerta cambiata: si propone; il contratto lo ha', async () => {
+    setPlantAssistant(new SimulatedPlantAssistant());
+    try {
+      await updateCareAssistantOffer(shop.owner, offer('79'));
+      const person = await buyer('Gil Asistente');
+      const preview = await previewCareBooking(
+        person,
+        shop.tenant.slug,
+        careService,
+        bookingInput({ assistant: 'on' }),
+      );
+      expect(preview?.assistantOffer).toEqual({ monthlyCredits: 15, monthlyFeeMinor: 7_900 });
+      const sent = await book(person, { assistant: 'on', slotIds: slotThu });
+      const seen = await withSystemContext(db, { reason: 'test: prenotazione' }, (tx) =>
+        tx.careBookingRequest.findFirstOrThrow({
+          where: { requestId: sent.requestId },
+          select: {
+            assistant: true,
+            assistantMonthlyCredits: true,
+            assistantMonthlyFeeMinor: true,
+          },
+        }),
+      );
+      expect(seen).toEqual({
+        assistant: true,
+        assistantMonthlyCredits: 15,
+        assistantMonthlyFeeMinor: 7_900,
+      });
+      const fresh = await getServiceRequest(shop.owner, sent.requestId);
+      expect(fresh.booking).toMatchObject({
+        assistant: { monthlyCredits: 15, monthlyFeeMinor: 7_900 },
+        canAccept: true,
+      });
+
+      // Il canone cambia: non si accetta direttamente, si propone con l'offerta di adesso.
+      await updateCareAssistantOffer(shop.owner, offer('89'));
+      const changed = await getServiceRequest(shop.owner, sent.requestId);
+      expect(changed.booking).toMatchObject({ canAccept: false, now: { priceChanged: true } });
+      expect(await conflictOf(acceptCareBooking(shop.owner, sent.requestId, deps))).toBe(
+        'care_booking_price_changed',
+      );
+      await proposeCareBooking(
+        shop.owner,
+        sent.requestId,
+        { slotIds: slotThu, startDate: startDate(), message: '' },
+        deps,
+      );
+      const proposed = await getBuyerServiceRequest(person, sent.requestId);
+      expect(proposed.booking?.assistant).toEqual({ monthlyCredits: 15, monthlyFeeMinor: 8_900 });
+      await answerCareBookingProposal(person, sent.requestId, { round: '1' }, true, deps);
+      const { subscriptionId } = await acceptCareBooking(shop.owner, sent.requestId, deps);
+      const contract = await withSystemContext(db, { reason: 'test: contratto' }, (tx) =>
+        tx.customerSubscription.findUniqueOrThrow({
+          where: { id: subscriptionId },
+          select: {
+            assistantEnabled: true,
+            assistantMonthlyCredits: true,
+            assistantMonthlyFeeMinor: true,
+          },
+        }),
+      );
+      expect(contract).toEqual({
+        assistantEnabled: true,
+        assistantMonthlyCredits: 15,
+        assistantMonthlyFeeMinor: 8_900,
+      });
+      drain();
+
+      // La fioreria non lo offre più: chi lo sceglie lo legge sul campo.
+      await updateCareAssistantOffer(shop.owner, { offered: '' });
+      const late = await buyer('Hugo Tarde');
+      expect(await fieldErrorsOf(book(late, { assistant: 'on' }))).toEqual({
+        assistant: 'care_booking_assistant_unavailable',
+      });
+    } finally {
+      setPlantAssistant(undefined);
+    }
   });
 });

@@ -43,11 +43,13 @@ import {
   type CareCustomDate,
   type CareFrequency,
   type Coordinates,
+  type CareAssistantOffer,
 } from '@floral/domain';
 import { recordAudit } from '../audit';
 import type { TenantContext } from '../context';
 import { openSlotBook } from './care-booking';
 import { careFeesOf, loadCareSettings, loadCareTravelTiers, loadShopPlace } from './care-internals';
+import { careAssistantOfferTx } from './plant-assistant';
 import { dateToParts } from './quote-internals';
 
 export interface CareBookingSlotOption {
@@ -91,6 +93,8 @@ export interface CareBookingEvaluation {
   readonly earliest: CalendarDate;
   readonly maxDate: CalendarDate;
   readonly hasTerms: boolean;
+  /** M6-3: l'offerta dell'assistente di adesso (null se la fioreria non la fa o è spento). */
+  readonly assistantOffer: CareAssistantOffer | null;
 }
 
 export interface CareBookingChoice {
@@ -104,6 +108,8 @@ export interface CareBookingChoice {
   readonly termsAccepted: boolean;
   /** M6-2b: il giorno guardato nel calendario delle date (per le sue fasce), o null. */
   readonly pickDate?: CalendarDate | null;
+  /** M6-3: l'Asistente de plantas con l'offerta della fioreria. */
+  readonly assistant?: boolean;
 }
 
 /** Il periodo del libro dei posti per le date scelte: dal primo giorno o dalla prima data all'ultima. */
@@ -202,9 +208,10 @@ export async function evaluateCareBookingTx(
         .map((slot) => ({ ...slot, available: book.free(slot.id, pickDate) >= 1 }))
     : [];
 
-  const [place, tiers] = await Promise.all([
+  const [place, tiers, assistantOffer] = await Promise.all([
     loadShopPlace(tx, tenantId),
     loadCareTravelTiers(tx, tenantId),
+    careAssistantOfferTx(tx, tenantId),
   ]);
   const travel = input.destination
     ? quoteCareTravel({
@@ -251,6 +258,7 @@ export async function evaluateCareBookingTx(
       earliest,
       hasTerms,
       termsAccepted: choice.termsAccepted,
+      assistant: { chosen: choice.assistant === true, offered: assistantOffer !== null },
     }) ?? quoteProblem;
   return {
     settings,
@@ -273,6 +281,7 @@ export async function evaluateCareBookingTx(
     earliest,
     maxDate,
     hasTerms,
+    assistantOffer,
   };
 }
 
@@ -494,6 +503,8 @@ export interface CareBookingViewDto {
   };
   /** null = distanza sconosciuta: il traslado lo conferma la fioreria. */
   readonly distanceKm: number | null;
+  /** M6-3: l'Asistente de plantas scelto, con l'offerta vista (domande al mese e canone). */
+  readonly assistant: { readonly monthlyCredits: number; readonly monthlyFeeMinor: number } | null;
   readonly termsAcceptedAt: Date | null;
   readonly proposal: {
     readonly round: number;
@@ -566,6 +577,13 @@ export async function readCareBookingViewTx(
       datesTotalMinor: row.frequency === 'CUSTOM' ? row.perVisitMinor * dates.length : null,
     },
     distanceKm: row.distanceMeters === null ? null : Math.round(row.distanceMeters / 100) / 10,
+    assistant:
+      row.assistant && row.assistantMonthlyCredits !== null && row.assistantMonthlyFeeMinor !== null
+        ? {
+            monthlyCredits: row.assistantMonthlyCredits,
+            monthlyFeeMinor: row.assistantMonthlyFeeMinor,
+          }
+        : null,
     termsAcceptedAt: row.termsAcceptedAt,
     proposal:
       row.proposalRound > 0 && row.proposedAt
@@ -580,6 +598,36 @@ export async function readCareBookingViewTx(
         : null,
     subscriptionId: row.subscriptionId,
   };
+}
+
+/**
+ * M6-3: l'assistente da salvare sulla prenotazione: scelto e offerto adesso, con l'offerta vista;
+ * se la fioreria non lo offre più resta senza (la proposta lo toglie, l'invio si ferma prima).
+ */
+export function bookingAssistantData(chosen: boolean, offer: CareAssistantOffer | null) {
+  return chosen && offer
+    ? {
+        assistant: true,
+        assistantMonthlyCredits: offer.monthlyCredits,
+        assistantMonthlyFeeMinor: offer.monthlyFeeMinor,
+      }
+    : { assistant: false, assistantMonthlyCredits: null, assistantMonthlyFeeMinor: null };
+}
+
+/**
+ * M6-3: l'assistente visto prenotando è ancora l'offerta di adesso (domande e canone): se no la
+ * fioreria non accetta direttamente e propone (come per il prezzo).
+ */
+export function sameBookingAssistant(
+  seen: CareBookingViewDto['assistant'],
+  offer: CareAssistantOffer | null,
+): boolean {
+  if (seen === null) return true;
+  return (
+    offer !== null &&
+    offer.monthlyCredits === seen.monthlyCredits &&
+    offer.monthlyFeeMinor === seen.monthlyFeeMinor
+  );
 }
 
 /** Il prezzo di una valutazione da salvare sulla prenotazione. */

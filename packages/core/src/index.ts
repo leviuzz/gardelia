@@ -193,6 +193,7 @@ export {
   answerCareBookingProposal,
   previewCareBooking,
   type BuyerCareBookingDto,
+  type CareBookingAssistantOfferDto,
   type CareBookingFormDto,
   type CareBookingPreviewDto,
 } from './buyer-care-bookings';
@@ -491,10 +492,13 @@ export {
   type CareUnreadMessagesDto,
 } from './services/care-messages';
 export {
+  disableContractAssistant,
+  enableContractAssistant,
   getAssistantCreditsPanel,
   getContractAssistantCredits,
   giveAssistantCredits,
   isPlantAssistantAvailable,
+  updateCareAssistantOffer,
   type AssistantCreditsPanelDto,
   type AssistantSpeciesDto,
   type ContractAssistantCreditsDto,

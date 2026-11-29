@@ -6,6 +6,7 @@
  */
 import type {
   AcquisitionSource,
+  AssistantCreditKind,
   Availability,
   CareBlockAction,
   CareChargeLineKind,
@@ -200,6 +201,13 @@ export const LABELS = {
     ADJUSTMENT: 'Ajuste',
     ASSISTANT: 'Asistente de plantas',
   } satisfies Record<CareChargeLineKind, string>,
+  /** M6-3: i tipi di crediti dell'assistente nell'esportazione. */
+  assistantCreditKind: {
+    GIVE: 'Regalo de la florería',
+    RETURN_ENDED: 'Devueltos al terminar el contrato',
+    MONTHLY: 'Consultas del mes',
+    PACK: 'Paquete pedido por el cliente',
+  } satisfies Record<AssistantCreditKind, string>,
   creditReason: {
     TO_RESCHEDULE: 'Por reprogramar',
     SHOP: 'La quitó la florería',

@@ -112,6 +112,9 @@ test('i lavori giornalieri rispondono solo con il segreto e dicono cosa hanno fa
     serviceRequestMessagePhotosDeleted: expect.any(Number),
     // M6-2a: prezzi nuovi di Floral Care accettati dal cliente e applicati.
     carePriceChangesApplied: expect.any(Number),
+    // M6-3: domande del mese dell'assistente date, e i contratti rimasti senza per il saldo.
+    careAssistantMonthlyGiven: expect.any(Number),
+    careAssistantMonthlyShort: expect.any(Number),
     careChargesIssued: expect.any(Number),
     careChargesPending: expect.any(Number),
     careVisitsCreated: expect.any(Number),

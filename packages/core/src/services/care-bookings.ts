@@ -37,16 +37,19 @@ import { buyerCareBookingMailTx } from '../service-request-mail';
 import { lockServiceRequestTx } from '../service-request-thread-internals';
 import { getEntitlements, requireEntitlement } from './billing';
 import {
+  bookingAssistantData,
   bookingPriceData,
   careAddressFromRequestTx,
   evaluateCareBookingTx,
   grantBookingPortalAccessTx,
   readCareBookingViewTx,
+  sameBookingAssistant,
   requestDestination,
   type CareBookingEvaluation,
   type CareBookingSlotOption,
   type CareBookingViewDto,
 } from './care-booking-internals';
+import { grantAssistantMonthNow } from './plant-assistant';
 import { confirmCareDraftTx, createCareDraftTx } from './care-contracts';
 import { dateToParts, partsToDate } from './quote-internals';
 
@@ -102,6 +105,7 @@ async function evaluateBookingNowTx(
       startDate: dateToParts(booking.startDate),
       // I termini li ha già accettati inviando.
       termsAccepted: true,
+      assistant: view.assistant !== null,
     },
     destination: requestDestination(row),
     savedDistanceMeters: booking.distanceMeters,
@@ -136,7 +140,11 @@ export async function readShopCareBookingTx(
       })
     : null;
   const quote = evaluation?.quote ?? null;
-  const priceChanged = quote ? !sameCareBookingPrice(view.price, quote) : false;
+  // M6-3: anche l'offerta dell'assistente vista prenotando deve essere ancora quella.
+  const priceChanged = quote
+    ? !sameCareBookingPrice(view.price, quote) ||
+      !sameBookingAssistant(view.assistant, evaluation?.assistantOffer ?? null)
+    : false;
   const canWrite =
     hasPermission(ctx, 'requests:write') &&
     hasPermission(ctx, 'subscriptions:write') &&
@@ -244,7 +252,11 @@ export async function acceptCareBooking(
     const evaluation = await evaluateBookingNowTx(tx, ctx, requestId, view, true);
     if (!evaluation) throw new ConflictError('care_not_configured');
     if (evaluation.problem) throw bookingConflict(evaluation.problem);
-    if (!evaluation.quote || !sameCareBookingPrice(view.price, evaluation.quote)) {
+    if (
+      !evaluation.quote ||
+      !sameCareBookingPrice(view.price, evaluation.quote) ||
+      !sameBookingAssistant(view.assistant, evaluation.assistantOffer)
+    ) {
       throw new ConflictError('care_booking_price_changed');
     }
     const row = await tx.serviceRequest.findFirstOrThrow({
@@ -291,8 +303,8 @@ export async function acceptCareBooking(
       accessNotes: row.addressNotes,
       notes: null,
       outOfRangeConfirmed: false,
-      // M6-3a: la scelta dell'assistente della prenotazione arriva con i servizi (passo S3).
-      assistant: false,
+      // M6-3: l'assistente scelto prenotando, con l'offerta di adesso (uguale a quella vista).
+      assistant: view.assistant !== null,
     });
     if (!subscriptionId) throw new ConflictError('service_request_no_customer');
     await tx.carePlant.createMany({
@@ -368,6 +380,8 @@ export async function acceptCareBooking(
     { tenantId: ctx.tenantId, requestId, subscriptionId: result.subscriptionId },
     'prenotazione di Floral Care accettata',
   );
+  // M6-3: le domande di questo mese, dopo il commit (lock della fioreria prima del contratto).
+  await grantAssistantMonthNow(ctx, result.subscriptionId);
   if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
   return { subscriptionId: result.subscriptionId };
 }
@@ -455,6 +469,8 @@ export async function proposeCareBooking(
         customDates: custom ? input.customDates.map((item) => partsToDate(item.date)) : [],
         startDate: partsToDate(startDate),
         ...bookingPriceData(evaluation.quote!),
+        // M6-3: l'assistente scelto prende l'offerta di adesso (senza offerta la proposta lo toglie).
+        ...bookingAssistantData(booking.assistant, evaluation.assistantOffer),
         // Senza la posizione resta la distanza misurata all'invio.
         distanceMeters:
           bookingPriceData(evaluation.quote!).distanceMeters ?? booking.distanceMeters,

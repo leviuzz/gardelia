@@ -22,6 +22,7 @@ import {
   type CareBookingQuote,
   type CareFrequency,
   type Coordinates,
+  type CareAssistantOffer,
 } from '@floral/domain';
 import type { BuyerContext } from './services/buyer-account';
 import { withBuyerRequest } from './buyer-service-requests';
@@ -57,6 +58,20 @@ export interface CareBookingFormDto {
   readonly currency: string;
   /** I lavori compresi in ogni visita (nella lingua del mercato). */
   readonly includedServices: readonly string[];
+  /** M6-3: l'Asistente de plantas offerto dalla fioreria (domande al mese e canone), o null. */
+  readonly assistantOffer: CareBookingAssistantOfferDto | null;
+}
+
+/** M6-3: quello che chi compra vede dell'offerta dell'assistente (il pacchetto si vede dopo). */
+export interface CareBookingAssistantOfferDto {
+  readonly monthlyCredits: number;
+  readonly monthlyFeeMinor: number;
+}
+
+function assistantOfferDto(offer: CareAssistantOffer | null): CareBookingAssistantOfferDto | null {
+  return offer
+    ? { monthlyCredits: offer.monthlyCredits, monthlyFeeMinor: offer.monthlyFeeMinor }
+    : null;
 }
 
 /** Il modulo della prenotazione nel contesto della fioreria; null senza l'offerta. */
@@ -117,6 +132,7 @@ export async function getCareBookingFormTx(
     }),
     currency: tenant.currency,
     includedServices: services.map((service) => service.name),
+    assistantOffer: assistantOfferDto((evaluation ?? first).assistantOffer),
   };
 }
 
@@ -150,6 +166,7 @@ export function previewChoice(
     startDate: start.success ? (start.data ?? null) : null,
     termsAccepted: careBookingShape.termsAccepted.safeParse(raw.termsAccepted).data ?? false,
     pickDate: pick.success ? pick.data : null,
+    assistant: careBookingShape.assistant.safeParse(raw.assistant).data ?? false,
   };
 }
 
@@ -203,6 +220,8 @@ export interface CareBookingPreviewDto {
   readonly problem: string | null;
   /** `YYYY-MM-DD`. */
   readonly firstVisit: string | null;
+  /** M6-3: l'offerta dell'assistente di adesso (può cambiare mentre il modulo è aperto). */
+  readonly assistantOffer: CareBookingAssistantOfferDto | null;
 }
 
 /**
@@ -244,6 +263,7 @@ export async function previewCareBooking(
       quote: evaluation.quote,
       problem: evaluation.problem,
       firstVisit: evaluation.firstVisit ? toIsoDate(evaluation.firstVisit) : null,
+      assistantOffer: assistantOfferDto(evaluation.assistantOffer),
     };
   });
 }

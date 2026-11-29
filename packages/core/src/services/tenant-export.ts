@@ -123,6 +123,7 @@ export async function exportTenantData(
       cashCollections,
       requestMessages,
       priceChanges,
+      assistantCredits,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -332,6 +333,20 @@ export async function exportTenantData(
           appliedAt: true,
         },
       }),
+      // M6-3: i crediti dell'assistente dati ai contratti (regali, domande del mese, pacchetti, resi).
+      tx.assistantCreditAllocation.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          subscriptionId: true,
+          kind: true,
+          credits: true,
+          period: true,
+          priceMinor: true,
+          createdAt: true,
+        },
+      }),
     ]);
     return {
       customers,
@@ -366,6 +381,7 @@ export async function exportTenantData(
       serviceRequests,
       requestMessages,
       priceChanges,
+      assistantCredits,
     };
   });
 
@@ -425,6 +441,7 @@ export async function exportTenantData(
   type ServiceRequestRow = (typeof data.serviceRequests)[number];
   type RequestMessageRow = (typeof data.requestMessages)[number];
   type PriceChangeRow = (typeof data.priceChanges)[number];
+  type AssistantCreditRow = (typeof data.assistantCredits)[number];
   const perVisit = (value: unknown) => money(parseCarePriceSnapshot(value)?.perVisitMinor);
   const serviceName = (service: { readonly kind: string; readonly name: string | null }) =>
     storefrontServiceDisplayName({
@@ -962,6 +979,21 @@ export async function exportTenantData(
         { header: 'Aplicado', value: (r) => dateTime(r.appliedAt) },
       ],
       data.priceChanges,
+    ),
+    section<AssistantCreditRow>(
+      'floral_care_asistente.csv',
+      'créditos del Asistente de plantas dados a los contratos: regalos, consultas del mes con su cuota, paquetes y devueltos al terminar',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Fecha', value: (r) => dateTime(r.createdAt) },
+        { header: 'Contrato', value: (r) => contractNumber.get(r.subscriptionId) },
+        { header: 'Tipo', value: (r) => LABELS.assistantCreditKind[r.kind] },
+        { header: 'Créditos', value: (r) => r.credits },
+        // Una data senza ora (DATE): il mese è nei primi 7 caratteri.
+        { header: 'Mes', value: (r) => (r.period ? r.period.toISOString().slice(0, 7) : null) },
+        { header: 'Precio para el cliente', value: (r) => money(r.priceMinor) },
+      ],
+      data.assistantCredits,
     ),
     section<OrderMessageRow>(
       'pedidos_mensajes.csv',

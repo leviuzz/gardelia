@@ -17,6 +17,8 @@ import {
   AUDIT_ACTIONS,
   CARE_CHARGE_LIMITS,
   CARE_CUSTOM_LIMITS,
+  careAssistantOfferColumns,
+  type CareAssistantOffer,
   CARE_VISIT_HOLDING_STATUSES,
   CARE_PORTAL_LIMITS,
   CARE_LIMITS,
@@ -115,6 +117,7 @@ import {
 } from './care-price-internals';
 import { portalMoneyCountTx } from './care-message-internals';
 import { returnAssistantCreditsTx } from './assistant-credits-internals';
+import { careAssistantOfferTx, grantAssistantMonthNow } from './plant-assistant';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
 import { dateToParts, nextTenantCounter } from './quote-internals';
 
@@ -284,6 +287,8 @@ export interface CareContractDetailDto {
   readonly dateMonths: readonly CareDateMonthDto[];
   /** M6-2b: «Aggiungi date» (contratto a date attivo, per chi può scrivere). */
   readonly canAddDates: boolean;
+  /** M6-3: l'Asistente de plantas nel contratto (con l'offerta copiata). */
+  readonly assistantEnabled: boolean;
   /** Le date ammesse da «Aggiungi date» e dal modulo: da oggi a 12 mesi (`AAAA-MM-GG`). */
   readonly datesMin: string;
   readonly datesMax: string;
@@ -353,6 +358,8 @@ export interface CareContractFormDto {
   readonly datesLimit: number;
   readonly maxDistanceKm: number | null;
   readonly currency: string;
+  /** M6-3: l'offerta dell'assistente di oggi (null se non c'è o se l'assistente è spento). */
+  readonly assistantOffer: CareAssistantOffer | null;
 }
 
 const STATUSES_BY_VIEW: Readonly<Record<CareContractView, readonly CustomerSubscriptionStatus[]>> =
@@ -643,7 +650,7 @@ export async function getCareContractForm(
       select: { id: true, displayName: true, phone: true },
     });
     if (!customer) return null;
-    const [settings, addresses, slots, services] = await Promise.all([
+    const [settings, addresses, slots, services, assistantOffer] = await Promise.all([
       loadCareSettings(tx, ctx.tenantId),
       tx.customerAddress.findMany({
         where: { tenantId: ctx.tenantId, customerId: customer.id, status: 'ACTIVE' },
@@ -666,8 +673,9 @@ export async function getCareContractForm(
         where: { tenantId: ctx.tenantId, status: 'ACTIVE' },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       }),
+      careAssistantOfferTx(tx, ctx.tenantId),
     ]);
-    return { customer, settings, addresses, slots, services };
+    return { customer, settings, addresses, slots, services, assistantOffer };
   });
   if (!found) return notFound(ctx, 'Customer', customerId);
   const bounds = startBounds(today);
@@ -716,7 +724,23 @@ export async function getCareContractForm(
     datesLimit: CARE_CUSTOM_LIMITS.datesMax,
     maxDistanceKm: found.settings?.maxDistanceKm ?? null,
     currency: ctx.currency,
+    assistantOffer: found.assistantOffer,
   };
+}
+
+/**
+ * M6-3: l'offerta da copiare nella bozza quando si sceglie l'assistente; senza offerta (o con
+ * l'assistente spento) la casella non va.
+ */
+async function draftAssistantOfferTx(
+  tx: TransactionClient,
+  tenantId: string,
+  chosen: boolean,
+): Promise<CareAssistantOffer | null> {
+  if (!chosen) return null;
+  const offer = await careAssistantOfferTx(tx, tenantId);
+  if (!offer) throw new ValidationError({ assistant: 'assistant_not_offered' });
+  return offer;
 }
 
 /** Nuova bozza dalla scheda del cliente. Il prezzo arriva alla conferma, dopo le piante. */
@@ -769,6 +793,7 @@ export async function createCareDraftTx(
     await resolveCustomDates(tx, ctx.tenantId, schedule.dates, todayInTimeZone(ctx.timezone));
   }
   const services = await resolveServices(tx, ctx.tenantId, input.serviceIds, new Set());
+  const assistant = await draftAssistantOfferTx(tx, ctx.tenantId, input.assistant);
   const number = await nextTenantCounter(tx, ctx.tenantId, 'subscription');
   const subscription = await tx.customerSubscription.create({
     data: {
@@ -788,6 +813,8 @@ export async function createCareDraftTx(
       contactPhone: input.contactPhone,
       accessNotes: input.accessNotes,
       notes: input.notes,
+      assistantEnabled: assistant !== null,
+      ...careAssistantOfferColumns(assistant),
       createdById: ctx.userId,
     },
   });
@@ -810,6 +837,7 @@ export async function createCareDraftTx(
       slots: slots.length,
       ...(schedule.dates.length > 0 ? { dates: schedule.dates.length } : {}),
       services: services.length,
+      ...(assistant ? { assistant: true } : {}),
     },
   });
   return subscription.id;
@@ -857,6 +885,7 @@ export async function updateCareContractDraft(
       input.serviceIds,
       new Set(linked.map((link) => link.serviceId)),
     );
+    const assistant = await draftAssistantOfferTx(tx, ctx.tenantId, input.assistant);
     await tx.customerSubscription.update({
       where: { id: subscription.id, tenantId: ctx.tenantId },
       data: {
@@ -870,6 +899,8 @@ export async function updateCareContractDraft(
         contactPhone: input.contactPhone,
         accessNotes: input.accessNotes,
         notes: input.notes,
+        assistantEnabled: assistant !== null,
+        ...careAssistantOfferColumns(assistant),
       },
     });
     await replaceSlotLinks(
@@ -892,6 +923,7 @@ export async function updateCareContractDraft(
         ...(schedule.dates.length > 0 ? { dates: schedule.dates.length } : {}),
         services: services.length,
         siteChanged: !sameSite,
+        assistant: assistant !== null,
       },
     });
     return true;
@@ -1207,6 +1239,8 @@ export async function confirmCareContract(
     return confirmCareDraftTx(tx, ctx, subscriptionId);
   });
   if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
+  // M6-3: le domande di questo mese, dopo il commit (lock della fioreria prima del contratto).
+  await grantAssistantMonthNow(ctx, subscriptionId);
   return result;
 }
 
@@ -1261,6 +1295,11 @@ export async function confirmCareDraftTx(
   if (pricing.travel.kind === 'out_of_range' && !subscription.outOfRange) {
     throw new ConflictError('care_out_of_range');
   }
+  // M6-3: l'assistente scelto prende l'offerta di adesso (come le regole); se non c'è più, si dice.
+  const assistant = subscription.assistantEnabled
+    ? await careAssistantOfferTx(tx, ctx.tenantId)
+    : null;
+  if (subscription.assistantEnabled && !assistant) throw new ConflictError('assistant_not_offered');
   await refreshServiceSnapshots(tx, ctx.tenantId, subscriptionId);
   // Il contratto a date parte dal giorno della conferma: l'addebito del mese conta le sue visite.
   const start = custom ? today : laterDate(requiredParts(subscription.startDate), today);
@@ -1287,6 +1326,7 @@ export async function confirmCareDraftTx(
       lateCancelHours: settings.lateCancelHours,
       // "Cambiar fecha" dalla pagina del cliente (ADR-084).
       minNoticeHours: settings.minNoticeHours,
+      ...(assistant ? careAssistantOfferColumns(assistant) : {}),
     },
   });
   const scope = memberScope(ctx);
@@ -2188,6 +2228,7 @@ export async function getCareContract(
       hasPermission(ctx, 'subscriptions:write') &&
       subscription.status === 'ACTIVE' &&
       subscription.frequency === 'CUSTOM',
+    assistantEnabled: subscription.assistantEnabled,
     datesMin: toIsoDate(datesBounds.min),
     datesMax: toIsoDate(datesBounds.max),
   };
