@@ -77,12 +77,12 @@ describe('colori scelti nelle righe (M2-1)', () => {
       }),
     });
     expect(parsed.lines).toEqual([
-      { itemId: id, quantity: 1, choices: [{ tag: 'aaaaaaa1', color: 'pink' }] },
+      { itemId: id, quantity: 1, choices: [{ tag: 'aaaaaaa1', color: 'pink' }], arrange: null },
     ]);
     // Senza il campo: nessuna scelta (decide la fioreria).
     expect(
       marketplaceOrderSchema('MX').parse({ ...base, lines: [{ itemId: id, quantity: 1 }] }).lines,
-    ).toEqual([{ itemId: id, quantity: 1, choices: [] }]);
+    ).toEqual([{ itemId: id, quantity: 1, choices: [], arrange: null }]);
     // Già come elenco (dal server): le voci strane si scartano.
     expect(
       marketplaceOrderSchema('MX').parse({
@@ -95,7 +95,47 @@ describe('colori scelti nelle righe (M2-1)', () => {
           },
         ],
       }).lines,
-    ).toEqual([{ itemId: id, quantity: 1, choices: [{ tag: 'aaaaaaa2', color: 'gold' }] }]);
+    ).toEqual([
+      { itemId: id, quantity: 1, choices: [{ tag: 'aaaaaaa2', color: 'gold' }], arrange: null },
+    ]);
+  });
+});
+
+describe('confezione nelle righe (M2-2)', () => {
+  const id = '0192f5c1-6b2f-7000-8000-000000000001';
+  const base = {
+    fulfillmentMode: 'PICKUP',
+    scheduledDate: '2026-11-25',
+    contactPhone: '449 555 0101',
+  };
+
+  it('`arrange.<id>` accanto a `qty.<id>`: 1 = sceglie la fioreria, un colore = quel colore', () => {
+    expect(marketplaceLinesFromForm({ 'qty.a1': '12', 'arrange.a1': 'pink' })).toEqual([
+      { itemId: 'a1', quantity: 12, arrange: 'pink' },
+    ]);
+    const parsed = marketplaceOrderSchema('MX').parse({
+      ...base,
+      lines: marketplaceLinesFromForm({
+        qty: { [id]: '6' },
+        arrange: { [id]: '1' },
+      }),
+    });
+    expect(parsed.lines).toEqual([
+      { itemId: id, quantity: 6, choices: [], arrange: { color: null } },
+    ]);
+    // Un colore sconosciuto vale «sceglie la fioreria»; il campo vuoto, niente confezione.
+    expect(
+      marketplaceOrderSchema('MX').parse({
+        ...base,
+        lines: [{ itemId: id, quantity: 6, arrange: 'viola' }],
+      }).lines[0]?.arrange,
+    ).toEqual({ color: null });
+    expect(
+      marketplaceOrderSchema('MX').parse({
+        ...base,
+        lines: [{ itemId: id, quantity: 6, arrange: '' }],
+      }).lines[0]?.arrange,
+    ).toBeNull();
   });
 });
 

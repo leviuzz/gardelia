@@ -605,6 +605,20 @@ dettaglio tecnico va in ADR-090 quando parte.
     della carta a scelta, una riga «Armado en ramo» nell'ordine;
   - **upsell di Floral Care** («¿Tienes plantas? Te las cuidamos: Floral Care desde $X») sulle piante,
     su «¡Listo!» e nell'email di accettazione, solo se la fioreria lo offre in vetrina.
+- **M2-2, piano di dettaglio (29/11, dopo aver letto il codice):**
+  - **complementi** solo per ramos, piante e fiori; una misura usa quelli del principale; tabella
+    `CatalogItemExtra` (RLS, FK composite, unico per coppia), il limite dei 6 nel servizio con il
+    prodotto bloccato; in vetrina solo quelli ordinabili;
+  - **floreros online:** `CONTAINER` nel CHECK del negozio, nelle due funzioni della ricerca e della
+    sitemap e nella scheda «Accesorios», che diventa di due tipi;
+  - **confezione** («Ármalo en ramo»): Impostazioni → Negozio online (acceso, prezzo ≥ 0, carta
+    facoltativa della fioreria); per i fiori a stelo almeno 3 tallos, i manojos sempre; nel carrello
+    `~a` o `~a<colore>`; all'invio una riga `CUSTOM` al prezzo delle Impostazioni, subito dopo i
+    fiori, con `snapshot.arrangement`; se non vale più l'invio si ferma (cambia il prezzo); la carta
+    non si scarica dall'inventario; «Pedir de nuevo» la rimette;
+  - **upsell:** servizio `CARE` pubblicato e offerta pronta, «desde» = visita + una pianta chica,
+    come la scheda del servizio;
+  - **E2E** `storefront-extras.spec.ts`; dettagli e PROPOSTO nel piano e in ADR-091.
 - **PROPOSTO:** tamaños come prodotti collegati; colori a scelta senza cambio di prezzo; uno stesso
   prodotto una volta per ordine; «Incluye» con le righe accese; complementi fino a 6; armado per
   ramo, almeno 3 steli, la carta non scaricata dall'inventario; upsell solo con Floral Care in

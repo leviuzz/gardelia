@@ -14,11 +14,11 @@ import {
 
 /** "Mi tienda en línea" (ADR-065). */
 describe('prodotti in linea', () => {
-  it('solo ramos, piante, fiori e accessori', () => {
-    expect(['BOUQUET', 'PLANT', 'CUT_FLOWER', 'ACCESSORY'].every(canShowOnline)).toBe(true);
-    expect(
-      ['FOLIAGE', 'PACKAGING', 'CONTAINER', 'SERVICE', 'SERVICE_ADDON'].some(canShowOnline),
-    ).toBe(false);
+  it('solo ramos, piante, fiori, accessori e (M2-2) floreros', () => {
+    expect(['BOUQUET', 'PLANT', 'CUT_FLOWER', 'ACCESSORY', 'CONTAINER'].every(canShowOnline)).toBe(
+      true,
+    );
+    expect(['FOLIAGE', 'PACKAGING', 'SERVICE', 'SERVICE_ADDON'].some(canShowOnline)).toBe(false);
   });
 
   it('il catalogo forza "in linea" a falso per gli altri tipi e lo lascia spento se non chiesto', () => {

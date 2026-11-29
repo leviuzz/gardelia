@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTransition } from 'react';
 import { toast } from 'sonner';
-import { addToCart, setCartLine, type ColorChoice } from '@floral/domain';
+import { addToCart, setCartLine, type CartLineOptions } from '@floral/domain';
 import { Button } from '@/components/ui/button';
 import { readCartInBrowser, writeCartInBrowser } from '@/lib/storefront-cart';
 
@@ -31,11 +31,11 @@ export function useStoreCart(slug: string) {
   const add = (itemId: string, quantity = 1): boolean =>
     write(addToCart(readCartInBrowser(), itemId, quantity));
   /**
-   * La scatola del prodotto (M2-1): quantità e colori diventano quelli scelti (un prodotto sta
-   * nell'ordine una volta, con una sola scelta di colori).
+   * La scatola del prodotto (M2-1): quantità, colori e confezione (M2-2) diventano quelli scelti
+   * (un prodotto sta nell'ordine una volta, con una sola scelta).
    */
-  const set = (itemId: string, quantity: number, choices: readonly ColorChoice[]): boolean =>
-    write(setCartLine(readCartInBrowser(), itemId, quantity, choices));
+  const set = (itemId: string, quantity: number, options: CartLineOptions): boolean =>
+    write(setCartLine(readCartInBrowser(), itemId, quantity, options));
   return { add, set, pending };
 }
 

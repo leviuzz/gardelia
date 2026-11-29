@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { zonedDateTime } from './ai';
+import { arrangeField } from './arrange';
 import { addDays, compareDates, dayOfWeek, type CalendarDate } from './calendar';
 import { colorChoicesField } from './color-choices';
 import { CUSTOMER_LIMITS, optionalPhoneField } from './customer';
@@ -77,14 +78,16 @@ function fieldsByItem(
 
 /**
  * Righe del modulo: campi `qty.<itemId>` con la quantità → solo quelle maggiori di zero, con i
- * colori scelti da chi compra in `choices.<itemId>` (M2-1, il formato del carrello). Accetta sia i
- * campi piatti sia gli oggetti annidati di `formDataToObject`.
+ * colori scelti da chi compra in `choices.<itemId>` (M2-1, il formato del carrello) e la confezione
+ * in `arrange.<itemId>` (M2-2). Accetta sia i campi piatti sia gli oggetti annidati di
+ * `formDataToObject`.
  */
 export function marketplaceLinesFromForm(
   values: Readonly<Record<string, unknown>>,
-): { itemId: string; quantity: unknown; choices: unknown }[] {
+): { itemId: string; quantity: unknown; choices: unknown; arrange: unknown }[] {
   const choices = new Map(fieldsByItem(values, 'choices'));
-  const lines: { itemId: string; quantity: unknown; choices: unknown }[] = [];
+  const arrange = new Map(fieldsByItem(values, 'arrange'));
+  const lines: { itemId: string; quantity: unknown; choices: unknown; arrange: unknown }[] = [];
   for (const [itemId, raw] of fieldsByItem(values, 'qty')) {
     const text = typeof raw === 'string' ? raw.trim() : raw;
     if (text === '' || text === undefined || text === null) continue;
@@ -95,6 +98,7 @@ export function marketplaceLinesFromForm(
       itemId,
       quantity: Number.isFinite(quantity) ? quantity : text,
       choices: choices.get(itemId),
+      arrange: arrange.get(itemId),
     });
   }
   return lines;
@@ -138,6 +142,11 @@ export function marketplaceOrderSchema(country: MarketCountry) {
            * servizio le accetta solo per le righe della ricetta di oggi che le permettono.
            */
           choices: colorChoicesField,
+          /**
+           * «Ármalo en ramo» (M2-2): la confezione con il colore della carta, o null. Il servizio
+           * la accetta solo per i fiori a stelo con le regole e il prezzo delle Impostazioni.
+           */
+          arrange: arrangeField,
         }),
       )
       .min(1, { error: 'checkout_no_items' })

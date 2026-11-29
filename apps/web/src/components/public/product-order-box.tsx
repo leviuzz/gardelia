@@ -58,7 +58,7 @@ export function ProductOrderBox({
       return color ? [{ tag: line.tag, color }] : [];
     });
   const save = (): boolean => {
-    if (!set(itemId, quantity, choices())) return false;
+    if (!set(itemId, quantity, { choices: choices() })) return false;
     setSaved(true);
     return true;
   };

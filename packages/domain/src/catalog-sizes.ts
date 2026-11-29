@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { MAX_AMOUNT_MINOR, type CurrencyCode } from './money';
+import { optionalUuidField } from './order';
 import { optionalMoneyField, optionalText, requiredText, toTrimmedString } from './validation';
 
 /** I tipi che hanno tamaños: quelli che si vendono a pezzo (non i fiori a stelo, che hanno la quantità). */
@@ -91,14 +92,6 @@ export const catalogSizeInputSchema = z.discriminatedUnion('mode', [
 ]);
 export type CatalogSizeInput = z.infer<typeof catalogSizeInputSchema>;
 
-const optionalUuidText = z.preprocess(
-  toTrimmedString,
-  z
-    .string()
-    .transform((value) => (value === '' ? null : value))
-    .pipe(z.uuid({ error: 'invalid_option' }).nullable()),
-);
-
 /** Il modulo di «Aggiungi un tamaño». */
 export function catalogSizeFormSchema(currency: CurrencyCode) {
   return z
@@ -107,7 +100,7 @@ export function catalogSizeFormSchema(currency: CurrencyCode) {
       label: requiredText(CATALOG_SIZE_LIMITS.label),
       mainLabel: optionalText(CATALOG_SIZE_LIMITS.label),
       price: optionalMoneyField(currency),
-      existingItemId: optionalUuidText,
+      existingItemId: optionalUuidField,
     })
     .superRefine((value, ctx) => {
       if (value.mode === 'copy' && value.price === null) {
