@@ -183,7 +183,9 @@
       "service_request_not_care": "Questa richiesta non è di Floral Care, o Floral Care non è nel tuo piano.",
       "service_request_message_daily_limit": "Hai raggiunto il massimo di messaggi di oggi su questa richiesta. Se è urgente, chiama la fioreria.",
       "recipe_color_needs_colors": "L'ingrediente deve avere almeno due colori perché il cliente scelga.",
-      "recipe_color_choices_full": "Il cliente sceglie già il colore in 3 ingredienti di questa ricetta, il massimo."
+      "recipe_color_choices_full": "Il cliente sceglie già il colore in 3 ingredienti di questa ricetta, il massimo.",
+      "designer_needs_orders": "Prima accendi gli ordini online: senza, nessuno può ordinare il suo ramo.",
+      "designer_offered_limit": "Offri già 150 articoli in «Disegna il tuo ramo»: togline qualcuno prima di aggiungerne altri."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -841,7 +843,8 @@
       "image_removed": "{actor} ha tolto il logo o la copertina del negozio online",
       "orders_updated": "{actor} ha cambiato gli ordini online",
       "policies_updated": "{actor} ha cambiato le politiche del negozio online",
-      "arrange_updated": "{actor} ha cambiato la confezione a mazzo del negozio online"
+      "arrange_updated": "{actor} ha cambiato la confezione a mazzo del negozio online",
+      "designer_updated": "{actor} ha cambiato «Disegna il tuo ramo» del negozio online"
     },
     "imagesTitle": "Logo e copertina",
     "imagesSubtitle": "Così riconoscono la tua fioreria sulla pagina e quando condividi il link.",

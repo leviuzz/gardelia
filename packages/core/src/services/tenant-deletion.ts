@@ -104,7 +104,7 @@ export async function requestTenantDeletion(
     // La tienda si spegne subito: nessuno può più ordinare a una fioreria che sparisce.
     await tx.onlineStore.updateMany({
       where: { tenantId: ctx.tenantId },
-      data: { isPublished: false, ordersEnabled: false },
+      data: { isPublished: false, ordersEnabled: false, designerEnabled: false },
     });
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.tenantDeletionRequested,

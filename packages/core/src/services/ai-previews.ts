@@ -44,7 +44,7 @@ import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { getEntitlements, requireEntitlement } from './billing';
-import { loadComponents } from './builder-internals';
+import { loadComponents, type PricedComponent } from './builder-internals';
 import { readStoredImage } from '../media/stored-files';
 
 export type AiPreviewStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
@@ -201,6 +201,73 @@ function englishName(names: Prisma.JsonValue | undefined): string | null {
 }
 
 /**
+ * La descrizione del ramo (per il modello e per il boceto) dai componenti già verificati: il nome
+ * comune dalla tassonomia e fino a 3 ritagli pronti per fiori e verde, di frente per primi. La usa
+ * anche «Disegna il tuo ramo» (M9-1) per il boceto di chi compra. Da chiamare nel contesto della
+ * fioreria.
+ */
+export async function previewSpecForComponentsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  components: readonly PricedComponent[],
+  options: {
+    readonly style: Parameters<typeof buildPreviewSpec>[0]['style'];
+    readonly size: Parameters<typeof buildPreviewSpec>[0]['size'];
+  },
+): Promise<BouquetPreviewSpec> {
+  // Nome comune dalla tassonomia globale (leggibile da tutti, ADR-014).
+  const taxonomy = await tx.catalogItem.findMany({
+    where: { tenantId, id: { in: components.map((component) => component.item.id) } },
+    select: { id: true, canonicalFlower: { select: { names: true } } },
+  });
+  const commonNames = new Map(
+    taxonomy.map((row) => [row.id, englishName(row.canonicalFlower?.names)]),
+  );
+  // Foto senza fondo per il boceto (ADR-034): di frente se c'è, poi le altre viste.
+  const sketchable = components.filter(
+    (component) => component.role === 'FLOWER' || component.role === 'FOLIAGE',
+  );
+  const cutouts =
+    sketchable.length > 0
+      ? await tx.catalogItemPhoto.findMany({
+          where: {
+            tenantId,
+            catalogItemId: { in: sketchable.map((component) => component.item.id) },
+            status: 'ACTIVE',
+            cutoutStatus: 'READY',
+          },
+          select: { id: true, catalogItemId: true },
+          orderBy: [{ view: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        })
+      : [];
+  // Fino a 3 angolazioni per prodotto: la prima è la principale, le altre si alternano.
+  const cutoutsByItem = new Map<string, string[]>();
+  for (const photo of cutouts) {
+    const list = cutoutsByItem.get(photo.catalogItemId) ?? [];
+    if (list.length < 3) list.push(photo.id);
+    cutoutsByItem.set(photo.catalogItemId, list);
+  }
+  return buildPreviewSpec({
+    style: options.style,
+    size: options.size,
+    components: components.map((component) => ({
+      catalogItemId: component.item.id,
+      role: component.role,
+      quantity: component.quantity,
+      name: component.item.name,
+      variety: component.item.variety,
+      saleUnit: component.item.saleUnit,
+      // Carta o nastro: solo il colore scelto (cambia anche la chiave di cache).
+      colors: component.color ? [component.color] : component.item.colors,
+      commonName: commonNames.get(component.item.id) ?? null,
+      itemType: component.item.type,
+      cutoutPhotoId: cutoutsByItem.get(component.item.id)?.[0] ?? null,
+      altCutoutPhotoIds: cutoutsByItem.get(component.item.id)?.slice(1) ?? [],
+    })),
+  });
+}
+
+/**
  * Composizione attuale del disegno salvato → descrizione per il modello (o null se superata).
  * Solo i disegni attivi, salvo `includeArchived` (un archiviato ripristinato rivede la sua foto).
  */
@@ -229,60 +296,11 @@ async function specForConfiguration(
         color: line.color,
       })),
     );
-    // Nome comune dalla tassonomia globale (leggibile da tutti, ADR-014).
-    const taxonomy = await tx.catalogItem.findMany({
-      where: {
-        tenantId: ctx.tenantId,
-        id: { in: components.map((component) => component.item.id) },
-      },
-      select: { id: true, canonicalFlower: { select: { names: true } } },
-    });
-    const commonNames = new Map(
-      taxonomy.map((row) => [row.id, englishName(row.canonicalFlower?.names)]),
-    );
-    // Foto senza fondo per il boceto (ADR-034): di frente se c'è, poi le altre viste.
-    const sketchable = components.filter(
-      (component) => component.role === 'FLOWER' || component.role === 'FOLIAGE',
-    );
-    const cutouts =
-      sketchable.length > 0
-        ? await tx.catalogItemPhoto.findMany({
-            where: {
-              tenantId: ctx.tenantId,
-              catalogItemId: { in: sketchable.map((component) => component.item.id) },
-              status: 'ACTIVE',
-              cutoutStatus: 'READY',
-            },
-            select: { id: true, catalogItemId: true },
-            orderBy: [{ view: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-          })
-        : [];
-    // Fino a 3 angolazioni per prodotto: la prima è la principale, le altre si alternano.
-    const cutoutsByItem = new Map<string, string[]>();
-    for (const photo of cutouts) {
-      const list = cutoutsByItem.get(photo.catalogItemId) ?? [];
-      if (list.length < 3) list.push(photo.id);
-      cutoutsByItem.set(photo.catalogItemId, list);
-    }
     return {
       id: config.id,
-      spec: buildPreviewSpec({
+      spec: await previewSpecForComponentsTx(tx, ctx.tenantId, components, {
         style: config.style,
         size: config.size,
-        components: components.map((component) => ({
-          catalogItemId: component.item.id,
-          role: component.role,
-          quantity: component.quantity,
-          name: component.item.name,
-          variety: component.item.variety,
-          saleUnit: component.item.saleUnit,
-          // Carta o nastro: solo il colore scelto (cambia anche la chiave di cache).
-          colors: component.color ? [component.color] : component.item.colors,
-          commonName: commonNames.get(component.item.id) ?? null,
-          itemType: component.item.type,
-          cutoutPhotoId: cutoutsByItem.get(component.item.id)?.[0] ?? null,
-          altCutoutPhotoIds: cutoutsByItem.get(component.item.id)?.slice(1) ?? [],
-        })),
       }),
     };
   } catch (error) {

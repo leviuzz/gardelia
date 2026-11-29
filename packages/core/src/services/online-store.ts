@@ -292,6 +292,8 @@ export async function updateOnlineOrderSettings(
         ordersEnabled: input.ordersEnabled,
         minLeadDays: input.minLeadDays,
         staffCanAccept: input.staffCanAccept,
+        // Senza ordini online niente «Disegna il tuo ramo» (M9-1, CHECK nel database).
+        ...(input.ordersEnabled ? {} : { designerEnabled: false }),
       },
     });
     await recordAudit(tx, ctx, {
@@ -308,6 +310,9 @@ export async function updateOnlineOrderSettings(
             : {}),
           ...(store.staffCanAccept !== input.staffCanAccept
             ? { staffCanAccept: { from: store.staffCanAccept, to: input.staffCanAccept } }
+            : {}),
+          ...(!input.ordersEnabled && store.designerEnabled
+            ? { designerEnabled: { from: true, to: false } }
             : {}),
         },
       },

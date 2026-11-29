@@ -157,6 +157,8 @@ export const AUDIT_ACTIONS = {
   storeOrdersUpdated: 'store.orders_updated',
   /** M2-2: «Ármalo en ramo» (acceso, prezzo, carta). */
   storeArrangeUpdated: 'store.arrange_updated',
+  /** «Disegna il tuo ramo» acceso o spento (M9-1). */
+  storeDesignerUpdated: 'store.designer_updated',
   storePoliciesUpdated: 'store.policies_updated',
   /**
    * Marketplace M5 (ADR-089): i servizi della vetrina e le richieste. Nel registro tipi, numeri e

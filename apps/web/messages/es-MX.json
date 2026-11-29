@@ -183,7 +183,9 @@
       "service_request_not_care": "Esta solicitud no es de Floral Care o Floral Care no está en tu plan.",
       "service_request_message_daily_limit": "Llegaste al máximo de mensajes de hoy en esta solicitud. Si es urgente, llama a la florería.",
       "recipe_color_needs_colors": "El ingrediente necesita al menos dos colores para que el cliente elija.",
-      "recipe_color_choices_full": "El cliente ya elige el color en 3 ingredientes de esta receta, el máximo."
+      "recipe_color_choices_full": "El cliente ya elige el color en 3 ingredientes de esta receta, el máximo.",
+      "designer_needs_orders": "Primero activa los pedidos en línea: sin ellos nadie puede pedir su ramo.",
+      "designer_offered_limit": "Ya ofreces 150 artículos en «Diseña tu ramo»: quita alguno antes de agregar más."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -841,7 +843,8 @@
       "image_removed": "{actor} quitó el logo o la portada de la tienda en línea",
       "orders_updated": "{actor} cambió los pedidos en línea",
       "policies_updated": "{actor} cambió las políticas de la tienda en línea",
-      "arrange_updated": "{actor} cambió «Ármalo en ramo» de la tienda en línea"
+      "arrange_updated": "{actor} cambió «Ármalo en ramo» de la tienda en línea",
+      "designer_updated": "{actor} cambió «Diseña tu ramo» de la tienda en línea"
     },
     "imagesTitle": "Logo y portada",
     "imagesSubtitle": "Así reconocen tu florería en la página y cuando compartes el enlace.",

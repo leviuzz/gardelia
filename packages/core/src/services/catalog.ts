@@ -540,8 +540,9 @@ export async function setCatalogItemArchived(
         data: {
           status: targetStatus,
           archivedAt: archived ? now : null,
-          // Archiviato: fuori dalla riga «Destacados» (CHECK nel database).
-          ...(archived ? { featuredAt: null } : {}),
+          // Archiviato: fuori dalla riga «Destacados» e da «Disegna il tuo ramo» (CHECK nel
+          // database); ripristinato, il consenso si ridà a mano (M9-1).
+          ...(archived ? { featuredAt: null, isDesignerOnline: false } : {}),
         },
         include: itemInclude,
       });

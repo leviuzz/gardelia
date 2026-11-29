@@ -183,7 +183,9 @@
       "service_request_not_care": "This request is not for Floral Care, or Floral Care is not in your plan.",
       "service_request_message_daily_limit": "You've reached today's message limit on this request. If it's urgent, call the shop.",
       "recipe_color_needs_colors": "The ingredient needs at least two colours for the customer to choose.",
-      "recipe_color_choices_full": "The customer already picks the colour on 3 ingredients of this recipe, the maximum."
+      "recipe_color_choices_full": "The customer already picks the colour on 3 ingredients of this recipe, the maximum.",
+      "designer_needs_orders": "Turn on online orders first: without them nobody can order their bouquet.",
+      "designer_offered_limit": "You already offer 150 items in «Design your bouquet»: remove some before adding more."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -841,7 +843,8 @@
       "image_removed": "{actor} removed the online shop logo or cover",
       "orders_updated": "{actor} changed online orders",
       "policies_updated": "{actor} changed the online shop policies",
-      "arrange_updated": "{actor} changed the bouquet arrangement of the online store"
+      "arrange_updated": "{actor} changed the bouquet arrangement of the online store",
+      "designer_updated": "{actor} changed «Design your bouquet» in the online store"
     },
     "imagesTitle": "Logo and cover",
     "imagesSubtitle": "How people recognize your flower shop on the page and when you share the link.",

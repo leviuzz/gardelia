@@ -134,6 +134,15 @@ export {
   type PublicStoreServiceDetailDto,
   type PublicStoreServiceDto,
 } from './public-store';
+// M9-1 (ADR-092): «Disegna il tuo ramo» in vetrina.
+export {
+  getStoreDesigner,
+  getStoreDesignerItemPhoto,
+  getStoreDesignerSketch,
+  type DesignerItemDto,
+  type StoreDesignerDto,
+} from './storefront-designer';
+export * from './services/storefront-designer';
 // M5 (ADR-089): servizi in vetrina e richieste.
 export {
   addStorefrontServicePhoto,
