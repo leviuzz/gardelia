@@ -301,6 +301,60 @@ export function requestDestination(row: {
   return freshCoordinates(row, new Date());
 }
 
+/**
+ * L'indirizzo uguale (via e CAP) già nella rubrica del cliente, quello che il contratto userà: il
+ * più vecchio, così la scelta è sempre la stessa.
+ */
+async function sameCustomerAddressTx(
+  tx: TransactionClient,
+  tenantId: string,
+  customerId: string,
+  row: { readonly addressLine1: string; readonly postalCode: string },
+) {
+  return tx.customerAddress.findFirst({
+    where: {
+      tenantId,
+      customerId,
+      status: 'ACTIVE',
+      addressLine1: row.addressLine1,
+      postalCode: row.postalCode,
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true, latitude: true, longitude: true, coordinatesAt: true },
+  });
+}
+
+/**
+ * Revisione di M6: la posizione che darà il traslado del contratto, la stessa per il prezzo che la
+ * fioreria vede, per la proposta e per «Accetta». Un indirizzo uguale nella rubrica con la sua
+ * posizione vale per primo, perché il contratto userà quello (`careAddressFromRequestTx`); se no la
+ * posizione della richiesta, che entra nella rubrica. Senza nessuna delle due il prezzo usa la
+ * distanza misurata all'invio (anche il contratto).
+ */
+export async function bookingDestinationTx(
+  tx: TransactionClient,
+  tenantId: string,
+  input: {
+    readonly customerId: string | null;
+    readonly row: {
+      readonly addressLine1: string | null;
+      readonly postalCode: string | null;
+      readonly latitude: number | null;
+      readonly longitude: number | null;
+      readonly coordinatesAt: Date | null;
+    };
+  },
+): Promise<Coordinates | null> {
+  const position = requestDestination(input.row);
+  const { addressLine1, postalCode } = input.row;
+  if (!input.customerId || !addressLine1 || !postalCode) return position;
+  const same = await sameCustomerAddressTx(tx, tenantId, input.customerId, {
+    addressLine1,
+    postalCode,
+  });
+  return (same ? freshCoordinates(same, new Date()) : null) ?? position;
+}
+
 export interface RequestAddressRow {
   readonly addressLine1: string | null;
   readonly addressLine2: string | null;
@@ -332,20 +386,15 @@ export async function careAddressFromRequestTx(
 ): Promise<string | null> {
   const { row, customer } = input;
   if (!row.addressLine1 || !row.city || !row.region || !row.postalCode) return null;
-  const same = await tx.customerAddress.findFirst({
-    where: {
-      tenantId: ctx.tenantId,
-      customerId: customer.id,
-      status: 'ACTIVE',
-      addressLine1: row.addressLine1,
-      postalCode: row.postalCode,
-    },
-    select: { id: true, coordinatesAt: true },
+  const same = await sameCustomerAddressTx(tx, ctx.tenantId, customer.id, {
+    addressLine1: row.addressLine1,
+    postalCode: row.postalCode,
   });
   const position = requestDestination(row);
   if (same) {
-    // Quello in rubrica senza posizione la prende dalla richiesta (la distanza del contratto).
-    if (!same.coordinatesAt && position) {
+    // Quello in rubrica senza una posizione valida la prende dalla richiesta (la distanza del
+    // contratto, la stessa di `bookingDestinationTx`).
+    if (!freshCoordinates(same, new Date()) && position) {
       await tx.customerAddress.update({
         where: { id: same.id, tenantId: ctx.tenantId },
         data: {

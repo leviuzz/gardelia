@@ -38,13 +38,13 @@ import { lockServiceRequestTx } from '../service-request-thread-internals';
 import { getEntitlements, requireEntitlement } from './billing';
 import {
   bookingAssistantData,
+  bookingDestinationTx,
   bookingPriceData,
   careAddressFromRequestTx,
   evaluateCareBookingTx,
   grantBookingPortalAccessTx,
   readCareBookingViewTx,
   sameBookingAssistant,
-  requestDestination,
   type CareBookingEvaluation,
   type CareBookingSlotOption,
   type CareBookingViewDto,
@@ -89,7 +89,14 @@ async function evaluateBookingNowTx(
 ): Promise<CareBookingEvaluation | null> {
   const row = await tx.serviceRequest.findFirstOrThrow({
     where: { tenantId: ctx.tenantId, id: requestId },
-    select: { latitude: true, longitude: true, coordinatesAt: true },
+    select: {
+      customerId: true,
+      addressLine1: true,
+      postalCode: true,
+      latitude: true,
+      longitude: true,
+      coordinatesAt: true,
+    },
   });
   const booking = await tx.careBookingRequest.findFirstOrThrow({
     where: { tenantId: ctx.tenantId, requestId },
@@ -107,7 +114,8 @@ async function evaluateBookingNowTx(
       termsAccepted: true,
       assistant: view.assistant !== null,
     },
-    destination: requestDestination(row),
+    // La posizione che userà il contratto (revisione di M6).
+    destination: await bookingDestinationTx(tx, ctx.tenantId, { customerId: row.customerId, row }),
     savedDistanceMeters: booking.distanceMeters,
     lock,
   });
@@ -164,7 +172,15 @@ export async function readShopCareBookingTx(
     earliestDate: evaluation ? toIsoDate(evaluation.earliest) : view.startDate,
     maxDate: evaluation ? toIsoDate(evaluation.maxDate) : view.startDate,
     datesMaxDate: evaluation ? toIsoDate(evaluation.datesMaxDate) : view.startDate,
-    canAccept: canWrite && open && problem === null && !priceChanged && request.customerId !== null,
+    // Dopo un «No, gracias» la prenotazione porta la proposta rifiutata: si propone di nuovo o si
+    // rifiuta, non si accetta (revisione di M6).
+    canAccept:
+      canWrite &&
+      open &&
+      problem === null &&
+      !priceChanged &&
+      request.customerId !== null &&
+      view.proposal?.answer !== 'DECLINED',
     canPropose: canWrite && open,
     subscription: subscription
       ? { id: subscription.id, numberLabel: formatSubscriptionNumber(subscription.number) }
@@ -245,6 +261,11 @@ export async function acceptCareBooking(
     if (request.status !== 'NEW' || view.subscriptionId !== null) {
       throw new ConflictError('care_booking_not_open');
     }
+    // Il cliente ha detto no alla proposta: le fasce e il prezzo della prenotazione sono quelli che
+    // ha rifiutato.
+    if (view.proposal?.answer === 'DECLINED') {
+      throw new ConflictError('care_booking_proposal_declined');
+    }
     const customer = request.customerId
       ? await tx.customer.findFirst({
           where: { tenantId: ctx.tenantId, id: request.customerId, status: 'ACTIVE' },
@@ -291,25 +312,36 @@ export async function acceptCareBooking(
       select: { id: true },
     });
     const custom = view.frequency === 'CUSTOM';
-    const subscriptionId = await createCareDraftTx(tx, ctx, customer.id, {
-      customerAddressId,
-      frequency: view.frequency,
-      slotIds: custom ? [] : view.slots.map((slot) => slot.id),
-      // M6-2b: le date della prenotazione diventano le date della bozza (una visita per data).
-      customDates: custom
-        ? view.dates.map((item) => ({ date: isoParts(item.date), slotId: item.slotId }))
-        : [],
-      startDate: isoParts(view.startDate),
-      seats: 1,
-      serviceIds: included.map((service) => service.id),
-      contactName: null,
-      contactPhone: row.contactPhone,
-      accessNotes: row.addressNotes,
-      notes: null,
-      outOfRangeConfirmed: false,
-      // M6-3: l'assistente scelto prenotando, con l'offerta di adesso (uguale a quella vista).
-      assistant: view.assistant !== null,
+    const measured = await tx.careBookingRequest.findFirstOrThrow({
+      where: { tenantId: ctx.tenantId, id: view.id },
+      select: { distanceMeters: true },
     });
+    const subscriptionId = await createCareDraftTx(
+      tx,
+      ctx,
+      customer.id,
+      {
+        customerAddressId,
+        frequency: view.frequency,
+        slotIds: custom ? [] : view.slots.map((slot) => slot.id),
+        // M6-2b: le date della prenotazione diventano le date della bozza (una visita per data).
+        customDates: custom
+          ? view.dates.map((item) => ({ date: isoParts(item.date), slotId: item.slotId }))
+          : [],
+        startDate: isoParts(view.startDate),
+        seats: 1,
+        serviceIds: included.map((service) => service.id),
+        contactName: null,
+        contactPhone: row.contactPhone,
+        accessNotes: row.addressNotes,
+        notes: null,
+        outOfRangeConfirmed: false,
+        // M6-3: l'assistente scelto prenotando, con l'offerta di adesso (uguale a quella vista).
+        assistant: view.assistant !== null,
+      },
+      // Senza una posizione nell'indirizzo, la distanza misurata all'invio: la stessa del prezzo.
+      { savedDistanceMeters: measured.distanceMeters },
+    );
     if (!subscriptionId) throw new ConflictError('service_request_no_customer');
     await tx.carePlant.createMany({
       data: careBookingPlantRows(view).map((plant, index) => ({
@@ -322,6 +354,15 @@ export async function acceptCareBooking(
       })),
     });
     await confirmCareDraftTx(tx, ctx, subscriptionId);
+    // Il contratto nasce al prezzo che il cliente ha visto, mai a un altro (revisione di M6): se
+    // non torna, tutto si annulla e la fioreria propone con il prezzo di adesso.
+    const priced = await tx.customerSubscription.findFirstOrThrow({
+      where: { tenantId: ctx.tenantId, id: subscriptionId },
+      select: { perVisitMinor: true },
+    });
+    if (priced.perVisitMinor !== evaluation.quote.perVisitMinor) {
+      throw new ConflictError('care_booking_price_changed');
+    }
     const portal = await grantBookingPortalAccessTx(tx, ctx, {
       customerId: customer.id,
       subscriptionId,
@@ -440,7 +481,14 @@ export async function proposeCareBooking(
     const custom = booking.frequency === 'CUSTOM';
     const row = await tx.serviceRequest.findFirstOrThrow({
       where: { tenantId: ctx.tenantId, id: requestId },
-      select: { latitude: true, longitude: true, coordinatesAt: true },
+      select: {
+        customerId: true,
+        addressLine1: true,
+        postalCode: true,
+        latitude: true,
+        longitude: true,
+        coordinatesAt: true,
+      },
     });
     const evaluation = await evaluateCareBookingTx(tx, ctx.tenantId, {
       timezone: ctx.timezone,
@@ -452,7 +500,10 @@ export async function proposeCareBooking(
         startDate: input.startDate ?? null,
         termsAccepted: true,
       },
-      destination: requestDestination(row),
+      destination: await bookingDestinationTx(tx, ctx.tenantId, {
+        customerId: row.customerId,
+        row,
+      }),
       savedDistanceMeters: booking.distanceMeters,
     });
     if (!evaluation) throw new ConflictError('care_not_configured');

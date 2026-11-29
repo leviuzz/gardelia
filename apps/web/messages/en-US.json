@@ -4256,7 +4256,7 @@
       "booking_price_changed": "Your rates changed since the customer booked: propose the slot again with today's price.",
       "booking_proposal_changed": "The flower shop changed the proposal: review it again.",
       "booking_not_open": "This booking is no longer waiting for the shop.",
-      "booking_use_accept": "This is a Floral Care booking: accept it or propose another slot, no quote needed.",
+      "booking_use_accept": "This is a Floral Care booking: accept it or propose another slot from the booking card.",
       "booking_start_passed": "The booking's first day has passed or is too close: propose another day.",
       "booking_no_address": "This customer's address book is full: archive an address to accept.",
       "price_unchanged": "The price did not change: there is nothing to send.",
@@ -4269,7 +4269,8 @@
       "no_dates": "The draft has no dates: add some.",
       "draft_date_past": "One of the draft's dates has passed: change it before confirming.",
       "contract_not_custom": "This contract isn't on hand-picked dates.",
-      "booking_assistant_unavailable": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care."
+      "booking_assistant_unavailable": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
+      "booking_proposal_declined": "The customer didn't accept your proposal: propose another slot or decline the booking."
     },
     "contracts": {
       "title": "Floral Care",
@@ -6204,7 +6205,8 @@
       "proposeDatesBody": "Pick dates with a place left, each with its time slot. The customer accepts them or not from their account.",
       "assistant": "Plant assistant",
       "assistantSeen": "{count, plural, one {# question} other {# questions}} a month for {amount}, as the customer saw it",
-      "assistantGone": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care."
+      "assistantGone": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
+      "proposalDeclinedNext": "Propose another slot or decline the booking."
     }
   }
 }

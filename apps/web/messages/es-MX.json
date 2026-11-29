@@ -4256,7 +4256,7 @@
       "booking_price_changed": "Tus tarifas cambiaron desde que el cliente reservó: propónle el horario con el precio de ahora.",
       "booking_proposal_changed": "La florería cambió la propuesta: revísala de nuevo.",
       "booking_not_open": "Esta reserva ya no está esperando a la florería.",
-      "booking_use_accept": "Es una reserva de Floral Care: acéptala o propón otro horario, sin cotización.",
+      "booking_use_accept": "Es una reserva de Floral Care: acéptala o propón otro horario desde la reserva.",
       "booking_start_passed": "El primer día de la reserva ya pasó o está muy cerca: propón otro día.",
       "booking_no_address": "La libreta de direcciones de este cliente está llena: archiva una dirección para aceptar.",
       "price_unchanged": "El precio no cambió: no hay nada que enviar.",
@@ -4269,7 +4269,8 @@
       "no_dates": "El borrador no tiene fechas: agrégalas.",
       "draft_date_past": "Una de las fechas del borrador ya pasó: cámbiala antes de confirmar.",
       "contract_not_custom": "Este contrato no es de fechas elegidas.",
-      "booking_assistant_unavailable": "El cliente eligió el Asistente de plantas, pero ya no lo ofreces: propón el horario para que vea las condiciones de hoy, o vuelve a ofrecerlo en Ajustes → Floral Care."
+      "booking_assistant_unavailable": "El cliente eligió el Asistente de plantas, pero ya no lo ofreces: propón el horario para que vea las condiciones de hoy, o vuelve a ofrecerlo en Ajustes → Floral Care.",
+      "booking_proposal_declined": "El cliente no aceptó tu propuesta: propón otro horario o rechaza la reserva."
     },
     "contracts": {
       "title": "Floral Care",
@@ -6204,7 +6205,8 @@
       "proposeDatesBody": "Elige fechas con lugar, cada una con su horario. El cliente las acepta o no desde su cuenta.",
       "assistant": "Asistente de plantas",
       "assistantSeen": "{count, plural, one {# consulta} other {# consultas}} al mes por {amount}, como lo vio el cliente",
-      "assistantGone": "El cliente eligió el Asistente de plantas, pero ya no lo ofreces: propón el horario para que vea las condiciones de hoy, o vuelve a ofrecerlo en Ajustes → Floral Care."
+      "assistantGone": "El cliente eligió el Asistente de plantas, pero ya no lo ofreces: propón el horario para que vea las condiciones de hoy, o vuelve a ofrecerlo en Ajustes → Floral Care.",
+      "proposalDeclinedNext": "Propón otro horario o rechaza la reserva."
     }
   }
 }

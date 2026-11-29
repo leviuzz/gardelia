@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 import { zonedDateTime } from './ai';
+import { compareDates, type CalendarDate } from './calendar';
 import { todayInTimeZone } from './customer';
 import type { SupportedLocale } from './i18n';
 import type { CurrencyCode } from './money';
@@ -157,6 +158,23 @@ export function sameCareAssistantOffer(
     (a.pack?.credits ?? null) === (b.pack?.credits ?? null) &&
     (a.pack?.priceMinor ?? null) === (b.pack?.priceMinor ?? null)
   );
+}
+
+/**
+ * M6-3 (revisione di M6): le domande comprese e il canone di un mese spettano al contratto solo se
+ * è in corso almeno un giorno di quel mese: dal mese del primo giorno (un contratto confermato oggi
+ * che parte il mese dopo non paga questo mese) al mese dell'ultimo (finito il 30, il mese dopo non
+ * arriva, anche se il lavoro di ogni giorno chiude il contratto più tardi). Niente frazioni di mese
+ * (PROPOSTO): il primo e l'ultimo mese contano interi.
+ */
+export function careAssistantMonthDue(
+  contract: { readonly startDate: CalendarDate; readonly endDate: CalendarDate | null },
+  period: CalendarDate,
+): boolean {
+  const month = { year: period.year, month: period.month, day: 1 };
+  const startMonth = { year: contract.startDate.year, month: contract.startDate.month, day: 1 };
+  if (compareDates(startMonth, month) > 0) return false;
+  return contract.endDate === null || compareDates(contract.endDate, month) >= 0;
 }
 
 /**

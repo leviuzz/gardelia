@@ -3028,6 +3028,21 @@ domande non usate restano fino alla fine del contratto, poi tornano alla fioreri
 il cliente» per attivare e togliere; l'offerta cambiata vale per i contratti nuovi (un contratto la
 prende togliendo e riattivando l'assistente); «Dar créditos» resta per i regali, senza prezzo.
 
+**Revisione di fine M6 (29/11):**
+
+- **Un mese conta solo dentro le date del contratto** (`careAssistantMonthDue`, nel dominio, nel
+  servizio sotto lock e nella funzione del lavoro): dal mese del primo giorno al mese dell'ultimo,
+  interi (PROPOSTO, come «niente frazioni di mese»). Un contratto confermato oggi che parte il mese
+  dopo non riceve né paga il mese della conferma (le domande arrivano il primo del suo mese); uno
+  con l'ultimo giorno prima del primo del mese non riceve il mese nuovo, anche se il giro lo chiude
+  più tardi. L'avviso «le domande non sono arrivate» della scheda e il conteggio delle Impostazioni
+  seguono la stessa regola.
+- **Il lavoro di ogni giorno sceglie solo i contratti delle fiorerie con il saldo che basta**
+  (migrazione `care_assistant_month_rules`): prima quelli senza saldo restavano in testa ogni giorno
+  e potevano lasciare fuori gli altri; tornano da soli quando la fioreria compra crediti.
+- **«Rifiuta» un pacchetto** vuole gli stessi permessi di «Approva» (`care:assistant` e
+  `subscriptions:payments`), come i pulsanti.
+
 **DA VALIDARE (M6-3a):** termini per chi compra (il canone lo decide la fioreria; le domande del mese
 non usate non si rimborsano a fine contratto, PROFECO), bozza aggiornata il 29/11; l'IVA della
 rivendita delle domande (contador della fioreria).
@@ -3805,6 +3820,28 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   i prezzi chiede il pacchetto del contratto (solo con `app_portal_assistant_request`); la fioreria
   lo approva (crediti dal saldo, il prezzo nel prossimo addebito) o lo rifiuta con un motivo; «Da
   gestire» e l'elenco filtrato. Dettaglio in ADR-085.
+- **Revisione di fine M6 (29/11, `/code-review` più l'elenco fisso):** undici segnalazioni, nove
+  corrette con un test ciascuna:
+  - **dopo un «No, gracias»** la prenotazione porta le fasce e il prezzo che il cliente ha
+    rifiutato: la fioreria propone di nuovo o rifiuta, «Accetta» si ferma
+    (`care_booking_proposal_declined`);
+  - **una prenotazione dalla vetrina** diventa contratto solo con «Accetta la prenotazione»: anche
+    «Crea il contratto» (`prepareCareContractFromRequest`) la rimanda lì, come il preventivo;
+  - **il contratto nasce al prezzo che il cliente ha visto:** il traslado della fioreria, della
+    proposta e del contratto viene dalla stessa posizione (`bookingDestinationTx`: prima lo stesso
+    indirizzo già nella rubrica del cliente con la sua posizione, poi quella della richiesta, poi la
+    distanza misurata all'invio, anche dopo la cancellazione delle coordinate a 30 giorni); un
+    prezzo diverso annulla «Accetta»;
+  - **il riassunto delle piante** di una prenotazione grande (fino a 500 per misura, 1500 in tutto)
+    si legge nell'elenco, nelle email e nell'esportazione;
+  - le domande del mese dell'assistente e il lavoro di ogni giorno (sopra, in ADR-085);
+  - **i pezzi `…Tx` di `@floral/core`** (lavorano in una transazione già aperta, senza permessi):
+    un test delle convenzioni del web impedisce di importarli.
+  - **Non cambiate:** la richiesta del pacchetto in sola lettura era già respinta («contratto
+    chiuso», test RLS); **limite noto:** le coordinate dell'indirizzo arrivano dal browser dopo la
+    nostra chiamata a Google (ADR-059, come la consegna per distanza degli ordini online), quindi
+    chi compra potrebbe falsarle: la fioreria vede indirizzo, distanza e traslado prima di
+    accettare. La verifica sul server del place ID è un lavoro a parte.
 
 ## 3. Proposte da approvare
 

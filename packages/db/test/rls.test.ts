@@ -2759,11 +2759,18 @@ describe("M6-3: l'offerta dell'assistente e le domande del mese (ADR-085)", () =
   });
 
   it("il lavoro di ogni giorno: solo i contratti attivi con l'assistente senza le domande del mese", async () => {
-    const enabled = await careContract(tenantA.tenantId, 'Cliente asistente activo');
-    const without = await careContract(tenantA.tenantId, 'Cliente sin asistente');
-    const ended = await careContract(tenantA.tenantId, 'Cliente asistente terminado');
+    // Una fioreria sua: il saldo dei crediti conta (revisione di M6).
+    const shop = await createTestTenant(db, { displayName: 'Florería Domande del Mese' });
+    const operator = await createTestUser(db);
+    const enabled = await careContract(shop.tenantId, 'Cliente asistente activo');
+    const without = await careContract(shop.tenantId, 'Cliente sin asistente');
+    const ended = await careContract(shop.tenantId, 'Cliente asistente terminado');
+    const future = await careContract(shop.tenantId, 'Cliente empieza el mes que viene');
+    const over = await careContract(shop.tenantId, 'Cliente terminó antes del mes');
+    const big = await careContract(shop.tenantId, 'Cliente con 100 consultas');
+    const day = 86_400_000;
     await withSystemContext(db, { reason: "test: contratti con l'assistente" }, async (tx) => {
-      for (const id of [enabled.subscriptionId, ended.subscriptionId]) {
+      for (const id of [enabled, ended, future, over, big].map((row) => row.subscriptionId)) {
         await tx.customerSubscription.update({
           where: { id },
           data: { assistantEnabled: true, ...OFFER },
@@ -2773,24 +2780,52 @@ describe("M6-3: l'offerta dell'assistente e le domande del mese (ADR-085)", () =
         where: { id: ended.subscriptionId },
         data: { status: 'ENDED', endedAt: new Date() },
       });
+      // Confermato in anticipo: parte almeno dal mese dopo.
+      await tx.customerSubscription.update({
+        where: { id: future.subscriptionId },
+        data: { startDate: new Date(Date.now() + 40 * day) },
+      });
+      // Ancora attivo (il giro lo chiude dopo), ma l'ultimo giorno è prima del primo del mese.
+      await tx.customerSubscription.update({
+        where: { id: over.subscriptionId },
+        data: {
+          startDate: new Date('2026-01-01T00:00:00Z'),
+          endDate: new Date(Date.now() - 40 * day),
+        },
+      });
+      await tx.customerSubscription.update({
+        where: { id: big.subscriptionId },
+        data: { assistantMonthlyCredits: 100 },
+      });
     });
+    const watched = [enabled, without, ended, future, over, big].map((row) => row.subscriptionId);
     const due = async () =>
       (
         await db.$queryRaw<{ subscription_id: string; period: Date }[]>`
           SELECT subscription_id, period FROM app_care_assistant_monthly_due(100000)`
-      ).filter((row) =>
-        [enabled.subscriptionId, without.subscriptionId, ended.subscriptionId].includes(
-          row.subscription_id,
-        ),
-      );
+      ).filter((row) => watched.includes(row.subscription_id));
+    const dueIds = async () => (await due()).map((row) => row.subscription_id).sort();
+    // Senza saldo nessuno entra nella scelta: non resta in testa ogni giorno.
+    expect(await due()).toEqual([]);
+    await withSystemContext(db, { reason: 'test: crediti della fioreria' }, (tx) =>
+      tx.aiCreditGrant.create({
+        data: {
+          tenantId: shop.tenantId,
+          feature: 'PLANT_ASSISTANT',
+          units: 100,
+          grantedById: operator.id,
+        },
+        select: { id: true },
+      }),
+    );
+    expect(await dueIds()).toEqual([enabled.subscriptionId, big.subscriptionId].sort());
     const before = await due();
-    expect(before.map((row) => row.subscription_id)).toEqual([enabled.subscriptionId]);
     const period = before[0]!.period;
     expect(period.getUTCDate()).toBe(1);
     await withSystemContext(db, { reason: 'test: domande del mese' }, (tx) =>
       tx.assistantCreditAllocation.create({
         data: {
-          tenantId: tenantA.tenantId,
+          tenantId: shop.tenantId,
           subscriptionId: enabled.subscriptionId,
           kind: 'MONTHLY',
           credits: 20,
@@ -2800,6 +2835,7 @@ describe("M6-3: l'offerta dell'assistente e le domande del mese (ADR-085)", () =
         select: { id: true },
       }),
     );
+    // Il mese di `enabled` è dato; per `big` (100) restano 80 crediti: non entra.
     expect(await due()).toEqual([]);
   });
 });

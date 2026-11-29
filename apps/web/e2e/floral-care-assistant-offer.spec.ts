@@ -28,10 +28,25 @@ import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store
  *  - «Quitar el asistente» e «Activar el asistente» chiedono «Sí, avisé al cliente», e le consultas
  *    di un mese arrivano una volta sola;
  *  - una prenotazione dalla vetrina con l'assistente: il canone nel riepilogo, la fioreria la
- *    accetta e il contratto parte con le consultas del mese.
+ *    accetta e il contratto parte con le consultas del mese (se comincia questo mese: revisione
+ *    di M6, un mese conta solo dentro le date del contratto).
  * Il canone nell'addebito (nel primo addebito del mese o dopo) lo provano i test di integrazione.
  * Alla fine l'offerta si toglie, i contratti finiscono e gli orari si archiviano.
  */
+/**
+ * Le domande del mese arrivano alla conferma solo se il contratto parte questo mese (revisione di
+ * M6): un primo giorno nel mese dopo le riceve il primo del suo mese, dal lavoro di ogni giorno.
+ */
+function monthlyIfStartsThisMonth(firstDay: string): number {
+  return firstDay.slice(0, 7) === dayInShop(0).slice(0, 7) ? 2 : 0;
+}
+
+/** «Te quedan N consultas» come lo scrive Mi Floral Care. */
+function left(count: number): string {
+  if (count === 0) return 'No te quedan consultas';
+  return count === 1 ? 'Te queda 1 consulta' : `Te quedan ${count} consultas`;
+}
+
 test.describe('Floral Care: el Asistente de plantas con el precio de la florería', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });
   test.setTimeout(240_000);
@@ -42,6 +57,7 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
   }) => {
     const stamp = Date.now();
     const tomorrow = dayInShop(1);
+    const monthly = monthlyIfStartsThisMonth(tomorrow);
     await saveOffer(page, '24');
 
     // L'offerta: il pacchetto vuole anche il prezzo (tutto o niente).
@@ -67,7 +83,8 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
         assistant: true,
       });
 
-      // Alla conferma: l'offerta copiata sul contratto e le 2 consultas del mese.
+      // Alla conferma: l'offerta copiata sul contratto e le 2 consultas del mese (se parte questo
+      // mese); nessun avviso «non sono arrivate» in tutti e due i casi.
       const card = page.getByTestId('assistant-credits-card');
       await expect(card.getByTestId('assistant-contract-offer')).toContainText(
         /2 consultas al mes por \$49/,
@@ -75,8 +92,10 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
       await expect(card.getByTestId('assistant-contract-offer')).toContainText(
         /Paquete extra: 10 consultas por \$99/,
       );
-      await expect(card.getByTestId('assistant-credits-given')).toHaveText('2');
-      await expect(card.getByTestId('assistant-credits-kinds')).toContainText('2 de los meses');
+      await expect(card.getByTestId('assistant-credits-given')).toHaveText(String(monthly));
+      if (monthly > 0) {
+        await expect(card.getByTestId('assistant-credits-kinds')).toContainText('2 de los meses');
+      }
       await expect(card.getByTestId('assistant-monthly-missing-contract')).toHaveCount(0);
       await expectFitsAt320(page, 'assistant-offer-contract');
 
@@ -89,9 +108,7 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
         name: 'Marta Plantas',
       });
       try {
-        await expect(person.getByTestId('my-assistant-credits')).toHaveText(
-          'Te quedan 2 consultas',
-        );
+        await expect(person.getByTestId('my-assistant-credits')).toHaveText(left(monthly));
         await expect(person.getByTestId('my-assistant-monthly')).toHaveText(
           /Cada mes recibes 2 consultas por \$49/,
         );
@@ -131,12 +148,10 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
           page.getByText('Consultas aprobadas: el precio va en su próximo cargo.'),
         ).toBeVisible();
         await expect(card.getByTestId('assistant-pack-pending')).toHaveCount(0);
-        await expect(card.getByTestId('assistant-credits-given')).toHaveText('12');
+        await expect(card.getByTestId('assistant-credits-given')).toHaveText(String(monthly + 10));
 
         await person.reload();
-        await expect(person.getByTestId('my-assistant-credits')).toHaveText(
-          'Te quedan 12 consultas',
-        );
+        await expect(person.getByTestId('my-assistant-credits')).toHaveText(left(monthly + 10));
         await expect(person.getByTestId('my-assistant-pack-answer')).toContainText(
           'Tu florería aprobó tus 10 consultas',
         );
@@ -156,7 +171,9 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
       await expect(page.getByText('Asistente quitado del contrato.')).toBeVisible();
       await expect(card.getByTestId('assistant-contract-offer')).toHaveCount(0);
       // Le consultas rimaste restano.
-      await expect(card.getByTestId('assistant-credits-remaining')).toHaveText('12');
+      await expect(card.getByTestId('assistant-credits-remaining')).toHaveText(
+        String(monthly + 10),
+      );
 
       await card.getByTestId('assistant-enable').click();
       const on = page.getByRole('dialog');
@@ -166,7 +183,7 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
       await expect(page.getByText('Asistente activado.')).toBeVisible();
       await expect(card.getByTestId('assistant-contract-offer')).toBeVisible();
       // Le consultas di questo mese sono già arrivate: non arrivano due volte.
-      await expect(card.getByTestId('assistant-credits-given')).toHaveText('12');
+      await expect(card.getByTestId('assistant-credits-given')).toHaveText(String(monthly + 10));
 
       await endContract(page, contractUrl, tomorrow);
     } finally {
@@ -181,7 +198,8 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
   }) => {
     await ensurePublishedWithOrders(page);
     await saveOffer(page, '24');
-    const slot = await addSlot(page, dayInShop(3));
+    const firstDay = dayInShop(3);
+    const slot = await addSlot(page, firstDay);
     await setCareService(page, true);
     await saveAssistantOffer(page, { monthly: '2', fee: '49' });
 
@@ -228,7 +246,8 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
       const requestPath = new URL(shopper.url()).pathname;
       const requestId = requestPath.split('/').pop();
 
-      // La fioreria vede la scelta e accetta: il contratto parte con le consultas del mese.
+      // La fioreria vede la scelta e accetta: il contratto parte con le consultas del mese (se
+      // comincia questo mese; se no arrivano il primo del suo mese).
       await page.goto(`${SHOP}/requests/${requestId}`);
       await expect(page.getByTestId('request-care-assistant')).toHaveText(
         /2 consultas al mes por \$49.*como lo vio el cliente/,
@@ -240,10 +259,12 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
       await expect(card.getByTestId('assistant-contract-offer')).toContainText(
         /2 consultas al mes por \$49/,
       );
-      await expect(card.getByTestId('assistant-credits-given')).toHaveText('2');
+      await expect(card.getByTestId('assistant-credits-given')).toHaveText(
+        String(monthlyIfStartsThisMonth(firstDay)),
+      );
     } finally {
       await visitor.close();
-      if (contractUrl) await endContract(page, contractUrl, dayInShop(3));
+      if (contractUrl) await endContract(page, contractUrl, firstDay);
       await setCareService(page, false);
       await closeStore(page);
       await archiveSlot(page, slot.label);

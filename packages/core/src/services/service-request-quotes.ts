@@ -196,6 +196,13 @@ export async function prepareCareContractFromRequest(
     const request = await lockServiceRequestTx(tx, ctx.tenantId, requestId);
     if (!request) return null;
     await requireEntitlement(ctx, 'floralCare', tx);
+    // M6-1: una prenotazione dalla vetrina diventa contratto solo con «Accetta la prenotazione»
+    // (piante, fasce e prezzo visti dal cliente), mai da «Nuovo contratto» (revisione di M6).
+    const booking = await tx.careBookingRequest.findFirst({
+      where: { tenantId: ctx.tenantId, requestId },
+      select: { id: true },
+    });
+    if (booking) throw new ConflictError('care_booking_use_accept');
     const row = await tx.serviceRequest.findFirstOrThrow({
       where: { tenantId: ctx.tenantId, id: requestId },
       select: {

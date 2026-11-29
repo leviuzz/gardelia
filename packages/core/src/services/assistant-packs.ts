@@ -214,6 +214,9 @@ export async function declineAssistantPack(
   deps: AssistantPackMailDeps | null,
 ): Promise<void> {
   requirePermission(ctx, 'care:assistant');
+  // Gli stessi permessi di «Approva» e dei pulsanti (`canDecidePacks`): decide chi gestisce i soldi
+  // del contratto (revisione di M6).
+  requirePermission(ctx, 'subscriptions:payments');
   if (!isUuid(requestId)) return notFound(ctx, 'AssistantCreditRequest', requestId);
   const parsed = assistantPackDeclineSchema.safeParse(rawInput ?? {});
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));

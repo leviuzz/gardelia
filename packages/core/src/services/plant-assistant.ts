@@ -19,6 +19,8 @@ import {
   assistantContractAvailable,
   assistantCreditGiveSchema,
   assistantShopAvailable,
+  addCarePeriods,
+  careAssistantMonthDue,
   careAssistantOfferColumns,
   careAssistantOfferOf,
   careAssistantOfferSchema,
@@ -44,6 +46,7 @@ import { logger } from '../logger';
 import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
 import { dbDate, loadCareSettings, lockSubscription, requireCareSettings } from './care-internals';
+import { dateToParts } from './quote-internals';
 import {
   cancelPendingAssistantPacksTx,
   contractAssistantCreditsTx,
@@ -115,6 +118,10 @@ export async function getAssistantCreditsPanel(
       tx.customerSubscription.count({
         where: {
           ...withAssistant,
+          // Solo i contratti in corso questo mese (`careAssistantMonthDue`, revisione di M6): uno che
+          // parte il mese dopo o è finito prima non aspetta le domande.
+          startDate: { lt: dbDate(addCarePeriods(period, 1)) },
+          OR: [{ endDate: null }, { endDate: { gte: dbDate(period) } }],
           assistantCreditAllocations: { none: { kind: 'MONTHLY', period: dbDate(period) } },
         },
       }),
@@ -224,8 +231,11 @@ export interface ContractAssistantCreditsDto {
   /** L'assistente nel contratto, con l'offerta copiata. */
   readonly enabled: boolean;
   readonly offer: CareAssistantOffer | null;
-  /** Le domande di questo mese sono arrivate (con l'assistente acceso). */
-  readonly monthlyThisMonth: boolean;
+  /**
+   * Le domande di questo mese spettano al contratto (attivo, con l'assistente, mese dentro le sue
+   * date) ma non sono arrivate: il saldo della fioreria non bastava (il lavoro riprova).
+   */
+  readonly monthlyMissing: boolean;
   /** L'offerta di oggi delle Impostazioni, che «Attiva l'assistente» copierebbe. */
   readonly shopOffer: CareAssistantOffer | null;
   /** Proprietario e gerente accendono e tolgono l'assistente su un contratto attivo. */
@@ -250,6 +260,8 @@ export async function getContractAssistantCredits(
       select: {
         status: true,
         customerId: true,
+        startDate: true,
+        endDate: true,
         assistantEnabled: true,
         assistantMonthlyCredits: true,
         assistantMonthlyFeeMinor: true,
@@ -259,6 +271,10 @@ export async function getContractAssistantCredits(
     });
     if (!contract) return null;
     const period = carePeriodOf(todayInTimeZone(ctx.timezone));
+    const startDate = dateToParts(contract.startDate);
+    const monthDue =
+      startDate !== null &&
+      careAssistantMonthDue({ startDate, endDate: dateToParts(contract.endDate) }, period);
     const [credits, shop, accesses, thisMonth, shopOffer, pendingPack] = await Promise.all([
       contractAssistantCreditsTx(tx, ctx.tenantId, subscriptionId),
       shopAssistantCreditsTx(tx, ctx.tenantId),
@@ -276,7 +292,7 @@ export async function getContractAssistantCredits(
       careAssistantOfferTx(tx, ctx.tenantId),
       pendingAssistantPackTx(tx, ctx.tenantId, subscriptionId),
     ]);
-    return { contract, credits, shop, accesses, thisMonth, shopOffer, pendingPack };
+    return { contract, credits, shop, accesses, thisMonth, monthDue, shopOffer, pendingPack };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   const { contract, credits, shop } = found;
@@ -301,7 +317,12 @@ export async function getContractAssistantCredits(
     packs: credits.packs,
     enabled: contract.assistantEnabled,
     offer: contract.assistantEnabled ? careAssistantOfferOf(contract) : null,
-    monthlyThisMonth: found.thisMonth > 0,
+    monthlyMissing:
+      assistants !== null &&
+      contract.status === 'ACTIVE' &&
+      contract.assistantEnabled &&
+      found.monthDue &&
+      found.thisMonth === 0,
     shopOffer: found.shopOffer,
     canToggle: hasPermission(ctx, 'subscriptions:write') && contract.status === 'ACTIVE',
     pendingPack: found.pendingPack,

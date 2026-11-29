@@ -119,7 +119,7 @@ export async function AssistantCreditsCard({
             )}
           </div>
         ) : null}
-        {credits.enabled && credits.open && !credits.monthlyThisMonth ? (
+        {credits.monthlyMissing ? (
           <Alert variant="warning" data-testid="assistant-monthly-missing-contract">
             <AlertDescription>{t('care.assistant.card.monthlyMissing')}</AlertDescription>
           </Alert>

@@ -5,12 +5,14 @@
 import type { TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  careAssistantMonthDue,
   formatSubscriptionNumber,
   toIsoDate,
   type CalendarDate,
 } from '@floral/domain';
 import { recordScopeAudit, scopeTenantId, scopeUserId, type WriteScope } from '../scope';
 import { dbDate, lockSubscription } from './care-internals';
+import { dateToParts } from './quote-internals';
 
 /** Lo stesso lock di «Dar créditos»: mette in fila chi spende il saldo della fioreria. */
 export async function lockShopAssistantCredits(
@@ -95,7 +97,10 @@ export type MonthlyAssistantGrant =
   | 'given'
   /** Il saldo della fioreria non basta: niente domande e niente canone (il lavoro riprova). */
   | 'short'
-  /** Niente da fare: contratto chiuso o senza assistente, o domande del mese già date. */
+  /**
+   * Niente da fare: contratto chiuso o senza assistente, mese fuori dalle sue date (parte dopo o è
+   * finito prima), o domande del mese già date.
+   */
   | 'skip';
 
 /**
@@ -118,12 +123,22 @@ export async function grantMonthlyAssistantCreditsTx(
     select: {
       number: true,
       status: true,
+      startDate: true,
+      endDate: true,
       assistantEnabled: true,
       assistantMonthlyCredits: true,
       assistantMonthlyFeeMinor: true,
     },
   });
   if (!contract || contract.status !== 'ACTIVE' || !contract.assistantEnabled) return 'skip';
+  const startDate = dateToParts(contract.startDate);
+  // Revisione di M6: niente domande né canone per un mese prima dell'inizio o dopo la fine.
+  if (
+    !startDate ||
+    !careAssistantMonthDue({ startDate, endDate: dateToParts(contract.endDate) }, period)
+  ) {
+    return 'skip';
+  }
   const month = { year: period.year, month: period.month, day: 1 };
   const already = await tx.assistantCreditAllocation.count({
     where: { tenantId, subscriptionId, kind: 'MONTHLY', period: dbDate(month) },

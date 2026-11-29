@@ -598,6 +598,15 @@ describe('Floral Care: dalla richiesta al contratto', () => {
     expect(view.booking).not.toBeNull();
     expect(view.canCreateContract).toBe(false);
     expect(view.canPrepareQuote).toBe(false);
+    // Revisione di M6: anche il servizio la rimanda ad «Accetta la prenotazione».
+    expect(await conflictOf(prepareCareContractFromRequest(shop.owner, sent.requestId))).toBe(
+      'care_booking_use_accept',
+    );
+    // Una richiesta di Floral Care di prima di M6-1 (senza prenotazione): la scorciatoia c'è.
+    await withSystemContext(db, { reason: 'test: richiesta di prima di M6-1' }, (tx) =>
+      tx.careBookingRequest.deleteMany({ where: { requestId: sent.requestId } }),
+    );
+    expect((await getServiceRequest(shop.owner, sent.requestId)).canCreateContract).toBe(true);
     const first = await prepareCareContractFromRequest(shop.owner, sent.requestId);
     expect(first).toMatchObject({ frequency: 'WEEKLY' });
     expect(first.customerAddressId).not.toBeNull();

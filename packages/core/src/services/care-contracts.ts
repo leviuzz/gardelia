@@ -775,12 +775,15 @@ export async function createCareContract(
 /**
  * La bozza nella transazione del chiamante (permessi, piano e data già controllati): la usano
  * «Nuovo contratto» e l'accettazione di una prenotazione (M6-1). Null = cliente non trovato.
+ * `savedDistanceMeters`: la distanza da usare se l'indirizzo non ha una posizione valida (la
+ * prenotazione passa quella misurata all'invio, la stessa del suo prezzo: revisione di M6).
  */
 export async function createCareDraftTx(
   tx: TransactionClient,
   ctx: TenantContext,
   customerId: string,
   input: CareContractInput,
+  options: { readonly savedDistanceMeters?: number | null } = {},
 ): Promise<string | null> {
   const customer = await tx.customer.findFirst({
     where: { tenantId: ctx.tenantId, id: customerId },
@@ -793,7 +796,7 @@ export async function createCareDraftTx(
     customerId: customer.id,
     customerAddressId: input.customerAddressId,
     outOfRangeConfirmed: input.outOfRangeConfirmed,
-    savedMeters: null,
+    savedMeters: options.savedDistanceMeters ?? null,
   });
   const slots = await resolveSlots(tx, ctx.tenantId, settings, input);
   const schedule = draftSchedule(input);

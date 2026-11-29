@@ -17,6 +17,7 @@ import {
   getBuyerServiceRequest,
   getServiceRequest,
   getServiceRequestForm,
+  prepareCareContractFromRequest,
   previewCareBooking,
   proposeCareBooking,
   quoteFromServiceRequest,
@@ -295,10 +296,15 @@ describe('l’invio', () => {
     );
     expect(row.placeId).toBe('ChIJ_cliente_americas');
     expect(row.latitude).not.toBeNull();
-    // Non si prepara un preventivo per una prenotazione.
+    // Non si prepara un preventivo per una prenotazione, né «Nuovo contratto» dalla richiesta:
+    // il contratto nasce solo da «Accetta la prenotazione» (revisione di M6).
     expect(await conflictOf(quoteFromServiceRequest(shop.owner, sent.requestId))).toBe(
       'care_booking_use_accept',
     );
+    expect(await conflictOf(prepareCareContractFromRequest(shop.owner, sent.requestId))).toBe(
+      'care_booking_use_accept',
+    );
+    expect((await getServiceRequest(shop.owner, sent.requestId)).canCreateContract).toBe(false);
     drain();
   });
 });
@@ -456,6 +462,16 @@ describe('fascia piena e prezzo cambiato: si propone', () => {
       expect(toShop.length).toBeGreaterThan(0);
       expect(toShop.every((message) => !message.text.includes('Es más de lo que pensaba'))).toBe(
         true,
+      );
+      // Il «no» lascia la proposta rifiutata: la fioreria propone di nuovo o rifiuta, non accetta
+      // le fasce e il prezzo che il cliente ha appena rifiutato (revisione di M6).
+      expect(back.booking).toMatchObject({
+        canAccept: false,
+        canPropose: true,
+        now: { priceChanged: false, problem: null },
+      });
+      expect(await conflictOf(acceptCareBooking(shop.owner, sent.requestId, deps))).toBe(
+        'care_booking_proposal_declined',
       );
     } finally {
       await careSettings(shop);
@@ -755,5 +771,110 @@ describe("l'Asistente de plantas prenotando (M6-3)", () => {
     } finally {
       setPlantAssistant(undefined);
     }
+  });
+});
+
+describe('il contratto nasce al prezzo visto (revisione di M6)', () => {
+  // Una fascia sua, così i posti del giovedì delle altre prove restano.
+  let slotLate = '';
+  beforeAll(async () => {
+    slotLate = (
+      await createCareSlot(shop.owner, {
+        weekday: '4',
+        start: '15:00',
+        end: '17:00',
+        capacity: '5',
+      })
+    ).id;
+  });
+
+  async function customerOf(requestId: string): Promise<string> {
+    const row = await withSystemContext(db, { reason: 'test: cliente della richiesta' }, (tx) =>
+      tx.serviceRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        select: { customerId: true },
+      }),
+    );
+    return row.customerId!;
+  }
+
+  async function contractPrice(subscriptionId: string) {
+    return withSystemContext(db, { reason: 'test: prezzo del contratto' }, (tx) =>
+      tx.customerSubscription.findUniqueOrThrow({
+        where: { id: subscriptionId },
+        select: { perVisitMinor: true },
+      }),
+    );
+  }
+
+  it("lo stesso indirizzo in rubrica con un'altra posizione: si propone con quella", async () => {
+    const who = await buyer('Jazmín Rubrica');
+    const sent = await book(who, { slotIds: slotLate });
+    expect((await getBuyerServiceRequest(who, sent.requestId)).booking?.price).toMatchObject({
+      perVisitMinor: 69000,
+      travelSurchargeMinor: 8000,
+    });
+    drain();
+    // La fioreria ha già lo stesso indirizzo nella rubrica del cliente, a 1 km: il contratto userà
+    // quello, quindi anche il prezzo di adesso.
+    const near = north(1);
+    await withSystemContext(db, { reason: 'test: indirizzo in rubrica' }, async (tx) =>
+      tx.customerAddress.create({
+        data: {
+          tenantId: shop.tenant.tenantId,
+          customerId: await customerOf(sent.requestId),
+          addressLine1: 'Av. Las Américas 120',
+          city: 'Aguascalientes',
+          region: 'AGU',
+          postalCode: '20239',
+          countryCode: 'MX',
+          latitude: near.latitude,
+          longitude: near.longitude,
+          coordinatesAt: new Date(),
+        },
+        select: { id: true },
+      }),
+    );
+    const view = await getServiceRequest(shop.owner, sent.requestId);
+    expect(view.booking).toMatchObject({
+      canAccept: false,
+      now: { priceChanged: true, quote: { travelSurchargeMinor: 0 } },
+    });
+    expect(await conflictOf(acceptCareBooking(shop.owner, sent.requestId, deps))).toBe(
+      'care_booking_price_changed',
+    );
+    await proposeCareBooking(
+      shop.owner,
+      sent.requestId,
+      { slotIds: slotLate, startDate: startDate(), message: '' },
+      deps,
+    );
+    expect((await getBuyerServiceRequest(who, sent.requestId)).booking?.price).toMatchObject({
+      perVisitMinor: 45000 + 16000,
+      travelSurchargeMinor: 0,
+    });
+    await answerCareBookingProposal(who, sent.requestId, { round: '1' }, true, deps);
+    const { subscriptionId } = await acceptCareBooking(shop.owner, sent.requestId, deps);
+    expect((await contractPrice(subscriptionId)).perVisitMinor).toBe(45000 + 16000);
+    drain();
+  });
+
+  it("la posizione della richiesta cancellata: il contratto usa la distanza misurata all'invio", async () => {
+    const who = await buyer('Kiko Sin Posición');
+    const sent = await book(who, { slotIds: slotLate });
+    drain();
+    // Come fa la pulizia dopo 30 giorni: la posizione si cancella, la distanza della prenotazione resta.
+    await withSystemContext(db, { reason: 'test: posizione cancellata' }, (tx) =>
+      tx.serviceRequest.update({
+        where: { id: sent.requestId },
+        data: { latitude: null, longitude: null, coordinatesAt: null },
+        select: { id: true },
+      }),
+    );
+    const view = await getServiceRequest(shop.owner, sent.requestId);
+    expect(view.booking).toMatchObject({ canAccept: true, now: { priceChanged: false } });
+    const { subscriptionId } = await acceptCareBooking(shop.owner, sent.requestId, deps);
+    expect((await contractPrice(subscriptionId)).perVisitMinor).toBe(69000);
+    drain();
   });
 });

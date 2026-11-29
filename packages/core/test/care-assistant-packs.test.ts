@@ -454,6 +454,9 @@ describe('la decisione della fioreria', () => {
     await expect(
       declineAssistantPack(owner, requestId, { reason: 'x'.repeat(301) }, packDeps),
     ).rejects.toBeInstanceOf(ValidationError);
+    await expect(declineAssistantPack(shop.staff, requestId, {}, packDeps)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     const before = mailer.sent.length;
     await declineAssistantPack(owner, requestId, { reason: 'Ya tienes muchas' }, packDeps);
     expect(await requestRow(requestId)).toMatchObject({

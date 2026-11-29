@@ -108,6 +108,7 @@ export function CareBookingCard({
               <p className="whitespace-pre-line">
                 {proposal.declineReason ?? t('proposalDeclinedNoReason')}
               </p>
+              {!booking.subscription ? <p>{t('proposalDeclinedNext')}</p> : null}
             </AlertDescription>
           </Alert>
         ) : null}

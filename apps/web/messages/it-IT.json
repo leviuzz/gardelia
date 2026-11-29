@@ -4256,7 +4256,7 @@
       "booking_price_changed": "Le tue tariffe sono cambiate da quando il cliente ha prenotato: proponigli la fascia con il prezzo di adesso.",
       "booking_proposal_changed": "La fioreria ha cambiato la proposta: guardala di nuovo.",
       "booking_not_open": "Questa prenotazione non aspetta più la fioreria.",
-      "booking_use_accept": "È una prenotazione di Floral Care: accettala o proponi un'altra fascia, senza preventivo.",
+      "booking_use_accept": "È una prenotazione di Floral Care: accettala o proponi un'altra fascia dalla scheda della prenotazione.",
       "booking_start_passed": "Il primo giorno della prenotazione è passato o è troppo vicino: proponi un altro giorno.",
       "booking_no_address": "La rubrica di questo cliente è piena: archivia un indirizzo per accettare.",
       "price_unchanged": "Il prezzo non è cambiato: non c'è niente da mandare.",
@@ -4269,7 +4269,8 @@
       "no_dates": "La bozza non ha date: aggiungile.",
       "draft_date_past": "Una delle date della bozza è già passata: cambiala prima di confermare.",
       "contract_not_custom": "Questo contratto non è a date scelte a mano.",
-      "booking_assistant_unavailable": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care."
+      "booking_assistant_unavailable": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care.",
+      "booking_proposal_declined": "Il cliente non ha accettato la tua proposta: proponi un'altra fascia o rifiuta la prenotazione."
     },
     "contracts": {
       "title": "Floral Care",
@@ -6204,7 +6205,8 @@
       "proposeDatesBody": "Scegli date con posto, ognuna con la sua fascia. Il cliente le accetta o no dal suo conto.",
       "assistant": "Assistente delle piante",
       "assistantSeen": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}, come l'ha visto il cliente",
-      "assistantGone": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care."
+      "assistantGone": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care.",
+      "proposalDeclinedNext": "Proponi un'altra fascia o rifiuta la prenotazione."
     }
   }
 }

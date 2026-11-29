@@ -4,6 +4,7 @@ import { createTestUser } from '@floral/db/testing';
 import {
   addDays,
   addCarePeriods,
+  carePeriodEnd,
   carePeriodOf,
   dayOfWeek,
   todayInTimeZone,
@@ -37,6 +38,7 @@ import {
 import { runCareMaintenance } from '../src/jobs/care';
 import { grantAiCredits } from '../src/platform';
 import { jobWriteScope, loadJobScope } from '../src/scope';
+import { grantMonthlyAssistantCreditsTx } from '../src/services/assistant-credits-internals';
 import { issueNextCareChargeTx } from '../src/services/care-charges';
 import { contextFor, createTestShop, type TestShop } from '../src/testing';
 
@@ -198,6 +200,34 @@ async function chargeFor(tenantId: string, subscriptionId: string, period: Calen
   });
 }
 
+/** Le domande del mese `period` date dal lavoro di ogni giorno (con lo scope del lavoro). */
+async function grantFor(tenantId: string, subscriptionId: string, period: CalendarDate) {
+  return withTenantContext(db, { tenantId, userId: null }, async (tx) => {
+    const job = await loadJobScope(tx, tenantId, 'test.care.assistant.monthly');
+    return grantMonthlyAssistantCreditsTx(tx, jobWriteScope(job!), subscriptionId, period);
+  });
+}
+
+/** Le date del contratto scritte a mano (un contratto che parte dopo o è finito prima). */
+async function setContractDates(
+  subscriptionId: string,
+  dates: { startDate?: CalendarDate; endDate?: CalendarDate | null },
+) {
+  const toDb = (date: CalendarDate) => new Date(Date.UTC(date.year, date.month - 1, date.day));
+  await withSystemContext(db, { reason: 'test: date del contratto' }, (tx) =>
+    tx.customerSubscription.update({
+      where: { id: subscriptionId },
+      data: {
+        ...(dates.startDate ? { startDate: toDb(dates.startDate) } : {}),
+        ...(dates.endDate !== undefined
+          ? { endDate: dates.endDate ? toDb(dates.endDate) : null }
+          : {}),
+      },
+      select: { id: true },
+    }),
+  );
+}
+
 async function assistantLines(subscriptionId: string) {
   return withSystemContext(db, { reason: 'test: righe del canone' }, (tx) =>
     tx.careChargeLine.findMany({
@@ -301,7 +331,7 @@ describe("l'assistente nel contratto e le domande del mese", () => {
       gifts: 0,
       packs: 0,
       remaining: 25,
-      monthlyThisMonth: true,
+      monthlyMissing: false,
       offer: { monthlyCredits: 25, monthlyFeeMinor: 12_000 },
     });
 
@@ -344,7 +374,7 @@ describe("l'assistente nel contratto e le domande del mese", () => {
     const panel = await getAssistantCreditsPanel(poorOwner);
     expect(panel).toMatchObject({ contractsWithAssistant: 1, monthlyMissing: 1 });
     const card = await getContractAssistantCredits(poorOwner, kit.subscriptionId);
-    expect(card.monthlyThisMonth).toBe(false);
+    expect(card.monthlyMissing).toBe(true);
 
     await credits(poor, 30);
     const result = await runCareMaintenance(null);
@@ -353,6 +383,41 @@ describe("l'assistente nel contratto e le domande del mese", () => {
       expect.objectContaining({ kind: 'MONTHLY', credits: 20, priceMinor: 9_900 }),
     ]);
     expect((await getAssistantCreditsPanel(poorOwner)).monthlyMissing).toBe(0);
+  });
+
+  it('le domande del mese e il canone solo nei mesi del contratto (revisione di M6)', async () => {
+    const dated = await createTestShop('Florería Fechas Asistente');
+    const datedOwner = await contextFor(dated.tenant.owner.id, dated.tenant.slug);
+    await setUpCare(datedOwner);
+    await updateCareAssistantOffer(datedOwner, OFFER);
+    const kit = await draft(datedOwner, 'Cliente empieza después', true);
+    // Senza saldo alla conferma: niente domande; poi il contratto parte il mese dopo.
+    await confirmCareContract(datedOwner, kit.subscriptionId);
+    expect(await allocations(kit.subscriptionId)).toEqual([]);
+    const period = carePeriodOf(today());
+    const next = addCarePeriods(period, 1);
+    await setContractDates(kit.subscriptionId, { startDate: next });
+    // Questo mese non spetta: nessun avviso nella scheda né nelle Impostazioni.
+    expect((await getContractAssistantCredits(datedOwner, kit.subscriptionId)).monthlyMissing).toBe(
+      false,
+    );
+    expect((await getAssistantCreditsPanel(datedOwner)).monthlyMissing).toBe(0);
+    // Con il saldo, il lavoro di oggi non le dà (né il canone di questo mese).
+    await credits(dated, 30);
+    await runCareMaintenance(null);
+    expect(await allocations(kit.subscriptionId)).toEqual([]);
+    expect(await grantFor(dated.tenant.tenantId, kit.subscriptionId, period)).toBe('skip');
+    // Il mese in cui parte sì, una volta.
+    expect(await grantFor(dated.tenant.tenantId, kit.subscriptionId, next)).toBe('given');
+    expect(await grantFor(dated.tenant.tenantId, kit.subscriptionId, next)).toBe('skip');
+    // Finisce l'ultimo giorno del mese dopo: il mese ancora dopo non arriva.
+    await setContractDates(kit.subscriptionId, { endDate: carePeriodEnd(next) });
+    expect(
+      await grantFor(dated.tenant.tenantId, kit.subscriptionId, addCarePeriods(period, 2)),
+    ).toBe('skip');
+    expect(await allocations(kit.subscriptionId)).toEqual([
+      expect.objectContaining({ kind: 'MONTHLY', credits: 20, priceMinor: 9_900 }),
+    ]);
   });
 
   it("con l'assistente di Gardelia spento la conferma si ferma e il lavoro non dà domande", async () => {

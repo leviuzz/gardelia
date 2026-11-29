@@ -11,7 +11,11 @@ import { customerAddressSchema, optionalPhoneField } from './customer';
 import type { MarketCountry } from './markets';
 import type { CurrencyCode } from './money';
 import { CARE_FREQUENCIES, refineCareSchedule } from './floral-care';
-import { careBookingPlantCount, careBookingShape } from './floral-care-booking';
+import {
+  CARE_BOOKING_LIMITS,
+  careBookingPlantCount,
+  careBookingShape,
+} from './floral-care-booking';
 import { orderDateField, optionalUuidField, parseTimeInput, paymentDateField } from './order';
 import {
   checkboxField,
@@ -148,7 +152,11 @@ export const SERVICE_REQUEST_LIMITS = {
   /** Richieste aperte (`SERVICE_REQUEST_OPEN_STATUSES`) per persona e fioreria. */
   openPerBuyer: 5,
   guestsMax: 5000,
-  plantsMax: 500,
+  /**
+   * Le piante del riassunto di Floral Care: la somma delle tre misure della prenotazione, fino a 500
+   * ciascuna (M6-1; revisione di M6: con 500 il JSON di una prenotazione grande non si leggeva).
+   */
+  plantsMax: 3 * CARE_BOOKING_LIMITS.plantsPerSize,
   /** Da domani fino a 12 mesi. */
   monthsAhead: 12,
   declineDetail: 300,

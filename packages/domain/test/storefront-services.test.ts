@@ -253,6 +253,12 @@ describe('richieste di chi compra (M5)', () => {
     expect(parseServiceRequestAnswers({ guests: -1 })).toBeNull();
     expect(parseServiceRequestAnswers({ extra: 'x' })).toBeNull();
     expect(parseServiceRequestAnswers('nope')).toBeNull();
+    // Una prenotazione di Floral Care con 500 piante per misura: il riassunto si legge (1500).
+    expect(parseServiceRequestAnswers({ plants: 1500, frequency: 'WEEKLY' })).toEqual({
+      plants: 1500,
+      frequency: 'WEEKLY',
+    });
+    expect(parseServiceRequestAnswers({ plants: 1501 })).toBeNull();
   });
 
   it('«Rifiuta»: un motivo pronto, con «Altro» il dettaglio obbligatorio', () => {

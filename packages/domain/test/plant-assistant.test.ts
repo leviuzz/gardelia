@@ -7,6 +7,7 @@ import {
   assistantPackRequestSchema,
   careContractListFiltersSchema,
   isAssistantPackRequestProblem,
+  careAssistantMonthDue,
   careAssistantOfferColumns,
   careAssistantOfferOf,
   careAssistantOfferSchema,
@@ -398,6 +399,26 @@ describe("l'offerta dell'assistente ai clienti (M6-3)", () => {
     expect(sameCareAssistantOffer(offer, { ...offer, pack: null })).toBe(false);
     expect(sameCareAssistantOffer(null, null)).toBe(true);
     expect(sameCareAssistantOffer(offer, null)).toBe(false);
+  });
+
+  it('le domande del mese solo nei mesi in cui il contratto è in corso (revisione di M6)', () => {
+    const d = (year: number, month: number, day: number) => ({ year, month, day });
+    const nov = d(2026, 11, 1);
+    const dec = d(2026, 12, 1);
+    // Parte a metà mese: il mese conta intero; parte il mese dopo: questo no.
+    expect(careAssistantMonthDue({ startDate: d(2026, 11, 20), endDate: null }, nov)).toBe(true);
+    expect(careAssistantMonthDue({ startDate: d(2026, 12, 15), endDate: null }, nov)).toBe(false);
+    expect(careAssistantMonthDue({ startDate: d(2026, 12, 15), endDate: null }, dec)).toBe(true);
+    // Finito il 30 novembre: dicembre no (anche se il lavoro lo chiude il 1° dicembre).
+    const ended = { startDate: d(2026, 1, 10), endDate: d(2026, 11, 30) };
+    expect(careAssistantMonthDue(ended, nov)).toBe(true);
+    expect(careAssistantMonthDue(ended, dec)).toBe(false);
+    // L'ultimo giorno è il 1° dicembre: dicembre conta intero (niente frazioni).
+    expect(careAssistantMonthDue({ ...ended, endDate: d(2026, 12, 1) }, dec)).toBe(true);
+    // Il periodo può arrivare con un giorno qualunque: conta il suo mese.
+    expect(
+      careAssistantMonthDue({ startDate: d(2026, 12, 15), endDate: null }, d(2026, 12, 9)),
+    ).toBe(true);
   });
 });
 
