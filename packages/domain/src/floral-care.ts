@@ -637,6 +637,8 @@ export function careContractSchema(country: MarketCountry) {
       notes: optionalText(CARE_LIMITS.notes),
       /** Fuori dal raggio: il fiorista conferma che va lo stesso. */
       outOfRangeConfirmed: checkboxField(),
+      /** M6-3: l'Asistente de plantas con l'offerta della fioreria (copiata nel contratto). */
+      assistant: checkboxField(),
     })
     .superRefine(refineCareSchedule);
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_OFFER_LIMITS,
+  careAssistantOfferColumns,
+  careAssistantOfferOf,
+  careAssistantOfferSchema,
+  sameCareAssistantOffer,
+  toFieldErrors,
   ASSISTANT_CREDITS,
   ASSISTANT_LIMITS,
   ASSISTANT_MODELS,
@@ -313,5 +319,78 @@ describe('dati di cura delle piante', () => {
         extra: 1,
       }),
     ).toBeNull();
+  });
+});
+
+describe("l'offerta dell'assistente ai clienti (M6-3)", () => {
+  const schema = careAssistantOfferSchema('MXN');
+  const fieldErrors = (input: Record<string, unknown>) => {
+    const result = schema.safeParse(input);
+    return result.success ? {} : toFieldErrors(result.error);
+  };
+
+  it('spenta non salva niente, anche con i campi pieni', () => {
+    expect(schema.parse({ monthlyCredits: '20', monthlyFee: '99', packCredits: '100' })).toBeNull();
+  });
+
+  it('accesa vuole le domande al mese; il canone vuoto vale 0', () => {
+    expect(fieldErrors({ offered: 'on' })).toEqual({ monthlyCredits: 'required' });
+    expect(schema.parse({ offered: 'on', monthlyCredits: '20', monthlyFee: '' })).toEqual({
+      monthlyCredits: 20,
+      monthlyFeeMinor: 0,
+      pack: null,
+    });
+    expect(
+      fieldErrors({
+        offered: 'on',
+        monthlyCredits: String(ASSISTANT_OFFER_LIMITS.monthlyCredits + 1),
+      }),
+    ).toEqual({ monthlyCredits: 'out_of_range' });
+  });
+
+  it('il pacchetto si scrive tutto, con un prezzo sopra 0', () => {
+    expect(fieldErrors({ offered: 'on', monthlyCredits: '20', packCredits: '100' })).toEqual({
+      packPrice: 'required',
+    });
+    expect(fieldErrors({ offered: 'on', monthlyCredits: '20', packPrice: '299' })).toEqual({
+      packCredits: 'required',
+    });
+    expect(
+      fieldErrors({ offered: 'on', monthlyCredits: '20', packCredits: '100', packPrice: '0' }),
+    ).toEqual({ packPrice: 'assistant_pack_price' });
+    expect(
+      schema.parse({
+        offered: 'on',
+        monthlyCredits: '20',
+        monthlyFee: '99',
+        packCredits: '100',
+        packPrice: '299',
+      }),
+    ).toEqual({
+      monthlyCredits: 20,
+      monthlyFeeMinor: 9_900,
+      pack: { credits: 100, priceMinor: 29_900 },
+    });
+  });
+
+  it('colonne e offerta vanno e tornano; 0 domande = nessuna offerta', () => {
+    const offer = {
+      monthlyCredits: 20,
+      monthlyFeeMinor: 9_900,
+      pack: { credits: 100, priceMinor: 29_900 },
+    };
+    expect(careAssistantOfferOf(careAssistantOfferColumns(offer))).toEqual(offer);
+    expect(careAssistantOfferColumns(null)).toEqual({
+      assistantMonthlyCredits: 0,
+      assistantMonthlyFeeMinor: 0,
+      assistantPackCredits: null,
+      assistantPackPriceMinor: null,
+    });
+    expect(careAssistantOfferOf(careAssistantOfferColumns(null))).toBeNull();
+    expect(sameCareAssistantOffer(offer, { ...offer })).toBe(true);
+    expect(sameCareAssistantOffer(offer, { ...offer, monthlyFeeMinor: 0 })).toBe(false);
+    expect(sameCareAssistantOffer(offer, { ...offer, pack: null })).toBe(false);
+    expect(sameCareAssistantOffer(null, null)).toBe(true);
+    expect(sameCareAssistantOffer(offer, null)).toBe(false);
   });
 });

@@ -17,8 +17,15 @@ import { z } from 'zod';
 import { zonedDateTime } from './ai';
 import { todayInTimeZone } from './customer';
 import type { SupportedLocale } from './i18n';
+import type { CurrencyCode } from './money';
 import type { PlantCare } from './plant-care';
-import { requiredInteger, toTrimmedString } from './validation';
+import {
+  checkboxField,
+  optionalInteger,
+  optionalMoneyField,
+  requiredInteger,
+  toTrimmedString,
+} from './validation';
 
 export const ASSISTANT_LIMITS = {
   /** Caratteri della domanda. */
@@ -73,6 +80,129 @@ export const assistantCreditGiveSchema = z.object({
   credits: requiredInteger({ min: 1, max: ASSISTANT_CREDITS.maxGive }),
 });
 export type AssistantCreditGiveInput = z.infer<typeof assistantCreditGiveSchema>;
+
+// -----------------------------------------------------------------------------
+// M6-3 «Assistente col prezzo del fiorista» (founder, 25/11, DECISO)
+// -----------------------------------------------------------------------------
+
+/**
+ * L'offerta della fioreria ai suoi clienti di Floral Care: le domande comprese ogni mese (dal saldo
+ * della fioreria), il prezzo al mese e il pacchetto che il cliente può chiedere. I prezzi li decide
+ * la fioreria: nel codice non c'è nessun prezzo di Gardelia (D-16/17).
+ */
+export const ASSISTANT_OFFER_LIMITS = {
+  /** Domande comprese ogni mese. */
+  monthlyCredits: 100,
+  /** Domande di un pacchetto. */
+  packCredits: ASSISTANT_CREDITS.maxGive,
+} as const;
+
+export interface CareAssistantPack {
+  readonly credits: number;
+  /** Quanto paga il cliente per il pacchetto (sopra 0). */
+  readonly priceMinor: number;
+}
+
+export interface CareAssistantOffer {
+  /** Da 1 a `ASSISTANT_OFFER_LIMITS.monthlyCredits`. */
+  readonly monthlyCredits: number;
+  /** Il canone del mese (0 = compreso nel servizio). */
+  readonly monthlyFeeMinor: number;
+  readonly pack: CareAssistantPack | null;
+}
+
+/** Le colonne con cui un'offerta si salva (Impostazioni, contratto): 0 domande = nessuna. */
+export interface CareAssistantOfferColumns {
+  readonly assistantMonthlyCredits: number;
+  readonly assistantMonthlyFeeMinor: number;
+  readonly assistantPackCredits: number | null;
+  readonly assistantPackPriceMinor: number | null;
+}
+
+/** L'offerta salvata, o null se non c'è (0 domande al mese). */
+export function careAssistantOfferOf(row: CareAssistantOfferColumns): CareAssistantOffer | null {
+  if (row.assistantMonthlyCredits <= 0) return null;
+  return {
+    monthlyCredits: row.assistantMonthlyCredits,
+    monthlyFeeMinor: row.assistantMonthlyFeeMinor,
+    pack:
+      row.assistantPackCredits !== null && row.assistantPackPriceMinor !== null
+        ? { credits: row.assistantPackCredits, priceMinor: row.assistantPackPriceMinor }
+        : null,
+  };
+}
+
+/** Le colonne da scrivere per un'offerta (o per nessuna). */
+export function careAssistantOfferColumns(
+  offer: CareAssistantOffer | null,
+): CareAssistantOfferColumns {
+  return {
+    assistantMonthlyCredits: offer?.monthlyCredits ?? 0,
+    assistantMonthlyFeeMinor: offer?.monthlyFeeMinor ?? 0,
+    assistantPackCredits: offer?.pack?.credits ?? null,
+    assistantPackPriceMinor: offer?.pack?.priceMinor ?? null,
+  };
+}
+
+/** Due offerte uguali (domande, canone e pacchetto): una prenotazione si accetta solo così. */
+export function sameCareAssistantOffer(
+  a: CareAssistantOffer | null,
+  b: CareAssistantOffer | null,
+): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.monthlyCredits === b.monthlyCredits &&
+    a.monthlyFeeMinor === b.monthlyFeeMinor &&
+    (a.pack?.credits ?? null) === (b.pack?.credits ?? null) &&
+    (a.pack?.priceMinor ?? null) === (b.pack?.priceMinor ?? null)
+  );
+}
+
+/**
+ * «La tua offerta» (Impostazioni → Floral Care): con «Lo offro» spento non si salva niente (anche
+ * se i campi sono pieni); acceso servono le domande al mese, il canone vuoto vale 0 e il pacchetto
+ * va scritto tutto (domande e prezzo sopra 0) o lasciato vuoto.
+ */
+export function careAssistantOfferSchema(currency: CurrencyCode) {
+  return z
+    .object({
+      offered: checkboxField(),
+      monthlyCredits: optionalInteger({ min: 1, max: ASSISTANT_OFFER_LIMITS.monthlyCredits }),
+      monthlyFee: optionalMoneyField(currency),
+      packCredits: optionalInteger({ min: 1, max: ASSISTANT_OFFER_LIMITS.packCredits }),
+      packPrice: optionalMoneyField(currency),
+    })
+    .superRefine((value, ctx) => {
+      // Zod 4 guarda anche un oggetto con campi già sbagliati: qui solo i valori letti.
+      if (value.offered !== true) return;
+      if (value.monthlyCredits === null) {
+        ctx.addIssue({ code: 'custom', path: ['monthlyCredits'], message: 'required' });
+      }
+      const credits = value.packCredits;
+      const price = value.packPrice;
+      if (credits === null && typeof price === 'number') {
+        ctx.addIssue({ code: 'custom', path: ['packCredits'], message: 'required' });
+      }
+      if (typeof credits === 'number' && price === null) {
+        ctx.addIssue({ code: 'custom', path: ['packPrice'], message: 'required' });
+      }
+      if (price === 0) {
+        ctx.addIssue({ code: 'custom', path: ['packPrice'], message: 'assistant_pack_price' });
+      }
+    })
+    .transform((value): CareAssistantOffer | null =>
+      value.offered && value.monthlyCredits !== null
+        ? {
+            monthlyCredits: value.monthlyCredits,
+            monthlyFeeMinor: value.monthlyFee ?? 0,
+            pack:
+              value.packCredits !== null && value.packPrice !== null && value.packPrice > 0
+                ? { credits: value.packCredits, priceMinor: value.packPrice }
+                : null,
+          }
+        : null,
+    );
+}
 
 export const ASSISTANT_MODELS = [
   'claude-opus-5-5',

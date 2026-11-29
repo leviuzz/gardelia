@@ -291,6 +291,8 @@ export async function acceptCareBooking(
       accessNotes: row.addressNotes,
       notes: null,
       outOfRangeConfirmed: false,
+      // M6-3a: la scelta dell'assistente della prenotazione arriva con i servizi (passo S3).
+      assistant: false,
     });
     if (!subscriptionId) throw new ConflictError('service_request_no_customer');
     await tx.carePlant.createMany({

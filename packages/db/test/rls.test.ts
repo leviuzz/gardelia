@@ -2362,6 +2362,30 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
       );
       expect(row).toEqual({ placeId: 'place-old', latitude: null, coordinatesAt: null });
     });
+
+    it("M6-3: l'assistente scelto prenotando porta con sé l'offerta vista", async () => {
+      const ownRequest = await request(tenantA.tenantId, serviceA, buyer);
+      const bad = [
+        { assistant: true },
+        { assistant: true, assistantMonthlyCredits: 20 },
+        { assistant: true, assistantMonthlyCredits: 0, assistantMonthlyFeeMinor: 0 },
+        { assistant: true, assistantMonthlyCredits: 101, assistantMonthlyFeeMinor: 0 },
+        { assistant: false, assistantMonthlyCredits: 20, assistantMonthlyFeeMinor: 9900 },
+      ];
+      for (const extra of bad) {
+        await expect(create(booking(ownRequest, extra))).rejects.toThrow(
+          /CareBookingRequest_assistant_check/,
+        );
+      }
+      const ok = await create(
+        booking(ownRequest, {
+          assistant: true,
+          assistantMonthlyCredits: 20,
+          assistantMonthlyFeeMinor: 9900,
+        }),
+      );
+      expect(ok.id).toBeTruthy();
+    });
   });
 });
 
@@ -2634,5 +2658,143 @@ describe('M6-2b: le date scelte a mano dei contratti (ADR-090)', () => {
     const ids = rows.map((row) => row.subscription_id);
     expect(ids).toContain(monthly.subscriptionId);
     expect(ids).not.toContain(dated.subscriptionId);
+  });
+});
+
+describe("M6-3: l'offerta dell'assistente e le domande del mese (ADR-085)", () => {
+  const OFFER = {
+    assistantMonthlyCredits: 20,
+    assistantMonthlyFeeMinor: 9900,
+    assistantPackCredits: 100,
+    assistantPackPriceMinor: 29900,
+  };
+
+  it("i CHECK dell'offerta nelle Impostazioni e nel contratto", async () => {
+    const settings = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: "test: offerta dell'assistente" }, (tx) =>
+        tx.careSettings.upsert({
+          where: { tenantId: tenantB.tenantId },
+          create: { tenantId: tenantB.tenantId, visitFeeMinor: 25000, ...data },
+          update: data,
+          select: { tenantId: true },
+        }),
+      );
+    for (const data of [
+      { ...OFFER, assistantMonthlyCredits: 0 },
+      { ...OFFER, assistantMonthlyCredits: 101 },
+      { ...OFFER, assistantPackPriceMinor: null },
+      { ...OFFER, assistantPackPriceMinor: 0 },
+      { ...OFFER, assistantPackCredits: 501 },
+      { ...OFFER, assistantMonthlyFeeMinor: -1 },
+    ]) {
+      await expect(settings(data)).rejects.toThrow(/CareSettings_assistant_check/);
+    }
+    await settings(OFFER);
+    await settings({ ...OFFER, assistantPackCredits: null, assistantPackPriceMinor: null });
+    await settings({
+      assistantMonthlyCredits: 0,
+      assistantMonthlyFeeMinor: 0,
+      assistantPackCredits: null,
+      assistantPackPriceMinor: null,
+    });
+
+    const contract = await careContract(tenantA.tenantId, 'Cliente con asistente');
+    const update = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: "test: l'assistente nel contratto" }, (tx) =>
+        tx.customerSubscription.update({
+          where: { id: contract.subscriptionId },
+          data,
+          select: { id: true },
+        }),
+      );
+    for (const data of [
+      { assistantEnabled: true },
+      { assistantEnabled: false, ...OFFER },
+      { assistantEnabled: true, ...OFFER, assistantPackPriceMinor: null },
+    ]) {
+      await expect(update(data)).rejects.toThrow(/CustomerSubscription_assistant_check/);
+    }
+    await update({ assistantEnabled: true, ...OFFER });
+  });
+
+  it('le domande del mese: una per contratto e mese, dal primo del mese; i regali senza prezzo', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente domande del mese');
+    const allocate = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: 'test: crediti' }, (tx) =>
+        tx.assistantCreditAllocation.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            subscriptionId: contract.subscriptionId,
+            kind: 'MONTHLY',
+            credits: 20,
+            priceMinor: 9900,
+            period: new Date('2026-12-01T00:00:00Z'),
+            ...data,
+          },
+          select: { id: true },
+        }),
+      );
+    for (const data of [
+      { period: null },
+      { period: new Date('2026-12-02T00:00:00Z') },
+      { credits: 0 },
+      { credits: 101 },
+      { priceMinor: -1 },
+      { kind: 'GIVE', credits: 5 },
+      { kind: 'GIVE', credits: 5, period: null, priceMinor: 100 },
+      { kind: 'PACK', credits: 100, period: null, priceMinor: 29900 },
+    ]) {
+      await expect(allocate(data)).rejects.toThrow(/AssistantCreditAllocation_credits_check/);
+    }
+    await allocate({});
+    // Lo stesso mese due volte no; il mese dopo sì; un regalo senza prezzo né mese sì.
+    await expect(allocate({})).rejects.toThrow();
+    await allocate({ period: new Date('2027-01-01T00:00:00Z') });
+    await allocate({ kind: 'GIVE', credits: 5, period: null, priceMinor: 0 });
+  });
+
+  it("il lavoro di ogni giorno: solo i contratti attivi con l'assistente senza le domande del mese", async () => {
+    const enabled = await careContract(tenantA.tenantId, 'Cliente asistente activo');
+    const without = await careContract(tenantA.tenantId, 'Cliente sin asistente');
+    const ended = await careContract(tenantA.tenantId, 'Cliente asistente terminado');
+    await withSystemContext(db, { reason: "test: contratti con l'assistente" }, async (tx) => {
+      for (const id of [enabled.subscriptionId, ended.subscriptionId]) {
+        await tx.customerSubscription.update({
+          where: { id },
+          data: { assistantEnabled: true, ...OFFER },
+        });
+      }
+      await tx.customerSubscription.update({
+        where: { id: ended.subscriptionId },
+        data: { status: 'ENDED', endedAt: new Date() },
+      });
+    });
+    const due = async () =>
+      (
+        await db.$queryRaw<{ subscription_id: string; period: Date }[]>`
+          SELECT subscription_id, period FROM app_care_assistant_monthly_due(100000)`
+      ).filter((row) =>
+        [enabled.subscriptionId, without.subscriptionId, ended.subscriptionId].includes(
+          row.subscription_id,
+        ),
+      );
+    const before = await due();
+    expect(before.map((row) => row.subscription_id)).toEqual([enabled.subscriptionId]);
+    const period = before[0]!.period;
+    expect(period.getUTCDate()).toBe(1);
+    await withSystemContext(db, { reason: 'test: domande del mese' }, (tx) =>
+      tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          subscriptionId: enabled.subscriptionId,
+          kind: 'MONTHLY',
+          credits: 20,
+          priceMinor: 9900,
+          period,
+        },
+        select: { id: true },
+      }),
+    );
+    expect(await due()).toEqual([]);
   });
 });

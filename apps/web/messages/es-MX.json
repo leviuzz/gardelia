@@ -1316,7 +1316,9 @@
       "ended": "Se registró el fin del contrato {number}",
       "repriced": "{actor} actualizó el precio de {number}",
       "discarded": "{actor} descartó el borrador {number}",
-      "dates_added": "{actor} agregó fechas a {number}"
+      "dates_added": "{actor} agregó fechas a {number}",
+      "assistant_enabled": "{actor} activó el Asistente de plantas en {number}",
+      "assistant_disabled": "{actor} quitó el Asistente de plantas de {number}"
     },
     "storefront_service": {
       "saved": "{actor} actualizó un servicio de la tienda en línea",
@@ -3967,7 +3969,9 @@
       "portal_access_revoked": "{actor} quitó un acceso a Mi Floral Care",
       "visit_moved_by_customer": "{actor} cambió desde Mi Floral Care la fecha de una visita de {number}",
       "message_photo_removed": "{actor} quitó la foto de un mensaje de {number}",
-      "assistant_credits_given": "{actor} dio {count, plural, one {# crédito} other {# créditos}} del Asistente de plantas a {number}"
+      "assistant_credits_given": "{actor} dio {count, plural, one {# crédito} other {# créditos}} del Asistente de plantas a {number}",
+      "assistant_offer_updated": "{actor} cambió la oferta del Asistente de plantas para sus clientes",
+      "assistant_monthly_given": "{actor} dio {count, plural, one {# consulta} other {# consultas}} del mes del Asistente de plantas a {number}"
     },
     "notice": {
       "label": "Sí, avisé al cliente"
@@ -4900,7 +4904,9 @@
         "CREDIT_CARRIED_OUT": "Saldo a favor que pasa al próximo cargo",
         "CREDIT_CARRIED_OUT_TO": "Saldo a favor que pasó al cargo {number}",
         "ADJUSTMENT": "Ajuste",
-        "ADJUSTMENT_WITH": "Ajuste: {reason}"
+        "ADJUSTMENT_WITH": "Ajuste: {reason}",
+        "ASSISTANT_MONTH": "Asistente de plantas · {month}",
+        "ASSISTANT_PACK": "Paquete de consultas del Asistente de plantas"
       },
       "creditReasons": {
         "TO_RESCHEDULE": "por reprogramar",
@@ -5666,7 +5672,10 @@
       "already": "Ya se las pediste hoy.",
       "first": "Pedir consultas"
     },
-    "simulatedBadge": "Simulación"
+    "simulatedBadge": "Simulación",
+    "validation": {
+      "pack_price": "El paquete necesita un precio mayor que 0."
+    }
   },
   "occasions": {
     "BIRTHDAY": "Cumpleaños",

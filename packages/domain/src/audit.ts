@@ -304,6 +304,12 @@ export const AUDIT_ACTIONS = {
    */
   careAssistantCreditsGiven: 'care.assistant_credits_given',
   /**
+   * M6-3: l'offerta dell'assistente ai clienti (domande al mese, canone, pacchetto) e le domande
+   * del mese date a un contratto dal saldo della fioreria.
+   */
+  careAssistantOfferUpdated: 'care.assistant_offer_updated',
+  careAssistantMonthlyGiven: 'care.assistant_monthly_given',
+  /**
    * Contratti con i clienti (CustomerSubscription): `customer_subscription.*`, da non confondere con
    * `subscription.assigned`, il piano della fioreria su Gardelia.
    */
@@ -313,6 +319,9 @@ export const AUDIT_ACTIONS = {
   subscriptionScheduleChanged: 'customer_subscription.schedule_changed',
   /** M6-2b «Aggiungi date»: le visite nuove di un contratto a date. */
   subscriptionDatesAdded: 'customer_subscription.dates_added',
+  /** M6-3: l'assistente acceso o tolto su un contratto confermato (con l'avviso al cliente). */
+  subscriptionAssistantEnabled: 'customer_subscription.assistant_enabled',
+  subscriptionAssistantDisabled: 'customer_subscription.assistant_disabled',
   subscriptionEnded: 'customer_subscription.ended',
   /** Prezzo ricalcolato su piante, servizi e tariffe attuali (nuova versione del prezzo). */
   subscriptionRepriced: 'customer_subscription.repriced',

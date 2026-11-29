@@ -198,6 +198,7 @@ export const LABELS = {
     CREDIT_CARRIED_IN: 'Saldo a favor de un cargo anterior',
     CREDIT_CARRIED_OUT: 'Saldo a favor que pasa al próximo cargo',
     ADJUSTMENT: 'Ajuste',
+    ASSISTANT: 'Asistente de plantas',
   } satisfies Record<CareChargeLineKind, string>,
   creditReason: {
     TO_RESCHEDULE: 'Por reprogramar',

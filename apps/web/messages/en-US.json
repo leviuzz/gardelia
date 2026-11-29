@@ -1316,7 +1316,9 @@
       "ended": "End of contract {number} recorded",
       "repriced": "{actor} updated the price of {number}",
       "discarded": "{actor} discarded the draft {number}",
-      "dates_added": "{actor} added dates to {number}"
+      "dates_added": "{actor} added dates to {number}",
+      "assistant_enabled": "{actor} turned on the plant assistant for {number}",
+      "assistant_disabled": "{actor} removed the plant assistant from {number}"
     },
     "storefront_service": {
       "saved": "{actor} updated a service in the online store",
@@ -3967,7 +3969,9 @@
       "portal_access_revoked": "{actor} removed access to Mi Floral Care",
       "visit_moved_by_customer": "{actor} changed the date of a visit of {number} from Mi Floral Care",
       "message_photo_removed": "{actor} removed the photo of a message on {number}",
-      "assistant_credits_given": "{actor} gave {count, plural, one {# plant assistant credit} other {# plant assistant credits}} to {number}"
+      "assistant_credits_given": "{actor} gave {count, plural, one {# plant assistant credit} other {# plant assistant credits}} to {number}",
+      "assistant_offer_updated": "{actor} changed the plant assistant offer for customers",
+      "assistant_monthly_given": "{actor} gave {count, plural, one {# question} other {# questions}} of the month from the plant assistant to {number}"
     },
     "notice": {
       "label": "Yes, I let the customer know"
@@ -4900,7 +4904,9 @@
         "CREDIT_CARRIED_OUT": "Credit carried to the next charge",
         "CREDIT_CARRIED_OUT_TO": "Credit carried to charge {number}",
         "ADJUSTMENT": "Adjustment",
-        "ADJUSTMENT_WITH": "Adjustment: {reason}"
+        "ADJUSTMENT_WITH": "Adjustment: {reason}",
+        "ASSISTANT_MONTH": "Plant assistant · {month}",
+        "ASSISTANT_PACK": "Plant assistant question pack"
       },
       "creditReasons": {
         "TO_RESCHEDULE": "to reschedule",
@@ -5666,7 +5672,10 @@
       "already": "You already asked today.",
       "first": "Ask for questions"
     },
-    "simulatedBadge": "Simulation"
+    "simulatedBadge": "Simulation",
+    "validation": {
+      "pack_price": "The pack needs a price above 0."
+    }
   },
   "occasions": {
     "BIRTHDAY": "Birthday",
