@@ -13,6 +13,8 @@
  */
 import { getDb, withTenantContext, withUserContext, type TransactionClient } from '@floral/db';
 import {
+  ARRANGE_ITEM_TYPES,
+  ARRANGE_LIMITS,
   AUDIT_ACTIONS,
   EMPTY_PLACE,
   LEGAL_VERSION,
@@ -22,6 +24,9 @@ import {
   MARKETPLACE_UNCONFIRMED_REASON,
   MARKETPLACE_WITHDRAWN_REASON,
   addDays,
+  arrangeLineDescription,
+  arrangeProblem,
+  canBeExtra,
   catalogItemDisplayName,
   colorChoiceLines,
   deliveryAddressSchema,
@@ -45,12 +50,16 @@ import {
   priceOrder,
   orderLinkExpiry,
   quoteDeliveryFee,
+  resolveArrangeColor,
   resolveLocale,
+  suggestedExtras,
   toFieldErrors,
   toIsoDate,
   todayInTimeZone,
   type Availability,
+  type CartArrange,
   type CartLine,
+  type CatalogColor,
   type CatalogItemType,
   type Coordinates,
   type DeliveryAddressInput,
@@ -80,7 +89,12 @@ import { linkBuyerCustomerTx } from './buyer-customer';
 import { withBuyerOrder } from './buyer-orders';
 import { claimReminderNoticeTx } from './order-message-internals';
 import { createPublicLinkToken, publicLinkUrl } from './public-links';
-import { orderableItemWhere, publishedTenantId, type PublicColorChoiceDto } from './public-store';
+import {
+  orderableItemWhere,
+  publishedTenantId,
+  readStoreArrangeTx,
+  type PublicColorChoiceDto,
+} from './public-store';
 import { addBuyerAddress, type BuyerAddressDto, type BuyerContext } from './services/buyer-account';
 import { loadDeliveryPricing } from './services/delivery-settings';
 import { catalogLineDraft, lineRowData, type LineDraft } from './services/line-internals';
@@ -112,6 +126,8 @@ export interface CheckoutItemDto {
   readonly inSizeGroup: boolean;
   /** Le righe della ricetta di cui chi compra sceglie il colore (M2-1). */
   readonly colorChoices: readonly PublicColorChoiceDto[];
+  /** Fiori a stelo: si possono confezionare (M2-2), se la confezione è accesa. */
+  readonly arrangeable: boolean;
 }
 
 const CHECKOUT_COVER = {
@@ -164,6 +180,17 @@ export interface CheckoutFormDto {
   };
   /** Prodotti visibili e non esauriti, in ordine di nome. */
   readonly items: readonly CheckoutItemDto[];
+  /**
+   * «Agrega a tu pedido» (M2-2): i complementi dei prodotti del carrello, ordinabili e non già nel
+   * carrello, al massimo 6 (ID di `items`).
+   */
+  readonly suggestedIds: readonly string[];
+  /** «Ármalo en ramo» (M2-2): prezzo per ramo e colori della carta; null se è spenta. */
+  readonly arrange: {
+    readonly feeMinor: number;
+    readonly paperColors: readonly CatalogColor[];
+    readonly minStems: number;
+  } | null;
   /**
    * Il carrello di chi compra (cookie, M1) riconciliato con i prodotti ordinabili: le righe che
    * valgono, nell'ordine del carrello, e quante se ne sono tolte (tolte dalla vetrina o esaurite).
@@ -298,6 +325,38 @@ export async function getCheckoutForm(
     const orderable = new Set(items.map((item) => item.id));
     const cart = options.cart ?? [];
     const cartLines = cart.filter((line) => orderable.has(line.itemId));
+    // I complementi (M2-2) sono del principale: per un tamaño nel carrello valgono i suoi.
+    const ownerOf = new Map(items.map((item) => [item.id, item.sizeOfItemId ?? item.id]));
+    const owners = [...new Set(cartLines.map((line) => ownerOf.get(line.itemId) ?? line.itemId))];
+    const [arrange, extraLinks] = await Promise.all([
+      readStoreArrangeTx(tx, tenantId),
+      owners.length === 0
+        ? Promise.resolve([])
+        : tx.catalogItemExtra.findMany({
+            where: { tenantId, itemId: { in: owners } },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+            select: { itemId: true, extraItemId: true },
+          }),
+    ]);
+    const extrasOfOwner = new Map<string, string[]>();
+    for (const link of extraLinks) {
+      extrasOfOwner.set(link.itemId, [...(extrasOfOwner.get(link.itemId) ?? []), link.extraItemId]);
+    }
+    const suggestedIds = suggestedExtras({
+      cartItemIds: cartLines.map((line) => line.itemId),
+      extrasByOwner: new Map(
+        cartLines.map((line) => [
+          line.itemId,
+          extrasOfOwner.get(ownerOf.get(line.itemId) ?? line.itemId) ?? [],
+        ]),
+      ),
+      // Solo prodotti da soli o principali, del tipo giusto, ordinabili e non esauriti.
+      orderable: new Set(
+        items
+          .filter((item) => item.sizeOfItemId === null && canBeExtra(item.type))
+          .map((item) => item.id),
+      ),
+    });
     return {
       store: {
         slug: tenant.slug,
@@ -355,8 +414,17 @@ export async function getCheckoutForm(
             name: line.name,
             colors: line.colors,
           })),
+          arrangeable: (ARRANGE_ITEM_TYPES as readonly string[]).includes(item.type),
         };
       }),
+      suggestedIds,
+      arrange: arrange
+        ? {
+            feeMinor: arrange.feeMinor,
+            paperColors: arrange.paperColors,
+            minStems: ARRANGE_LIMITS.minStems,
+          }
+        : null,
       cart: { lines: cartLines, dropped: cart.length - cartLines.length },
       buyer: {
         name: user.name,
@@ -405,7 +473,12 @@ function unavailableLinesError(itemIds: readonly string[]): ValidationError {
   });
 }
 
-/** Righe pronte, con i prezzi del catalogo; un prodotto non più ordinabile ferma tutto. */
+/**
+ * Righe pronte, con i prezzi del catalogo; un prodotto non più ordinabile ferma tutto. Una
+ * confezione (M2-2) diventa una riga libera subito dopo i suoi fiori, al prezzo delle Impostazioni
+ * di adesso; se non vale più (spenta, meno steli, non sono fiori) l'invio si ferma con il motivo
+ * accanto al prodotto, perché cambierebbe il prezzo che chi compra ha visto.
+ */
 async function draftLines(
   tx: TransactionClient,
   tenantId: string,
@@ -413,6 +486,7 @@ async function draftLines(
     readonly itemId: string;
     readonly quantity: number;
     readonly choices: readonly ColorChoice[];
+    readonly arrange: CartArrange | null;
   }[],
   locale: SupportedLocale,
 ): Promise<{ draft: LineDraft; quantity: number }[]> {
@@ -423,25 +497,67 @@ async function draftLines(
       id: { in: ids },
       availability: { not: 'OUT_OF_STOCK' },
     },
-    select: { id: true },
+    select: { id: true, type: true, saleUnit: true },
   });
-  const allowed = new Set(orderable.map((item) => item.id));
+  const allowed = new Map(orderable.map((item) => [item.id, item]));
   const gone = ids.filter((id) => !allowed.has(id));
   if (gone.length > 0) throw unavailableLinesError(gone);
+  const arrange = lines.some((line) => line.arrange !== null)
+    ? await readStoreArrangeTx(tx, tenantId)
+    : null;
+  const arrangeErrors: Record<string, string> = {};
+  for (const line of lines) {
+    if (!line.arrange) continue;
+    const problem = arrange
+      ? arrangeProblem(allowed.get(line.itemId)!, line.quantity)
+      : 'arrange_unavailable';
+    if (problem) arrangeErrors[`qty.${line.itemId}`] = problem;
+  }
+  if (Object.keys(arrangeErrors).length > 0) {
+    throw new ValidationError({ lines: 'checkout_arrange_problem', ...arrangeErrors });
+  }
   const result: { draft: LineDraft; quantity: number }[] = [];
   for (const line of lines) {
+    let draft: LineDraft;
     try {
-      result.push({
-        // I colori scelti valgono solo dove la ricetta di oggi li permette (M2-1).
-        draft: await catalogLineDraft(tx, { tenantId }, line.itemId, {
-          choices: line.choices,
-          locale,
-        }),
-        quantity: line.quantity,
+      // I colori scelti valgono solo dove la ricetta di oggi li permette (M2-1).
+      draft = await catalogLineDraft(tx, { tenantId }, line.itemId, {
+        choices: line.choices,
+        locale,
       });
     } catch (error) {
       if (error instanceof ValidationError) throw unavailableLinesError([line.itemId]);
       throw error;
+    }
+    result.push({ draft, quantity: line.quantity });
+    if (line.arrange && arrange) {
+      const paperColor = resolveArrangeColor(line.arrange.color, arrange.paperColors);
+      const description = arrangeLineDescription(
+        { flowerName: draft.description, paperColor },
+        locale,
+      );
+      result.push({
+        quantity: 1,
+        draft: {
+          kind: 'CUSTOM',
+          catalogItemId: null,
+          bouquetConfigurationId: null,
+          previewJobId: null,
+          bouquetPhotoId: null,
+          description,
+          unitPriceMinor: arrange.feeMinor,
+          unitCostMinor: null,
+          // Legata ai fiori: «Pedir de nuevo» la rimette sulla loro riga.
+          snapshot: {
+            arrangement: {
+              forItemId: line.itemId,
+              paperItemId: arrange.paperItemId,
+              paperColor,
+            },
+          },
+          itemName: description,
+        },
+      });
     }
   }
   return result;

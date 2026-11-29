@@ -8,7 +8,11 @@ import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
   ONLINE_ITEM_TYPES,
+  arrangePaperColors,
   deliveryFeeSummary,
+  isArrangePaper,
+  isUuid,
+  storeArrangeInputSchema,
   freshCoordinates,
   isStoreImageKind,
   newId,
@@ -23,8 +27,9 @@ import {
   type StoreImageKind,
   type StorePaymentMethod,
   type StorePublishBlocker,
+  type CatalogColor,
 } from '@floral/domain';
-import { recordAudit } from '../audit';
+import { notFound, recordAudit } from '../audit';
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
@@ -71,6 +76,20 @@ export interface OnlineStoreSettingsDto {
   readonly onlineWithoutPhoto: number;
   /** «Completa la tua vetrina» (M1-2): i passi fatti e quelli da fare. */
   readonly readiness: StoreReadiness;
+  /**
+   * «Ármalo en ramo» (M2-2): acceso, il prezzo per ramo e la carta, con le carte attive fra cui
+   * scegliere (i colori: se sono almeno due, li sceglie chi compra).
+   */
+  readonly arrange: {
+    readonly enabled: boolean;
+    readonly feeMinor: number | null;
+    readonly paperItemId: string | null;
+    readonly papers: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly colors: readonly CatalogColor[];
+    }[];
+  };
 }
 
 async function readState(tx: TransactionClient, ctx: TenantContext) {
@@ -130,9 +149,17 @@ async function readReadinessCounts(tx: TransactionClient, ctx: TenantContext) {
 
 export async function getOnlineStoreSettings(ctx: TenantContext): Promise<OnlineStoreSettingsDto> {
   requirePermission(ctx, 'tenant:read');
-  const [{ store, onlineItems, contactPhone, pendingOrders, onMap }, counts] =
+  const [{ store, onlineItems, contactPhone, pendingOrders, onMap }, counts, papers] =
     await withTenantContext(getDb(), ctx, (tx) =>
-      Promise.all([readState(tx, ctx), readReadinessCounts(tx, ctx)]),
+      Promise.all([
+        readState(tx, ctx),
+        readReadinessCounts(tx, ctx),
+        tx.catalogItem.findMany({
+          where: { tenantId: ctx.tenantId, type: 'PACKAGING', status: 'ACTIVE' },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          select: { id: true, name: true, colors: true },
+        }),
+      ]),
     );
   const paymentMethods = (store?.paymentMethods ?? []) as StorePaymentMethod[];
   const policies = {
@@ -169,6 +196,16 @@ export async function getOnlineStoreSettings(ctx: TenantContext): Promise<Online
       paymentMethods: paymentMethods.length,
       policies: Object.values(policies).filter((text) => text !== null).length,
     }),
+    arrange: {
+      enabled: store?.arrangeEnabled ?? false,
+      feeMinor: store?.arrangeFeeMinor ?? null,
+      paperItemId: store?.arrangePaperItemId ?? null,
+      papers: papers.map((paper) => ({
+        id: paper.id,
+        name: paper.name,
+        colors: arrangePaperColors(paper.colors),
+      })),
+    },
   };
 }
 
@@ -276,6 +313,69 @@ export async function updateOnlineOrderSettings(
       },
     });
   });
+}
+
+/**
+ * «Ármalo en ramo» (M2-2, ADR-091): i fiori a stelo confezionati dalla fioreria, con il prezzo per
+ * ramo (anche 0) e la carta facoltativa, un articolo di tipo carta attivo della fioreria. Una carta
+ * di un'altra fioreria risponde 404 con l'evento. Il registro tiene i valori (nessun testo).
+ */
+export async function updateStoreArrange(ctx: TenantContext, rawInput: unknown): Promise<void> {
+  requirePermission(ctx, 'tenant:settings:update');
+  const parsed = storeArrangeInputSchema.safeParse(rawInput);
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const input = parsed.data;
+  if (input.paperItemId !== null && !isUuid(input.paperItemId)) {
+    throw new ValidationError({ paperItemId: 'invalid_option' });
+  }
+  const missing = await withTenantContext(getDb(), ctx, async (tx): Promise<string | null> => {
+    if (input.paperItemId !== null) {
+      const paper = await tx.catalogItem.findFirst({
+        where: { id: input.paperItemId, tenantId: ctx.tenantId },
+        select: { type: true, status: true },
+      });
+      if (!paper) return input.paperItemId;
+      if (!isArrangePaper(paper)) throw new ValidationError({ paperItemId: 'invalid_option' });
+    }
+    await ensureStore(tx, ctx);
+    const [before] = await tx.$queryRaw<
+      {
+        readonly arrangeEnabled: boolean;
+        readonly arrangeFeeMinor: number | null;
+        readonly arrangePaperItemId: string | null;
+      }[]
+    >`SELECT "arrangeEnabled", "arrangeFeeMinor", "arrangePaperItemId" FROM "OnlineStore"
+      WHERE "tenantId" = ${ctx.tenantId}::uuid FOR UPDATE`;
+    if (!before) return null;
+    const changes = {
+      ...(before.arrangeEnabled !== input.enabled
+        ? { enabled: { from: before.arrangeEnabled, to: input.enabled } }
+        : {}),
+      ...(before.arrangeFeeMinor !== input.feeMinor
+        ? { feeMinor: { from: before.arrangeFeeMinor, to: input.feeMinor } }
+        : {}),
+      ...(before.arrangePaperItemId !== input.paperItemId
+        ? { paperItemId: { from: before.arrangePaperItemId, to: input.paperItemId } }
+        : {}),
+    };
+    if (Object.keys(changes).length === 0) return null;
+    await tx.onlineStore.update({
+      where: { tenantId: ctx.tenantId },
+      data: {
+        arrangeEnabled: input.enabled,
+        arrangeFeeMinor: input.feeMinor,
+        arrangePaperItemId: input.paperItemId,
+      },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.storeArrangeUpdated,
+      entityType: 'OnlineStore',
+      entityId: ctx.tenantId,
+      metadata: { changes },
+    });
+    return null;
+  });
+  if (missing) await notFound(ctx, 'CatalogItem', missing);
 }
 
 /** Pubblica o ritira la pagina. Pubblicare richiede prodotti visibili e il telefono. */

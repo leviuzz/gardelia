@@ -226,7 +226,8 @@ export const catalogItemInputSchema = z
     ...value,
     // Solo le tipologie componenti possono stare nel Builder (mai bouquet, piante, servizi).
     isBuilderEnabled: isBuilderComponentType(value.type) ? (value.isBuilderEnabled ?? true) : false,
-    // Solo ramos, piante, fiori e accessori si mostrano in linea (mai materiali o servizi).
+    // Solo ramos, piante, fiori, accessori e floreros (M2-2) si mostrano in linea (mai materiali
+    // o servizi).
     isOnline: canShowOnline(value.type) ? (value.isOnline ?? false) : false,
     // Occasioni solo per ciò che la vetrina vende; senza doppioni, nell'ordine fisso.
     occasions:

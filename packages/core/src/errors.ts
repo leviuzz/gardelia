@@ -44,6 +44,13 @@ export type ConflictReason =
   // Colori a scelta nella ricetta (M2-1).
   | 'recipe_color_needs_colors'
   | 'recipe_color_choices_full'
+  // Complementi di un prodotto (M2-2).
+  | 'catalog_extra_on_size'
+  | 'catalog_extra_not_allowed'
+  | 'catalog_extra_self'
+  | 'catalog_extra_not_extra'
+  | 'catalog_extra_already'
+  | 'catalog_extra_full'
   | 'last_owner'
   | 'already_member'
   | 'ingredient_already_in_recipe'

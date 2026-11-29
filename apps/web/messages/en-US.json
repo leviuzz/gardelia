@@ -837,7 +837,8 @@
       "image_set": "{actor} changed the online shop logo or cover",
       "image_removed": "{actor} removed the online shop logo or cover",
       "orders_updated": "{actor} changed online orders",
-      "policies_updated": "{actor} changed the online shop policies"
+      "policies_updated": "{actor} changed the online shop policies",
+      "arrange_updated": "{actor} changed «Arrange as a bouquet» in the online store"
     },
     "imagesTitle": "Logo and cover",
     "imagesSubtitle": "How people recognize your flower shop on the page and when you share the link.",
@@ -1219,7 +1220,9 @@
       "photo_archived": "{actor} removed a photo of “{name}”",
       "photos_reordered": "{actor} changed the photo order of “{name}”",
       "size_added": "{actor} added a size to «{name}»",
-      "size_removed": "{actor} removed a size from «{name}»"
+      "size_removed": "{actor} removed a size from «{name}»",
+      "extra_added": "{actor} added a complement to «{name}»",
+      "extra_removed": "{actor} removed a complement from «{name}»"
     },
     "recipe": {
       "updated": "{actor} updated the recipe for “{name}”",

@@ -125,6 +125,7 @@ export async function exportTenantData(
       priceChanges,
       assistantCredits,
       assistantRequests,
+      catalogExtras,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -365,6 +366,12 @@ export async function exportTenantData(
           decidedAt: true,
         },
       }),
+      // M2-2: i complementi dei prodotti, nell'ordine della fioreria.
+      tx.catalogItemExtra.findMany({
+        where,
+        orderBy: [{ itemId: 'asc' }, { sortOrder: 'asc' }],
+        select: { itemId: true, extraItemId: true, sortOrder: true },
+      }),
     ]);
     return {
       customers,
@@ -401,6 +408,7 @@ export async function exportTenantData(
       priceChanges,
       assistantCredits,
       assistantRequests,
+      catalogExtras,
     };
   });
 
@@ -432,6 +440,7 @@ export async function exportTenantData(
   type Occasion = (typeof data.occasions)[number];
   type Item = (typeof data.items)[number];
   type RecipeLine = (typeof data.recipeLines)[number];
+  type CatalogExtraRow = (typeof data.catalogExtras)[number];
   type Quote = (typeof data.quotes)[number];
   type QuoteLine = (typeof data.quoteLines)[number];
   type Order = (typeof data.orders)[number];
@@ -589,6 +598,18 @@ export async function exportTenantData(
         { header: 'Se muestra en «Incluye»', value: (r) => yesNo(r.showOnline) },
       ],
       data.recipeLines,
+    ),
+    section<CatalogExtraRow>(
+      'catalogo_complementos.csv',
+      'complementos que la florería propone con cada producto en la tienda en línea',
+      [
+        { header: 'producto_id', value: (r) => r.itemId },
+        { header: 'Producto', value: (r) => itemName.get(r.itemId) },
+        { header: 'complemento_id', value: (r) => r.extraItemId },
+        { header: 'Complemento', value: (r) => itemName.get(r.extraItemId) },
+        { header: 'Orden', value: (r) => r.sortOrder + 1, numeric: true },
+      ],
+      data.catalogExtras,
     ),
     section<Quote>(
       'cotizaciones.csv',

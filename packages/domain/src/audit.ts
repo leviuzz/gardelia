@@ -64,6 +64,9 @@ export const AUDIT_ACTIONS = {
   /** Tamaños (marketplace M2-1): un tamaño aggiunto (copia o collegato) o tolto dal gruppo. */
   catalogItemSizeAdded: 'catalog_item.size_added',
   catalogItemSizeRemoved: 'catalog_item.size_removed',
+  /** M2-2: complementi di un prodotto (nei metadati i nomi del catalogo). */
+  catalogItemExtraAdded: 'catalog_item.extra_added',
+  catalogItemExtraRemoved: 'catalog_item.extra_removed',
   catalogPhotoAdded: 'catalog_item.photo_added',
   catalogPhotoArchived: 'catalog_item.photo_archived',
   catalogPhotosReordered: 'catalog_item.photos_reordered',
@@ -152,6 +155,8 @@ export const AUDIT_ACTIONS = {
   storeImageSet: 'store.image_set',
   storeImageRemoved: 'store.image_removed',
   storeOrdersUpdated: 'store.orders_updated',
+  /** M2-2: «Ármalo en ramo» (acceso, prezzo, carta). */
+  storeArrangeUpdated: 'store.arrange_updated',
   storePoliciesUpdated: 'store.policies_updated',
   /**
    * Marketplace M5 (ADR-089): i servizi della vetrina e le richieste. Nel registro tipi, numeri e

@@ -24,7 +24,9 @@ import {
   parseOrderChangeSnapshot,
   paymentProofProblem,
   pendingOrderDeadline,
+  readArrangementSnapshot,
   toFieldErrors,
+  type CartArrange,
   type ColorChoice,
   type MoneyReviewStatus,
   type OrderChangeDiff,
@@ -535,15 +537,19 @@ export async function markBuyerOrderRead(buyer: BuyerContext, orderId: string): 
 export interface BuyerReorderDto {
   readonly shopSlug: string;
   /**
-   * I prodotti del catalogo dell'ordine, con la quantità e i colori scelti allora (M2-1): il
-   * carrello li ricontrolla tutti.
+   * I prodotti del catalogo dell'ordine, con la quantità, i colori scelti allora (M2-1) e la
+   * confezione (M2-2): il carrello li ricontrolla tutti.
    */
   readonly lines: readonly {
     readonly itemId: string;
     readonly quantity: number;
     readonly choices: readonly ColorChoice[];
+    readonly arrange: CartArrange | null;
   }[];
-  /** Righe che non si ripetono online (composizioni del Designer, voci libere). */
+  /**
+   * Righe che non si ripetono online (composizioni del Designer, voci libere); la riga di una
+   * confezione non conta: torna con i suoi fiori.
+   */
   readonly skipped: number;
 }
 
@@ -573,14 +579,25 @@ export async function buyerReorderLines(
       (line): line is typeof line & { catalogItemId: string } =>
         line.kind === 'CATALOG_ITEM' && line.catalogItemId !== null,
     );
+    // Le confezioni (M2-2) sono righe libere legate ai loro fiori: tornano su quella riga.
+    const arrangements = new Map<string, CartArrange>();
+    let arrangementLines = 0;
+    for (const line of lines) {
+      if (line.kind !== 'CUSTOM') continue;
+      const arrangement = readArrangementSnapshot(line.snapshot);
+      if (!arrangement) continue;
+      arrangementLines += 1;
+      arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
+    }
     return {
       shopSlug: shop.slug,
       lines: catalog.map((line) => ({
         itemId: line.catalogItemId,
         quantity: line.quantity,
         choices: snapshotColorChoices(line.snapshot),
+        arrange: arrangements.get(line.catalogItemId) ?? null,
       })),
-      skipped: lines.length - catalog.length,
+      skipped: lines.length - catalog.length - arrangementLines,
     };
   });
 }

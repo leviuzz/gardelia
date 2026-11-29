@@ -837,7 +837,8 @@
       "image_set": "{actor} cambió el logo o la portada de la tienda en línea",
       "image_removed": "{actor} quitó el logo o la portada de la tienda en línea",
       "orders_updated": "{actor} cambió los pedidos en línea",
-      "policies_updated": "{actor} cambió las políticas de la tienda en línea"
+      "policies_updated": "{actor} cambió las políticas de la tienda en línea",
+      "arrange_updated": "{actor} cambió «Ármalo en ramo» de la tienda en línea"
     },
     "imagesTitle": "Logo y portada",
     "imagesSubtitle": "Así reconocen tu florería en la página y cuando compartes el enlace.",
@@ -1219,7 +1220,9 @@
       "photo_archived": "{actor} quitó una foto de «{name}»",
       "photos_reordered": "{actor} cambió el orden de las fotos de «{name}»",
       "size_added": "{actor} agregó un tamaño a «{name}»",
-      "size_removed": "{actor} quitó un tamaño de «{name}»"
+      "size_removed": "{actor} quitó un tamaño de «{name}»",
+      "extra_added": "{actor} agregó un complemento a «{name}»",
+      "extra_removed": "{actor} quitó un complemento de «{name}»"
     },
     "recipe": {
       "updated": "{actor} actualizó la receta de «{name}»",

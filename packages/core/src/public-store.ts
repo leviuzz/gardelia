@@ -8,13 +8,18 @@
  */
 import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@floral/db';
 import {
+  ARRANGE_ITEM_TYPES,
+  ARRANGE_LIMITS,
   MX_REGIONS,
   ONLINE_ITEM_TYPES,
+  arrangePaperColors,
+  careBookingPriceFrom,
   colorChoiceLines,
   deliveryFeeSummary,
   firstOrderableDate,
   formatTimeOfDay,
   hasOpeningHours,
+  isArrangePaper,
   isStoreImageKind,
   isUuid,
   orderSizeOptions,
@@ -27,6 +32,7 @@ import {
   toIsoDate,
   todayInTimeZone,
   type Availability,
+  type CartArrange,
   type CartLine,
   type CatalogColor,
   type ColorChoice,
@@ -50,6 +56,7 @@ import {
   type AssistantSpeciesDto,
 } from './services/plant-assistant-internals';
 import { readStoredImage, type StoredImage } from './media/stored-files';
+import { careFeesOf, loadCareSettings } from './services/care-internals';
 import { careOfferReadyTx } from './services/storefront-services';
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
@@ -245,13 +252,46 @@ export interface PublicStoreItemDetailDto {
     readonly cartLine: {
       readonly quantity: number;
       readonly choices: readonly ColorChoice[];
+      /** La confezione chiesta (M2-2), o null. */
+      readonly arrange: CartArrange | null;
     } | null;
     /**
      * Solo per le piante con la specie: luce, acqua e cani e gatti dai nostri dati, con la fonte
      * (ADR-085). Null se mancano: la pagina allora non dice niente (mai «sicura»).
      */
     readonly species: AssistantSpeciesDto | null;
+    /**
+     * «Complementos» (M2-2): quelli del principale che sono nel negozio e non esauriti, nell'ordine
+     * della fioreria, come le schede della griglia.
+     */
+    readonly extras: readonly PublicStoreItemDto[];
+    /** «Ármalo en ramo» (M2-2): solo per i fiori a stelo, con la confezione accesa. */
+    readonly arrange: PublicArrangeDto | null;
+    /** «¿Te la cuidamos?» (M2-2): solo per le piante, se la fioreria offre Floral Care in vetrina. */
+    readonly careUpsell: CareUpsellDto | null;
   };
+}
+
+/** La confezione dei fiori a stelo come la vede chi compra (prezzo dal server, M2-2). */
+export interface PublicArrangeDto {
+  readonly feeMinor: number;
+  /** I colori della carta fra cui scegliere; vuoto = sceglie la fioreria. */
+  readonly paperColors: readonly CatalogColor[];
+  /** Steli minimi per i fiori venduti a stelo; null per i manojos. */
+  readonly minStems: number | null;
+}
+
+/** Floral Care in vetrina (M2-2): il servizio e il suo «desde» (visita + una pianta chica). */
+export interface CareUpsellDto {
+  readonly serviceId: string;
+  readonly priceFromMinor: number;
+}
+
+/** La confezione accesa nelle Impostazioni del negozio, con la carta se è ancora una carta attiva. */
+export interface StoreArrangeDto {
+  readonly feeMinor: number;
+  readonly paperItemId: string | null;
+  readonly paperColors: readonly CatalogColor[];
 }
 
 /**
@@ -389,6 +429,79 @@ async function sizeGroupsTx(
     groups.set(main.id, [main, ...members]);
   }
   return groups;
+}
+
+/** Una scheda della griglia con il «desde» del suo gruppo di tamaños, se ce l'ha. */
+function withSizeGroup(
+  dto: PublicStoreItemDto,
+  summary: ReturnType<typeof sizeGroupSummary> | undefined,
+): PublicStoreItemDto {
+  return summary
+    ? {
+        ...dto,
+        priceMinor: summary.fromMinor,
+        availability: (summary.soldOut ? 'OUT_OF_STOCK' : summary.availability) as Availability,
+        sizeGroup: { count: summary.count, priceVaries: summary.priceVaries },
+      }
+    : dto;
+}
+
+/**
+ * Le schede della griglia dei prodotti dati, nell'ordine dato: solo quelli online (principali e
+ * prodotti soli), con il «desde» dei gruppi. La usano i complementi della pagina del prodotto e i
+ * suggeriti del modulo d'ordine (M2-2).
+ */
+export async function gridItemsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  ids: readonly string[],
+): Promise<PublicStoreItemDto[]> {
+  if (ids.length === 0) return [];
+  const details = await tx.catalogItem.findMany({
+    where: { ...onlineItemWhere(tenantId), id: { in: [...ids] } },
+    select: { ...ITEM_SELECT, photos: COVER_PHOTO },
+  });
+  const groups = await sizeGroupsTx(tx, tenantId, details);
+  const byId = new Map(
+    details.map((item) => {
+      const members = groups.get(item.id);
+      return [
+        item.id,
+        withSizeGroup(
+          itemDto(item),
+          members ? (sizeGroupSummary(members) ?? undefined) : undefined,
+        ),
+      ] as const;
+    }),
+  );
+  return ids.flatMap((id) => {
+    const item = byId.get(id);
+    return item ? [item] : [];
+  });
+}
+
+/** La confezione «Ármalo en ramo» (M2-2), o null se è spenta. */
+export async function readStoreArrangeTx(
+  tx: TransactionClient,
+  tenantId: string,
+): Promise<StoreArrangeDto | null> {
+  const store = await tx.onlineStore.findUnique({
+    where: { tenantId },
+    select: {
+      arrangeEnabled: true,
+      arrangeFeeMinor: true,
+      arrangePaper: { select: { id: true, type: true, status: true, colors: true } },
+    },
+  });
+  if (!store?.arrangeEnabled || store.arrangeFeeMinor === null) return null;
+  // Una carta archiviata (o diventata altro) vale come nessuna carta.
+  const paper =
+    store.arrangePaper && isArrangePaper(store.arrangePaper) ? store.arrangePaper : null;
+  return {
+    feeMinor: store.arrangeFeeMinor,
+    paperItemId: paper?.id ?? null,
+    paperColors: paper ? arrangePaperColors(paper.colors) : [],
+  };
 }
 
 /**
@@ -545,23 +658,7 @@ export async function readStorefrontTx(
           select: { ...ITEM_SELECT, photos: COVER_PHOTO },
         });
   const byId = new Map(
-    details.map((item) => {
-      const dto = itemDto(item);
-      const summary = summaries.get(item.id);
-      return [
-        item.id,
-        summary
-          ? {
-              ...dto,
-              priceMinor: summary.fromMinor,
-              availability: (summary.soldOut
-                ? 'OUT_OF_STOCK'
-                : summary.availability) as Availability,
-              sizeGroup: { count: summary.count, priceVaries: summary.priceVaries },
-            }
-          : dto,
-      ];
-    }),
+    details.map((item) => [item.id, withSizeGroup(itemDto(item), summaries.get(item.id))]),
   );
   const pick = (list: readonly string[]) =>
     list.flatMap((id) => {
@@ -587,6 +684,31 @@ const publishedServiceWhere = (tenantId: string) => ({
   isPublished: true,
   status: 'ACTIVE' as const,
 });
+
+/**
+ * Floral Care offerto in vetrina (M2-2): il servizio pubblicato con l'offerta pronta, e il suo
+ * «desde» calcolato dalle tariffe come nella prenotazione (visita + una pianta chica). Null se la
+ * fioreria non lo offre: l'invito non si mostra.
+ */
+export async function careUpsellTx(
+  tx: TransactionClient,
+  tenantId: string,
+): Promise<CareUpsellDto | null> {
+  const service = await tx.storefrontService.findFirst({
+    where: { ...publishedServiceWhere(tenantId), kind: 'CARE' },
+    select: { id: true },
+  });
+  if (!service || !(await careOfferReadyTx(tx, tenantId))) return null;
+  const settings = await loadCareSettings(tx, tenantId);
+  if (!settings) return null;
+  return {
+    serviceId: service.id,
+    priceFromMinor: careBookingPriceFrom({
+      visitFeeMinor: settings.visitFeeMinor,
+      careFees: careFeesOf(settings),
+    }),
+  };
+}
 
 const SERVICE_PHOTOS = {
   where: { status: 'ACTIVE' },
@@ -761,10 +883,24 @@ export async function readStoreItemTx(
       : main;
   if (!selected) return null;
 
-  const [store, cart] = await Promise.all([
+  const [store, cart, extraLinks, arrange] = await Promise.all([
     readStoreHeaderTx(tx, tenantId),
     readCartSummaryTx(tx, tenantId, cartLines),
+    // I complementi del principale (M2-2): un gruppo di tamaños usa quelli del principale.
+    tx.catalogItemExtra.findMany({
+      where: { tenantId, itemId: main.id },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: { extraItemId: true },
+    }),
+    readStoreArrangeTx(tx, tenantId),
   ]);
+  const extras = (
+    await gridItemsTx(
+      tx,
+      tenantId,
+      extraLinks.map((link) => link.extraItemId),
+    )
+  ).filter((extra) => extra.availability !== 'OUT_OF_STOCK');
   const species =
     main.type === 'PLANT' && main.canonicalFlower
       ? speciesDto(main.canonicalFlower, store.locale)
@@ -811,10 +947,22 @@ export async function readStoreItemTx(
       })),
       cartLine: (() => {
         const line = cartLines.find((entry) => entry.itemId === selected.id);
-        return line ? { quantity: line.quantity, choices: line.choices ?? [] } : null;
+        return line
+          ? { quantity: line.quantity, choices: line.choices ?? [], arrange: line.arrange ?? null }
+          : null;
       })(),
       // Senza dati di cura non si dice niente (né «tossica» né «sicura»).
       species: species?.care ? species : null,
+      extras,
+      arrange:
+        arrange && (ARRANGE_ITEM_TYPES as readonly string[]).includes(selected.type)
+          ? {
+              feeMinor: arrange.feeMinor,
+              paperColors: arrange.paperColors,
+              minStems: selected.saleUnit === 'STEM' ? ARRANGE_LIMITS.minStems : null,
+            }
+          : null,
+      careUpsell: main.type === 'PLANT' ? await careUpsellTx(tx, tenantId) : null,
     },
   };
 }

@@ -837,7 +837,8 @@
       "image_set": "{actor} ha cambiato il logo o la copertina del negozio online",
       "image_removed": "{actor} ha tolto il logo o la copertina del negozio online",
       "orders_updated": "{actor} ha cambiato gli ordini online",
-      "policies_updated": "{actor} ha cambiato le politiche del negozio online"
+      "policies_updated": "{actor} ha cambiato le politiche del negozio online",
+      "arrange_updated": "{actor} ha cambiato la confezione a mazzo del negozio online"
     },
     "imagesTitle": "Logo e copertina",
     "imagesSubtitle": "Così riconoscono la tua fioreria sulla pagina e quando condividi il link.",
@@ -1219,7 +1220,9 @@
       "photo_archived": "{actor} ha rimosso una foto di «{name}»",
       "photos_reordered": "{actor} ha cambiato l’ordine delle foto di «{name}»",
       "size_added": "{actor} ha aggiunto una misura a «{name}»",
-      "size_removed": "{actor} ha tolto una misura da «{name}»"
+      "size_removed": "{actor} ha tolto una misura da «{name}»",
+      "extra_added": "{actor} ha aggiunto un complemento a «{name}»",
+      "extra_removed": "{actor} ha tolto un complemento da «{name}»"
     },
     "recipe": {
       "updated": "{actor} ha aggiornato la ricetta di «{name}»",

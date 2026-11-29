@@ -1,7 +1,7 @@
 import 'server-only';
 import { getMailer, type OrderMailDeps } from '@floral/core';
 import { serverEnv } from './env';
-import { accountRoutes, buyerRoutes, tenantRoutes } from './routes';
+import { accountRoutes, buyerRoutes, publicStoreRoutes, tenantRoutes } from './routes';
 
 /**
  * Cosa serve al core per scrivere le email degli ordini online (ADR-067): il mailer, la firma dei
@@ -25,6 +25,9 @@ export function orderMailDeps(): OrderMailDeps {
       serviceRequest: (tenantSlug, requestId) =>
         `${base}${tenantRoutes(tenantSlug).requests.detail(requestId)}`,
       buyerServiceRequest: (requestId) => `${base}${accountRoutes.requests.detail(requestId)}`,
+      // M2-2: l'invito a Floral Care porta alla pagina pubblica del servizio.
+      storeService: (shopSlug, serviceId) =>
+        `${base}${publicStoreRoutes(shopSlug).service(serviceId)}`,
     },
   };
 }

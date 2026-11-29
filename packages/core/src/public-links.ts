@@ -33,6 +33,7 @@ import { NotFoundError } from './errors';
 import { followQuoteStatusTx, lockRequestOfQuoteTx } from './service-request-thread-internals';
 import { logger } from './logger';
 import { readStoredImage, type StoredImage } from './media/stored-files';
+import { careUpsellTx, type CareUpsellDto } from './public-store';
 import { loadCareVisitReportTx, type CareVisitReportDto } from './services/care-report';
 import { serviceForDisplay, type LineServiceInfo } from './services/line-internals';
 import { dateToParts, formatDateParts } from './services/quote-internals';
@@ -397,6 +398,11 @@ export interface PublicOrderDto {
      * rimanda al conto: si conferma solo da lì.
      */
     readonly changesToConfirm: boolean;
+    /**
+     * «¿Tienes plantas? Te las cuidamos» (M2-2): Floral Care offerto in vetrina dalla fioreria, per
+     * «¡Listo!» dopo l'invio; null se non lo offre o l'ordine è annullato.
+     */
+    readonly careUpsell: CareUpsellDto | null;
   } | null;
 }
 
@@ -506,6 +512,7 @@ export async function readCustomerOrderTx(
             : null,
           cancelReason: order.status === 'CANCELLED' ? order.cancelReason : null,
           changesToConfirm: change?.status === 'ASKED',
+          careUpsell: order.status === 'CANCELLED' ? null : await careUpsellTx(tx, tenantId),
         }
       : null,
   };

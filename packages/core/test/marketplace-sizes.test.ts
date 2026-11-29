@@ -357,8 +357,9 @@ describe('carrello e modulo d’ordine', () => {
           itemId: mediumId,
           quantity: 2,
           choices: [{ tag: colorChoiceTag(ribbon.id), color: 'gold' }],
+          arrange: null,
         },
-        { itemId: rose.id, quantity: 2, choices: [] },
+        { itemId: rose.id, quantity: 2, choices: [], arrange: null },
       ]),
     );
   });
