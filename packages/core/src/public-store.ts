@@ -60,7 +60,7 @@ import {
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careFeesOf, loadCareSettings } from './services/care-internals';
 import { careOfferReadyTx } from './services/storefront-services';
-import { designCartSummaryTx } from './storefront-designer';
+import { designCartSummaryTx, storeDesignerAvailableTx } from './storefront-designer';
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
@@ -178,6 +178,8 @@ export interface PublicStorefrontDto {
   readonly cart: PublicCartSummaryDto | null;
   /** Sezione «Servicios» (M5): i servizi pubblicati, nell'ordine della fioreria. */
   readonly services: readonly PublicStoreServiceDto[];
+  /** La scheda «Diseña tu ramo» (M9-1): accesa e con almeno un fiore offerto. */
+  readonly designerAvailable: boolean;
 }
 
 /** Un servizio in vetrina (M5, ADR-089): la scheda della sezione «Servicios». */
@@ -838,12 +840,13 @@ export async function getPublicStorefront(
 ): Promise<PublicStorefrontDto | null> {
   const query = parseStorefrontQuery(rawQuery);
   return withPublishedStore(slug, async (tx, tenantId) => {
-    const [store, catalog, cart] = await Promise.all([
+    const [store, catalog, cart, designerAvailable] = await Promise.all([
       readStoreHeaderTx(tx, tenantId),
       readStorefrontTx(tx, tenantId, query),
       readCartSummaryTx(tx, tenantId, options.cart ?? [], options.design ?? null),
+      storeDesignerAvailableTx(tx, tenantId),
     ]);
-    return { store, query, ...catalog, cart };
+    return { store, query, ...catalog, cart, designerAvailable };
   });
 }
 

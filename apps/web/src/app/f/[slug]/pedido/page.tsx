@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ArrowLeft, Hourglass, Info, RotateCcw } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -11,8 +12,14 @@ import { StoreShell } from '@/components/public/store-shell';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { getBuyerContext } from '@/lib/buyer';
 import { phoneForInput } from '@/lib/format';
-import { loadPublicStore, readCartCookie, storeShellProps } from '@/lib/public-store';
+import {
+  loadPublicStore,
+  readCartCookie,
+  readDesignCookie,
+  storeShellProps,
+} from '@/lib/public-store';
 import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
+import { designVersion } from '@/lib/storefront-design';
 import { storePolicies } from '@/lib/storefront-ui';
 import { placeOrderAction } from './actions';
 import { CheckoutForm } from './checkout-form';
@@ -53,7 +60,8 @@ export default async function CheckoutPage({
   if (preselected && !cart.some((line) => line.itemId === preselected)) {
     cart = setCartLine(cart, preselected, 1).lines;
   }
-  const form = await getCheckoutForm(buyer, slug, { cart });
+  // Il ramo disegnato in «Diseña tu ramo» (cookie, M9-1), se è nel pedido.
+  const form = await getCheckoutForm(buyer, slug, { cart, design: await readDesignCookie() });
   if (!form) {
     // Tienda pubblicata ma senza ordini online: la sua pagina (dove si scrive su WhatsApp).
     if (await loadPublicStore(slug)) redirect(routes.home);
@@ -64,6 +72,7 @@ export default async function CheckoutPage({
   const t = await getTranslations({ locale, namespace: 'checkout' });
   const tStore = await getTranslations({ locale, namespace: 'publicStore' });
   const tCatalog = await getTranslations({ locale, namespace: 'catalog' });
+  const tDesigner = await getTranslations({ locale, namespace: 'storeDesigner' });
   const shell = await storeShellProps(store, tStore('whatsappHello'));
   const storeRoutes = publicStoreRoutes(store.slug);
   const atLimit = form.pendingCount >= MARKETPLACE_ORDER_LIMITS.pendingPerStore;
@@ -188,6 +197,34 @@ export default async function CheckoutPage({
               }}
               regions={REGIONS}
               initialQuantities={form.cart.lines}
+              design={
+                form.design
+                  ? {
+                      bouquets: form.design.bouquets,
+                      lines: form.design.lines,
+                      components: form.design.components.map((component) => ({
+                        label: `${component.quantity} × ${component.name}${
+                          component.color
+                            ? ` (${tCatalog(`colors.${component.color}`).toLocaleLowerCase(locale)})`
+                            : ''
+                        }`,
+                        lineTotalMinor: component.lineTotalMinor,
+                      })),
+                      unitTotalMinor: form.design.unitTotalMinor,
+                      laborMinor: form.design.laborMinor,
+                      problem: form.design.problem
+                        ? tDesigner(`problems.${form.design.problem}`)
+                        : null,
+                      dropped: form.design.dropped,
+                      sketchSrc: form.design.sketchPossible
+                        ? storeRoutes.designerSketch(designVersion(form.design))
+                        : null,
+                      editHref: storeRoutes.designer,
+                    }
+                  : null
+              }
+              // Una chiave per questa visita del modulo: lo stesso invio due volte fa un ordine solo.
+              submitKey={randomUUID()}
             />
           </PlacesConfigProvider>
         </NextIntlClientProvider>

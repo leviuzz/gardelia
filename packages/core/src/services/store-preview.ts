@@ -17,6 +17,7 @@ import {
   type PublicStoreItemDetailDto,
   type PublicStorefrontDto,
 } from '../public-store';
+import { storeDesignerAvailableTx } from '../storefront-designer';
 
 export interface StorePreviewDto extends PublicStorefrontDto {
   /** Il negozio è pubblicato: se no, i clienti non lo vedono ancora (la pagina lo dice). */
@@ -31,15 +32,23 @@ export async function getStorePreview(
   requirePermission(ctx, 'tenant:settings:update');
   const query = parseStorefrontQuery(rawQuery);
   return withTenantContext(getDb(), ctx, async (tx) => {
-    const [store, catalog, row] = await Promise.all([
+    const [store, catalog, row, designerAvailable] = await Promise.all([
       readStoreHeaderTx(tx, ctx.tenantId),
       readStorefrontTx(tx, ctx.tenantId, query),
       tx.onlineStore.findUnique({
         where: { tenantId: ctx.tenantId },
         select: { isPublished: true },
       }),
+      storeDesignerAvailableTx(tx, ctx.tenantId),
     ]);
-    return { store, query, ...catalog, cart: null, isPublished: row?.isPublished ?? false };
+    return {
+      store,
+      query,
+      ...catalog,
+      cart: null,
+      designerAvailable,
+      isPublished: row?.isPublished ?? false,
+    };
   });
 }
 

@@ -518,6 +518,7 @@ export function publicStoreRoutes(slug: string) {
   const item = (itemId: string, query?: ItemLinkQuery) =>
     withQuery(itemPath(itemId), { tamano: query?.tamano });
   const service = (serviceId: string) => `${home}/servicios/${segment(serviceId)}`;
+  const designer = `${home}/disena`;
   return {
     home,
     /** La vetrina con scheda, ricerca, ordine e pagina (M1). */
@@ -540,6 +541,17 @@ export function publicStoreRoutes(slug: string) {
     /** Foto di un servizio in vetrina (`thumb` = miniatura). */
     servicePhoto: (serviceId: string, photoId: string, options?: { readonly thumb?: boolean }) =>
       withQuery(`${service(serviceId)}/foto/${segment(photoId)}`, {
+        size: options?.thumb ? 'thumb' : undefined,
+      }),
+    /** «Diseña tu ramo» (M9-1): la pagina per comporre il ramo. */
+    designer,
+    /** «Ver mi ramo»: prezzo, boceto e ricetta del disegno del cookie. */
+    designerReview: `${designer}/ramo`,
+    /** Il boceto del disegno del cookie; `v` cambia con il disegno (contro la cache del browser). */
+    designerSketch: (version: string) => withQuery(`${designer}/boceto`, { v: version }),
+    /** Foto di un articolo offerto in «Diseña tu ramo» (`thumb` = miniatura). */
+    designerPhoto: (itemId: string, photoId: string, options?: { readonly thumb?: boolean }) =>
+      withQuery(`${designer}/foto/${segment(itemId)}/${segment(photoId)}`, {
         size: options?.thumb ? 'thumb' : undefined,
       }),
   };
@@ -586,6 +598,8 @@ export interface StoreLinks {
     photoId: string,
     options?: { readonly thumb?: boolean },
   ) => string;
+  /** M9-1: la pagina «Diseña tu ramo»; null nell'anteprima della fioreria (si apre solo dal vivo). */
+  readonly designer: string | null;
 }
 
 export function publicStoreLinks(slug: string): StoreLinks {
@@ -599,6 +613,7 @@ export function publicStoreLinks(slug: string): StoreLinks {
     checkout: routes.checkout,
     service: routes.service,
     servicePhoto: routes.servicePhoto,
+    designer: routes.designer,
   };
 }
 
@@ -617,5 +632,6 @@ export function previewStoreLinks(tenantSlug: string): StoreLinks {
     service: settings.storeService,
     servicePhoto: (_serviceId, photoId, options) =>
       settings.storeServicePhoto(photoId, options?.thumb ? 'thumb' : 'full'),
+    designer: null,
   };
 }

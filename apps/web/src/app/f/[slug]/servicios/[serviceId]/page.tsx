@@ -14,7 +14,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { money, phoneForInput } from '@/lib/format';
-import { readCartCookie, storeShellProps } from '@/lib/public-store';
+import { readCartCookie, readDesignCookie, storeShellProps } from '@/lib/public-store';
 import { accountRoutes, publicStoreLinks, publicStoreRoutes, withQuery } from '@/lib/routes';
 import { getSession } from '@/lib/session';
 import { previewCareBookingAction, submitServiceRequestAction } from './actions';
@@ -30,7 +30,10 @@ export default async function PublicServicePage({
   params,
 }: PageProps<'/f/[slug]/servicios/[serviceId]'>) {
   const { slug, serviceId } = await params;
-  const detail = await getPublicStoreService(slug, serviceId, { cart: await readCartCookie() });
+  const detail = await getPublicStoreService(slug, serviceId, {
+    cart: await readCartCookie(),
+    design: await readDesignCookie(),
+  });
   if (!detail) notFound();
   const { store, service } = detail;
   const locale = store.locale;

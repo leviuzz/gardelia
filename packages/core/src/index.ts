@@ -69,6 +69,7 @@ export {
   placeMarketplaceOrder,
   remindPendingOrders,
   type BuyerOrderDto,
+  type CheckoutDesignDto,
   type CheckoutFormDto,
   type CheckoutItemDto,
   type PlaceOrderOptions,
@@ -136,10 +137,13 @@ export {
 } from './public-store';
 // M9-1 (ADR-092): «Disegna il tuo ramo» in vetrina.
 export {
+  getStoreDesignReview,
   getStoreDesigner,
   getStoreDesignerItemPhoto,
   getStoreDesignerSketch,
+  type DesignComponentDto,
   type DesignerItemDto,
+  type StoreDesignReviewDto,
   type StoreDesignerDto,
 } from './storefront-designer';
 export * from './services/storefront-designer';

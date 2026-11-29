@@ -218,19 +218,20 @@ export async function setItemsOnlineAction(
 }
 
 /**
- * «Offri in "Disegna il tuo ramo"» / «Togli» (M9-1, ADR-092), per i prodotti scelti nel Catalogo o
- * per uno dalla sua pagina: gli ID e il pulsante premuto (`designer=on|off`) arrivano dal client; il
- * servizio ricontrolla permessi, piano, tipi, foto e il limite dei 150, e dice quanti ne ha saltati.
+ * «Offri in "Disegna il tuo ramo"» / «Togli» (M9-1, ADR-092) per i prodotti scelti nel Catalogo: due
+ * azioni legate (`offered`), perché il pulsante della barra cambia l'azione del modulo e il suo
+ * valore non arriva. Gli ID arrivano dal client; il servizio ricontrolla permessi, piano, tipi,
+ * foto e il limite dei 150, e dice quanti ne ha saltati.
  */
 export async function setItemsInDesignerAction(
   slug: string,
+  offered: boolean,
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   return runTenantAction(slug, async ({ ctx, routes }) => {
-    const offered = formData.get('designer') === 'on';
     const ids = formData.getAll('itemId').map(String);
-    const { changed, skipped } = await setCatalogItemsInDesigner(ctx, ids, offered);
+    const { changed, skipped } = await setCatalogItemsInDesigner(ctx, ids, offered === true);
     return {
       // La sezione comprende le pagine dei prodotti; le Impostazioni contano gli offerti.
       revalidate: [section(routes.catalog.list()), routes.settings.store],

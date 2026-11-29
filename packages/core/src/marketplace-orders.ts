@@ -108,10 +108,13 @@ import {
 import { addBuyerAddress, type BuyerAddressDto, type BuyerContext } from './services/buyer-account';
 import { loadDeliveryPricing } from './services/delivery-settings';
 import {
+  designComponentsDto,
+  designSketchSpecTx,
   prepareDesignForOrder,
   readStoreDesignerStateTx,
   resolveDesignTx,
   storefrontDesignLineTx,
+  type DesignComponentDto,
 } from './storefront-designer';
 import { catalogLineDraft, lineRowData, type LineDraft } from './services/line-internals';
 import {
@@ -237,15 +240,7 @@ export interface CheckoutDesignDto {
   readonly bouquets: number;
   /** Le righe che valgono, nel formato del cookie (per riscriverlo e per il campo `design`). */
   readonly lines: readonly DesignLine[];
-  readonly components: readonly {
-    readonly itemId: string;
-    readonly name: string;
-    readonly quantity: number;
-    readonly saleUnit: SaleUnit;
-    readonly unitPriceMinor: number;
-    /** Colore di carta, vaso o nastro; null = lo sceglie la fioreria (o non serve). */
-    readonly color: CatalogColor | null;
-  }[];
+  readonly components: readonly DesignComponentDto[];
   /** Righe scartate: articoli non più offerti, archiviati o esauriti. */
   readonly dropped: number;
   /** Perché così non si può ordinare (manca un fiore, due carte…), o null. */
@@ -253,6 +248,8 @@ export interface CheckoutDesignDto {
   /** Totale per ramo con la manodopera, e la manodopera; null con un problema. */
   readonly unitTotalMinor: number | null;
   readonly laborMinor: number | null;
+  /** Il boceto si può disegnare (ritagli pronti, fino a 24 steli). */
+  readonly sketchPossible: boolean;
 }
 
 function assertBuyer(buyer: BuyerContext): void {
@@ -623,18 +620,12 @@ async function checkoutDesignTx(
   return {
     bouquets: design.bouquets,
     lines: resolved.lines,
-    components: resolved.components.map((component, index) => ({
-      itemId: component.item.id,
-      name: component.item.name,
-      quantity: component.quantity,
-      saleUnit: component.item.saleUnit,
-      unitPriceMinor: component.item.priceMinor,
-      color: resolved.lines[index]?.color ?? null,
-    })),
+    components: designComponentsDto(resolved),
     dropped: resolved.dropped,
     problem: resolved.problem,
     unitTotalMinor: resolved.pricing?.totalMinor ?? null,
     laborMinor: resolved.pricing?.laborMinor ?? null,
+    sketchPossible: (await designSketchSpecTx(tx, tenantId, resolved)) !== null,
   };
 }
 

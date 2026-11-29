@@ -105,15 +105,25 @@ describe('form articolo di catalogo', () => {
 describe('filtri elenco catalogo', () => {
   it('ignora valori non validi senza fallire', () => {
     expect(
-      catalogListFiltersSchema.parse({ q: ' rosa ', type: 'NOPE', page: 'x', online: 'tal vez' }),
+      catalogListFiltersSchema.parse({
+        q: ' rosa ',
+        type: 'NOPE',
+        page: 'x',
+        online: 'tal vez',
+        designer: 'quizás',
+      }),
     ).toEqual({
       q: 'rosa',
       type: null,
       status: 'ACTIVE',
       availability: null,
       online: null,
+      designer: null,
       page: 1,
     });
+    // «Disegna il tuo ramo» (M9-1): offerti o no.
+    expect(catalogListFiltersSchema.parse({ designer: 'yes' }).designer).toBe('yes');
+    expect(catalogListFiltersSchema.parse({ designer: 'no' }).designer).toBe('no');
   });
 });
 

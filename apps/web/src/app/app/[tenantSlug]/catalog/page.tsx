@@ -280,8 +280,13 @@ export default async function CatalogPage({
       >
         <CatalogBulkSelection
           action={setItemsOnlineAction.bind(null, ctx.tenantSlug)}
-          designerAction={
-            designerAvailable ? setItemsInDesignerAction.bind(null, ctx.tenantSlug) : undefined
+          designerActions={
+            designerAvailable
+              ? {
+                  offer: setItemsInDesignerAction.bind(null, ctx.tenantSlug, true),
+                  withdraw: setItemsInDesignerAction.bind(null, ctx.tenantSlug, false),
+                }
+              : undefined
           }
         >
           {/* Mobile: schede */}

@@ -184,6 +184,22 @@ export async function readStoreDesignerTx(
   };
 }
 
+/**
+ * La scheda «Diseña tu ramo» in vetrina (M9-1): accesa, con gli ordini online, e almeno un fiore
+ * offerto con la foto (la stessa regola della pagina).
+ */
+export async function storeDesignerAvailableTx(
+  tx: TransactionClient,
+  tenantId: string,
+): Promise<boolean> {
+  if (!(await readStoreDesignerStateTx(tx, tenantId)).enabled) return false;
+  const flower = await tx.catalogItem.findFirst({
+    where: { ...designerItemWhere(tenantId), type: 'CUT_FLOWER' },
+    select: { id: true },
+  });
+  return flower !== null;
+}
+
 /** La pagina «Diseña tu ramo» di una fioreria pubblicata; null se non c'è. */
 export async function getStoreDesigner(slug: unknown): Promise<StoreDesignerDto | null> {
   const tenantId = await publishedTenantId(slug);
@@ -307,6 +323,100 @@ export async function designCartSummaryTx(
   return resolved.pricing
     ? { bouquets: design.bouquets, totalMinor: resolved.pricing.totalMinor }
     : null;
+}
+
+/** Una riga del ramo rifatto, per «Ver mi ramo» e il modulo d'ordine (mai i costi). */
+export interface DesignComponentDto {
+  readonly itemId: string;
+  readonly name: string;
+  readonly step: DesignerStep;
+  readonly quantity: number;
+  readonly saleUnit: SaleUnit;
+  readonly unitPriceMinor: number;
+  readonly lineTotalMinor: number;
+  /** Colore di carta, vaso o nastro; null = lo sceglie la fioreria (o non serve). */
+  readonly color: CatalogColor | null;
+}
+
+/** «Ver mi ramo» (M9-1): il ramo come lo ordinerebbe chi compra, rifatto adesso nel server. */
+export interface StoreDesignReviewDto {
+  readonly currency: CurrencyCode;
+  /** Quanti rami così sono nel pedido (0 = ancora da aggiungere). */
+  readonly bouquets: number;
+  /** Le righe che valgono, nel formato del cookie (per riscriverlo). */
+  readonly lines: readonly DesignLine[];
+  readonly components: readonly DesignComponentDto[];
+  /** Righe scartate: articoli non più offerti, archiviati o esauriti. */
+  readonly dropped: number;
+  /** Perché così non si può ordinare (manca un fiore, due carte…), o null. */
+  readonly problem: ResolvedDesign['problem'];
+  /** Il prezzo per ramo con la manodopera; null con un problema. */
+  readonly pricing: {
+    readonly componentsMinor: number;
+    readonly laborMinor: number;
+    readonly totalMinor: number;
+  } | null;
+  /** Il boceto si può disegnare (ritagli pronti, fino a 24 steli): lo vede chi ha il conto. */
+  readonly sketchPossible: boolean;
+}
+
+/** Le righe del ramo rifatto per le pagine di chi compra (con i totali di riga, mai i costi). */
+export function designComponentsDto(resolved: ResolvedDesign): DesignComponentDto[] {
+  return resolved.components.flatMap((component, index) => {
+    const step = designerStepOf(component.item.type);
+    if (!step) return [];
+    return [
+      {
+        itemId: component.item.id,
+        name: component.item.name,
+        step,
+        quantity: component.quantity,
+        saleUnit: component.item.saleUnit,
+        unitPriceMinor: component.item.priceMinor,
+        lineTotalMinor:
+          resolved.pricing?.lineTotals[index] ?? component.item.priceMinor * component.quantity,
+        color: resolved.lines[index]?.color ?? null,
+      },
+    ];
+  });
+}
+
+/**
+ * «Ver mi ramo»: il disegno del cookie rifatto sugli articoli offerti di adesso, con il prezzo e se
+ * il boceto si può disegnare. Anche senza conto (il boceto poi lo vede solo chi ce l'ha). Null se
+ * la fioreria non è pubblicata o «Disegna il tuo ramo» è spento.
+ */
+export async function getStoreDesignReview(
+  slug: unknown,
+  design: StoreDesign,
+): Promise<StoreDesignReviewDto | null> {
+  const tenantId = await publishedTenantId(slug);
+  if (!tenantId) return null;
+  return withTenantContext(getDb(), { tenantId, userId: null }, async (tx) => {
+    if (!(await readStoreDesignerStateTx(tx, tenantId)).enabled) return null;
+    const tenant = await tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { currency: true },
+    });
+    const resolved = await resolveDesignTx(tx, tenantId, design);
+    const spec = await designSketchSpecTx(tx, tenantId, resolved);
+    return {
+      currency: tenant.currency as CurrencyCode,
+      bouquets: design.bouquets,
+      lines: resolved.lines,
+      components: designComponentsDto(resolved),
+      dropped: resolved.dropped,
+      problem: resolved.problem,
+      pricing: resolved.pricing
+        ? {
+            componentsMinor: resolved.pricing.componentsMinor,
+            laborMinor: resolved.pricing.laborMinor,
+            totalMinor: resolved.pricing.totalMinor,
+          }
+        : null,
+      sketchPossible: spec !== null,
+    };
+  });
 }
 
 // -----------------------------------------------------------------------------

@@ -13,9 +13,12 @@ import { ConflictError, NotFoundError, buyerReorderLines } from '@floral/core';
 import {
   STOREFRONT_CART_COOKIE,
   STOREFRONT_CART_DAYS,
+  STOREFRONT_DESIGN_COOKIE,
+  STOREFRONT_DESIGN_DAYS,
   isUuid,
   mergeIntoCart,
   serializeCart,
+  serializeDesign,
 } from '@floral/domain';
 import { serverEnv } from '@/lib/env';
 import { readCartCookie } from '@/lib/public-store';
@@ -47,14 +50,27 @@ export async function POST(
     if (reorder.shopSlug !== slug) return new Response(null, { status: 404 });
     const merged = mergeIntoCart(await readCartCookie(), reorder.lines);
     const store = publicStoreRoutes(slug);
-    (await cookies()).set({
+    const secure = new URL(serverEnv().APP_URL).protocol === 'https:';
+    const jar = await cookies();
+    jar.set({
       name: STOREFRONT_CART_COOKIE,
       value: serializeCart(merged.lines),
       path: store.home,
       maxAge: STOREFRONT_CART_DAYS * 24 * 60 * 60,
       sameSite: 'lax',
-      secure: new URL(serverEnv().APP_URL).protocol === 'https:',
+      secure,
     });
+    // Il ramo disegnato (M9-1) torna nel disegno, nel pedido: il modulo lo ricontrolla.
+    if (reorder.design) {
+      jar.set({
+        name: STOREFRONT_DESIGN_COOKIE,
+        value: serializeDesign(reorder.design),
+        path: store.home,
+        maxAge: STOREFRONT_DESIGN_DAYS * 24 * 60 * 60,
+        sameSite: 'lax',
+        secure,
+      });
+    }
     // Composizioni e voci libere non si ripetono online: il modulo lo dice (`repetido`).
     return seeOther(
       store.checkout({

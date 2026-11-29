@@ -9,7 +9,7 @@ import { useToastActionState } from '@/lib/use-action-toast';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
-/** Senza «Disegna il tuo ramo» nel piano non c'è la seconda azione: l'hook resta lo stesso. */
+/** Senza «Disegna il tuo ramo» nel piano non ci sono le sue azioni: gli hook restano gli stessi. */
 const noAction: Action = async (prev) => prev;
 
 interface Selection {
@@ -29,21 +29,27 @@ const SelectionContext = createContext<Selection | null>(null);
  */
 export function CatalogBulkSelection({
   action,
-  designerAction,
+  designerActions,
   children,
 }: {
   readonly action: Action;
-  readonly designerAction?: Action;
+  /** «Offri» e «Togli» in «Disegna il tuo ramo» (M9-1): un'azione per pulsante. */
+  readonly designerActions?: { readonly offer: Action; readonly withdraw: Action };
   readonly children: React.ReactNode;
 }) {
   const t = useTranslations('catalog.bulk');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [, formAction, onlinePending] = useToastActionState(action, () => setSelected(new Set()));
-  const [, designerFormAction, designerPending] = useToastActionState(
-    designerAction ?? noAction,
-    () => setSelected(new Set()),
+  const clear = () => setSelected(new Set());
+  const [, formAction, onlinePending] = useToastActionState(action, clear);
+  const [, offerAction, offerPending] = useToastActionState(
+    designerActions?.offer ?? noAction,
+    clear,
   );
-  const pending = onlinePending || designerPending;
+  const [, withdrawAction, withdrawPending] = useToastActionState(
+    designerActions?.withdraw ?? noAction,
+    clear,
+  );
+  const pending = onlinePending || offerPending || withdrawPending;
   const selection = useMemo<Selection>(
     () => ({
       selected,
@@ -98,15 +104,13 @@ export function CatalogBulkSelection({
               <EyeOff />
               {t('hide')}
             </Button>
-            {designerAction ? (
+            {designerActions ? (
               <>
                 <Button
                   type="submit"
-                  name="designer"
-                  value="on"
                   size="sm"
                   variant="outline"
-                  formAction={designerFormAction}
+                  formAction={offerAction}
                   disabled={pending}
                 >
                   <Flower2 />
@@ -114,11 +118,9 @@ export function CatalogBulkSelection({
                 </Button>
                 <Button
                   type="submit"
-                  name="designer"
-                  value="off"
                   size="sm"
                   variant="outline"
-                  formAction={designerFormAction}
+                  formAction={withdrawAction}
                   disabled={pending}
                 >
                   {t('withdraw')}

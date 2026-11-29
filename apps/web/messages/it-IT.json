@@ -983,7 +983,7 @@
       "enabled": "Attiva «Disegna il tuo ramo» nel negozio",
       "enabledHint": "Compare in cima al negozio quando offri almeno un fiore con la foto.",
       "needsOrders": "Si accende con gli ordini online: attivali qui sopra, in «Ordini online».",
-      "save": "Salva",
+      "save": "Salva «Disegna il tuo ramo»",
       "saved": "«Disegna il tuo ramo» salvato.",
       "labor": "Costo di realizzazione per ramo: {fee}, lo stesso del Designer di bouquet.",
       "laborLink": "Cambialo nelle Impostazioni",
@@ -1157,6 +1157,11 @@
       "title": "Te la curiamo noi?",
       "body": "{shop} cura le tue piante a casa o nella tua attività con Floral Care, da {price} a visita.",
       "link": "Scopri Floral Care"
+    },
+    "designer": {
+      "title": "Disegna il tuo ramo",
+      "body": "Scegli i fiori, il verde e la carta: vedi il prezzo e il bozzetto prima di ordinare.",
+      "cta": "Disegna il mio ramo"
     }
   },
   "timezones": {
@@ -4135,7 +4140,20 @@
     },
     "arrangeSummary": "Confezione a mazzo",
     "arrangeSummaryPaper": "Confezione a mazzo · carta {paper}",
-    "arrangeFee": "+ {fee} della confezione"
+    "arrangeFee": "+ {fee} della confezione",
+    "design": {
+      "title": "Bouquet personalizzato",
+      "sketchAlt": "Bozzetto del tuo ramo",
+      "labor": "Realizzazione compresa: {fee}",
+      "perBouquet": "{price} per ramo",
+      "edit": "Modifica",
+      "dropped": "{count, plural, one {Abbiamo tolto dal tuo ramo # articolo non più disponibile.} other {Abbiamo tolto dal tuo ramo # articoli non più disponibili.}}",
+      "less": "Un ramo in meno",
+      "more": "Un ramo in più",
+      "remove": "Togli",
+      "removed": "Hai tolto il tuo ramo dall'ordine.",
+      "addBack": "Rimetti nell'ordine"
+    }
   },
   "legal": {
     "linksLabel": "Documenti legali",
@@ -6426,5 +6444,58 @@
       "assistantGone": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care.",
       "proposalDeclinedNext": "Proponi un'altra fascia o rifiuta la prenotazione."
     }
+  },
+  "storeDesigner": {
+    "title": "Disegna il tuo ramo",
+    "intro": "Scegli i fiori, il verde e la carta di {shop}. Ti mostriamo il prezzo e il bozzetto prima di ordinare.",
+    "stepsLabel": "Passi",
+    "steps": {
+      "FLOWER": "Fiori",
+      "FOLIAGE": "Verde",
+      "PACKAGING": "Carta o vaso",
+      "ACCESSORY": "Nastro e dettagli"
+    },
+    "stepHints": {
+      "FLOWER": "Scegli quanti fiori di ciascun tipo.",
+      "FOLIAGE": "Facoltativo: il verde accompagna i fiori.",
+      "PACKAGING": "Uno solo: la carta per incartarlo o un vaso.",
+      "ACCESSORY": "Facoltativo: nastro, biglietto e altri dettagli."
+    },
+    "noPackaging": "Senza carta né vaso",
+    "color": "Colore",
+    "chosen": "Scelto",
+    "chooseShort": "Scegli",
+    "choose": "Scegli {name}",
+    "less": "Uno in meno di {name}",
+    "more": "Uno in più di {name}",
+    "previous": "Indietro",
+    "next": "Avanti",
+    "full": "Il tuo ramo ha già {count} articoli: togline uno per aggiungerne un altro.",
+    "barFlowers": "{count, plural, =0 {Nessun fiore} one {# fiore} other {# fiori}}",
+    "review": "Vedi il mio ramo",
+    "laborIncluded": "Con la realizzazione ({fee}).",
+    "priceFromServer": "Prezzo dei fiori e dei materiali che hai scelto.",
+    "needFlower": "Scegli almeno un fiore per vedere il tuo ramo.",
+    "reviewTitle": "Il tuo ramo",
+    "reviewEmpty": "Il tuo ramo è vuoto: scegli i fiori.",
+    "startDesign": "Disegna il mio ramo",
+    "dropped": "{count, plural, one {Abbiamo tolto # articolo non più disponibile.} other {Abbiamo tolto # articoli non più disponibili.}}",
+    "sketchAlt": "Bozzetto del tuo ramo",
+    "sketchNote": "Bozzetto con i fiori che hai scelto: il negozio prepara il tuo ramo con questa ricetta.",
+    "sketchSignIn": "Entra nel tuo account per vedere il bozzetto del tuo ramo.",
+    "sketchUnavailable": "Il bozzetto non è disponibile per questo ramo: il negozio lo prepara con questa ricetta.",
+    "recipeTitle": "Cosa contiene",
+    "labor": "Realizzazione",
+    "totalPerBouquet": "Totale per ramo",
+    "problems": {
+      "builder_needs_flower": "Il tuo ramo ha bisogno di almeno un fiore.",
+      "builder_one_packaging": "Scegli una sola carta o un solo vaso.",
+      "builder_line_limit": "Il tuo ramo ha troppi articoli: togline qualcuno.",
+      "amount_too_large": "Il ramo è troppo grande per ordinarlo online: scrivi al negozio."
+    },
+    "inOrder": "{count, plural, one {È già nel tuo ordine: # ramo.} other {È già nel tuo ordine: # rami.}}",
+    "addToOrder": "Aggiungi all'ordine",
+    "goToOrder": "Vai al mio ordine",
+    "keepEditing": "Continua a modificare"
   }
 }
