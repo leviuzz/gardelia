@@ -156,6 +156,13 @@ export type ConflictReason =
   | 'care_booking_proposal_changed'
   | 'care_booking_not_open'
   | 'care_booking_use_accept'
+  // M6-2a: il prezzo nuovo dopo aver corretto le piante (ADR-090).
+  | 'care_price_unchanged'
+  | 'care_price_change_pending'
+  | 'care_price_change_no_portal'
+  | 'care_price_change_not_pending'
+  | 'care_price_change_not_declined'
+  | 'care_price_change_accepted'
   | 'care_booking_start_passed'
   | 'care_booking_no_address'
   | 'care_plant_limit'

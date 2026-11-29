@@ -6,6 +6,7 @@
 import type { CareSettings, Prisma, TransactionClient } from '@floral/db';
 import {
   careTravelForDistance,
+  parseCareServiceTranslations,
   compareDates,
   freshCoordinates,
   priceCareVisit,
@@ -232,4 +233,33 @@ export async function lockSubscription(
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "CustomerSubscription"
     WHERE "id" = ${subscriptionId}::uuid AND "tenantId" = ${tenantId}::uuid FOR UPDATE`;
   return rows.length > 0;
+}
+
+/** Le copie dei servizi del contratto con nome, traduzioni e prezzo di oggi (prezzo nuovo). */
+export async function refreshServiceSnapshots(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+): Promise<void> {
+  const links = await tx.customerSubscriptionService.findMany({
+    where: { tenantId, subscriptionId },
+    select: {
+      id: true,
+      service: {
+        select: { name: true, translations: true, pricing: true, unit: true, priceMinor: true },
+      },
+    },
+  });
+  for (const link of links) {
+    await tx.customerSubscriptionService.update({
+      where: { id: link.id, tenantId },
+      data: {
+        name: link.service.name,
+        translations: parseCareServiceTranslations(link.service.translations),
+        pricing: link.service.pricing,
+        unit: link.service.unit,
+        priceMinor: link.service.priceMinor,
+      },
+    });
+  }
 }

@@ -34,6 +34,7 @@ import { lockCareSlots, openSlotBook, type SlotBook } from './care-booking';
 import { dbDate, laterDate, lockSubscription, requiredParts } from './care-internals';
 import { returnAssistantCreditsTx } from './assistant-credits-internals';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
+import { withdrawOpenPriceChangesTx } from './care-price-internals';
 import { dateToParts } from './quote-internals';
 
 export interface CareGenerationResult {
@@ -501,6 +502,8 @@ export async function closeEndedCareContractTx(
   });
   // Un contratto finito non si apre più con un invito (la pagina del cliente, ADR-084).
   await revokeContractPortalInvitesTx(tx, tenantId, subscriptionId);
+  // Un prezzo nuovo in attesa, o accettato e non ancora applicato, non vale più (M6-2a).
+  await withdrawOpenPriceChangesTx(tx, scope, subscription);
   // I crediti dell'assistente non usati tornano alla fioreria (ADR-085).
   const returned = await returnAssistantCreditsTx(tx, tenantId, subscriptionId, scopeUserId(scope));
   await recordScopeAudit(tx, scope, {

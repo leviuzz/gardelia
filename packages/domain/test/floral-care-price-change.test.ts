@@ -7,6 +7,7 @@ import {
   carePriceChangeEffectiveMonth,
   carePriceChangeProblem,
   parseCarePriceSnapshot,
+  sameCarePlants,
 } from '../src/index';
 
 /** Marketplace M6-2 «Correggi le piante» (ADR-090): le regole pure del prezzo nuovo. */
@@ -38,6 +39,13 @@ describe('il prezzo nuovo da mandare al cliente', () => {
         { size: 'MEDIUM', quantity: 4, seasonal: true },
       ]),
     ).toEqual({ SMALL: 8, MEDIUM: 0, LARGE: 2 });
+  });
+
+  it('le stesse piante per misura, e quelle che non si sanno non sono le stesse', () => {
+    const plants = { SMALL: 8, MEDIUM: 0, LARGE: 2 };
+    expect(sameCarePlants(plants, { ...plants })).toBe(true);
+    expect(sameCarePlants(plants, { ...plants, LARGE: 3 })).toBe(false);
+    expect(sameCarePlants(null, plants)).toBe(false);
   });
 
   it('il JSON del prima e del dopo si legge solo se è valido', () => {

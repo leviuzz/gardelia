@@ -19,6 +19,7 @@ import {
   storefrontServiceDisplayName,
   formatTimeOfDay,
   minorToDecimalString,
+  parseCarePriceSnapshot,
   toCsv,
   todayInTimeZone,
   type CsvColumn,
@@ -121,6 +122,7 @@ export async function exportTenantData(
       serviceRequests,
       cashCollections,
       requestMessages,
+      priceChanges,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -313,6 +315,23 @@ export async function exportTenantData(
           author: { select: { name: true } },
         },
       }),
+      // M6-2a: i prezzi nuovi mandati ai clienti di Floral Care e le risposte.
+      tx.carePriceChange.findMany({
+        where,
+        orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          subscriptionId: true,
+          status: true,
+          sentAt: true,
+          before: true,
+          after: true,
+          answeredAt: true,
+          declineReason: true,
+          handledAt: true,
+          appliedAt: true,
+        },
+      }),
     ]);
     return {
       customers,
@@ -346,6 +365,7 @@ export async function exportTenantData(
       storefrontServices,
       serviceRequests,
       requestMessages,
+      priceChanges,
     };
   });
 
@@ -404,6 +424,8 @@ export async function exportTenantData(
   type StorefrontServiceRow = (typeof data.storefrontServices)[number];
   type ServiceRequestRow = (typeof data.serviceRequests)[number];
   type RequestMessageRow = (typeof data.requestMessages)[number];
+  type PriceChangeRow = (typeof data.priceChanges)[number];
+  const perVisit = (value: unknown) => money(parseCarePriceSnapshot(value)?.perVisitMinor);
   const serviceName = (service: { readonly kind: string; readonly name: string | null }) =>
     storefrontServiceDisplayName({
       kind: service.kind as StorefrontServiceKind,
@@ -918,6 +940,28 @@ export async function exportTenantData(
         { header: 'Leído por la florería', value: (r) => dateTime(r.readByShopAt) },
       ],
       data.careMessages,
+    ),
+    section<PriceChangeRow>(
+      'floral_care_precios.csv',
+      'precios nuevos enviados a los clientes de Floral Care y sus respuestas',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Contrato', value: (r) => contractNumber.get(r.subscriptionId) },
+        {
+          header: 'Estado',
+          value: (r) =>
+            LABELS.carePriceChangeStatus[r.status as keyof typeof LABELS.carePriceChangeStatus] ??
+            r.status,
+        },
+        { header: 'Enviado', value: (r) => dateTime(r.sentAt) },
+        { header: 'Por visita antes', value: (r) => perVisit(r.before) },
+        { header: 'Por visita después', value: (r) => perVisit(r.after) },
+        { header: 'Respuesta', value: (r) => dateTime(r.answeredAt) },
+        { header: 'Motivo del cliente', value: (r) => r.declineReason },
+        { header: 'Atendido', value: (r) => dateTime(r.handledAt) },
+        { header: 'Aplicado', value: (r) => dateTime(r.appliedAt) },
+      ],
+      data.priceChanges,
     ),
     section<OrderMessageRow>(
       'pedidos_mensajes.csv',

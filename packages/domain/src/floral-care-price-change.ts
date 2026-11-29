@@ -83,6 +83,15 @@ export function carePlantsBySize(
   return bySize;
 }
 
+/** Le stesse piante per misura (null = non si sa: non sono le stesse). */
+export function sameCarePlants(
+  a: Readonly<Record<PlantSize, number>> | null,
+  b: Readonly<Record<PlantSize, number>> | null,
+): boolean {
+  if (!a || !b) return false;
+  return a.SMALL === b.SMALL && a.MEDIUM === b.MEDIUM && a.LARGE === b.LARGE;
+}
+
 export type CarePriceChangeProblem =
   'care_contract_not_editable' | 'care_price_unchanged' | 'care_price_change_pending';
 

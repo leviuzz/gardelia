@@ -215,6 +215,7 @@ describe('esportazione dei dati della fioreria', () => {
         'floral_care_mensajes.csv',
         'floral_care_pagos.csv',
         'floral_care_plantas.csv',
+        'floral_care_precios.csv',
         'floral_care_visitas.csv',
         'inventario.csv',
         'movimientos_inventario.csv',

@@ -39,6 +39,7 @@ import {
   todayInTimeZone,
   toIsoDate,
   type CalendarDate,
+  type CareContractPriceFilter,
   type CareContractView,
   type CareFrequency,
   type CareServicePricing,
@@ -81,9 +82,23 @@ import {
   measureSiteDistance,
   openVisitsFrom,
   priceContractNow,
+  refreshServiceSnapshots,
   requireCareSettings,
   requiredParts,
 } from './care-internals';
+import {
+  activePlantsBySizeTx,
+  careWeekdayCount,
+  currentPriceSnapshot,
+  handleDeclinedPriceChangesTx,
+  latestPriceChangeTx,
+  withdrawIfPlantsChangedTx,
+  withdrawOpenPriceChangesTx,
+  withdrawPendingPriceChangeTx,
+  writeContractPriceTx,
+  type CarePriceChangeView,
+} from './care-price-internals';
+import { portalMoneyCountTx } from './care-message-internals';
 import { returnAssistantCreditsTx } from './assistant-credits-internals';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
 import { dateToParts, nextTenantCounter } from './quote-internals';
@@ -217,6 +232,12 @@ export interface CareContractDetailDto {
   } | null;
   /** Chi guarda vede e registra i soldi (cargos, pagamenti). */
   readonly canPayments: boolean;
+  /** M6-2a: l'ultimo prezzo nuovo mandato al cliente, se c'è ancora qualcosa da dire. */
+  readonly priceChange: CarePriceChangeView | null;
+  /** Quante persone del cliente vedono i prezzi in Mi Floral Care (ricevono il prezzo nuovo). */
+  readonly priceRecipients: number;
+  /** Si può mandare il prezzo nuovo: prezzo diverso, nessuno aperto, qualcuno che risponde. */
+  readonly canSendPrice: boolean;
 }
 
 export interface CareContractListItemDto {
@@ -235,6 +256,8 @@ export interface CareContractListItemDto {
   readonly plantCount: number;
   /** Ha un cargo vencido (solo per chi gestisce i soldi, ADR-082). */
   readonly overdue: boolean;
+  /** Il cliente ha detto no al prezzo nuovo e la fioreria non l'ha ancora gestito (M6-2a). */
+  readonly priceDeclined: boolean;
 }
 
 export interface CareContractListResult {
@@ -243,6 +266,8 @@ export interface CareContractListResult {
   readonly page: number;
   readonly pageCount: number;
   readonly view: CareContractView;
+  /** Il filtro «No al prezzo nuovo» (M6-2a), o null. */
+  readonly price: CareContractPriceFilter | null;
   readonly counts: Readonly<Record<CareContractView, number>>;
   readonly canWrite: boolean;
 }
@@ -457,34 +482,6 @@ async function replaceServiceLinks(
 }
 
 /** Alla conferma e all'aggiornamento del prezzo: nome, traduzioni e prezzo copiati da oggi. */
-async function refreshServiceSnapshots(
-  tx: TransactionClient,
-  tenantId: string,
-  subscriptionId: string,
-): Promise<void> {
-  const links = await tx.customerSubscriptionService.findMany({
-    where: { tenantId, subscriptionId },
-    select: {
-      id: true,
-      service: {
-        select: { name: true, translations: true, pricing: true, unit: true, priceMinor: true },
-      },
-    },
-  });
-  for (const link of links) {
-    await tx.customerSubscriptionService.update({
-      where: { id: link.id, tenantId },
-      data: {
-        name: link.service.name,
-        translations: parseCareServiceTranslations(link.service.translations),
-        pricing: link.service.pricing,
-        unit: link.service.unit,
-        priceMinor: link.service.priceMinor,
-      },
-    });
-  }
-}
-
 function readNotice(rawInput: unknown): boolean {
   const parsed = careNoticeSchema.safeParse(rawInput ?? {});
   return parsed.success ? parsed.data.customerNotified : false;
@@ -763,6 +760,34 @@ export async function updateCareContractDraft(
   if (!found) await notFound(ctx, 'CustomerSubscription', subscriptionId);
 }
 
+/** Il prezzo di adesso non è più quello mandato al cliente (o non si può calcolare). */
+async function priceDiffersTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscription: {
+    readonly id: string;
+    readonly customerAddressId: string | null;
+    readonly distanceMeters: number | null;
+  },
+  after: {
+    readonly perVisitMinor: number;
+    readonly parts: { readonly oneTimeMinor: number };
+  } | null,
+): Promise<boolean> {
+  const settings = await loadCareSettings(tx, tenantId);
+  if (!after || !settings) return true;
+  try {
+    const pricing = await priceContractNow(tx, tenantId, subscription, settings);
+    return (
+      pricing.price.perVisitMinor !== after.perVisitMinor ||
+      pricing.price.oneTimeMinor !== after.parts.oneTimeMinor
+    );
+  } catch (error) {
+    if (error instanceof ValidationError) return true;
+    throw error;
+  }
+}
+
 /**
  * Servizi e dati pratici della sede di un contratto confermato. Nessuna visita cambia; se i servizi
  * cambiano il prezzo, la scheda lo segnala e il fiorista lo aggiorna (`repriceCareContract`).
@@ -802,16 +827,24 @@ export async function updateCareContractDetails(
     });
     await replaceServiceLinks(tx, ctx.tenantId, subscription.id, services);
     const nextIds = new Set(services.map((service) => service.id));
+    const servicesAdded = [...nextIds].filter((id) => !linkedIds.has(id)).length;
+    const servicesRemoved = [...linkedIds].filter((id) => !nextIds.has(id)).length;
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.subscriptionUpdated,
       entityType: 'CustomerSubscription',
       entityId: subscription.id,
       metadata: {
         number: formatSubscriptionNumber(subscription.number),
-        servicesAdded: [...nextIds].filter((id) => !linkedIds.has(id)).length,
-        servicesRemoved: [...linkedIds].filter((id) => !nextIds.has(id)).length,
+        servicesAdded,
+        servicesRemoved,
       },
     });
+    if (servicesAdded + servicesRemoved > 0) {
+      // Servizi diversi: il prezzo nuovo mandato si ritira se adesso il prezzo è un altro (M6-2a).
+      await withdrawPendingPriceChangeTx(tx, memberScope(ctx), subscription, 'services', (after) =>
+        priceDiffersTx(tx, ctx.tenantId, subscription, after),
+      );
+    }
     return true;
   });
   if (!found) await notFound(ctx, 'CustomerSubscription', subscriptionId);
@@ -915,6 +948,8 @@ export async function addCarePlant(
         size: plant.size,
       },
     });
+    // Un prezzo nuovo mandato con altre piante non vale più (M6-2a): si ritira.
+    await withdrawIfPlantsChangedTx(tx, memberScope(ctx), subscription);
     return plant.id;
   });
   if (!created) return notFound(ctx, 'CustomerSubscription', subscriptionId);
@@ -979,6 +1014,7 @@ export async function updateCarePlant(
         size: { from: plant.size, to: input.size },
       },
     });
+    await withdrawIfPlantsChangedTx(tx, memberScope(ctx), subscription);
     return true;
   });
   if (!found) await notFound(ctx, 'CarePlant', plantId);
@@ -1006,6 +1042,7 @@ export async function removeCarePlant(ctx: TenantContext, plantId: string): Prom
         size: locked.plant.size,
       },
     });
+    await withdrawIfPlantsChangedTx(tx, memberScope(ctx), locked.subscription);
     return true;
   });
   if (!found) await notFound(ctx, 'CarePlant', plantId);
@@ -1156,24 +1193,25 @@ export async function repriceCareContract(
       pricing.price.travelSurchargeMinor === subscription.travelSurchargeMinor;
     if (same) return { changed: false };
     requireNotice(1, notified);
-    // Il prezzo nuovo vale dal mese dopo (ADR-082): il mese in corso si emette prima, se manca.
-    await catchUpCareChargesTx(tx, memberScope(ctx), subscription.id);
-    await refreshServiceSnapshots(tx, ctx.tenantId, subscriptionId);
-    await tx.customerSubscription.update({
-      where: { id: subscription.id, tenantId: ctx.tenantId },
-      data: {
-        priceVersion: subscription.priceVersion + 1,
-        visitFeeMinor: pricing.price.visitFeeMinor,
-        careFeeSmallMinor: settings.careFeeSmallMinor,
-        careFeeMediumMinor: settings.careFeeMediumMinor,
-        careFeeLargeMinor: settings.careFeeLargeMinor,
-        travelSurchargeMinor: pricing.price.travelSurchargeMinor,
-        perVisitMinor: pricing.price.perVisitMinor,
-        oneTimeMinor: pricing.price.oneTimeMinor,
-        distanceMeters: pricing.distanceMeters,
-        outOfRange: pricing.travel.kind === 'out_of_range',
-      },
+    // Un prezzo accettato dal cliente in Mi Floral Care lo applica il lavoro di ogni giorno
+    // (M6-2a): non si sovrascrive con un altro.
+    const accepted = await tx.carePriceChange.count({
+      where: { tenantId: ctx.tenantId, subscriptionId: subscription.id, status: 'ACCEPTED' },
     });
+    if (accepted > 0) throw new ConflictError('care_price_change_accepted');
+    const scope = memberScope(ctx);
+    // Il prezzo concordato a voce supera quello mandato nell'app e gestisce un «no».
+    await withdrawPendingPriceChangeTx(tx, scope, subscription, 'reprice');
+    await handleDeclinedPriceChangesTx(tx, scope, subscription.id);
+    const price = currentPriceSnapshot(
+      pricing,
+      settings,
+      subscription.frequency,
+      subscription.slots.length,
+      await activePlantsBySizeTx(tx, ctx.tenantId, subscription.id),
+    );
+    // Il prezzo nuovo vale dal mese dopo (ADR-082): il mese in corso si emette prima, se manca.
+    await writeContractPriceTx(tx, scope, subscription, price, { catchUp: true });
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.subscriptionRepriced,
       entityType: 'CustomerSubscription',
@@ -1268,6 +1306,8 @@ export async function changeCareSchedule(
       },
     });
     const generated = await extendCareVisitsTx(tx, scope, subscription.id);
+    // Il prezzo al mese mandato al cliente non vale più con il calendario nuovo (M6-2a).
+    await withdrawPendingPriceChangeTx(tx, scope, subscription, 'schedule');
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.subscriptionScheduleChanged,
       entityType: 'CustomerSubscription',
@@ -1366,6 +1406,8 @@ export async function endCareContract(
     if (endsNow) {
       await revokeContractPortalInvitesTx(tx, ctx.tenantId, subscription.id);
       returned = await returnAssistantCreditsTx(tx, ctx.tenantId, subscription.id, ctx.userId);
+      // Un prezzo nuovo in attesa, o accettato e non ancora applicato, non vale più (M6-2a).
+      await withdrawOpenPriceChangesTx(tx, memberScope(ctx), subscription);
     }
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.subscriptionEnded,
@@ -1420,10 +1462,6 @@ function toVisitSummary(row: VisitSummaryRow): CareVisitSummaryDto {
     assigneeName: row.assignedTo?.user.name ?? null,
     cancelReason: row.cancelReason,
   };
-}
-
-function weekdayCount(frequency: CareFrequency | null, slots: number): number {
-  return frequency === 'WEEKLY' ? Math.max(1, slots) : 1;
 }
 
 /** Scheda del contratto: sede, calendario, servizi, piante, prezzo salvato e di oggi, visite. */
@@ -1515,7 +1553,7 @@ export async function getCareContract(
             ? estimateCareMonth(
                 pricing.price.perVisitMinor,
                 subscription.frequency,
-                weekdayCount(subscription.frequency, slotCount),
+                careWeekdayCount(subscription.frequency, slotCount),
               )
             : { minMinor: 0, maxMinor: 0 },
         };
@@ -1523,6 +1561,10 @@ export async function getCareContract(
         if (!(error instanceof ValidationError)) throw error;
       }
     }
+    const priceChange = await latestPriceChangeTx(tx, ctx.tenantId, subscriptionId, ctx.timezone);
+    const priceRecipients = subscription.confirmedAt
+      ? await portalMoneyCountTx(tx, ctx.tenantId, subscriptionId, subscription.customerId)
+      : 0;
     return {
       subscription,
       plants,
@@ -1533,6 +1575,8 @@ export async function getCareContract(
       settings,
       current,
       travel,
+      priceChange,
+      priceRecipients,
     };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
@@ -1549,12 +1593,15 @@ export async function getCareContract(
           ? estimateCareMonth(
               subscription.perVisitMinor,
               subscription.frequency,
-              weekdayCount(subscription.frequency, slotCount),
+              careWeekdayCount(subscription.frequency, slotCount),
             )
           : { minMinor: 0, maxMinor: 0 },
       }
     : null;
   const live = EDITABLE.includes(subscription.status);
+  const open = subscription.status === 'ACTIVE' || subscription.status === 'PAUSED';
+  const priceChangeOpen =
+    found.priceChange?.status === 'PENDING' || found.priceChange?.status === 'ACCEPTED';
   return {
     id: subscription.id,
     numberLabel: formatSubscriptionNumber(subscription.number),
@@ -1664,6 +1711,16 @@ export async function getCareContract(
           }
         : null,
     canPayments: hasPermission(ctx, 'subscriptions:payments') && confirmed,
+    priceChange: found.priceChange,
+    priceRecipients: found.priceRecipients,
+    canSendPrice:
+      hasPermission(ctx, 'subscriptions:write') &&
+      open &&
+      saved !== null &&
+      current !== null &&
+      current.perVisitMinor !== saved.perVisitMinor &&
+      !priceChangeOpen &&
+      found.priceRecipients > 0,
   };
 }
 
@@ -1672,6 +1729,7 @@ function listWhere(
   view: CareContractView,
   q: string,
   customerId: string | null,
+  price: CareContractPriceFilter | null = null,
 ): Prisma.CustomerSubscriptionWhereInput {
   const number = /^(?:sus-?)?0*(\d{1,9})$/i.exec(q)?.[1];
   return {
@@ -1679,6 +1737,9 @@ function listWhere(
     kind: 'CARE',
     status: { in: [...STATUSES_BY_VIEW[view]] },
     ...(customerId ? { customerId } : {}),
+    ...(price === 'declined'
+      ? { priceChanges: { some: { status: 'DECLINED', handledAt: null } } }
+      : {}),
     ...(q
       ? {
           OR: [
@@ -1702,7 +1763,7 @@ async function toListItems(
 ): Promise<CareContractListItemDto[]> {
   const ids = rows.map((row) => row.id);
   const today = todayInTimeZone(ctx.timezone);
-  const [next, pending, plants, overdue] = await Promise.all([
+  const [next, pending, plants, overdue, declined] = await Promise.all([
     tx.careVisit.groupBy({
       by: ['subscriptionId'],
       where: {
@@ -1724,7 +1785,17 @@ async function toListItems(
       _sum: { quantity: true },
     }),
     overdueCareContractIdsTx(tx, ctx, ids),
+    tx.carePriceChange.findMany({
+      where: {
+        tenantId: ctx.tenantId,
+        subscriptionId: { in: ids },
+        status: 'DECLINED',
+        handledAt: null,
+      },
+      select: { subscriptionId: true },
+    }),
   ]);
+  const declinedIds = new Set(declined.map((row) => row.subscriptionId));
   const nextBy = new Map(next.map((row) => [row.subscriptionId, isoOf(row._min.scheduledDate)]));
   const pendingBy = new Map(pending.map((row) => [row.subscriptionId, row._count._all]));
   const plantsBy = new Map(plants.map((row) => [row.subscriptionId, row._sum.quantity ?? 0]));
@@ -1742,6 +1813,7 @@ async function toListItems(
     toReschedule: pendingBy.get(row.id) ?? 0,
     plantCount: plantsBy.get(row.id) ?? 0,
     overdue: overdue.has(row.id),
+    priceDeclined: declinedIds.has(row.id),
   }));
 }
 
@@ -1766,8 +1838,11 @@ export async function listCareContracts(
       draft: await count('draft'),
       closed: await count('closed'),
     };
-    const where = listWhere(ctx, filters.view, filters.q, null);
-    const total = filters.q ? await tx.customerSubscription.count({ where }) : counts[filters.view];
+    const where = listWhere(ctx, filters.view, filters.q, null, filters.price);
+    const total =
+      filters.q || filters.price
+        ? await tx.customerSubscription.count({ where })
+        : counts[filters.view];
     const pageCount = Math.max(1, Math.ceil(total / CARE_PAGE_SIZE));
     const page = Math.min(filters.page, pageCount);
     const rows = await tx.customerSubscription.findMany({
@@ -1786,6 +1861,7 @@ export async function listCareContracts(
       page,
       pageCount,
       view: filters.view,
+      price: filters.price,
       counts,
       canWrite: hasPermission(ctx, 'subscriptions:write'),
     };

@@ -347,6 +347,14 @@ export * from './services/delivery-settings';
 // restano dentro il pacchetto.
 export * from './services/care-settings';
 export * from './services/care-contracts';
+export {
+  countDeclinedCarePriceChanges,
+  keepCarePriceAfterDecline,
+  sendCarePriceChange,
+  withdrawCarePriceChange,
+  type CarePriceMailDeps,
+} from './services/care-price-changes';
+export type { CarePriceChangeView } from './services/care-price-internals';
 export * from './services/care-visits';
 // La visita dal telefono, le foto, gli avvisi, il resoconto e la ruta del día (ADR-078).
 export {
@@ -521,6 +529,7 @@ export {
 } from './ai/plant-assistant';
 export {
   acceptCarePortalInvite,
+  answerMyCarePriceChange,
   changeMyCareVisitDate,
   getCarePortalInvitePreview,
   getMyCareCharge,
@@ -534,6 +543,9 @@ export {
   postMyCareMessage,
   type MyCareMessageDto,
   type MyCareMessagePostResult,
+  type MyCarePriceChangeDto,
+  type MyCarePriceDeps,
+  type MyCarePriceViewDto,
   type MyCareThreadDto,
   type CarePortalInvitePreviewDto,
   type MyCareChangeDeps,

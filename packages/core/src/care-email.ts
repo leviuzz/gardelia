@@ -744,3 +744,200 @@ export function careMessageDigestEmail(input: CareMessageDigestEmailInput): Emai
     html,
   };
 }
+
+// -----------------------------------------------------------------------------
+// Prezzo nuovo dopo aver corretto le piante (M6-2a, ADR-090)
+// -----------------------------------------------------------------------------
+
+export interface CarePriceChangeProposedEmailInput {
+  readonly locale: SupportedLocale;
+  readonly to: string;
+  readonly shop: {
+    readonly name: string;
+    readonly contactEmail: string | null;
+    readonly contactPhone: string | null;
+  };
+  readonly numberLabel: string;
+  /** Il prezzo per visita di prima e quello nuovo, già scritti con la valuta. */
+  readonly before: string;
+  readonly after: string;
+  /** La pagina del contratto in Mi Floral Care, dove si risponde. */
+  readonly url: string;
+}
+
+interface PriceProposedCopy {
+  readonly subject: (shop: string) => string;
+  readonly greeting: string;
+  readonly body: (shop: string, number: string) => string;
+  readonly prices: (before: string, after: string) => string;
+  readonly when: string;
+  readonly button: string;
+  readonly reason: (shop: string) => string;
+}
+
+const PRICE_PROPOSED_COPY: Readonly<Record<SupportedLocale, PriceProposedCopy>> = {
+  'es-MX': {
+    subject: (shop) => `${shop} te propone un precio nuevo para tu Floral Care`,
+    greeting: 'Hola:',
+    body: (shop, number) => `${shop} revisó tu servicio de Floral Care (${number}).`,
+    prices: (before, after) => `Antes: ${before} por visita. Ahora: ${after} por visita.`,
+    when: 'Si lo aceptas, vale desde el mes siguiente a tu respuesta. Entra a Mi Floral Care para aceptarlo o decir que no.',
+    button: 'Revisar el precio',
+    reason: (shop) => `Recibes este correo porque ves los precios de Mi Floral Care de ${shop}.`,
+  },
+  'it-IT': {
+    subject: (shop) => `${shop} ti propone un prezzo nuovo per il tuo Floral Care`,
+    greeting: 'Ciao,',
+    body: (shop, number) => `${shop} ha rivisto il tuo servizio di Floral Care (${number}).`,
+    prices: (before, after) => `Prima: ${before} a visita. Adesso: ${after} a visita.`,
+    when: 'Se lo accetti, vale dal mese dopo la tua risposta. Entra in Mi Floral Care per accettarlo o dire di no.',
+    button: 'Guarda il prezzo',
+    reason: (shop) => `Ricevi questa email perché vedi i prezzi di Mi Floral Care di ${shop}.`,
+  },
+  'en-US': {
+    subject: (shop) => `${shop} proposes a new price for your Floral Care`,
+    greeting: 'Hi,',
+    body: (shop, number) => `${shop} reviewed your Floral Care service (${number}).`,
+    prices: (before, after) => `Before: ${before} per visit. Now: ${after} per visit.`,
+    when: 'If you accept it, it applies from the month after your answer. Open Mi Floral Care to accept it or say no.',
+    button: 'Review the price',
+    reason: (shop) =>
+      `You’re receiving this email because you see the prices in Mi Floral Care from ${shop}.`,
+  },
+};
+
+/** Al cliente (chi vede i prezzi): la fioreria propone il prezzo nuovo; si risponde nell'app. */
+export function carePriceChangeProposedEmail(
+  input: CarePriceChangeProposedEmailInput,
+): EmailMessage {
+  const copy = PRICE_PROPOSED_COPY[input.locale];
+  const contacts = [input.shop.contactPhone, input.shop.contactEmail].filter(
+    (value): value is string => Boolean(value),
+  );
+  const body = copy.body(input.shop.name, input.numberLabel);
+  const prices = copy.prices(input.before, input.after);
+  const lines = [
+    copy.greeting,
+    '',
+    body,
+    prices,
+    '',
+    copy.when,
+    '',
+    `${copy.button}: ${input.url}`,
+    '',
+    input.shop.name,
+    ...contacts,
+    '',
+    '—',
+    copy.reason(input.shop.name),
+  ];
+  const html = `<!doctype html><html lang="${input.locale}"><body style="margin:0;padding:16px 12px;background:#f6f4ef;font-family:Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px">
+<tr><td style="padding:28px 24px">
+<p style="margin:0 0 24px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#3f6b4f">${escapeHtml(input.shop.name)}</p>
+<p style="margin:0 0 16px;line-height:1.6;color:#2f3b33">${escapeHtml(copy.greeting)}</p>
+<p style="margin:0 0 16px;line-height:1.6;color:#2f3b33">${escapeHtml(body)}</p>
+<p style="margin:0 0 16px;line-height:1.6;color:#2f3b33"><strong>${escapeHtml(prices)}</strong></p>
+<p style="margin:0 0 16px;line-height:1.6;color:#2f3b33">${escapeHtml(copy.when)}</p>
+<p style="margin:24px 0 16px"><a href="${escapeHtml(input.url)}" style="display:inline-block;background:#3f6b4f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(copy.button)}</a></p>
+<p style="margin:24px 0 0;line-height:1.6;color:#2f3b33"><strong>${escapeHtml(input.shop.name)}</strong>${
+    contacts.length > 0 ? `<br>${escapeHtml(contacts.join(' · '))}` : ''
+  }</p>
+<hr style="margin:24px 0;border:none;border-top:1px solid #e6e2d8">
+<p style="margin:0;font-size:12px;color:#8a918b">${escapeHtml(copy.reason(input.shop.name))}</p>
+</td></tr></table></body></html>`;
+  return {
+    to: input.to,
+    category: 'care_price_change_proposed',
+    subject: copy.subject(input.shop.name),
+    text: lines.join('\n'),
+    html,
+    fromName: input.shop.name,
+    ...(input.shop.contactEmail ? { replyTo: input.shop.contactEmail } : {}),
+  };
+}
+
+export interface CarePriceChangeAnsweredEmailInput {
+  readonly locale: SupportedLocale;
+  readonly to: string;
+  readonly shopName: string;
+  readonly customerName: string;
+  readonly numberLabel: string;
+  readonly accepted: boolean;
+  /** Il prezzo per visita proposto, già scritto con la valuta. */
+  readonly price: string;
+  /** La pagina del contratto nel gestionale. */
+  readonly url: string;
+}
+
+interface PriceAnsweredCopy {
+  readonly subject: (customer: string, number: string, accepted: boolean) => string;
+  readonly body: (customer: string, price: string, accepted: boolean) => string;
+  readonly button: string;
+  readonly reason: (shop: string) => string;
+}
+
+const PRICE_ANSWERED_COPY: Readonly<Record<SupportedLocale, PriceAnsweredCopy>> = {
+  'es-MX': {
+    subject: (customer, number, accepted) =>
+      accepted
+        ? `${customer} aceptó el precio nuevo · ${number}`
+        : `${customer} no aceptó el precio nuevo · ${number}`,
+    body: (customer, price, accepted) =>
+      accepted
+        ? `${customer} aceptó en Mi Floral Care el precio nuevo de ${price} por visita. Vale desde el mes siguiente y se aplica solo.`
+        : `${customer} dijo que no al precio nuevo de ${price} por visita. Abre el contrato para mantener el precio anterior o enviar otro.`,
+    button: 'Ver el contrato',
+    reason: (shop) => `Recibes este correo porque administras Floral Care en ${shop}.`,
+  },
+  'it-IT': {
+    subject: (customer, number, accepted) =>
+      accepted
+        ? `${customer} ha accettato il prezzo nuovo · ${number}`
+        : `${customer} non ha accettato il prezzo nuovo · ${number}`,
+    body: (customer, price, accepted) =>
+      accepted
+        ? `${customer} ha accettato in Mi Floral Care il prezzo nuovo di ${price} a visita. Vale dal mese dopo e si applica da solo.`
+        : `${customer} ha detto no al prezzo nuovo di ${price} a visita. Apri il contratto per tenere il prezzo di prima o mandarne un altro.`,
+    button: 'Vedi il contratto',
+    reason: (shop) => `Ricevi questa email perché gestisci Floral Care in ${shop}.`,
+  },
+  'en-US': {
+    subject: (customer, number, accepted) =>
+      accepted
+        ? `${customer} accepted the new price · ${number}`
+        : `${customer} did not accept the new price · ${number}`,
+    body: (customer, price, accepted) =>
+      accepted
+        ? `${customer} accepted the new price of ${price} per visit in Mi Floral Care. It applies from next month on its own.`
+        : `${customer} said no to the new price of ${price} per visit. Open the contract to keep the previous price or send another.`,
+    button: 'See the contract',
+    reason: (shop) => `You’re receiving this email because you manage Floral Care at ${shop}.`,
+  },
+};
+
+/** Alla fioreria (proprietari e gerenti): il cliente ha risposto al prezzo nuovo. Mai il motivo. */
+export function carePriceChangeAnsweredEmail(
+  input: CarePriceChangeAnsweredEmailInput,
+): EmailMessage {
+  const copy = PRICE_ANSWERED_COPY[input.locale];
+  const body = copy.body(input.customerName, input.price, input.accepted);
+  const lines = [body, '', `${copy.button}: ${input.url}`, '', '—', copy.reason(input.shopName)];
+  const html = `<!doctype html><html lang="${input.locale}"><body style="margin:0;padding:16px 12px;background:#f6f4ef;font-family:Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px">
+<tr><td style="padding:28px 24px">
+<p style="margin:0 0 24px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#3f6b4f">${escapeHtml(input.shopName)} · ${escapeHtml(input.numberLabel)}</p>
+<p style="margin:0 0 16px;line-height:1.6;color:#2f3b33">${escapeHtml(body)}</p>
+<p style="margin:24px 0 16px"><a href="${escapeHtml(input.url)}" style="display:inline-block;background:#3f6b4f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(copy.button)}</a></p>
+<hr style="margin:24px 0;border:none;border-top:1px solid #e6e2d8">
+<p style="margin:0;font-size:12px;color:#8a918b">${escapeHtml(copy.reason(input.shopName))}</p>
+</td></tr></table></body></html>`;
+  return {
+    to: input.to,
+    category: 'care_price_change_answered',
+    subject: copy.subject(input.customerName, input.numberLabel, input.accepted),
+    text: lines.join('\n'),
+    html,
+  };
+}

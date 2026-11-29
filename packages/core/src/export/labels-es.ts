@@ -239,6 +239,14 @@ export const LABELS = {
     CONFIRMED: 'Confirmados',
     DECLINED: 'No aceptados',
   },
+  /** M6-2a: il prezzo nuovo di un contratto di Floral Care. */
+  carePriceChangeStatus: {
+    PENDING: 'Esperando al cliente',
+    ACCEPTED: 'Aceptado',
+    DECLINED: 'No aceptado',
+    WITHDRAWN: 'Retirado',
+    APPLIED: 'Aplicado',
+  },
   careMessagePhotoGone: 'quitada',
   /** M3-3: prove di pagamento e contanti di chi consegna. */
   moneyReviewStatus: { PENDING: 'En revisión', CONFIRMED: 'Confirmado', REJECTED: 'Rechazado' },

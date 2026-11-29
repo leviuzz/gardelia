@@ -41,6 +41,8 @@ export interface MaintenanceResult {
   /** Ordini online annullati perché nessuno li ha accettati in tempo. */
   readonly onlineOrdersExpired: number;
   /** Floral Care (ADR-082): cargos nati e contratti con mesi ancora da emettere. */
+  /** Prezzi nuovi di Floral Care accettati dal cliente e applicati (M6-2a). */
+  readonly carePriceChangesApplied: number;
   readonly careChargesIssued: number;
   readonly careChargesPending: number;
   /** Floral Care (ADR-075): visite nuove (con posto o da riprogrammare) e contratti chiusi. */
@@ -109,6 +111,7 @@ export async function runDailyMaintenance(
     storePlacesRefreshed,
     customerImportsClosed,
     onlineOrdersExpired,
+    carePriceChangesApplied: care.priceChangesApplied,
     careChargesIssued: care.chargesIssued,
     careChargesPending: care.chargesPending,
     careVisitsCreated: care.visitsScheduled + care.visitsToReschedule,
