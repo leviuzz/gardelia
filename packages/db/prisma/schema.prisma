@@ -84,6 +84,7 @@ model User {
   assistantCreditHolds       AssistantCreditHold[]
   carePriceChangesSent       CarePriceChange[]           @relation("CarePriceChangeSentBy")
   carePriceChangesAnswered   CarePriceChange[]           @relation("CarePriceChangeAnsweredBy")
+  carePriceChangesHandled    CarePriceChange[]           @relation("CarePriceChangeHandledBy")
 }
 
 model Session {
@@ -2105,6 +2106,9 @@ model CarePriceChange {
   answeredAt       DateTime?
   answeredByUserId String?   @db.Uuid
   declineReason    String?
+  /// Il «no» gestito dalla fioreria: prezzo di prima tenuto, un prezzo nuovo mandato o aggiornato.
+  handledAt        DateTime?
+  handledById      String?   @db.Uuid
   appliedAt        DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -2113,6 +2117,7 @@ model CarePriceChange {
   subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
   sentBy       User?                @relation("CarePriceChangeSentBy", fields: [sentById], references: [id], onDelete: SetNull)
   answeredBy   User?                @relation("CarePriceChangeAnsweredBy", fields: [answeredByUserId], references: [id], onDelete: SetNull)
+  handledBy    User?                @relation("CarePriceChangeHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, id])
   @@index([tenantId, subscriptionId])

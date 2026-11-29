@@ -175,6 +175,7 @@ export const AUDIT_ACTIONS = {
   carePriceChangeDeclined: 'care_price_change.declined',
   carePriceChangeWithdrawn: 'care_price_change.withdrawn',
   carePriceChangeApplied: 'care_price_change.applied',
+  carePriceChangeKept: 'care_price_change.kept',
   serviceRequestMessagePhotoRemoved: 'service_request.message_photo_removed',
   /** Inventario (ADR-060): prodotti controllati e registri di magazzino. */
   inventoryTrackingStarted: 'inventory.tracking_started',

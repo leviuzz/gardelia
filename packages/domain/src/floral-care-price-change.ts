@@ -22,16 +22,41 @@ export const CARE_PRICE_CHANGE_LIMITS = {
   declineReason: 300,
 } as const;
 
-const minor = z.int().min(0);
+/** Un prezzo mandato e non ancora deciso: in attesa del cliente, o accettato e da applicare. */
+export const CARE_PRICE_CHANGE_OPEN_STATUSES = ['PENDING', 'ACCEPTED'] as const;
 
-/** Il prezzo di un momento (prima o dopo) con le piante per misura: lo legge il cliente. */
+const minor = z.int().min(0);
+const plantsBySize = z.object({ SMALL: minor, MEDIUM: minor, LARGE: minor }).strict();
+
+/**
+ * Le parti del prezzo, come le salva il contratto: con quelle del «dopo» il lavoro di ogni giorno
+ * applica esattamente il prezzo accettato, anche se poi le tariffe della fioreria cambiano.
+ */
+export const carePricePartsSchema = z
+  .object({
+    visitFeeMinor: minor,
+    careFees: plantsBySize,
+    travelSurchargeMinor: minor,
+    oneTimeMinor: minor,
+    distanceMeters: minor.nullable(),
+    outOfRange: z.boolean(),
+  })
+  .strict();
+export type CarePriceParts = z.infer<typeof carePricePartsSchema>;
+
+/** Il prezzo di un momento (prima o dopo): lo legge il cliente, con le parti per applicarlo. */
 export const carePriceSnapshotSchema = z
   .object({
     perVisitMinor: minor,
     /** Al mese da–a (null quando non si stima, es. con le date scelte a mano). */
     monthMinMinor: minor.nullable(),
     monthMaxMinor: minor.nullable(),
-    plants: z.object({ SMALL: minor, MEDIUM: minor, LARGE: minor }),
+    /**
+     * Le piante per misura. Nel «prima» spesso mancano: il prezzo salvato non ricorda con quante
+     * piante è nato (le sa solo un contratto nato da una prenotazione, alla prima versione).
+     */
+    plants: plantsBySize.nullable(),
+    parts: carePricePartsSchema,
   })
   .strict();
 export type CarePriceSnapshot = z.infer<typeof carePriceSnapshotSchema>;

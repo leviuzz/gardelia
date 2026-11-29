@@ -685,9 +685,14 @@ export type CareEndInput = z.infer<typeof careEndSchema>;
 export const CARE_CONTRACT_VIEWS = ['active', 'draft', 'closed'] as const;
 export type CareContractView = (typeof CARE_CONTRACT_VIEWS)[number];
 export const CARE_PAGE_SIZE = 20;
+/** M6-2a: «No al prezzo nuovo» (`declined`), i contratti con un «no» ancora da gestire. */
+export const CARE_CONTRACT_PRICE_FILTERS = ['declined'] as const;
+export type CareContractPriceFilter = (typeof CARE_CONTRACT_PRICE_FILTERS)[number];
 
 export const careContractListFiltersSchema = z.object({
   view: z.preprocess(toTrimmedString, z.enum(CARE_CONTRACT_VIEWS).catch('active')),
+  /** Qualsiasi altro valore = nessun filtro. */
+  price: z.preprocess(toTrimmedString, z.enum(CARE_CONTRACT_PRICE_FILTERS).nullable().catch(null)),
   q: z.preprocess(toTrimmedString, z.string().max(80).catch('')),
   page: z.preprocess(
     (value) => (typeof value === 'string' ? Number(value) : value),

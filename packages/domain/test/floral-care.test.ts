@@ -379,6 +379,7 @@ describe('moduli dei cambi che toccano visite', () => {
   it('filtri dell’elenco: valori sconosciuti tornano ai predefiniti; proposte per chiave', () => {
     expect(careContractListFiltersSchema.parse({ view: 'x', page: '-3' })).toEqual({
       view: 'active',
+      price: null,
       q: '',
       page: 1,
     });

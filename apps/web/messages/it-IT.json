@@ -1313,7 +1313,8 @@
       "accepted": "{actor} ha accettato il prezzo nuovo del contratto {number}",
       "declined": "{actor} non ha accettato il prezzo nuovo del contratto {number}",
       "withdrawn": "{actor} ha ritirato il prezzo nuovo del contratto {number}",
-      "applied": "{actor} ha applicato il prezzo nuovo del contratto {number}"
+      "applied": "{actor} ha applicato il prezzo nuovo del contratto {number}",
+      "kept": "{actor} ha tenuto il prezzo di prima del contratto {number}"
     }
   },
   "catalog": {

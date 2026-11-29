@@ -2323,6 +2323,14 @@ describe('M6-2: il prezzo nuovo del contratto in Mi Floral Care (ADR-090)', () =
     monthMinMinor: 61000,
     monthMaxMinor: 61000,
     plants: { SMALL: 8, MEDIUM: 0, LARGE: 2 },
+    parts: {
+      visitFeeMinor: 25000,
+      careFees: { SMALL: 3000, MEDIUM: 5000, LARGE: 6000 },
+      travelSurchargeMinor: 0,
+      oneTimeMinor: 0,
+      distanceMeters: null,
+      outOfRange: false,
+    },
   };
 
   function change(contract: { tenantId: string; subscriptionId: string }, extra = {}) {
@@ -2398,5 +2406,100 @@ describe('M6-2: il prezzo nuovo del contratto in Mi Floral Care (ADR-090)', () =
       answeredByUserId: withMoney.id,
       declineReason: null,
     });
+  });
+
+  it('il «no» gestito e il ritiro dopo la risposta; il lavoro, i dati della persona e il segno', async () => {
+    const answered = { answeredAt: new Date() };
+    const contract = await careContract(tenantA.tenantId, 'Cliente prezzo gestito');
+    // Gestito solo un «no»; chi l'ha gestito solo con la data; mai una risposta in attesa.
+    await expect(change(contract, { handledAt: new Date() })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    await expect(
+      change(contract, { status: 'DECLINED', ...answered, handledById: tenantA.owner.id }),
+    ).rejects.toThrow(/CarePriceChange_values_check/);
+    await expect(change(contract, answered)).rejects.toThrow(/CarePriceChange_values_check/);
+    await expect(change(contract, { status: 'ACCEPTED' })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    // Accettato e ritirato a fine contratto: la risposta resta.
+    await change(contract, { status: 'WITHDRAWN', ...answered });
+    await change(contract, {
+      status: 'DECLINED',
+      ...answered,
+      declineReason: 'Son menos',
+      handledAt: new Date(),
+      handledById: tenantA.owner.id,
+    });
+
+    // Il lavoro di ogni giorno: solo gli accettati di contratti aperti.
+    const toApply = await careContract(tenantA.tenantId, 'Cliente da applicare');
+    const ended = await careContract(tenantA.tenantId, 'Cliente finito');
+    const waiting = await careContract(tenantA.tenantId, 'Cliente in attesa');
+    const accepted = await change(toApply, { status: 'ACCEPTED', ...answered });
+    await change(ended, { status: 'ACCEPTED', ...answered });
+    await change(waiting);
+    await withSystemContext(db, { reason: 'test: contratto finito' }, (tx) =>
+      tx.customerSubscription.update({
+        where: { id: ended.subscriptionId },
+        data: { status: 'ENDED', endedAt: new Date(), endDate: new Date() },
+      }),
+    );
+    const candidates = await db.$queryRaw<{ change_id: string; tenant_id: string }[]>`
+      SELECT change_id, tenant_id FROM app_care_price_changes_to_apply(500)`;
+    expect(candidates).toContainEqual({ change_id: accepted.id, tenant_id: tenantA.tenantId });
+    const ids = candidates.map((row) => row.change_id);
+    expect(ids).toHaveLength(new Set(ids).size);
+    const others = await withSystemContext(db, { reason: 'test: candidati' }, (tx) =>
+      tx.carePriceChange.findMany({
+        where: { id: { in: ids } },
+        select: { status: true, subscription: { select: { status: true } } },
+      }),
+    );
+    expect(
+      others.every(
+        (row) =>
+          row.status === 'ACCEPTED' &&
+          (row.subscription.status === 'ACTIVE' || row.subscription.status === 'PAUSED'),
+      ),
+    ).toBe(true);
+
+    // «Descargar mis datos» e il segno nel conto: solo la persona, solo con i prezzi visibili.
+    const person = await createTestUser(db);
+    const noMoney = await createTestUser(db);
+    await grantPortal(waiting, person, { onlyContract: true, canSeeMoney: true });
+    await grantPortal(waiting, noMoney, { onlyContract: true, canSeeMoney: false });
+    const pending = await withSystemContext(db, { reason: 'test: in attesa' }, (tx) =>
+      tx.carePriceChange.findFirstOrThrow({
+        where: { subscriptionId: waiting.subscriptionId, status: 'PENDING' },
+        select: { id: true },
+      }),
+    );
+    const flag = (user: TestUser) =>
+      withUserContext(db, user.id, async (tx) => {
+        const rows = await tx.$queryRaw<
+          { subscription_id: string; price_change_pending: boolean }[]
+        >`
+          SELECT subscription_id, price_change_pending FROM app_buyer_care_contracts()`;
+        return rows.find((row) => row.subscription_id === waiting.subscriptionId);
+      });
+    expect((await flag(person))?.price_change_pending).toBe(true);
+    expect((await flag(noMoney))?.price_change_pending).toBe(false);
+    expect(await answer(person, waiting.subscriptionId, pending.id, false)).toBe('DECLINED');
+    expect((await flag(person))?.price_change_pending).toBe(false);
+    const answers = (user: TestUser) =>
+      withUserContext(
+        db,
+        user.id,
+        (tx) =>
+          tx.$queryRaw<
+            { contract_number: number; answer: string; decline_reason: string | null }[]
+          >`
+          SELECT contract_number, answer, decline_reason FROM app_buyer_care_price_answers()`,
+      );
+    const mine = await answers(person);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ answer: 'DECLINED', decline_reason: 'Son menos' });
+    expect(await answers(noMoney)).toEqual([]);
   });
 });

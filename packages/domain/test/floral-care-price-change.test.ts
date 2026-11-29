@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  careContractListFiltersSchema,
   carePlantsBySize,
   carePriceChangeAnswerSchema,
   carePriceChangeCatchUpFirst,
@@ -40,18 +41,44 @@ describe('il prezzo nuovo da mandare al cliente', () => {
   });
 
   it('il JSON del prima e del dopo si legge solo se è valido', () => {
+    const parts = {
+      visitFeeMinor: 25000,
+      careFees: { SMALL: 3000, MEDIUM: 5000, LARGE: 8000 },
+      travelSurchargeMinor: 4000,
+      oneTimeMinor: 0,
+      distanceMeters: 6200,
+      outOfRange: false,
+    };
     const snapshot = {
       perVisitMinor: 69000,
       monthMinMinor: 69000,
       monthMaxMinor: 69000,
       plants: { SMALL: 8, MEDIUM: 0, LARGE: 2 },
+      parts,
     };
     expect(parseCarePriceSnapshot(snapshot)).toEqual(snapshot);
     expect(
       parseCarePriceSnapshot({ ...snapshot, monthMinMinor: null, monthMaxMinor: null }),
     ).not.toBeNull();
+    // Il «prima» spesso non sa con quante piante è nato il prezzo salvato.
+    expect(parseCarePriceSnapshot({ ...snapshot, plants: null })?.plants).toBeNull();
+    expect(
+      parseCarePriceSnapshot({ ...snapshot, parts: { ...parts, distanceMeters: null } }),
+    ).not.toBeNull();
     expect(parseCarePriceSnapshot({ ...snapshot, perVisitMinor: -1 })).toBeNull();
     expect(parseCarePriceSnapshot({ ...snapshot, extra: 1 })).toBeNull();
+    // Senza le parti non si può applicare: non è valido.
+    const { parts: _parts, ...withoutParts } = snapshot;
+    expect(parseCarePriceSnapshot(withoutParts)).toBeNull();
+    expect(parseCarePriceSnapshot({ ...snapshot, parts: { ...parts, extra: 1 } })).toBeNull();
+  });
+});
+
+describe('l’elenco dei contratti', () => {
+  it('«No al prezzo nuovo» solo con il valore giusto', () => {
+    expect(careContractListFiltersSchema.parse({ price: 'declined' }).price).toBe('declined');
+    expect(careContractListFiltersSchema.parse({ price: 'other' }).price).toBeNull();
+    expect(careContractListFiltersSchema.parse({}).price).toBeNull();
   });
 });
 
