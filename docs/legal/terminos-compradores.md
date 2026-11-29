@@ -161,6 +161,13 @@ el asistente en tu servicio, te avisa antes. [Borrador del 29/11/2026 — valida
 (PROFECO: precio decidido por la florería, consultas no usadas sin reembolso) y con el contador de la
 florería (IVA).]
 
+**Paquetes de consultas.** Si tu florería ofrece un paquete (cuántas consultas y su precio, que ella
+decide), puedes pedirlo en Mi Floral Care. Tu florería lo aprueba o no: si lo aprueba, las consultas
+llegan a Mi Floral Care y el precio va en tu próximo cargo de Floral Care; si no, te dice por qué.
+Las consultas compradas **no se reembolsan** al terminar el contrato: las que no uses vuelven a tu
+florería. Lo lees antes de pedirlas. [Borrador del 29/11/2026 — validar con el abogado (PROFECO) y con
+el contador de la florería (IVA).]
+
 ## 8. Responsabilidad
 
 Gardelia responde por el funcionamiento de la plataforma. La florería responde por los productos,

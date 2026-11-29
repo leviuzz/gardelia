@@ -2961,7 +2961,7 @@ un'email per ognuno").
   fioreria, fuori dall'app), notifiche push, allegati diversi dalle foto, ricerca nei messaggi. Le
   consultas a pagamento sono del blocco 6.
 
-### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — IN CORSO (25/11/2026; M6-3a il 29/11)
+### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — IN CORSO (25/11/2026; M6-3a e M6-3b il 29/11)
 
 **Cambio del 25/11 pomeriggio (founder, dopo la prova pagata), che prevale su quanto segue:**
 
@@ -3031,6 +3031,45 @@ prende togliendo e riattivando l'assistente); «Dar créditos» resta per i rega
 **DA VALIDARE (M6-3a):** termini per chi compra (il canone lo decide la fioreria; le domande del mese
 non usate non si rimborsano a fine contratto, PROFECO), bozza aggiornata il 29/11; l'IVA della
 rivendita delle domande (contador della fioreria).
+
+**M6-3b «Pacchetti chiesti dal cliente» (29/11, sul ramo di lavoro; founder, 25/11, DECISO):**
+
+- **Il cliente** (chi vede i prezzi in Mi Floral Care, non in sola lettura) vede il pacchetto del suo
+  contratto («¿Necesitas más consultas? 100 consultas por $299») e lo chiede con «Pedir consultas»,
+  dopo aver letto che le domande comprate non si rimborsano a fine contratto. La richiesta la scrive
+  solo `app_portal_assistant_request(submit_key)` (SECURITY DEFINER, CLAUDE.md §4.3), con domande e
+  prezzo letti dal contratto sotto il suo lock, mai dal browser; la stessa chiave dà la stessa
+  richiesta (doppio clic), una sola in attesa per contratto (indice parziale). Poi «Pediste…: tu
+  florería lo revisa», e la risposta per 30 giorni (approvata, o rifiutata con il motivo).
+- **`AssistantCreditRequest`** (RLS, `portal_read` solo con i prezzi visibili): domande e prezzo
+  copiati, stato `PENDING | APPROVED | DECLINED | CANCELLED` con CHECK, il motivo solo sui rifiutati,
+  l'approvata legata ai suoi crediti `PACK` (FK composita), chi ha chiesto e chi ha deciso `SET NULL`.
+  Le allocazioni con un prezzo (`MONTHLY`, `PACK`) si leggono dal portale con i prezzi visibili:
+  l'addebito dice «Paquete de 100 consultas del Asistente de plantas».
+- **La fioreria** vede la richiesta nella card dell'assistente del contratto, in «Da gestire» («N
+  clienti chiedono domande») e nell'elenco filtrato (`assistant=requested`, con il segno sulle
+  righe). «Approva» (proprietario e gerente: `care:assistant` e `subscriptions:payments`): lock della
+  fioreria, poi del contratto, la richiesta riletta; i crediti `PACK` dal saldo (con il saldo che
+  non basta niente cambia, `assistant_shop_credits`) e il prezzo nel prossimo addebito come riga
+  «Asistente de plantas». «Rifiuta» con un motivo facoltativo (fino a 300 caratteri) che il cliente
+  legge in Mi Floral Care.
+- **Annullata** da «Togli l'assistente» e dalla fine del contratto (a mano o dal lavoro di ogni
+  giorno), con il registro.
+- **Email** dopo il commit, solo dalle fiorerie LIVE: ai gestori quando il cliente chiede, a chi ha
+  chiesto quando la fioreria decide (mai il motivo, che resta nell'app).
+- **Registro:** `care.assistant_pack_requested` (la persona del portale), `.._approved`,
+  `.._declined` (con `withReason`, mai il testo), `.._cancelled`; mai email o telefoni.
+- **Dati:** `floral_care_asistente_pedidos.csv` nell'esportazione della fioreria; le richieste in
+  «Descargar mis datos» (`app_buyer_assistant_requests()`).
+
+**PROPOSTO di M6-3b** (da confermare in staging): pacchetti solo con l'assistente e il pacchetto nel
+contratto, solo da chi vede i prezzi; una richiesta in attesa per contratto; annullata da «Togli
+l'assistente» e dalla fine del contratto; la risposta in Mi Floral Care per 30 giorni; email ai
+gestori per la richiesta e a chi l'ha chiesta per la risposta, senza il motivo.
+
+**DA VALIDARE (M6-3b):** termini per chi compra (le domande comprate non si rimborsano a fine
+contratto; il prezzo del pacchetto lo decide la fioreria, PROFECO), bozza aggiornata il 29/11; IVA
+della rivendita (contador della fioreria).
 
 **Il 6b com'è fatto (25/11; su staging con il via libera del founder, merge `5142e81`):**
 
@@ -3642,7 +3681,7 @@ niente codice nuovo»):**
 - **Fuori da M5:** le prenotazioni di Floral Care con prezzo subito (M6); gli abbonamenti di «Flores
   cada semana» (M7).
 
-### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1, M6-2 e M6-3a sul ramo di lavoro, 29/11/2026)
+### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1, M6-2 e M6-3 sul ramo di lavoro, 29/11/2026)
 
 - **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C8, F10 e §8) e le
   decisioni del founder del 25/11: prezzo subito dalle piante dichiarate, il cliente prenota fra le
@@ -3761,8 +3800,11 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   dell'Asistente de plantas nelle Impostazioni, copiata dal contratto alla conferma; le domande di
   ogni mese e il canone come riga dell'addebito; «Attiva» e «Togli» sul contratto; nella
   prenotazione dalla vetrina la casella con il canone, salvata con l'offerta vista e controllata
-  all'accettazione come il prezzo. Il dettaglio, i PROPOSTO e i DA VALIDARE sono in ADR-085. Poi
-  M6-3b: i pacchetti chiesti dal cliente e approvati dalla fioreria.
+  all'accettazione come il prezzo. Il dettaglio, i PROPOSTO e i DA VALIDARE sono in ADR-085.
+- **M6-3b «Pacchetti chiesti dal cliente» (29/11, sul ramo di lavoro):** in Mi Floral Care chi vede
+  i prezzi chiede il pacchetto del contratto (solo con `app_portal_assistant_request`); la fioreria
+  lo approva (crediti dal saldo, il prezzo nel prossimo addebito) o lo rifiuta con un motivo; «Da
+  gestire» e l'elenco filtrato. Dettaglio in ADR-085.
 
 ## 3. Proposte da approvare
 

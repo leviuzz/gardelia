@@ -1770,6 +1770,29 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M6-3b «Pacchetti chiesti dal cliente» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
+
+- **Fatto:** in Mi Floral Care chi vede i prezzi trova il pacchetto del contratto («¿Necesitas más
+  consultas? 10 consultas por $99») e lo chiede con «Pedir consultas», dopo l'avviso che le domande
+  comprate non si rimborsano; poi vede «Pediste…: tu florería lo revisa» e la risposta. La fioreria
+  la trova in «Da gestire» («N clienti chiedono domande»), nell'elenco dei contratti filtrato e nella
+  card dell'assistente del contratto: «Approva» dà i crediti dal suo saldo e mette il prezzo nel
+  prossimo addebito («Paquete de 10 consultas del Asistente de plantas»), «Rifiuta» con un motivo
+  facoltativo. «Togli l'assistente» e la fine del contratto annullano la richiesta in attesa. Email
+  ai gestori e a chi ha chiesto (fiorerie LIVE), mai il motivo; le richieste nell'esportazione e in
+  «Descargar mis datos».
+- **Commit:** `8bd9b91` dominio e migrazione `care_assistant_packs`, `e7a9f16` e `25133d1` servizi;
+  poi pagine, testi ed E2E; poi documenti e bozze legali.
+- **Test:** unit (schemi della richiesta e del rifiuto, codici, filtro), RLS (CHECK, una in attesa,
+  la funzione con e senza i prezzi, niente scritture dirette dal portale, letture con i prezzi, dati
+  della persona), integrazione `care-assistant-packs.test.ts` (5 casi: richiesta e doppio clic,
+  approvazione con la riga nell'addebito, saldo che non basta e rifiuto, annullamento, isolamento
+  A↔B), E2E `floral-care-assistant-offer.spec.ts` allungato (la persona chiede, la fioreria approva
+  da «Da gestire» e dal contratto, a 320 px).
+- **PROPOSTO e DA VALIDARE:** in ADR-085; bozze legali aggiornate e `legal:sync`.
+- **Prossimo:** la revisione minuziosa di tutto M6 (`/code-review xhigh` più l'elenco fisso),
+  correzioni con un test ciascuna, controlli completi, CI, staging e il recap; poi il piano di M2.
+
 ### Marketplace M6-3a «L'assistente col prezzo della fioreria: offerta, contratto e canone» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
 
 - **Fatto:** in Impostazioni → Floral Care, nella scheda dell'assistente, la fioreria scrive la sua
@@ -1799,8 +1822,7 @@ founder il 26/11, in cinque passi come M3-1.
   «Attiva», prenotazione dalla vetrina accettata; alla fine l'offerta si toglie).
 - **PROPOSTO e DA VALIDARE:** in ADR-085; bozze legali aggiornate (termini per chi compra §7 bis,
   termini per la fioreria) e `legal:sync`.
-- **Prossimo:** M6-3b «Pacchetti chiesti dal cliente» (piano in `docs/MARKETPLACE_FLOWS.md` §8), poi
-  la revisione minuziosa di tutto M6, staging e il recap.
+- **Prossimo:** fatto M6-3b (sopra).
 
 ### Marketplace M6-2b «Date scelte a mano» (29/11, ADR-090, ADR-075) — sul ramo di lavoro
 

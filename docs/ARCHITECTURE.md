@@ -193,6 +193,14 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   mette le allocazioni con un prezzo e senza riga nel primo addebito del loro mese o dopo, come righe
   `ASSISTANT` legate una volta sola (`CareChargeLine.assistantAllocationId`). La prenotazione salva
   l'offerta vista e `sameBookingAssistant` la confronta all'accettazione, come il prezzo.
+- **I pacchetti chiesti dal cliente** (M6-3b, ADR-085): `AssistantCreditRequest`, scritta dal portale
+  solo con `app_portal_assistant_request` (domande e prezzo dal contratto, sotto il suo lock; la
+  stessa chiave d'invio dà la stessa richiesta). La fioreria decide in `services/assistant-packs.ts`:
+  «Approva» prende il lock della fioreria e poi del contratto (lo stesso ordine di «Dar créditos» e
+  delle domande del mese) e scrive i crediti `PACK` con il prezzo, che `planCareChargeLines` mette
+  nel prossimo addebito. `cancelPendingAssistantPacksTx` chiude le richieste in attesa quando il
+  contratto perde l'assistente o finisce. Il portale legge le richieste e le allocazioni con un
+  prezzo solo con i prezzi visibili (`app_portal_money()`).
 - **L'ordine online di chi compra** (M3, ADR-088): un solo ingresso, `withBuyerOrder` di
   `core/src/buyer-orders.ts`. `app_buyer_order_shop(ordine)` (SECURITY DEFINER, persona da
   `app.user_id`) dà la fioreria solo per un ordine della persona; poi `withBuyerOrderContext` apre il

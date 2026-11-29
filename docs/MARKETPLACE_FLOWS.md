@@ -539,7 +539,8 @@ dettaglio tecnico va in ADR-090 quando parte.
       saldo non arrivano e la fioreria lo vede;
     - il canone è una riga «Asistente de plantas» (`ASSISTANT`) nel primo addebito del mese delle
       domande o dopo: niente domande, niente canone.
-  - **M6-3b, i pacchetti chiesti dal cliente:**
+  - **M6-3b, i pacchetti chiesti dal cliente** (fatto sul ramo di lavoro il 29/11; in più: «Togli
+    l'assistente» annulla la richiesta in attesa, la risposta resta in Mi Floral Care 30 giorni):
     - in Mi Floral Care chi vede i prezzi chiede il pacchetto del contratto, dopo aver letto che le
       domande comprate non si rimborsano a fine contratto; una richiesta in attesa per contratto,
       scritta solo da `app_portal_assistant_request` (il pacchetto lo legge dal contratto);

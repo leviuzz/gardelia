@@ -108,7 +108,9 @@ che si registra con ogni ordine online.
   pagano; le domande non usate tornano alla fioreria a fine contratto, senza rimborso. Domande:
   basta dirlo nei termini per chi compra (§7 bis) e in quelli per la fioreria (PROFECO)? Il canone
   deciso dalla fioreria e la sua ricevuta (CFDI) restano della fioreria: va scritto così? IVA della
-  rivendita delle domande con il contador della fioreria.
+  rivendita delle domande con il contador della fioreria. Con M6-3b il cliente chiede anche un
+  pacchetto di domande (prezzo della fioreria) dopo aver letto che non si rimborsa a fine
+  contratto: basta l'avviso nell'app prima di chiedere, e l'approvazione della fioreria?
 
 - **Prezzo nuovo in Mi Floral Care (M6-2a, ADR-090, bozze del 29/11/2026):** dopo la prima visita
   la fioreria propone il prezzo nuovo e la persona che vede i prezzi lo accetta o dice no nell'app,
