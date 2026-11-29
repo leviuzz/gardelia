@@ -31,6 +31,11 @@ import {
   type CareAssistantOffer,
 } from '@floral/domain';
 import { getPlantAssistants } from '../ai/plant-assistant';
+import {
+  canDecideAssistantPacks,
+  pendingAssistantPackTx,
+  type PendingAssistantPackDto,
+} from './assistant-packs';
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
@@ -40,6 +45,7 @@ import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
 import { dbDate, loadCareSettings, lockSubscription, requireCareSettings } from './care-internals';
 import {
+  cancelPendingAssistantPacksTx,
   contractAssistantCreditsTx,
   grantMonthlyAssistantCreditsTx,
   lockShopAssistantCredits,
@@ -224,6 +230,10 @@ export interface ContractAssistantCreditsDto {
   readonly shopOffer: CareAssistantOffer | null;
   /** Proprietario e gerente accendono e tolgono l'assistente su un contratto attivo. */
   readonly canToggle: boolean;
+  /** M6-3b: il pacchetto chiesto dal cliente, in attesa (al massimo uno). */
+  readonly pendingPack: PendingAssistantPackDto | null;
+  /** Proprietario e gerente lo approvano o lo rifiutano. */
+  readonly canDecidePacks: boolean;
 }
 
 export async function getContractAssistantCredits(
@@ -249,7 +259,7 @@ export async function getContractAssistantCredits(
     });
     if (!contract) return null;
     const period = carePeriodOf(todayInTimeZone(ctx.timezone));
-    const [credits, shop, accesses, thisMonth, shopOffer] = await Promise.all([
+    const [credits, shop, accesses, thisMonth, shopOffer, pendingPack] = await Promise.all([
       contractAssistantCreditsTx(tx, ctx.tenantId, subscriptionId),
       shopAssistantCreditsTx(tx, ctx.tenantId),
       tx.carePortalAccess.count({
@@ -264,8 +274,9 @@ export async function getContractAssistantCredits(
         where: { tenantId: ctx.tenantId, subscriptionId, kind: 'MONTHLY', period: dbDate(period) },
       }),
       careAssistantOfferTx(tx, ctx.tenantId),
+      pendingAssistantPackTx(tx, ctx.tenantId, subscriptionId),
     ]);
-    return { contract, credits, shop, accesses, thisMonth, shopOffer };
+    return { contract, credits, shop, accesses, thisMonth, shopOffer, pendingPack };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   const { contract, credits, shop } = found;
@@ -293,6 +304,10 @@ export async function getContractAssistantCredits(
     monthlyThisMonth: found.thisMonth > 0,
     shopOffer: found.shopOffer,
     canToggle: hasPermission(ctx, 'subscriptions:write') && contract.status === 'ACTIVE',
+    pendingPack: found.pendingPack,
+    canDecidePacks:
+      canDecideAssistantPacks(ctx) &&
+      (contract.status === 'ACTIVE' || contract.status === 'PAUSED'),
   };
 }
 
@@ -372,11 +387,23 @@ export async function disableContractAssistant(
       where: { id: subscriptionId, tenantId: ctx.tenantId },
       data: { assistantEnabled: false, ...careAssistantOfferColumns(null) },
     });
+    const number = formatSubscriptionNumber(contract.number);
+    // M6-3b: senza l'assistente il pacchetto del contratto non c'è più.
+    const packsCancelled = await cancelPendingAssistantPacksTx(
+      tx,
+      memberScope(ctx),
+      subscriptionId,
+      number,
+    );
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.subscriptionAssistantDisabled,
       entityType: 'CustomerSubscription',
       entityId: subscriptionId,
-      metadata: { number: formatSubscriptionNumber(contract.number), customerNotified: true },
+      metadata: {
+        number,
+        customerNotified: true,
+        ...(packsCancelled > 0 ? { packsCancelled } : {}),
+      },
     });
     return true;
   });

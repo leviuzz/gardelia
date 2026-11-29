@@ -442,6 +442,19 @@ export interface BuyerDataExport {
       readonly answer: string;
       readonly reason: string | null;
     }[];
+    /** M6-3b: i pacchetti di consultas chiesti dalla persona, con la risposta della fioreria. */
+    readonly assistantPacks: readonly {
+      readonly shop: string;
+      readonly contract: string;
+      readonly requestedAt: string;
+      readonly credits: number;
+      readonly priceMinor: number;
+      readonly currency: string;
+      /** PENDING, APPROVED, DECLINED o CANCELLED. */
+      readonly status: string;
+      readonly decidedAt: string | null;
+      readonly reason: string | null;
+    }[];
   };
 }
 
@@ -462,6 +475,7 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       serviceRequests,
       serviceRequestMessages,
       carePriceAnswers,
+      assistantPacks,
     ] = await Promise.all([
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
@@ -592,6 +606,20 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           decline_reason: string | null;
         }[]
       >`SELECT * FROM app_buyer_care_price_answers()`,
+      // M6-3b: i pacchetti dell'Asistente de plantas chiesti dalla persona.
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          contract_number: number;
+          created_at: Date;
+          credits: number;
+          price_minor: number;
+          currency: string;
+          status: string;
+          decided_at: Date | null;
+          decline_reason: string | null;
+        }[]
+      >`SELECT * FROM app_buyer_assistant_requests()`,
     ]);
     return {
       exportedAt: new Date().toISOString(),
@@ -698,6 +726,17 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           contract: formatSubscriptionNumber(row.contract_number),
           answeredAt: row.answered_at.toISOString(),
           answer: row.answer,
+          reason: row.decline_reason,
+        })),
+        assistantPacks: assistantPacks.map((row) => ({
+          shop: row.shop_name,
+          contract: formatSubscriptionNumber(row.contract_number),
+          requestedAt: row.created_at.toISOString(),
+          credits: row.credits,
+          priceMinor: row.price_minor,
+          currency: row.currency.trim(),
+          status: row.status,
+          decidedAt: row.decided_at ? row.decided_at.toISOString() : null,
           reason: row.decline_reason,
         })),
       },

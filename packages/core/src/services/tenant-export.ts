@@ -124,6 +124,7 @@ export async function exportTenantData(
       requestMessages,
       priceChanges,
       assistantCredits,
+      assistantRequests,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -347,6 +348,21 @@ export async function exportTenantData(
           createdAt: true,
         },
       }),
+      // M6-3b: i pacchetti chiesti dai clienti, con lo stato (il motivo del rifiuto è del cliente).
+      tx.assistantCreditRequest.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          subscriptionId: true,
+          credits: true,
+          priceMinor: true,
+          status: true,
+          declineReason: true,
+          createdAt: true,
+          decidedAt: true,
+        },
+      }),
     ]);
     return {
       customers,
@@ -382,6 +398,7 @@ export async function exportTenantData(
       requestMessages,
       priceChanges,
       assistantCredits,
+      assistantRequests,
     };
   });
 
@@ -442,6 +459,7 @@ export async function exportTenantData(
   type RequestMessageRow = (typeof data.requestMessages)[number];
   type PriceChangeRow = (typeof data.priceChanges)[number];
   type AssistantCreditRow = (typeof data.assistantCredits)[number];
+  type AssistantRequestRow = (typeof data.assistantRequests)[number];
   const perVisit = (value: unknown) => money(parseCarePriceSnapshot(value)?.perVisitMinor);
   const serviceName = (service: { readonly kind: string; readonly name: string | null }) =>
     storefrontServiceDisplayName({
@@ -994,6 +1012,26 @@ export async function exportTenantData(
         { header: 'Precio para el cliente', value: (r) => money(r.priceMinor) },
       ],
       data.assistantCredits,
+    ),
+    section<AssistantRequestRow>(
+      'floral_care_asistente_pedidos.csv',
+      'paquetes de consultas del Asistente de plantas pedidos por los clientes en Mi Floral Care, con la respuesta de la florería',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Fecha', value: (r) => dateTime(r.createdAt) },
+        { header: 'Contrato', value: (r) => contractNumber.get(r.subscriptionId) },
+        { header: 'Consultas', value: (r) => r.credits },
+        { header: 'Precio para el cliente', value: (r) => money(r.priceMinor) },
+        {
+          header: 'Estado',
+          value: (r) =>
+            LABELS.assistantPackStatus[r.status as keyof typeof LABELS.assistantPackStatus] ??
+            r.status,
+        },
+        { header: 'Decidido', value: (r) => dateTime(r.decidedAt) },
+        { header: 'Motivo del rechazo', value: (r) => r.declineReason },
+      ],
+      data.assistantRequests,
     ),
     section<OrderMessageRow>(
       'pedidos_mensajes.csv',

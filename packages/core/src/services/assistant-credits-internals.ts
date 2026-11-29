@@ -190,3 +190,36 @@ export async function returnAssistantCreditsTx(
   });
   return unused;
 }
+
+/**
+ * M6-3b: le richieste di pacchetto in attesa di un contratto si annullano (fine del contratto,
+ * «Togli l'assistente»): il pacchetto non si può più dare. Va chiamata con il contratto già sotto
+ * lock. Registro per richiesta, con l'autore della chiusura (la persona o il lavoro). Restituisce
+ * quante.
+ */
+export async function cancelPendingAssistantPacksTx(
+  tx: TransactionClient,
+  scope: WriteScope,
+  subscriptionId: string,
+  numberLabel: string,
+): Promise<number> {
+  const tenantId = scopeTenantId(scope);
+  const pending = await tx.assistantCreditRequest.findMany({
+    where: { tenantId, subscriptionId, status: 'PENDING' },
+    select: { id: true, credits: true },
+  });
+  if (pending.length === 0) return 0;
+  await tx.assistantCreditRequest.updateMany({
+    where: { tenantId, id: { in: pending.map((row) => row.id) }, status: 'PENDING' },
+    data: { status: 'CANCELLED', decidedAt: new Date(), decidedByUserId: scopeUserId(scope) },
+  });
+  for (const row of pending) {
+    await recordScopeAudit(tx, scope, {
+      action: AUDIT_ACTIONS.careAssistantPackCancelled,
+      entityType: 'AssistantCreditRequest',
+      entityId: row.id,
+      metadata: { number: numberLabel, count: row.credits },
+    });
+  }
+  return pending.length;
+}

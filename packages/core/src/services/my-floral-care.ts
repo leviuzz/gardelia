@@ -208,7 +208,11 @@ export async function listMyCareContracts(
 }
 
 /** La fioreria del contratto, per il contesto di scrittura: solo dalle righe della persona. */
-async function contractTenant(buyer: BuyerContext, subscriptionId: string): Promise<string> {
+/** La fioreria di un contratto della persona (404 se non è suo). */
+export async function contractTenant(
+  buyer: BuyerContext,
+  subscriptionId: string,
+): Promise<string> {
   const row = (await contractRows(buyer)).find((item) => item.subscription_id === subscriptionId);
   if (!row) throw new NotFoundError('CustomerSubscription');
   return row.tenant_id;
@@ -662,6 +666,8 @@ export async function getMyCareCharge(
                 creditReason: true,
                 label: true,
                 sourceCharge: { select: { id: true, number: true } },
+                // M6-3b: le domande del pacchetto (`portal_read` con i prezzi visibili).
+                assistantAllocation: { select: { kind: true, credits: true } },
               },
             },
           },
@@ -695,6 +701,8 @@ export async function getMyCareCharge(
             numberLabel: `CAR-${String(line.sourceCharge.number).padStart(4, '0')}`,
           }
         : null,
+      assistantPackCredits:
+        line.assistantAllocation?.kind === 'PACK' ? line.assistantAllocation.credits : null,
     })),
   };
 }

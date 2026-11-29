@@ -504,12 +504,20 @@ export {
   type ContractAssistantCreditsDto,
 } from './services/plant-assistant';
 export {
+  approveAssistantPack,
+  countPendingAssistantPacks,
+  declineAssistantPack,
+  type AssistantPackMailDeps,
+  type PendingAssistantPackDto,
+} from './services/assistant-packs';
+export {
   answerMyAssistantCase,
   askMyShopForAssistantCredits,
   getMyAssistant,
   getMyAssistantCase,
   getMyAssistantPanel,
   getMyAssistantPhoto,
+  requestMyAssistantPack,
   sendMyAssistantCaseToShop,
   startMyAssistantCase,
   type MyAssistantAnswerDto,
@@ -517,6 +525,7 @@ export {
   type MyAssistantCaseSummaryDto,
   type MyAssistantCreditsDto,
   type MyAssistantDto,
+  type MyAssistantPackRequestDto,
   type MyAssistantPanelDto,
   type StartMyAssistantCaseInput,
 } from './services/my-plant-assistant';

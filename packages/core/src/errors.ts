@@ -247,6 +247,9 @@ export type ConflictReason =
   | 'assistant_contract_closed'
   /** M6-3: la fioreria non offre (più) l'assistente ai clienti, o l'assistente è spento. */
   | 'assistant_not_offered'
+  | 'assistant_pack_unavailable'
+  | 'assistant_pack_pending'
+  | 'assistant_pack_not_pending'
   | 'assistant_nothing_to_send'
   /**
    * Messaggi degli ordini online (M3, ADR-088): il filo è chiuso (7 giorni dopo la chiusura

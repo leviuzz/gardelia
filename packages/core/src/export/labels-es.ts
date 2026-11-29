@@ -49,6 +49,7 @@ import {
   type VenueRecurrence,
   type VenueType,
   type WeeklyDuration,
+  type AssistantPackRequestStatus,
 } from '@floral/domain';
 
 export const YES = 'sí';
@@ -208,6 +209,12 @@ export const LABELS = {
     MONTHLY: 'Consultas del mes',
     PACK: 'Paquete pedido por el cliente',
   } satisfies Record<AssistantCreditKind, string>,
+  assistantPackStatus: {
+    PENDING: 'Por aprobar',
+    APPROVED: 'Aprobado',
+    DECLINED: 'No aprobado',
+    CANCELLED: 'Cancelado',
+  } satisfies Record<AssistantPackRequestStatus, string>,
   creditReason: {
     TO_RESCHEDULE: 'Por reprogramar',
     SHOP: 'La quitó la florería',

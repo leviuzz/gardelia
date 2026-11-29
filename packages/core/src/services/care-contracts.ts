@@ -53,6 +53,7 @@ import {
   todayInTimeZone,
   toIsoDate,
   type CalendarDate,
+  type CareContractAssistantFilter,
   type CareContractPriceFilter,
   type CareCustomDate,
   type CareContractView,
@@ -116,7 +117,10 @@ import {
   type CarePriceChangeView,
 } from './care-price-internals';
 import { portalMoneyCountTx } from './care-message-internals';
-import { returnAssistantCreditsTx } from './assistant-credits-internals';
+import {
+  cancelPendingAssistantPacksTx,
+  returnAssistantCreditsTx,
+} from './assistant-credits-internals';
 import { careAssistantOfferTx, grantAssistantMonthNow } from './plant-assistant';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
 import { dateToParts, nextTenantCounter } from './quote-internals';
@@ -312,6 +316,8 @@ export interface CareContractListItemDto {
   readonly overdue: boolean;
   /** Il cliente ha detto no al prezzo nuovo e la fioreria non l'ha ancora gestito (M6-2a). */
   readonly priceDeclined: boolean;
+  /** Il cliente ha chiesto un pacchetto dell'assistente, ancora da approvare (M6-3b). */
+  readonly packRequested: boolean;
 }
 
 export interface CareContractListResult {
@@ -322,6 +328,8 @@ export interface CareContractListResult {
   readonly view: CareContractView;
   /** Il filtro «No al prezzo nuovo» (M6-2a), o null. */
   readonly price: CareContractPriceFilter | null;
+  /** Il filtro «Domande da approvare» (M6-3b), o null. */
+  readonly assistant: CareContractAssistantFilter | null;
   readonly counts: Readonly<Record<CareContractView, number>>;
   readonly canWrite: boolean;
 }
@@ -1876,6 +1884,13 @@ export async function endCareContract(
     if (endsNow) {
       await revokeContractPortalInvitesTx(tx, ctx.tenantId, subscription.id);
       returned = await returnAssistantCreditsTx(tx, ctx.tenantId, subscription.id, ctx.userId);
+      // I pacchetti chiesti e non ancora decisi si annullano (M6-3b).
+      await cancelPendingAssistantPacksTx(
+        tx,
+        memberScope(ctx),
+        subscription.id,
+        formatSubscriptionNumber(subscription.number),
+      );
       // Un prezzo nuovo in attesa, o accettato e non ancora applicato, non vale più (M6-2a).
       await withdrawOpenPriceChangesTx(tx, memberScope(ctx), subscription);
     }
@@ -2240,6 +2255,7 @@ function listWhere(
   q: string,
   customerId: string | null,
   price: CareContractPriceFilter | null = null,
+  assistant: CareContractAssistantFilter | null = null,
 ): Prisma.CustomerSubscriptionWhereInput {
   const number = /^(?:sus-?)?0*(\d{1,9})$/i.exec(q)?.[1];
   return {
@@ -2249,6 +2265,9 @@ function listWhere(
     ...(customerId ? { customerId } : {}),
     ...(price === 'declined'
       ? { priceChanges: { some: { status: 'DECLINED', handledAt: null } } }
+      : {}),
+    ...(assistant === 'requested'
+      ? { assistantCreditRequests: { some: { status: 'PENDING' } } }
       : {}),
     ...(q
       ? {
@@ -2273,7 +2292,7 @@ async function toListItems(
 ): Promise<CareContractListItemDto[]> {
   const ids = rows.map((row) => row.id);
   const today = todayInTimeZone(ctx.timezone);
-  const [next, pending, plants, overdue, declined] = await Promise.all([
+  const [next, pending, plants, overdue, declined, packs] = await Promise.all([
     tx.careVisit.groupBy({
       by: ['subscriptionId'],
       where: {
@@ -2304,8 +2323,13 @@ async function toListItems(
       },
       select: { subscriptionId: true },
     }),
+    tx.assistantCreditRequest.findMany({
+      where: { tenantId: ctx.tenantId, subscriptionId: { in: ids }, status: 'PENDING' },
+      select: { subscriptionId: true },
+    }),
   ]);
   const declinedIds = new Set(declined.map((row) => row.subscriptionId));
+  const packIds = new Set(packs.map((row) => row.subscriptionId));
   const nextBy = new Map(next.map((row) => [row.subscriptionId, isoOf(row._min.scheduledDate)]));
   const pendingBy = new Map(pending.map((row) => [row.subscriptionId, row._count._all]));
   const plantsBy = new Map(plants.map((row) => [row.subscriptionId, row._sum.quantity ?? 0]));
@@ -2324,6 +2348,7 @@ async function toListItems(
     plantCount: plantsBy.get(row.id) ?? 0,
     overdue: overdue.has(row.id),
     priceDeclined: declinedIds.has(row.id),
+    packRequested: packIds.has(row.id),
   }));
 }
 
@@ -2348,9 +2373,16 @@ export async function listCareContracts(
       draft: await count('draft'),
       closed: await count('closed'),
     };
-    const where = listWhere(ctx, filters.view, filters.q, null, filters.price);
+    const where = listWhere(
+      ctx,
+      filters.view,
+      filters.q,
+      null,
+      filters.price,
+      filters.assistant,
+    );
     const total =
-      filters.q || filters.price
+      filters.q || filters.price || filters.assistant
         ? await tx.customerSubscription.count({ where })
         : counts[filters.view];
     const pageCount = Math.max(1, Math.ceil(total / CARE_PAGE_SIZE));
@@ -2372,6 +2404,7 @@ export async function listCareContracts(
       pageCount,
       view: filters.view,
       price: filters.price,
+      assistant: filters.assistant,
       counts,
       canWrite: hasPermission(ctx, 'subscriptions:write'),
     };

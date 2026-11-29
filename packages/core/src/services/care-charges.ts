@@ -457,6 +457,8 @@ export interface CareChargeLineDto {
   readonly label: string | null;
   /** CREDIT_CARRIED_IN: il cargo da cui viene il saldo a favore. */
   readonly sourceCharge: { readonly id: string; readonly numberLabel: string } | null;
+  /** M6-3b ASSISTANT di un pacchetto: quante domande («Paquete de 100 consultas»). */
+  readonly assistantPackCredits: number | null;
 }
 
 /** Un movimento visto da un cargo: quanto è andato su questo cargo e quanto vale in tutto. */
@@ -720,6 +722,8 @@ export async function getCareCharge(
             creditReason: true,
             label: true,
             sourceCharge: { select: { id: true, number: true } },
+            // Il portale le legge solo con i prezzi visibili (policy `portal_read`, M6-3b).
+            assistantAllocation: { select: { kind: true, credits: true } },
           },
         },
         carriedInto: { take: 1, select: { charge: { select: { id: true, number: true } } } },
@@ -788,6 +792,8 @@ export async function getCareCharge(
             numberLabel: formatCareChargeNumber(line.sourceCharge.number),
           }
         : null,
+      assistantPackCredits:
+        line.assistantAllocation?.kind === 'PACK' ? line.assistantAllocation.credits : null,
     })),
     payments: row.allocations.map((item) => ({
       id: item.payment.id,
