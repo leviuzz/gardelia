@@ -5,6 +5,8 @@ export * from './calendar';
 export * from './ai';
 export * from './audit';
 export * from './catalog';
+export * from './catalog-sizes';
+export * from './color-choices';
 export * from './customer';
 export * from './csv-export';
 export * from './customer-import';

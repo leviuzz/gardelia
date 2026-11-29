@@ -241,7 +241,8 @@ describe('costo di consegna in una riga', () => {
 describe('carrello', () => {
   it('il cookie rovinato non è un errore: si tiene quello che vale', () => {
     expect(parseCart(undefined)).toEqual([]);
-    expect(parseCart('v2.' + uuid(1) + '~1')).toEqual([]);
+    // Una versione che non conosciamo (`v2` è quella dei colori, M2-1).
+    expect(parseCart('v3.' + uuid(1) + '~1')).toEqual([]);
     expect(
       parseCart(
         [
@@ -319,6 +320,114 @@ describe('carrello', () => {
     expect(overflow.skipped).toBe(2);
     expect(overflow.lines).toHaveLength(20);
     expect(overflow.lines[0]).toEqual({ itemId: uuid(1), quantity: 2 });
+  });
+});
+
+describe('carrello con i colori scelti (M2-1)', () => {
+  const tag = (n: number) => String(n).padStart(8, '0').replace(/0/g, 'a');
+  const pink = { tag: tag(1), color: 'pink' as const };
+  const white = { tag: tag(2), color: 'white' as const };
+
+  it('legge `v2` con i colori e il vecchio `v1`; i pezzi con lettere sconosciute si saltano', () => {
+    expect(
+      parseCart(`v2.${uuid(1)}~2~c${pink.tag}pink_${white.tag}white.${uuid(2)}~1~zfuturo`),
+    ).toEqual([
+      { itemId: uuid(1), quantity: 2, choices: [pink, white] },
+      { itemId: uuid(2), quantity: 1 },
+    ]);
+    expect(parseCart(`v1.${uuid(1)}~2`)).toEqual([{ itemId: uuid(1), quantity: 2 }]);
+    // In `v1` i pezzi dopo la quantità non esistevano: non si leggono come colori.
+    expect(parseCart(`v1.${uuid(1)}~2~c${pink.tag}pink`)).toEqual([
+      { itemId: uuid(1), quantity: 2 },
+    ]);
+  });
+
+  it('colori rovinati: si tiene quello che vale, senza errori', () => {
+    expect(
+      parseCart(
+        `v2.${uuid(1)}~1~c${pink.tag}pink_${pink.tag}red_zzzzzzzzpink_${white.tag}viola_${tag(3)}gold_${tag(4)}blue_${tag(5)}green`,
+      ),
+    ).toEqual([
+      {
+        itemId: uuid(1),
+        quantity: 1,
+        // Tag ripetuto (vale il primo), tag non esadecimale e colore sconosciuto scartati; al massimo 3.
+        choices: [pink, { tag: tag(3), color: 'gold' }, { tag: tag(4), color: 'blue' }],
+      },
+    ]);
+    expect(parseCart(`v2.${uuid(1)}~1~c`)).toEqual([{ itemId: uuid(1), quantity: 1 }]);
+  });
+
+  it('scrive `v1` senza colori e `v2` con i colori; andata e ritorno', () => {
+    expect(serializeCart([{ itemId: uuid(1), quantity: 2 }])).toBe(`v1.${uuid(1)}~2`);
+    const lines = [
+      { itemId: uuid(1), quantity: 2, choices: [pink, white] },
+      { itemId: uuid(2), quantity: 1 },
+    ];
+    const value = serializeCart(lines);
+    expect(value).toBe(`v2.${uuid(1)}~2~c${pink.tag}pink_${white.tag}white.${uuid(2)}~1`);
+    // Solo caratteri che il cookie non trasforma.
+    expect(encodeURIComponent(value)).toBe(value);
+    expect(parseCart(value)).toEqual(lines);
+    // Una scelta non valida non entra nel cookie (non può rompere righe e pezzi).
+    expect(
+      serializeCart([
+        {
+          itemId: uuid(1),
+          quantity: 1,
+          choices: [{ tag: 'aaaa.bbb', color: 'pink' }] as unknown as (typeof lines)[0]['choices'],
+        },
+      ]),
+    ).toBe(`v1.${uuid(1)}~1`);
+  });
+
+  it("i colori nuovi sostituiscono; senza colori restano quelli che c'erano", () => {
+    const start = setCartLine([], uuid(1), 1, [pink]).lines;
+    expect(start).toEqual([{ itemId: uuid(1), quantity: 1, choices: [pink] }]);
+    // «Agregar» dalla griglia: uno in più, i colori restano.
+    expect(addToCart(start, uuid(1)).lines).toEqual([
+      { itemId: uuid(1), quantity: 2, choices: [pink] },
+    ]);
+    // La scatola del prodotto: quantità e colori nuovi, non si somma.
+    expect(setCartLine(start, uuid(1), 3, [white]).lines).toEqual([
+      { itemId: uuid(1), quantity: 3, choices: [white] },
+    ]);
+    // «Que elija la florería»: un elenco vuoto toglie i colori.
+    expect(setCartLine(start, uuid(1), 1, []).lines).toEqual([{ itemId: uuid(1), quantity: 1 }]);
+  });
+
+  it('«Pedir de nuevo» rimette i colori di allora; senza colori tiene quelli del carrello', () => {
+    const merged = mergeIntoCart(
+      [
+        { itemId: uuid(1), quantity: 1, choices: [pink] },
+        { itemId: uuid(2), quantity: 1, choices: [pink] },
+      ],
+      [
+        { itemId: uuid(1), quantity: 1, choices: [white] },
+        { itemId: uuid(2), quantity: 1, choices: [] },
+        { itemId: uuid(3), quantity: 2, choices: [white] },
+      ],
+    );
+    expect(merged.lines).toEqual([
+      { itemId: uuid(1), quantity: 2, choices: [white] },
+      { itemId: uuid(2), quantity: 2, choices: [pink] },
+      { itemId: uuid(3), quantity: 2, choices: [white] },
+    ]);
+  });
+
+  it('il caso peggiore sta in un cookie: 20 righe con 3 colori lunghi', () => {
+    const worst = Array.from({ length: MARKETPLACE_ORDER_LIMITS.lines }, (_, index) => ({
+      itemId: uuid(index + 1),
+      quantity: MARKETPLACE_ORDER_LIMITS.quantityMax,
+      choices: [
+        { tag: tag(1), color: 'transparent' as const },
+        { tag: tag(2), color: 'multicolor' as const },
+        { tag: tag(3), color: 'burgundy' as const },
+      ],
+    }));
+    const value = serializeCart(worst);
+    expect(value.length).toBeLessThan(2_200);
+    expect(parseCart(value)).toEqual(worst);
   });
 });
 

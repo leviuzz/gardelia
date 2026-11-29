@@ -1,8 +1,11 @@
 /**
  * Chiavi colore controllate (catalogo, foto, colore di carta e nastro nel Builder).
- * Modulo senza dipendenze: lo importano catalogo, Builder e foto senza cicli.
- * Le etichette es-MX sono in `messages/es-MX.json` → `catalog.colors.*`.
+ * Modulo senza dipendenze (solo un tipo): lo importano catalogo, Builder e foto senza cicli.
+ * Le etichette dell'interfaccia sono in `messages/*.json` → `catalog.colors.*`; quelle per il
+ * server (`CATALOG_COLOR_LABELS`) sono le stesse, e un test del web le confronta.
  */
+import type { SupportedLocale } from './i18n';
+
 export const CATALOG_COLORS = [
   'red',
   'pink',
@@ -27,6 +30,82 @@ export const CATALOG_COLORS = [
   'transparent',
 ] as const;
 export type CatalogColor = (typeof CATALOG_COLORS)[number];
+
+/**
+ * I nomi dei colori nelle tre lingue, uguali a `catalog.colors.*` dei testi del web. Servono dove il
+ * server scrive senza i testi del web, nella lingua del mercato: la riga d'ordine con i colori scelti
+ * da chi compra, le email e le esportazioni (marketplace M2-1).
+ */
+export const CATALOG_COLOR_LABELS: Readonly<
+  Record<SupportedLocale, Readonly<Record<CatalogColor, string>>>
+> = {
+  'es-MX': {
+    red: 'Rojo',
+    pink: 'Rosa',
+    fuchsia: 'Fucsia',
+    white: 'Blanco',
+    cream: 'Crema',
+    yellow: 'Amarillo',
+    orange: 'Naranja',
+    peach: 'Durazno',
+    coral: 'Coral',
+    purple: 'Morado',
+    lilac: 'Lila',
+    blue: 'Azul',
+    green: 'Verde',
+    burgundy: 'Vino',
+    multicolor: 'Multicolor',
+    black: 'Negro',
+    gold: 'Dorado',
+    silver: 'Plateado',
+    brown: 'Café',
+    transparent: 'Transparente',
+  },
+  'it-IT': {
+    red: 'Rosso',
+    pink: 'Rosa',
+    fuchsia: 'Fucsia',
+    white: 'Bianco',
+    cream: 'Crema',
+    yellow: 'Giallo',
+    orange: 'Arancione',
+    peach: 'Pesca',
+    coral: 'Corallo',
+    purple: 'Viola',
+    lilac: 'Lilla',
+    blue: 'Blu',
+    green: 'Verde',
+    burgundy: 'Bordeaux',
+    multicolor: 'Multicolore',
+    black: 'Nero',
+    gold: 'Oro',
+    silver: 'Argento',
+    brown: 'Marrone',
+    transparent: 'Trasparente',
+  },
+  'en-US': {
+    red: 'Red',
+    pink: 'Pink',
+    fuchsia: 'Fuchsia',
+    white: 'White',
+    cream: 'Cream',
+    yellow: 'Yellow',
+    orange: 'Orange',
+    peach: 'Peach',
+    coral: 'Coral',
+    purple: 'Purple',
+    lilac: 'Lilac',
+    blue: 'Blue',
+    green: 'Green',
+    burgundy: 'Burgundy',
+    multicolor: 'Multicolor',
+    black: 'Black',
+    gold: 'Gold',
+    silver: 'Silver',
+    brown: 'Brown',
+    transparent: 'Clear',
+  },
+};
 
 /** Una chiave colore conosciuta (es. letta dal database), per tradurla senza sorprese. */
 export function isCatalogColor(value: string): value is CatalogColor {

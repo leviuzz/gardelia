@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOCALE, ENABLED_LOCALES } from '@floral/domain';
+import { CATALOG_COLOR_LABELS, DEFAULT_LOCALE, ENABLED_LOCALES } from '@floral/domain';
 
 /**
  * Le lingue dell'interfaccia (ADR-042) devono restare allineate: un testo aggiunto solo in
@@ -96,6 +96,17 @@ describe('testi dell’interfaccia nelle lingue abilitate', () => {
         }
         expect(different).toEqual([]);
       });
+    });
+  }
+});
+
+describe('nomi dei colori del server', () => {
+  // `CATALOG_COLOR_LABELS` scrive i colori scelti da chi compra nelle righe d'ordine, nelle email e
+  // nelle esportazioni (M2-1): devono essere gli stessi nomi che l'app mostra.
+  for (const locale of ENABLED_LOCALES) {
+    it(`${locale}: uguali a catalog.colors.*`, () => {
+      const colors = (load(locale).catalog as Messages).colors as Messages;
+      expect(CATALOG_COLOR_LABELS[locale]).toEqual(colors);
     });
   }
 });

@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { addDays, compareDates, type CalendarDate } from './calendar';
+import { formatColorChoices, parseColorChoices, type ColorChoice } from './color-choices';
 import { isUuid } from './ids';
 import {
   MARKETPLACE_ORDER_LIMITS,
@@ -279,56 +280,83 @@ export function deliveryFeeSummary(input: {
 
 /**
  * Il carrello di chi compra resta in un cookie per fioreria (percorso `/f/<slug>`), 30 giorni:
- * solo ID e quantità, mai prezzi o nomi. Serve solo a riempire il modulo d'ordine: prezzi e
- * disponibilità li decide sempre il server.
+ * solo ID, quantità e i colori scelti (M2-1), mai prezzi o nomi. Serve solo a riempire il modulo
+ * d'ordine: prezzi, disponibilità e colori validi li decide sempre il server.
  */
 export const STOREFRONT_CART_COOKIE = 'gardelia_cart';
 export const STOREFRONT_CART_DAYS = 30;
-const CART_VERSION = 'v1';
+/** `v1`: solo ID e quantità. `v2` (M2-1): in più i pezzi dopo la quantità, uno per lettera. */
+const CART_VERSIONS = ['v1', 'v2'] as const;
 
 export interface CartLine {
   readonly itemId: string;
   readonly quantity: number;
+  /** I colori scelti da chi compra (M2-1); assente senza scelte (decide la fioreria). */
+  readonly choices?: readonly ColorChoice[];
+}
+
+/** Una riga con le scelte solo se ce ne sono (così due righe uguali si confrontano uguali). */
+function cartLine(itemId: string, quantity: number, choices?: readonly ColorChoice[]): CartLine {
+  return choices && choices.length > 0 ? { itemId, quantity, choices } : { itemId, quantity };
 }
 
 /**
- * Il cookie del carrello (`v1.<id>~<quantità>.<id>~<quantità>`). Un valore rovinato non è un
- * errore: le parti sbagliate si scartano, i doppioni pure, le quantità si fermano a 50 e le righe
- * a 20.
+ * Il cookie del carrello: `v1.<id>~<quantità>.<id>~<quantità>`, oppure `v2.<id>~<quantità>~c<tag>
+ * <colore>_<tag><colore>` con i colori scelti (M2-1). Dopo la quantità ogni pezzo si riconosce dalla
+ * sua lettera (`c` i colori; M2-2 aggiunge l'armado): una lettera sconosciuta si salta. Un valore
+ * rovinato non è un errore: le parti sbagliate si scartano, i doppioni pure, le quantità si fermano
+ * a 50 e le righe a 20.
  */
 export function parseCart(raw: unknown): CartLine[] {
   if (typeof raw !== 'string') return [];
   const [version, ...parts] = raw.split('.');
-  if (version !== CART_VERSION) return [];
+  if (!(CART_VERSIONS as readonly (string | undefined)[]).includes(version)) return [];
   const lines: CartLine[] = [];
   const seen = new Set<string>();
   for (const part of parts) {
-    const [itemId, rawQuantity] = part.split('~');
+    const [itemId, rawQuantity, ...extras] = part.split('~');
     const quantity = Number(rawQuantity);
     if (!isUuid(itemId) || seen.has(itemId) || !Number.isInteger(quantity) || quantity < 1) {
       continue;
     }
     seen.add(itemId);
-    lines.push({ itemId, quantity: Math.min(quantity, MARKETPLACE_ORDER_LIMITS.quantityMax) });
+    const choices =
+      version === 'v2'
+        ? parseColorChoices(extras.find((extra) => extra.startsWith('c'))?.slice(1))
+        : [];
+    lines.push(cartLine(itemId, Math.min(quantity, MARKETPLACE_ORDER_LIMITS.quantityMax), choices));
     if (lines.length === MARKETPLACE_ORDER_LIMITS.lines) break;
   }
   return lines;
 }
 
-/** Il valore del cookie; stringa vuota per un carrello vuoto (il cookie si cancella). */
+/**
+ * Il valore del cookie; stringa vuota per un carrello vuoto (il cookie si cancella). Senza colori
+ * scelti resta `v1`, come prima di M2-1.
+ */
 export function serializeCart(lines: readonly CartLine[]): string {
   if (lines.length === 0) return '';
-  return [CART_VERSION, ...lines.map((line) => `${line.itemId}~${line.quantity}`)].join('.');
+  const parts = lines.map((line) => {
+    const choices = formatColorChoices(line.choices ?? []);
+    return { base: `${line.itemId}~${line.quantity}`, choices };
+  });
+  const withChoices = parts.some((part) => part.choices !== '');
+  return [
+    withChoices ? 'v2' : 'v1',
+    ...parts.map((part) => (part.choices ? `${part.base}~c${part.choices}` : part.base)),
+  ].join('.');
 }
 
 /**
- * Mette un prodotto nel carrello con la quantità data (0 lo toglie). Con 20 prodotti diversi un
- * prodotto nuovo non entra: `full` lo dice a chi compra.
+ * Mette un prodotto nel carrello con la quantità data (0 lo toglie). Con `choices` i colori della
+ * riga diventano quelli (scegliere di nuovo sostituisce, PROPOSTO M2-1); senza, restano quelli che
+ * c'erano. Con 20 prodotti diversi un prodotto nuovo non entra: `full` lo dice a chi compra.
  */
 export function setCartLine(
   lines: readonly CartLine[],
   itemId: string,
   quantity: number,
+  choices?: readonly ColorChoice[],
 ): { readonly lines: CartLine[]; readonly full: boolean } {
   const clamped = Math.max(
     0,
@@ -343,38 +371,47 @@ export function setCartLine(
   }
   if (index >= 0) {
     return {
-      lines: lines.map((line, at) => (at === index ? { itemId, quantity: clamped } : line)),
+      lines: lines.map((line, at) =>
+        at === index ? cartLine(itemId, clamped, choices ?? line.choices) : line,
+      ),
       full: false,
     };
   }
   if (lines.length >= MARKETPLACE_ORDER_LIMITS.lines) return { lines: [...lines], full: true };
-  return { lines: [...lines, { itemId, quantity: clamped }], full: false };
+  return { lines: [...lines, cartLine(itemId, clamped, choices)], full: false };
 }
 
-/** «Agregar»: uno (o `add`) in più di quello che c'è già. */
+/** «Agregar»: uno (o `add`) in più di quello che c'è già, con i colori come in `setCartLine`. */
 export function addToCart(
   lines: readonly CartLine[],
   itemId: string,
   add = 1,
+  choices?: readonly ColorChoice[],
 ): { readonly lines: CartLine[]; readonly full: boolean } {
   const current = lines.find((line) => line.itemId === itemId)?.quantity ?? 0;
-  return setCartLine(lines, itemId, current + add);
+  return setCartLine(lines, itemId, current + add, choices);
 }
 
 /**
  * «Pedir de nuevo» (M3-1): aggiunge al carrello i prodotti di un ordine, sommando le quantità a
- * quelle che ci sono già, con i limiti di sempre (20 prodotti, 50 pezzi). `skipped` conta i prodotti
- * che non sono entrati perché il carrello era pieno.
+ * quelle che ci sono già, con i limiti di sempre (20 prodotti, 50 pezzi), e i colori scelti allora
+ * (M2-1: sostituiscono quelli del carrello; un prodotto senza scelte tiene quelli che aveva).
+ * `skipped` conta i prodotti che non sono entrati perché il carrello era pieno.
  */
 export function mergeIntoCart(
   lines: readonly CartLine[],
-  add: readonly { readonly itemId: string; readonly quantity: number }[],
+  add: readonly {
+    readonly itemId: string;
+    readonly quantity: number;
+    readonly choices?: readonly ColorChoice[];
+  }[],
 ): { readonly lines: CartLine[]; readonly skipped: number } {
   let current: CartLine[] = [...lines];
   let skipped = 0;
   for (const item of add) {
     if (!isUuid(item.itemId) || !Number.isFinite(item.quantity) || item.quantity < 1) continue;
-    const result = addToCart(current, item.itemId, Math.trunc(item.quantity));
+    const choices = item.choices && item.choices.length > 0 ? item.choices : undefined;
+    const result = addToCart(current, item.itemId, Math.trunc(item.quantity), choices);
     if (result.full) skipped += 1;
     current = result.lines;
   }

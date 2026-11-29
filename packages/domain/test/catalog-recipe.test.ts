@@ -5,7 +5,15 @@ import {
   catalogItemInputSchema,
   catalogListFiltersSchema,
 } from '../src/catalog';
-import { computeRecipeCosting, recipeDetailsFormSchema, recipeLineFormSchema } from '../src/recipe';
+import {
+  RECIPE_LIMITS,
+  computeRecipeCosting,
+  recipeDetailsFormSchema,
+  recipeLineFormSchema,
+  recipeLineOptionsFormSchema,
+  recipeLineOptionsInputSchema,
+  recipeLineShownOnline,
+} from '../src/recipe';
 import { toFieldErrors } from '../src/validation';
 
 describe('form articolo di catalogo', () => {
@@ -174,6 +182,29 @@ describe('costi della distinta (BOM)', () => {
       notes: null,
       substitutionPolicy: 'ASK_CUSTOMER',
     });
+  });
+});
+
+describe('caselle della riga della ricetta (M2-1)', () => {
+  it('«Il cliente sceglie il colore» e «Mostra in "Incluye"» dal modulo', () => {
+    expect(
+      recipeLineOptionsFormSchema.parse({ customerPicksColor: 'on', showOnline: 'on' }),
+    ).toEqual({ customerPicksColor: true, showOnline: true });
+    // Una casella spenta non arriva nel modulo.
+    expect(recipeLineOptionsFormSchema.parse({})).toEqual({
+      customerPicksColor: false,
+      showOnline: false,
+    });
+    expect(recipeLineOptionsInputSchema.safeParse({ customerPicksColor: 'on' }).success).toBe(
+      false,
+    );
+    expect(RECIPE_LIMITS.colorChoices).toBe(3);
+  });
+
+  it('in «Incluye» le righe accese, più quelle di cui chi compra sceglie il colore', () => {
+    expect(recipeLineShownOnline({ showOnline: true, customerPicksColor: false })).toBe(true);
+    expect(recipeLineShownOnline({ showOnline: false, customerPicksColor: true })).toBe(true);
+    expect(recipeLineShownOnline({ showOnline: false, customerPicksColor: false })).toBe(false);
   });
 });
 
