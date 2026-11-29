@@ -209,7 +209,7 @@ describe('esportazione dei dati della fioreria', () => {
         'fechas_especiales.csv',
         'floral_care_accesos.csv',
         'floral_care_asistente.csv',
-      'floral_care_asistente_pedidos.csv',
+        'floral_care_asistente_pedidos.csv',
         'floral_care_bloqueos.csv',
         'floral_care_cargos.csv',
         'floral_care_cargos_conceptos.csv',

@@ -209,10 +209,7 @@ export async function listMyCareContracts(
 
 /** La fioreria del contratto, per il contesto di scrittura: solo dalle righe della persona. */
 /** La fioreria di un contratto della persona (404 se non è suo). */
-export async function contractTenant(
-  buyer: BuyerContext,
-  subscriptionId: string,
-): Promise<string> {
+export async function contractTenant(buyer: BuyerContext, subscriptionId: string): Promise<string> {
   const row = (await contractRows(buyer)).find((item) => item.subscription_id === subscriptionId);
   if (!row) throw new NotFoundError('CustomerSubscription');
   return row.tenant_id;

@@ -2373,14 +2373,7 @@ export async function listCareContracts(
       draft: await count('draft'),
       closed: await count('closed'),
     };
-    const where = listWhere(
-      ctx,
-      filters.view,
-      filters.q,
-      null,
-      filters.price,
-      filters.assistant,
-    );
+    const where = listWhere(ctx, filters.view, filters.q, null, filters.price, filters.assistant);
     const total =
       filters.q || filters.price || filters.assistant
         ? await tx.customerSubscription.count({ where })

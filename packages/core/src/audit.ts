@@ -261,7 +261,8 @@ async function findOwningTenant(entity: ProbeableEntity, id: string): Promise<st
           return (await tx.carePriceChange.findUnique({ where: { id }, select }))?.tenantId ?? null;
         case 'AssistantCreditRequest':
           return (
-            (await tx.assistantCreditRequest.findUnique({ where: { id }, select }))?.tenantId ?? null
+            (await tx.assistantCreditRequest.findUnique({ where: { id }, select }))?.tenantId ??
+            null
           );
       }
     },

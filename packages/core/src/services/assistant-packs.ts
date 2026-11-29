@@ -35,10 +35,7 @@ import { ConflictError, ValidationError } from '../errors';
 import { logger } from '../logger';
 import type { EmailMessage, Mailer } from '../mailer';
 import { requireEntitlement } from './billing';
-import {
-  lockShopAssistantCredits,
-  shopAssistantCreditsTx,
-} from './assistant-credits-internals';
+import { lockShopAssistantCredits, shopAssistantCreditsTx } from './assistant-credits-internals';
 import { lockSubscription } from './care-internals';
 import { myCareContractUrl } from './care-message-internals';
 
@@ -136,7 +133,9 @@ async function lockPendingPackTx(
   return request;
 }
 
-function decidedOf(request: NonNullable<Awaited<ReturnType<typeof lockPendingPackTx>>>): DecidedPack {
+function decidedOf(
+  request: NonNullable<Awaited<ReturnType<typeof lockPendingPackTx>>>,
+): DecidedPack {
   return {
     subscriptionId: request.subscription.id,
     numberLabel: formatSubscriptionNumber(request.subscription.number),
@@ -237,7 +236,11 @@ export async function declineAssistantPack(
       action: AUDIT_ACTIONS.careAssistantPackDeclined,
       entityType: 'AssistantCreditRequest',
       entityId: request.id,
-      metadata: { number: decided.numberLabel, count: decided.credits, withReason: reason !== null },
+      metadata: {
+        number: decided.numberLabel,
+        count: decided.credits,
+        withReason: reason !== null,
+      },
     });
     const mails = deps ? await packAnsweredMailsTx(tx, ctx, decided, false, deps) : [];
     return { mails };
