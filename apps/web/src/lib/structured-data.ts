@@ -67,23 +67,52 @@ export function storeStructuredData(
 }
 
 export function productStructuredData(
-  item: Pick<PublicStoreItemDto, 'name' | 'description' | 'priceMinor' | 'availability'>,
+  item: Pick<PublicStoreItemDto, 'name' | 'description' | 'priceMinor' | 'availability'> & {
+    /** I tamaños (M2-1): con più di uno, un'offerta da-a (`AggregateOffer`). */
+    readonly sizes?: readonly {
+      readonly priceMinor: number;
+      readonly availability: PublicStoreItemDto['availability'];
+    }[];
+  },
   store: Pick<PublicStoreDto, 'name' | 'currency'>,
   links: { readonly url: string; readonly imageUrls: readonly string[] },
 ) {
   // Prezzo in decimali (bordo del sistema): con una valuta sconosciuta niente offerta.
-  const offer = isCurrencyCode(store.currency)
-    ? {
-        offers: {
-          '@type': 'Offer',
-          url: links.url,
-          price: minorToDecimalString(item.priceMinor, store.currency),
-          priceCurrency: store.currency,
-          availability: AVAILABILITY[item.availability],
-          seller: { '@type': 'Florist', name: store.name },
-        },
-      }
-    : {};
+  const sizes = item.sizes ?? [];
+  const currency = store.currency;
+  const offer = !isCurrencyCode(currency)
+    ? {}
+    : sizes.length > 1
+      ? {
+          offers: {
+            '@type': 'AggregateOffer',
+            url: links.url,
+            lowPrice: minorToDecimalString(
+              Math.min(...sizes.map((size) => size.priceMinor)),
+              currency,
+            ),
+            highPrice: minorToDecimalString(
+              Math.max(...sizes.map((size) => size.priceMinor)),
+              currency,
+            ),
+            offerCount: sizes.length,
+            priceCurrency: currency,
+            availability: sizes.some((size) => size.availability !== 'OUT_OF_STOCK')
+              ? AVAILABILITY.AVAILABLE
+              : AVAILABILITY.OUT_OF_STOCK,
+            seller: { '@type': 'Florist', name: store.name },
+          },
+        }
+      : {
+          offers: {
+            '@type': 'Offer',
+            url: links.url,
+            price: minorToDecimalString(item.priceMinor, currency),
+            priceCurrency: currency,
+            availability: AVAILABILITY[item.availability],
+            seller: { '@type': 'Florist', name: store.name },
+          },
+        };
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',

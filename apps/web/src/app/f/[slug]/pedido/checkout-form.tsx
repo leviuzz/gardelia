@@ -16,10 +16,14 @@ import { flushSync } from 'react-dom';
 import {
   MARKETPLACE_ORDER_LIMITS,
   ORDER_LIMITS,
+  formatColorChoices,
   isClosedOn,
   quoteDeliveryFee,
   readCoordinates,
   type Availability,
+  type CartLine,
+  type CatalogColor,
+  type ColorChoice,
   type Coordinates,
   type DeliveryFeeQuote,
   type SaleUnit,
@@ -53,6 +57,16 @@ export interface CheckoutItem {
   readonly saleUnit: SaleUnit;
   readonly availability: Availability;
   readonly photoSrc: string | null;
+  /** La pagina del prodotto con il tamaño (M2-1): «Cambiar» riapre le scelte. */
+  readonly href: string;
+  /** Si può cambiare dalla pagina del prodotto: ha tamaños o colori a scelta. */
+  readonly changeable: boolean;
+  /** Le righe con il colore a scelta, con i nomi dei colori nella lingua della pagina. */
+  readonly colorChoices: readonly {
+    readonly tag: string;
+    readonly name: string;
+    readonly colors: readonly { readonly color: CatalogColor; readonly label: string }[];
+  }[];
 }
 
 const STEPS = ['products', 'delivery', 'card', 'confirm'] as const;
@@ -120,7 +134,7 @@ export function CheckoutForm({
    * Il carrello già riconciliato dal server (prodotti ordinabili, nell'ordine del carrello): questi
    * prodotti vanno in cima, gli altri sotto «Agregar otros productos».
    */
-  readonly initialQuantities: readonly { readonly itemId: string; readonly quantity: number }[];
+  readonly initialQuantities: readonly CartLine[];
 }) {
   const t = useTranslations('checkout');
   const ts = useTranslations('steps');
@@ -138,6 +152,19 @@ export function CheckoutForm({
         .map((line) => [line.itemId, line.quantity]),
     ),
   );
+  // I colori scelti nella pagina del prodotto (M2-1): restano quelli del carrello.
+  const [choices] = useState<Readonly<Record<string, readonly ColorChoice[]>>>(() =>
+    Object.fromEntries(initialQuantities.map((line) => [line.itemId, line.choices ?? []])),
+  );
+  /** «Papel coreano (rosa), Listón (blanco)»: le scelte che valgono per i colori di oggi. */
+  const choicesText = (item: CheckoutItem): string | null => {
+    const parts = item.colorChoices.flatMap((line) => {
+      const chosen = (choices[item.id] ?? []).find((choice) => choice.tag === line.tag);
+      const option = chosen ? line.colors.find((entry) => entry.color === chosen.color) : null;
+      return option ? [`${line.name} (${option.label.toLocaleLowerCase(locale)})`] : [];
+    });
+    return parts.length > 0 ? parts.join(', ') : null;
+  };
   // I prodotti del carrello in cima (ordine stabile per tutta la visita), gli altri sotto.
   const [cartIds] = useState(() => initialQuantities.map((line) => line.itemId));
   const cartItems = cartIds.flatMap((id) => items.filter((item) => item.id === id));
@@ -170,9 +197,10 @@ export function CheckoutForm({
       order
         .filter((id) => (quantities[id] ?? 0) > 0)
         .slice(0, MARKETPLACE_ORDER_LIMITS.lines)
-        .map((id) => ({ itemId: id, quantity: quantities[id]! })),
+        // Con i colori scelti (M2-1): riscrivendo il carrello non si perdono.
+        .map((id) => ({ itemId: id, quantity: quantities[id]!, choices: choices[id] ?? [] })),
     );
-  }, [quantities, cartIds, items, slug]);
+  }, [quantities, cartIds, items, slug, choices]);
   const [productsError, setProductsError] = useState(false);
   const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [date, setDate] = useState('');
@@ -354,6 +382,24 @@ export function CheckoutForm({
           <label htmlFor={inputId} className="block text-sm font-medium">
             {item.name}
           </label>
+          {choicesText(item) ? (
+            <span className="block text-xs text-muted-foreground" data-testid="checkout-choices">
+              {choicesText(item)}
+            </span>
+          ) : null}
+          {item.changeable && quantity > 0 ? (
+            <a href={item.href} className="text-xs font-medium text-primary underline">
+              {t('changeChoices')}
+            </a>
+          ) : null}
+          {/* I colori scelti vanno con la riga; il server li ricontrolla tutti. */}
+          {quantity > 0 && (choices[item.id] ?? []).length > 0 ? (
+            <input
+              type="hidden"
+              name={`choices.${item.id}`}
+              value={formatColorChoices(choices[item.id] ?? [])}
+            />
+          ) : null}
           <span className="block text-sm text-muted-foreground tabular-nums">
             {item.saleUnit === 'PIECE'
               ? fmt(item.priceMinor)
@@ -804,6 +850,11 @@ export function CheckoutForm({
                 <li key={item.id} className="flex justify-between gap-4 py-2 first:pt-0">
                   <span>
                     <span className="tabular-nums">{quantities[item.id]} ×</span> {item.name}
+                    {choicesText(item) ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {choicesText(item)}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="tabular-nums">
                     {fmt(item.priceMinor * quantities[item.id]!)}

@@ -108,6 +108,8 @@ export interface CheckoutItemDto {
   readonly photoItemId: string;
   /** La pagina del prodotto: quella del principale per un tamaño (M2-1, «Cambiar»). */
   readonly productId: string;
+  /** Il prodotto è un tamaño di un gruppo (il principale compreso). */
+  readonly inSizeGroup: boolean;
   /** Le righe della ricetta di cui chi compra sceglie il colore (M2-1). */
   readonly colorChoices: readonly PublicColorChoiceDto[];
 }
@@ -346,6 +348,8 @@ export async function getCheckoutForm(
           photoId: own ?? mainPhoto,
           photoItemId: own === null && mainPhoto !== null && item.sizeOf ? item.sizeOf.id : item.id,
           productId: item.sizeOfItemId ?? item.id,
+          // Il principale ha il suo nome di tamaño solo dentro un gruppo.
+          inSizeGroup: item.sizeLabel !== null,
           colorChoices: colorChoiceLines(item.recipe?.lines ?? []).map((line) => ({
             tag: line.tag,
             name: line.name,

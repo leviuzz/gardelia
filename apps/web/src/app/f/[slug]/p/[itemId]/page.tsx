@@ -1,7 +1,7 @@
 import { ArrowLeft, Flower2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { BRAND } from '@floral/domain';
 import { ProductView } from '@/components/public/storefront-view';
@@ -12,17 +12,24 @@ import { publicPageIndexing } from '@/lib/indexing';
 import { loadPublicStore, loadStoreItem, storeShellProps } from '@/lib/public-store';
 import { publicStoreLinks, publicStoreRoutes } from '@/lib/routes';
 
+/** Il tamaño scelto (`?tamano=`, M2-1): un solo valore di testo. */
+function sizeParam(raw: string | string[] | undefined): string | undefined {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === 'string' ? value : undefined;
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: PageProps<'/f/[slug]/p/[itemId]'>): Promise<Metadata> {
   const { slug, itemId } = await params;
-  const detail = await loadStoreItem(slug, itemId);
+  const detail = await loadStoreItem(slug, itemId, sizeParam((await searchParams).tamano));
   if (!detail) return { title: BRAND.productName };
   const { store, item } = detail;
   const routes = publicStoreRoutes(store.slug);
   // Anteprima su WhatsApp con la foto del prodotto: la miniatura, leggera.
   const image = item.photoId
-    ? `${serverEnv().APP_URL.replace(/\/+$/, '')}${routes.photo(item.id, item.photoId, { thumb: true })}`
+    ? `${serverEnv().APP_URL.replace(/\/+$/, '')}${routes.photo(item.photoItemId, item.photoId, { thumb: true })}`
     : null;
   const env = serverEnv();
   return {
@@ -46,11 +53,19 @@ export async function generateMetadata({
  * Un prodotto della pagina pubblica (ADR-065; M1, ADR-087). La vista è condivisa con l'anteprima
  * della fioreria (`ProductView`).
  */
-export default async function PublicStoreItemPage({ params }: PageProps<'/f/[slug]/p/[itemId]'>) {
+export default async function PublicStoreItemPage({
+  params,
+  searchParams,
+}: PageProps<'/f/[slug]/p/[itemId]'>) {
   const { slug, itemId } = await params;
-  const detail = await loadStoreItem(slug, itemId);
+  const detail = await loadStoreItem(slug, itemId, sizeParam((await searchParams).tamano));
   if (!detail) return <ItemGone slug={slug} />;
-  return <ProductView detail={detail} links={publicStoreLinks(detail.store.slug)} />;
+  const links = publicStoreLinks(detail.store.slug);
+  // L'indirizzo di un tamaño (M2-1) porta alla pagina del principale con quel tamaño scelto.
+  if (detail.requestedSizeId) {
+    redirect(links.item(detail.item.id, { tamano: detail.requestedSizeId }));
+  }
+  return <ProductView detail={detail} links={links} />;
 }
 
 /**

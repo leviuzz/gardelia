@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTransition } from 'react';
 import { toast } from 'sonner';
-import { addToCart } from '@floral/domain';
+import { addToCart, setCartLine, type ColorChoice } from '@floral/domain';
 import { Button } from '@/components/ui/button';
 import { readCartInBrowser, writeCartInBrowser } from '@/lib/storefront-cart';
 
@@ -18,8 +18,7 @@ export function useStoreCart(slug: string) {
   const router = useRouter();
   const t = useTranslations('publicStore');
   const [pending, startTransition] = useTransition();
-  const add = (itemId: string, quantity = 1): boolean => {
-    const result = addToCart(readCartInBrowser(), itemId, quantity);
+  const write = (result: ReturnType<typeof addToCart>): boolean => {
     if (result.full) {
       toast.error(t('cartFull'));
       return false;
@@ -28,7 +27,16 @@ export function useStoreCart(slug: string) {
     startTransition(() => router.refresh());
     return true;
   };
-  return { add, pending };
+  /** «Agregar» dalla vetrina: uno in più, i colori restano quelli che c'erano. */
+  const add = (itemId: string, quantity = 1): boolean =>
+    write(addToCart(readCartInBrowser(), itemId, quantity));
+  /**
+   * La scatola del prodotto (M2-1): quantità e colori diventano quelli scelti (un prodotto sta
+   * nell'ordine una volta, con una sola scelta di colori).
+   */
+  const set = (itemId: string, quantity: number, choices: readonly ColorChoice[]): boolean =>
+    write(setCartLine(readCartInBrowser(), itemId, quantity, choices));
+  return { add, set, pending };
 }
 
 /** «Agregar» nella scheda di un prodotto della vetrina. */

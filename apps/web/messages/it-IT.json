@@ -74,7 +74,8 @@
     "cash_exceeds_collected": "È più di quanto segnato come incassato.",
     "service_date_too_soon": "Scegli una data da domani in poi.",
     "service_date_too_far": "Scegli una data entro i prossimi 12 mesi.",
-    "service_request_message_empty": "Scrivi un messaggio o aggiungi una foto."
+    "service_request_message_empty": "Scrivi un messaggio o aggiungi una foto.",
+    "size_label_taken": "C'è già una misura con quel nome."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -177,7 +178,9 @@
       "service_request_message_closed": "Questa richiesta si è chiusa più di 7 giorni fa: i messaggi restano da leggere.",
       "service_request_no_customer": "Il cliente di questa richiesta è archiviato: ripristinalo per preparare il preventivo.",
       "service_request_not_care": "Questa richiesta non è di Floral Care, o Floral Care non è nel tuo piano.",
-      "service_request_message_daily_limit": "Hai raggiunto il massimo di messaggi di oggi su questa richiesta. Se è urgente, chiama la fioreria."
+      "service_request_message_daily_limit": "Hai raggiunto il massimo di messaggi di oggi su questa richiesta. Se è urgente, chiama la fioreria.",
+      "recipe_color_needs_colors": "L'ingrediente deve avere almeno due colori perché il cliente scelga.",
+      "recipe_color_choices_full": "Il cliente sceglie già il colore in 3 ingredienti di questa ricetta, il massimo."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -1074,7 +1077,16 @@
     "paymentAsk": "Chiedi i dati per pagare alla fioreria.",
     "servicesTitle": "Servizi",
     "servicePriceFrom": "Da {price}",
-    "serviceRequest": "Richiedi"
+    "serviceRequest": "Richiedi",
+    "choose": "Scegli",
+    "chooseAria": "Scegli la misura di {name}",
+    "priceFrom": "Da {price}",
+    "sizeChoose": "Misura",
+    "colorChoose": "Colore: {name}",
+    "colorShopChooses": "Lo sceglie la fioreria",
+    "colorChoiceHint": "Il prezzo non cambia con il colore che scegli: la fioreria lo vede nel tuo ordine.",
+    "updated": "Abbiamo aggiornato il tuo ordine.",
+    "updateOrder": "Aggiorna il mio ordine"
   },
   "timezones": {
     "America/Mexico_City": "Ora del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -1563,6 +1575,54 @@
     "validation": {
       "bulk_empty": "Scegli almeno un prodotto.",
       "bulk_too_many": "Puoi cambiare fino a 20 prodotti alla volta."
+    },
+    "sizes": {
+      "title": "Misure",
+      "subtitle": "Piccolo, Medio, Grande: ogni misura con il suo prezzo e la sua ricetta. Nel negozio il prodotto compare una volta, «Desde» il prezzo più basso.",
+      "sizeOf": "È la misura «{label}» di «{main}»: nome, negozio online e occasioni li decide il prodotto principale.",
+      "openMain": "Apri il principale",
+      "empty": "Questo prodotto ha una misura sola. Aggiungine altre (per esempio Medio e Grande) con il loro prezzo.",
+      "mainBadge": "Principale",
+      "archivedCount": "{count, plural, one {# misura archiviata: torna con il principale o dalla sua scheda.} other {# misure archiviate: tornano con il principale o dalla loro scheda.}}",
+      "full": "Ha già {limit} misure, il massimo.",
+      "add": "Aggiungi una misura",
+      "addTitle": "Aggiungi una misura",
+      "addBody": "Si chiama «Prodotto · Misura» e non compare da sola nel negozio: il cliente la sceglie nella pagina del prodotto.",
+      "mainLabel": "Nome della misura di questo prodotto",
+      "mainLabelHint": "Anche il prodotto che hai già è una misura: come si chiama?",
+      "mainLabelPlaceholder": "Piccolo",
+      "label": "Nome della misura",
+      "labelPlaceholder": "Medio",
+      "mode": "Come nasce?",
+      "modeCopy": "Una copia di questo prodotto",
+      "modeCopyHint": "Con la ricetta, i colori e le etichette; senza foto né costo. Poi la cambi.",
+      "modeLink": "Un prodotto che hai già",
+      "modeLinkHint": "Dello stesso tipo: tiene prezzo e ricetta, ed esce dal negozio, dall'evidenza e dalle occasioni.",
+      "price": "Prezzo della misura",
+      "existing": "Prodotto",
+      "existingPlaceholder": "Scegli un prodotto",
+      "addSubmit": "Aggiungi misura",
+      "renameAria": "Cambia il nome di «{name}»",
+      "renameTitle": "Cambia il nome della misura",
+      "renameBody": "Il nome del prodotto nel catalogo lo segue.",
+      "removeAria": "Togli «{name}» dalle misure",
+      "removeTitle": "Togliere dalle misure?",
+      "removeBody": "«{name}» resta un prodotto da solo, fuori dal negozio online. Puoi mostrarlo dopo.",
+      "remove": "Togli",
+      "added": "Misura aggiunta.",
+      "renamed": "Nome cambiato.",
+      "removed": "Tolto dalle misure.",
+      "nameFollowsMain": "segue il prodotto principale",
+      "archiveWithMain": "{count, plural, one {Si archivia anche la sua misura.} other {Si archiviano anche le sue # misure.}}",
+      "sizeBadge": "Misura di {main}",
+      "groupBadge": "{count} misure"
+    },
+    "conflict": {
+      "size_not_allowed": "Questo prodotto non può avere misure.",
+      "size_main_archived": "Il prodotto principale è archiviato: ripristinalo prima.",
+      "size_group_full": "Il prodotto ha già 5 misure, il massimo.",
+      "size_not_linkable": "Quel prodotto non si può usare come misura: deve essere dello stesso tipo, attivo e senza misure.",
+      "size_label_taken": "C'è già una misura con quel nome: cambiane una delle due."
     }
   },
   "recipe": {
@@ -1607,7 +1667,12 @@
     "lineAdded": "Ingrediente aggiunto",
     "lineRemoved": "Ingrediente rimosso",
     "lineUpdated": "Quantità aggiornata",
-    "detailsSaved": "Dettagli salvati"
+    "detailsSaved": "Dettagli salvati",
+    "customerPicksColor": "Il cliente sceglie il colore",
+    "showOnline": "Mostra in «Incluye»",
+    "customerPicksFrom": "Il cliente sceglie fra: {colors}. Il prezzo non cambia.",
+    "pickColorNeedsColors": "Perché il cliente scelga il colore, l'ingrediente deve avere almeno due colori nella sua scheda.",
+    "optionsSaved": "Salvato."
   },
   "settings": {
     "title": "Impostazioni",
@@ -3920,7 +3985,8 @@
       "added": "Abbiamo aggiunto i prodotti del tuo ordine precedente: controlla le quantità e scegli la consegna.",
       "skipped": "{count, plural, one {# prodotto di quell'ordine non si può ordinare online (una composizione o una voce speciale).} other {# prodotti di quell'ordine non si possono ordinare online (composizioni o voci speciali).}}",
       "full": "{count, plural, one {# prodotto non è entrato nell'ordine: il massimo è 20 prodotti.} other {# prodotti non sono entrati nell'ordine: il massimo è 20 prodotti.}}"
-    }
+    },
+    "changeChoices": "Cambia"
   },
   "legal": {
     "linksLabel": "Documenti legali",

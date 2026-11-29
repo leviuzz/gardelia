@@ -1,4 +1,4 @@
-import { CameraOff, Flower2, Plus } from 'lucide-react';
+import { CameraOff, Flower2, Layers, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -68,7 +68,23 @@ export default async function CatalogPage({
   // L'interruttore "Tienda en línea" c'è per chi modifica il catalogo, sui prodotti che la tienda
   // può vendere e solo se attivi (stesse regole della scheda del prodotto).
   const canToggleOnline = (item: CatalogItemDto) =>
-    result.canWrite && canShowOnline(item.type) && item.status === 'ACTIVE';
+    result.canWrite &&
+    canShowOnline(item.type) &&
+    item.status === 'ACTIVE' &&
+    // Una misura (M2-1) segue il principale: niente interruttore né stella.
+    item.sizeOf === null;
+  const sizeBadge = (item: CatalogItemDto) =>
+    item.sizeOf ? (
+      <Badge variant="secondary" className="gap-1" data-testid="catalog-size-badge">
+        <Layers className="size-3" aria-hidden="true" />
+        {t('sizes.sizeBadge', { main: item.sizeOf.name })}
+      </Badge>
+    ) : item.activeSizeCount > 0 ? (
+      <Badge variant="secondary" className="gap-1">
+        <Layers className="size-3" aria-hidden="true" />
+        {t('sizes.groupBadge', { count: item.activeSizeCount + 1 })}
+      </Badge>
+    ) : null;
   const onlineToggle = (item: CatalogItemDto) => (
     <span className="flex items-center gap-3">
       <OnlineToggle
@@ -236,6 +252,7 @@ export default async function CatalogPage({
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Badge variant="secondary">{t(`types.${item.type}`)}</Badge>
                     <AvailabilityBadge availability={item.availability} />
+                    {sizeBadge(item)}
                     {item.isOnline && !canToggleOnline(item) ? (
                       <Badge variant="info">{t('onlineBadge')}</Badge>
                     ) : null}
@@ -331,6 +348,7 @@ export default async function CatalogPage({
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1.5">
                         <AvailabilityBadge availability={item.availability} />
+                        {sizeBadge(item)}
                         {item.status === 'ARCHIVED' ? (
                           <Badge variant="muted">{t('archivedBadge')}</Badge>
                         ) : null}

@@ -8,22 +8,29 @@
  */
 import { z } from 'zod';
 import {
+  addCatalogSize,
   addRecipeLine,
   createCatalogItem,
+  removeCatalogSize,
   removeRecipeLine,
+  renameCatalogSize,
   setCatalogItemArchived,
   setCatalogItemFeatured,
   setCatalogItemOnline,
   setCatalogItemsOnline,
   updateCatalogItem,
   updateRecipeDetails,
+  updateRecipeLineOptions,
   updateRecipeLineQuantity,
 } from '@floral/core';
 import {
   allowsPhotos,
   catalogItemFormSchema,
+  catalogSizeFormSchema,
+  catalogSizeLabelFormSchema,
   recipeDetailsFormSchema,
   recipeLineFormSchema,
+  recipeLineOptionsFormSchema,
   requiredInteger,
   RECIPE_LIMITS,
 } from '@floral/domain';
@@ -202,5 +209,66 @@ export async function setItemsOnlineAction(
           .filter(Boolean)
           .join(' '),
     };
+  });
+}
+
+/**
+ * «Aggiungi una misura» (M2-1): una copia del prodotto con il prezzo nuovo o un prodotto che la
+ * fioreria ha già. Il servizio ricontrolla permessi, fioreria, tipo, gruppo e nomi.
+ */
+export async function addCatalogSizeAction(
+  slug: string,
+  mainId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await addCatalogSize(ctx, mainId, parseForm(catalogSizeFormSchema(ctx.currency), formData));
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.sizes.added' };
+  });
+}
+
+/** «Cambia nome» di una misura (o del principale del gruppo). */
+export async function renameCatalogSizeAction(
+  slug: string,
+  itemId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await renameCatalogSize(ctx, itemId, parseForm(catalogSizeLabelFormSchema, formData));
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.sizes.renamed' };
+  });
+}
+
+/** «Togli dalle misure»: il prodotto torna da solo. */
+export async function removeCatalogSizeAction(
+  slug: string,
+  sizeId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeCatalogSize(ctx, sizeId);
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.sizes.removed' };
+  });
+}
+
+/** Le due caselle di una riga della ricetta (M2-1): colore a scelta e «Incluye». */
+export async function updateRecipeLineOptionsAction(
+  slug: string,
+  bouquetId: string,
+  lineId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await updateRecipeLineOptions(
+      ctx,
+      bouquetId,
+      lineId,
+      parseForm(recipeLineOptionsFormSchema, formData),
+    );
+    return { revalidate: routes.catalog.item(bouquetId), success: 'recipe.optionsSaved' };
   });
 }

@@ -132,7 +132,14 @@ export async function StorefrontView({
   const messages = await getMessages({ locale });
 
   const addButton = (item: PublicStoreItemDto) =>
-    preview ? (
+    // Con i tamaños (M2-1) «Agregar» aggiungerebbe un tamaño a caso: «Elegir» apre il prodotto.
+    item.sizeGroup ? (
+      <Button asChild size="sm" variant="outline" className="w-full">
+        <Link href={links.item(item.id)} aria-label={t('chooseAria', { name: item.name })}>
+          {t('choose')}
+        </Link>
+      </Button>
+    ) : preview ? (
       <Button type="button" size="sm" variant="outline" className="w-full" disabled>
         <Plus />
         {t('add')}
@@ -147,9 +154,11 @@ export async function StorefrontView({
       name={item.name}
       photoSrc={item.photoId ? links.photo(item.id, item.photoId, { thumb: true }) : null}
       price={
-        item.saleUnit === 'PIECE'
-          ? fmt(item.priceMinor)
-          : t('pricePerUnit', { price: fmt(item.priceMinor), unit: t(`units.${item.saleUnit}`) })
+        item.sizeGroup?.priceVaries
+          ? t('priceFrom', { price: fmt(item.priceMinor) })
+          : item.saleUnit === 'PIECE'
+            ? fmt(item.priceMinor)
+            : t('pricePerUnit', { price: fmt(item.priceMinor), unit: t(`units.${item.saleUnit}`) })
       }
       availability={
         item.availability === 'AVAILABLE' ? null : t(`availability.${item.availability}`)
@@ -663,7 +672,12 @@ export async function ProductView({
       ? fmt(item.priceMinor)
       : t('pricePerUnit', { price: fmt(item.priceMinor), unit: t(`units.${item.saleUnit}`) });
   const url = `${serverEnv().APP_URL.replace(/\/+$/, '')}${links.item(item.id)}`;
-  const orderText = t('whatsappItem', { name: item.name, price, url });
+  const chosenSize = item.sizes.find((option) => option.id === item.orderItemId);
+  const orderText = t('whatsappItem', {
+    name: chosenSize ? `${item.name} · ${chosenSize.label}` : item.name,
+    price,
+    url,
+  });
   const shell = await storeShellProps(store, t('whatsappHello'), links);
   const account = await accountLink(preview, links.item(item.id), {
     orders: t('accountOrders'),
@@ -696,8 +710,9 @@ export async function ProductView({
             name={item.name}
             photos={item.photoIds.map((photoId) => ({
               id: photoId,
-              src: links.photo(item.id, photoId),
-              thumbSrc: links.photo(item.id, photoId, { thumb: true }),
+              // Le foto del tamaño scelto, o del principale se non ne ha (M2-1).
+              src: links.photo(item.photoItemId, photoId),
+              thumbSrc: links.photo(item.photoItemId, photoId, { thumb: true }),
             }))}
           />
 
@@ -706,7 +721,9 @@ export async function ProductView({
               <h1 className="font-display text-3xl font-semibold tracking-tight break-words">
                 {item.name}
               </h1>
-              <p className="mt-2 text-xl font-semibold tabular-nums">{price}</p>
+              <p className="mt-2 text-xl font-semibold tabular-nums" data-testid="item-price">
+                {price}
+              </p>
               {item.availability !== 'AVAILABLE' ? (
                 <Badge className="mt-2" variant={soldOut ? 'muted' : 'warning'}>
                   {t(`availability.${item.availability}`)}
@@ -727,12 +744,64 @@ export async function ProductView({
               <p className="leading-relaxed whitespace-pre-line">{item.description}</p>
             ) : null}
 
+            {/* Tamaños (M2-1): link con `?tamano=`, in ordine di prezzo; gli esauriti spenti. */}
+            {item.sizes.length > 0 ? (
+              <div data-testid="item-sizes">
+                <h2 className="text-sm font-semibold">{t('sizeChoose')}</h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {item.sizes.map((option) => {
+                    const selected = option.id === item.orderItemId;
+                    const out = option.availability === 'OUT_OF_STOCK';
+                    const body = (
+                      <>
+                        <span className="font-medium">{option.label}</span>
+                        <span className="tabular-nums">{fmt(option.priceMinor)}</span>
+                      </>
+                    );
+                    const classes = `flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
+                      selected
+                        ? 'border-primary bg-secondary'
+                        : out
+                          ? 'text-muted-foreground line-through'
+                          : 'hover:bg-muted'
+                    }`;
+                    return out && !selected ? (
+                      <span key={option.id} className={classes} aria-disabled="true">
+                        {body}
+                      </span>
+                    ) : (
+                      <Link
+                        key={option.id}
+                        href={links.item(item.id, { tamano: option.id })}
+                        scroll={false}
+                        aria-current={selected ? 'true' : undefined}
+                        className={classes}
+                      >
+                        {body}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             {canOrder ? (
               <ProductOrderBox
+                key={item.orderItemId}
                 slug={store.slug}
-                itemId={item.id}
+                itemId={item.orderItemId}
                 name={item.name}
                 checkoutHref={links.checkout()}
+                // I colori nella lingua della pagina (quella del negozio).
+                colorChoices={item.colorChoices.map((line) => ({
+                  tag: line.tag,
+                  name: line.name,
+                  colors: line.colors.map((color) => ({
+                    color,
+                    label: tCatalog(`colors.${color}`),
+                  })),
+                }))}
+                inCart={item.cartLine}
                 disabled={preview}
               />
             ) : null}
@@ -833,7 +902,7 @@ export async function ProductView({
                 productStructuredData(item, store, {
                   url,
                   imageUrls: item.photoIds.map((photoId) =>
-                    absoluteUrl(serverEnv().APP_URL, links.photo(item.id, photoId)),
+                    absoluteUrl(serverEnv().APP_URL, links.photo(item.photoItemId, photoId)),
                   ),
                 }),
               ),

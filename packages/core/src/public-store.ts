@@ -29,6 +29,7 @@ import {
   type Availability,
   type CartLine,
   type CatalogColor,
+  type ColorChoice,
   type CatalogOccasion,
   type CatalogItemType,
   type DeliveryFeeSummary,
@@ -237,6 +238,14 @@ export interface PublicStoreItemDetailDto {
     readonly includes: readonly { readonly name: string; readonly quantity: number }[];
     /** Le righe con il colore a scelta (M2-1), al massimo 3; vuoto senza scelte. */
     readonly colorChoices: readonly PublicColorChoiceDto[];
+    /**
+     * Il prodotto scelto è già nel carrello di chi guarda: la scatola parte dalla sua quantità e
+     * dai suoi colori, e li aggiorna invece di sommare (M2-1).
+     */
+    readonly cartLine: {
+      readonly quantity: number;
+      readonly choices: readonly ColorChoice[];
+    } | null;
     /**
      * Solo per le piante con la specie: luce, acqua e cani e gatti dai nostri dati, con la fonte
      * (ADR-085). Null se mancano: la pagina allora non dice niente (mai «sicura»).
@@ -800,6 +809,10 @@ export async function readStoreItemTx(
         name: line.name,
         colors: line.colors,
       })),
+      cartLine: (() => {
+        const line = cartLines.find((entry) => entry.itemId === selected.id);
+        return line ? { quantity: line.quantity, choices: line.choices ?? [] } : null;
+      })(),
       // Senza dati di cura non si dice niente (né «tossica» né «sicura»).
       species: species?.care ? species : null,
     },

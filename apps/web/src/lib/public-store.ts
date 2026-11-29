@@ -69,6 +69,6 @@ export function storefrontQueryKey(searchParams: unknown): string {
   return JSON.stringify(parseStorefrontQuery(searchParams));
 }
 
-export const loadStoreItem = cache(async (slug: string, itemId: string) =>
-  getPublicStoreItem(slug, itemId, { cart: await readCartCookie() }),
+export const loadStoreItem = cache(async (slug: string, itemId: string, sizeId?: string) =>
+  getPublicStoreItem(slug, itemId, { cart: await readCartCookie(), sizeId }),
 );
