@@ -536,7 +536,8 @@ dettaglio tecnico va in ADR-090 quando parte.
       accetta solo con l'offerta ancora uguale;
     - le domande del mese arrivano il primo del mese (lavoro di ogni giorno, prima degli addebiti)
       e subito all'attivazione, dal saldo della fioreria, una volta per mese (`MONTHLY`); senza
-      saldo non arrivano e la fioreria lo vede;
+      saldo non arrivano e la fioreria lo vede; un mese conta solo dentro le date del contratto
+      (un contratto che parte il mese dopo le riceve il primo del suo mese, revisione di M6);
     - il canone è una riga «Asistente de plantas» (`ASSISTANT`) nel primo addebito del mese delle
       domande o dopo: niente domande, niente canone.
   - **M6-3b, i pacchetti chiesti dal cliente** (fatto sul ramo di lavoro il 29/11; in più: «Togli

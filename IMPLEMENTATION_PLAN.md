@@ -1770,6 +1770,42 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090)
+
+- **Revisione:** `/code-review` a livello xhigh su tutto il diff di M6 (da `fdf594c`), più la mia
+  rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni servizio e azione, guardia di
+  chi compra, RLS e CHECK, denaro in interi e solo dal server, doppi invii, conteggi coerenti fra
+  menu, «Da gestire» ed elenco, tre lingue e 320 px, email dopo il commit e senza testi privati,
+  registro senza PII, documenti).
+- **Undici segnalazioni, nove corrette con un test ciascuna** (commit `d1233f2`):
+  1. una prenotazione con la proposta rifiutata dal cliente si poteva accettare: ora «Accetta» si
+     ferma e la scheda dice di proporre di nuovo o rifiutare;
+  2. domande del mese e canone anche dopo l'ultimo giorno del contratto;
+  3. canone dei mesi prima del primo giorno (contratto confermato in anticipo). Per la 2 e la 3: un
+     mese conta solo se il contratto è in corso almeno un giorno (`careAssistantMonthDue`);
+  4. il lavoro di ogni giorno poteva restare fermo sulle fiorerie senza saldo: migrazione
+     `care_assistant_month_rules`;
+  5. il contratto di una prenotazione poteva nascere a un prezzo diverso da quello visto
+     (indirizzo già in rubrica con un'altra posizione, coordinate cancellate dopo 30 giorni): una
+     sola regola per la posizione (`bookingDestinationTx`) e «Accetta» annullato se il prezzo non
+     torna;
+  6. il riassunto delle piante di una prenotazione grande (oltre 500) spariva: tetto 1500;
+  7. «Crea il contratto» lato servizio accettava una prenotazione: ora la rimanda ad «Accetta»;
+  8. non cambiata, limite noto: le coordinate arrivano dal browser come per gli ordini online
+     (ADR-059); la fioreria vede indirizzo, distanza e traslado prima di accettare; la verifica sul
+     server è un lavoro a parte;
+  9. i pezzi `…Tx` esportati da core: un test delle convenzioni impedisce al web di importarli
+     (regola in CLAUDE.md §4.5);
+  10. nessun cambio: la richiesta del pacchetto in sola lettura era già respinta;
+  11. «Rifiuta» un pacchetto vuole anche `subscriptions:payments`, come «Approva».
+- **E2E:** `floral-care-assistant-offer.spec.ts` segue la regola nuova: le domande del mese alla
+  conferma solo se il contratto parte questo mese (l'ultimo giorno del mese «domani» è già il mese
+  dopo).
+- **Rilettura con l'elenco fisso:** nessun altro errore; conteggi di «Da gestire» uguali agli
+  elenchi filtrati (prezzi rifiutati, pacchetti), registro con soli numeri, codici e sì/no.
+- **Prossimo:** controlli completi (lint, formato, tipi, test, build, E2E completo), CI verde,
+  merge `--no-ff` su `staging`, CI verde su `staging`, nota del rilascio, recap e piano di M2.
+
 ### Marketplace M6-3b «Pacchetti chiesti dal cliente» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
 
 - **Fatto:** in Mi Floral Care chi vede i prezzi trova il pacchetto del contratto («¿Necesitas más

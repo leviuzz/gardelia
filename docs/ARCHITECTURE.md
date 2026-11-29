@@ -160,7 +160,11 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   modulo (`buyer-care-bookings.ts`, senza scrivere), l'invio, la scheda della fioreria e «Accetta»
   (`services/care-bookings.ts`), che blocca la richiesta e poi le fasce e fa nascere il contratto
   con gli stessi passi di «Nuovo contratto» (`createCareDraftTx`, `confirmCareDraftTx`), più
-  l'accesso a Mi Floral Care con un invito già accettato.
+  l'accesso a Mi Floral Care con un invito già accettato. Il traslado della scheda, della proposta
+  e del contratto viene dalla stessa posizione (`bookingDestinationTx`: lo stesso indirizzo già
+  nella rubrica con la sua posizione, poi quella della richiesta, poi la distanza misurata
+  all'invio, passata anche alla bozza), così il contratto nasce al prezzo visto; se non torna,
+  «Accetta» si annulla (revisione di M6).
 - **Il prezzo nuovo di un contratto** (M6-2a, ADR-090): `CarePriceChange` tiene il prima e il dopo
   con le parti del prezzo (visita, cura per misura, traslado, una tantum, distanza). I pezzi comuni
   stanno in `services/care-price-internals.ts`: le due fotografie, `writeContractPriceTx` (la
@@ -189,7 +193,10 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   solo `grantMonthlyAssistantCreditsTx` (`services/assistant-credits-internals.ts`), con il lock
   della fioreria e poi del contratto, chiamata dopo il commit di conferma, accettazione e «Attiva»
   (`grantAssistantMonthNow`) e dal lavoro di ogni giorno prima degli addebiti
-  (`grantCareAssistantMonthly`, candidati da `app_care_assistant_monthly_due`). `planCareChargeLines`
+  (`grantCareAssistantMonthly`, candidati da `app_care_assistant_monthly_due`). Un mese conta solo
+  dentro le date del contratto (`careAssistantMonthDue`, nel dominio, nel servizio e nella funzione)
+  e la funzione sceglie solo i contratti delle fiorerie con il saldo che basta, così chi non ha
+  crediti non ferma gli altri (revisione di M6, `care_assistant_month_rules`). `planCareChargeLines`
   mette le allocazioni con un prezzo e senza riga nel primo addebito del loro mese o dopo, come righe
   `ASSISTANT` legate una volta sola (`CareChargeLine.assistantAllocationId`). La prenotazione salva
   l'offerta vista e `sameBookingAssistant` la confronta all'accettazione, come il prezzo.
