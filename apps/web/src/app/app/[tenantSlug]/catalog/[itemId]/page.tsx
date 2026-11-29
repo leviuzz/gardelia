@@ -33,10 +33,13 @@ import {
   updateItemAction,
   updateRecipeDetailsAction,
   updateRecipeLineAction,
+  updateRecipeLineOptionsAction,
 } from '../actions';
 import { ItemForm, type ItemFormDefaults } from '../item-form';
 import { loadSupplierChoices } from '../supplier-choices';
+import { ExtrasSection } from './extras-section';
 import { PhotosSection } from './photos-section';
+import { SizesSection } from './sizes-section';
 import { AddIngredientForm, RecipeDetailsForm, RecipeLineRow } from './recipe-editor';
 
 async function loadItem(ctx: TenantContext, itemId: string): Promise<CatalogItemDto> {
@@ -132,7 +135,11 @@ export default async function ItemPage({
                 archive: t('catalog.form.archive'),
                 restore: t('catalog.form.restore'),
                 confirmTitle: t('catalog.form.archiveTitle'),
-                confirmBody: t('catalog.form.archiveBody'),
+                // Il principale porta con sé le sue misure (M2-1).
+                confirmBody:
+                  item.activeSizeCount > 0
+                    ? `${t('catalog.form.archiveBody')} ${t('catalog.sizes.archiveWithMain', { count: item.activeSizeCount })}`
+                    : t('catalog.form.archiveBody'),
               }}
             />
           ) : null
@@ -148,7 +155,12 @@ export default async function ItemPage({
 
       <CatalogInventoryBox ctx={ctx} item={item} />
 
+      <SizesSection ctx={ctx} item={item} />
+
       <PhotosSection ctx={ctx} item={item} />
+
+      {/* Complementi (M2-2): accessori e floreros proposti con questo prodotto. */}
+      <ExtrasSection ctx={ctx} item={item} />
 
       {recipe ? (
         <RecipeSection
@@ -173,6 +185,7 @@ export default async function ItemPage({
           canonicalOptions={canonical}
           suppliers={suppliers}
           defaults={defaults}
+          sizeOf={item.sizeOf}
         />
       ) : (
         <ReadOnlyDetails item={item} />
@@ -234,6 +247,11 @@ async function RecipeSection({
                   unitCostMinor: line.ingredient.costMinor,
                   archived: line.ingredient.status === 'ARCHIVED',
                   outOfStock: line.ingredient.availability === 'OUT_OF_STOCK',
+                  customerPicksColor: line.customerPicksColor,
+                  showOnline: line.showOnline,
+                  canPickColor: line.canPickColor,
+                  colors: line.ingredient.colors,
+                  optionsAction: updateRecipeLineOptionsAction.bind(null, slug, bouquetId, line.id),
                   updateAction: updateRecipeLineAction.bind(null, slug, bouquetId, line.id),
                   removeAction: removeRecipeLineAction.bind(null, slug, bouquetId, line.id),
                 }}

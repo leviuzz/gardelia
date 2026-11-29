@@ -44,7 +44,13 @@ export const RECORD_STATUSES = ['ACTIVE', 'ARCHIVED'] as const;
 export type RecordStatus = (typeof RECORD_STATUSES)[number];
 
 /** Vocabolario controllato dei colori (filtri, Builder, matching futuro). */
-export { CATALOG_COLORS, colorNameOf, isCatalogColor, type CatalogColor } from './colors';
+export {
+  CATALOG_COLORS,
+  CATALOG_COLOR_LABELS,
+  colorNameOf,
+  isCatalogColor,
+  type CatalogColor,
+} from './colors';
 
 /** Unità di vendita ammesse per ciascuna tipologia. */
 export const ALLOWED_UNITS_BY_TYPE: Readonly<Record<CatalogItemType, readonly SaleUnit[]>> = {
@@ -220,7 +226,8 @@ export const catalogItemInputSchema = z
     ...value,
     // Solo le tipologie componenti possono stare nel Builder (mai bouquet, piante, servizi).
     isBuilderEnabled: isBuilderComponentType(value.type) ? (value.isBuilderEnabled ?? true) : false,
-    // Solo ramos, piante, fiori e accessori si mostrano in linea (mai materiali o servizi).
+    // Solo ramos, piante, fiori, accessori e floreros (M2-2) si mostrano in linea (mai materiali
+    // o servizi).
     isOnline: canShowOnline(value.type) ? (value.isOnline ?? false) : false,
     // Occasioni solo per ciò che la vetrina vende; senza doppioni, nell'ordine fisso.
     occasions:

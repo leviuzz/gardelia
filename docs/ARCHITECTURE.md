@@ -127,6 +127,32 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   per fioreria (`gardelia_cart`, percorso `/f/<slug>`, solo ID e quantità): lo scrive il browser,
   lo legge il server per la barra «Tu pedido» e per il modulo d'ordine, che lo riconcilia nel
   contesto della fioreria; prezzi e disponibilità li decide sempre il server.
+  **Tamaños e colori (M2-1, ADR-091):** un tamaño è un `CatalogItem` con `sizeOfItemId` (il
+  principale) e non è mai online da solo; il suo stato online si deduce dal principale. Due filtri di
+  `core/src/public-store.ts`: `onlineItemWhere` (principali e prodotti soli online: griglia, ricerca,
+  sitemap, conteggi, tetto dei 500) e `orderableItemWhere` (in più i tamaños attivi di un principale
+  attivo e online: carrello, foto, modulo d'ordine, invio). Il carrello `v2`
+  (`v2.<id>~<quantità>~c<tag><colore>_…`, `storefront.ts` del dominio) porta i colori scelti con il
+  tag dell'ingrediente (le ultime 8 cifre del suo ID); si legge anche il `v1`, i pezzi sconosciuti si
+  saltano. All'invio `catalogLineDraft` ricontrolla le scelte sulla ricetta di oggi e le scrive nella
+  fotografia della riga (`snapshot.recipe[].color`, `snapshot.item.sizeLabel`) e nella descrizione:
+  nessuna colonna nuova sulle righe.
+  **Complementi, confezione e Floral Care (M2-2, ADR-091):** i complementi sono righe di
+  `CatalogItemExtra` (prodotto → accessorio o florero, ordine 0–5, RLS) che la vetrina legge nel
+  contesto della fioreria con `gridItemsTx` (solo quelli online, con il «desde» dei gruppi); un
+  tamaño usa quelli del principale. «Ármalo en ramo» sta in `OnlineStore` (`arrangeEnabled`,
+  `arrangeFeeMinor`, `arrangePaperItemId`) e si legge con `readStoreArrangeTx`; nel carrello è il
+  pezzo `~a` o `~a<colore>` della riga dei fiori, nel modulo il campo `arrange.<id>`. All'invio
+  `draftLines` ricontrolla le regole (`arrangeProblem`) e aggiunge dopo i fiori una riga `CUSTOM` al
+  prezzo di adesso, con `snapshot.arrangement` (la usa «Pedir de nuevo»); le righe libere non toccano
+  l'inventario. L'invito a Floral Care (`careUpsellTx`) riusa l'offerta della prenotazione (servizio
+  `CARE` pubblicato, `careOfferReadyTx`, `careBookingPriceFrom`); il link di stato e l'email lo
+  chiedono con il negozio pubblicato (`publishedStore`), e il link di stato solo per «¡Listo!»
+  (`getPublicOrder` con `{ careUpsell: true }`): le altre letture dell'ordine non lo calcolano. Il
+  nome di tamaño di un principale vale solo finché il gruppo ha tamaños attivi
+  (`effectiveSizeLabel` del dominio, con il conteggio dei tamaños attivi nelle letture); un
+  prodotto collegato come tamaño perde i complementi suoi e quelli in cui compare
+  (`detachCatalogExtrasTx`).
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

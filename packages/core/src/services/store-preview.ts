@@ -56,6 +56,7 @@ export interface StorePreviewItemDto {
 export async function getStorePreviewItem(
   ctx: TenantContext,
   itemId: string,
+  options: { readonly sizeId?: unknown } = {},
 ): Promise<StorePreviewItemDto> {
   requirePermission(ctx, 'tenant:settings:update');
   if (!isUuid(itemId)) throw new NotFoundError('CatalogItem');
@@ -65,7 +66,9 @@ export async function getStorePreviewItem(
       select: { isPublished: true },
     });
     const isPublished = row?.isPublished ?? false;
-    const detail = await readStoreItemTx(tx, ctx.tenantId, itemId, []);
+    const detail = await readStoreItemTx(tx, ctx.tenantId, itemId, [], {
+      sizeId: options.sizeId,
+    });
     if (detail) return { detail, isPublished };
     const exists = await tx.catalogItem.findFirst({
       where: { id: itemId, tenantId: ctx.tenantId },

@@ -201,6 +201,8 @@ describe('esportazione dei dati della fioreria', () => {
       [
         'LEEME.txt',
         'catalogo.csv',
+        // M2-2: i complementi dei prodotti.
+        'catalogo_complementos.csv',
         'clientes.csv',
         'cotizaciones.csv',
         'cotizaciones_conceptos.csv',

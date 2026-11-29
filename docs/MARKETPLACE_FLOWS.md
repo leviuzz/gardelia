@@ -477,7 +477,7 @@ di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 qua
     tutta la squadra; «Chiudi» senza email; Floral Care chiusa a mano dopo il contratto; le note
     del preventivo con il riassunto della richiesta.
 
-## 8. M6, Floral Care prenotabile dal cliente (piano di dettaglio del 28/11)
+## 8. M6, Floral Care prenotabile dal cliente (su staging il 29/11, con la revisione)
 
 Il piano del giro (C8, F10) in tre rilasci, con la revisione di tutto il blocco alla fine. Il
 dettaglio tecnico va in ADR-090 quando parte.
@@ -495,14 +495,14 @@ dettaglio tecnico va in ADR-090 quando parte.
     cambiato), «Rifiuta»; in Floral Care il rimando alle prenotazioni da gestire;
   - database: `CareBookingRequest` e le sue fasce, con RLS e la guardia delle richieste; le
     coordinate dell'indirizzo sulla richiesta, cancellate dopo 30 giorni.
-  - **fatto sul ramo di lavoro (28/11, ADR-090)**, con due scostamenti dal piano: le fasce scelte
+  - **fatto (28/11, su staging il 29/11, ADR-090)**, con due scostamenti dal piano: le fasce scelte
     stanno sulla prenotazione come elenco (ricontrollate all'accettazione) e, quando chi compra
     accetta la proposta, la prenotazione torna alla fioreria che la accetta con un tocco (il
     contratto lo fa partire sempre la fioreria, PROPOSTO).
 - **M6-2 «Correggi le piante e date scelte a mano»:** alla prima visita il fiorista corregge le
   piante e il cliente accetta il prezzo nuovo in Mi Floral Care, dal mese dopo; la frequenza «Date
   scelte a mano» per i contratti e per le prenotazioni.
-  - **M6-2a, il prezzo nuovo (fatto sul ramo di lavoro il 29/11):**
+  - **M6-2a, il prezzo nuovo (fatto il 29/11, su staging):**
     - il fiorista corregge le piante nel contratto (dalla visita, «Correggi le piante») e, con il
       prezzo di adesso diverso, «Manda il prezzo nuovo al cliente» a chi vede i prezzi in Mi Floral
       Care (o «Aggiorna prezzo» se l'ha concordato a voce);
@@ -513,7 +513,7 @@ dettaglio tecnico va in ADR-090 quando parte.
       filtrato, e il fiorista tiene il prezzo di prima o ne manda un altro;
     - un prezzo mandato si ritira da solo se cambiano piante, servizi o calendario, con «Aggiorna
       prezzo» e alla fine del contratto.
-  - **M6-2b, le date scelte a mano (fatto sul ramo di lavoro il 29/11):**
+  - **M6-2b, le date scelte a mano (fatto il 29/11, su staging):**
     - nel contratto il fiorista sceglie le date una per una (fino a 24, fino a 12 mesi) su un
       calendario con le fasce del giorno, «C'è posto» o «Piena»; la bozza non tiene posti;
     - «Conferma contratto» crea una visita per data: con la fascia piena un'altra dello stesso
@@ -523,7 +523,7 @@ dettaglio tecnico va in ADR-090 quando parte.
     - dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale;
       la fioreria accetta solo se c'è posto in tutte, se no «Proponi altre date».
 - **M6-3 «Assistente col prezzo del fiorista» (piano di dettaglio del 29/11, in due parti):**
-  - **M6-3a, l'offerta, il contratto e il canone** (fatto sul ramo di lavoro il 29/11; il primo
+  - **M6-3a, l'offerta, il contratto e il canone** (fatto il 29/11, su staging; il primo
     canone va nell'addebito del mese dopo, perché quello del mese della conferma nasce prima delle
     domande):
     - Impostazioni → Floral Care, nella scheda dell'assistente, «La tua offerta»: domande comprese
@@ -540,7 +540,7 @@ dettaglio tecnico va in ADR-090 quando parte.
       (un contratto che parte il mese dopo le riceve il primo del suo mese, revisione di M6);
     - il canone è una riga «Asistente de plantas» (`ASSISTANT`) nel primo addebito del mese delle
       domande o dopo: niente domande, niente canone.
-  - **M6-3b, i pacchetti chiesti dal cliente** (fatto sul ramo di lavoro il 29/11; in più: «Togli
+  - **M6-3b, i pacchetti chiesti dal cliente** (fatto il 29/11, su staging; in più: «Togli
     l'assistente» annulla la richiesta in attesa, la risposta resta in Mi Floral Care 30 giorni):
     - in Mi Floral Care chi vede i prezzi chiede il pacchetto del contratto, dopo aver letto che le
       domande comprate non si rimborsano a fine contratto; una richiesta in attesa per contratto,
@@ -565,7 +565,7 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
   dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
 
-## 9. M2, opzioni ed extra (piano di dettaglio del 29/11)
+## 9. M2, opzioni ed extra (piano di dettaglio del 29/11; M2-1 e M2-2 sul ramo di lavoro)
 
 - **Due rilasci:** M2-1 «Tamaños e colori», M2-2 «Complementi, armado e upsell».
 - **M2-1, i tamaños e i colori:**
@@ -582,6 +582,22 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **tecnica:** `sizeOfItemId` e `sizeLabel` su `CatalogItem`, due caselle sulle righe della
     ricetta; le scelte nella fotografia della riga (come il Diseñador); carrello `v2` con i colori;
     ricerca e sitemap contano solo i principali.
+- **M2-1 com'è fatto (29/11, ADR-091):**
+  - **il fiorista**, nella pagina del prodotto (Catalogo → un prodotto): la scheda «Misure» con
+    «Aggiungi una misura» (copia con il prezzo nuovo, o un prodotto da solo dello stesso tipo),
+    «Cambia nome» e «Togli dalle misure»; su una misura il riquadro che porta al principale. Nella
+    ricetta le caselle «Il cliente sceglie il colore» e «Mostra in "Incluye"», salvate al tocco.
+    Nell'elenco del Catalogo il segno della misura al posto dell'interruttore del negozio;
+  - **una copia** porta ricetta, caselle, manodopera, tempi, fornitore, etichette, colori e specie;
+    niente foto (si usano quelle del principale), costo, misure né SKU;
+  - **chi compra:** la scheda con «Desde» ed «Elegir»; nella pagina le misure come link
+    (`?tamano=`), i colori con i campioni, «Actualizar mi pedido» se il prodotto è già nel
+    carrello; nel modulo d'ordine misura, colori e «Cambiar»; «Pedir de nuevo» rimette i colori;
+  - **la fioreria** legge misura e colori nella riga, nella ricetta della pagina dell'ordine,
+    nell'email del nuovo ordine, nella stampa del giorno e nelle esportazioni;
+  - **cambio rispetto al piano:** il registro tiene i nomi del catalogo (prodotto, misura,
+    ingrediente), come le altre modifiche del catalogo; mai testi di chi compra;
+  - **E2E** `storefront-options.spec.ts`: il giro completo, a 320 px.
 - **M2-2, complementi, armado e upsell:**
   - **complementi:** fino a 6 accessori o floreros per prodotto, nella pagina del prodotto e in
     «Agrega a tu pedido» del modulo d'ordine; i floreros (`CONTAINER`) possono andare online;
@@ -589,6 +605,37 @@ dettaglio tecnico va in ADR-090 quando parte.
     della carta a scelta, una riga «Armado en ramo» nell'ordine;
   - **upsell di Floral Care** («¿Tienes plantas? Te las cuidamos: Floral Care desde $X») sulle piante,
     su «¡Listo!» e nell'email di accettazione, solo se la fioreria lo offre in vetrina.
+- **M2-2, piano di dettaglio (29/11, dopo aver letto il codice):**
+  - **complementi** solo per ramos, piante e fiori; una misura usa quelli del principale; tabella
+    `CatalogItemExtra` (RLS, FK composite, unico per coppia), il limite dei 6 nel servizio con il
+    prodotto bloccato; in vetrina solo quelli ordinabili;
+  - **floreros online:** `CONTAINER` nel CHECK del negozio, nelle due funzioni della ricerca e della
+    sitemap e nella scheda «Accesorios», che diventa di due tipi;
+  - **confezione** («Ármalo en ramo»): Impostazioni → Negozio online (acceso, prezzo ≥ 0, carta
+    facoltativa della fioreria); per i fiori a stelo almeno 3 tallos, i manojos sempre; nel carrello
+    `~a` o `~a<colore>`; all'invio una riga `CUSTOM` al prezzo delle Impostazioni, subito dopo i
+    fiori, con `snapshot.arrangement`; se non vale più l'invio si ferma (cambia il prezzo); la carta
+    non si scarica dall'inventario; «Pedir de nuevo» la rimette;
+  - **upsell:** servizio `CARE` pubblicato e offerta pronta, «desde» = visita + una pianta chica,
+    come la scheda del servizio;
+  - **E2E** `storefront-extras.spec.ts`; dettagli e PROPOSTO nel piano e in ADR-091.
+- **M2-2 com'è fatto (29/11, ADR-091):**
+  - **il fiorista**, nella pagina del prodotto: la scheda «Complementi» con «Aggiungi complemento»
+    (un accessorio o un vaso attivo), le frecce su e giù e «Togli»; un complemento fuori dal negozio
+    o archiviato ha il suo segno e la scheda dice quanti non si vedono; su una misura il riquadro che
+    porta al principale. In Impostazioni → Negozio online la scheda «Confezione a mazzo»: accesa, il
+    prezzo per mazzo, la carta con i suoi colori (e l'avviso se la carta salvata non è più attiva);
+  - **chi compra:** «Complementos» sotto il prodotto, con «Agregar» o «Elegir»; sui fiori sciolti
+    la casella «Ármalo en ramo (+ $80)» con «Desde 3 tallos» e il colore della carta (con meno
+    steli i pulsanti si spengono); nel modulo d'ordine «Agrega a tu pedido» sotto i prodotti scelti,
+    la confezione sulla riga dei fiori (casella e colore), il riepilogo con «Armado en ramo · papel
+    rosa» e il prezzo; sulle piante «¿Te la cuidamos?», in «¡Listo!» «¿Tienes plantas? Te las
+    cuidamos», tutti e due con il link al servizio;
+  - **la fioreria** legge la confezione come una riga sotto i fiori (pagina dell'ordine, comanda,
+    email del nuovo ordine); l'email di accettazione a chi compra ha l'invito a Floral Care;
+  - **cambio rispetto al piano:** l'invito fuori dalla vetrina (link di stato, email) vale solo con
+    il negozio pubblicato, perché il link porta alla pagina del servizio;
+  - **E2E** `storefront-extras.spec.ts`: il giro completo, a 320 px.
 - **PROPOSTO:** tamaños come prodotti collegati; colori a scelta senza cambio di prezzo; uno stesso
   prodotto una volta per ordine; «Incluye» con le righe accese; complementi fino a 6; armado per
   ramo, almeno 3 steli, la carta non scaricata dall'inventario; upsell solo con Floral Care in

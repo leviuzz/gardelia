@@ -1,4 +1,4 @@
-import { CircleCheck, Hourglass, MessageSquare } from 'lucide-react';
+import { CircleCheck, Hourglass, MessageSquare, Sparkles } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -9,8 +9,9 @@ import { OrderTracking } from '@/components/public/order-tracking';
 import { PublicInvalidLink, PublicShell } from '@/components/public/public-shell';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { serverEnv } from '@/lib/env';
+import { money } from '@/lib/format';
 import { calendarDate } from '@/lib/quote-ui';
-import { accountRoutes } from '@/lib/routes';
+import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -30,7 +31,10 @@ export default async function PublicOrderPage({
   const { token } = await params;
   // Appena inviato dalla tienda en línea (ADR-067).
   const justSent = (await searchParams).enviado === '1';
-  const order = await getPublicOrder(serverEnv().BETTER_AUTH_SECRET, token);
+  // L'invito a Floral Care (M2-2) solo in «¡Listo!», appena inviato l'ordine.
+  const order = await getPublicOrder(serverEnv().BETTER_AUTH_SECRET, token, {
+    careUpsell: justSent,
+  });
   const locale = order?.shop.locale ?? DEFAULT_LOCALE;
   const t = await getTranslations({ locale, namespace: 'publicLink' });
   const footer = t('poweredBy', { brand: BRAND.productName });
@@ -85,6 +89,30 @@ export default async function PublicOrderPage({
           <CircleCheck aria-hidden="true" />
           <AlertDescription>{t('order.sent', { shop: order.shop.name })}</AlertDescription>
         </Alert>
+      ) : null}
+
+      {/* «¿Tienes plantas?» (M2-2): Floral Care della fioreria, solo appena inviato l'ordine. */}
+      {justSent && !cancelled && order.online?.careUpsell ? (
+        <div className="rounded-2xl border bg-secondary/40 p-4" data-testid="order-care-upsell">
+          <p className="flex items-center gap-2 font-medium">
+            <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            {t('order.careUpsellTitle')}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t('order.careUpsellBody', {
+              shop: order.shop.name,
+              price: money(order.online.careUpsell.priceFromMinor, order.currency, locale),
+            })}
+          </p>
+          <Link
+            href={publicStoreRoutes(order.online.careUpsell.shopSlug).service(
+              order.online.careUpsell.serviceId,
+            )}
+            className="mt-2 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {t('order.careUpsellLink')}
+          </Link>
+        </div>
       ) : null}
 
       {order.status === 'PENDING_ACCEPTANCE' && order.online?.changesToConfirm ? (

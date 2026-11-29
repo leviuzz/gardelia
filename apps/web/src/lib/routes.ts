@@ -309,7 +309,8 @@ export function tenantRoutes(slug: string) {
       /** «Anteprima» della vetrina (M1-2): come la vedranno i clienti, anche non pubblicata. */
       storePreview: (query?: StorefrontLinkQuery) =>
         storefrontHref(`${settings}/store/preview`, query),
-      storePreviewItem: (itemId: string) => `${settings}/store/preview/p/${segment(itemId)}`,
+      storePreviewItem: (itemId: string, query?: ItemLinkQuery) =>
+        withQuery(`${settings}/store/preview/p/${segment(itemId)}`, { tamano: query?.tamano }),
       /** «Servizi in vetrina» (M5): i quattro predefiniti e quelli della fioreria. */
       storeServices: `${settings}/store/services`,
       /**
@@ -512,7 +513,10 @@ export function isAccountPath(path: string): boolean {
  */
 export function publicStoreRoutes(slug: string) {
   const home = `/f/${segment(slug)}`;
-  const item = (itemId: string) => `${home}/p/${segment(itemId)}`;
+  const itemPath = (itemId: string) => `${home}/p/${segment(itemId)}`;
+  /** Un prodotto; `tamano` = il tamaño scelto (M2-1). */
+  const item = (itemId: string, query?: ItemLinkQuery) =>
+    withQuery(itemPath(itemId), { tamano: query?.tamano });
   const service = (serviceId: string) => `${home}/servicios/${segment(serviceId)}`;
   return {
     home,
@@ -528,7 +532,7 @@ export function publicStoreRoutes(slug: string) {
     reorder: `${home}/pedido/repetir`,
     /** Foto di un prodotto visibile (`thumb` = miniatura). */
     photo: (itemId: string, photoId: string, options?: { readonly thumb?: boolean }) =>
-      withQuery(`${item(itemId)}/foto/${segment(photoId)}`, {
+      withQuery(`${itemPath(itemId)}/foto/${segment(photoId)}`, {
         size: options?.thumb ? 'thumb' : undefined,
       }),
     /** Un servizio in vetrina (M5) con il modulo della richiesta. */
@@ -559,10 +563,15 @@ export const buyerRoutes = {
  * I link di una vetrina (M1-2): quelli pubblici per chi compra, o quelli dell'anteprima della
  * fioreria, che restano nell'app e prendono le foto dalle pagine private.
  */
+/** La pagina di un prodotto con il tamaño scelto (M2-1, `?tamano=`). */
+export interface ItemLinkQuery {
+  readonly tamano?: string;
+}
+
 export interface StoreLinks {
   readonly home: string;
   readonly storefront: (query?: StorefrontLinkQuery) => string;
-  readonly item: (itemId: string) => string;
+  readonly item: (itemId: string, query?: ItemLinkQuery) => string;
   readonly photo: (
     itemId: string,
     photoId: string,

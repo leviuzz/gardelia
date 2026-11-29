@@ -74,9 +74,16 @@ entrega, y si lo cambia después de aceptarlo. [Borrador del 26/11/2026 — vali
    mensajes de tu pedido, que respondes con "Sí" o "No") para proponerte un cambio. Cuando el ramo
    lo pide, la florería no cambia la flor sin tu "Sí". [Validar con el abogado si se permite una
    sustitución por un producto similar y en qué condiciones.]
-3. La florería entrega en el día y el horario elegidos. Revisa que la dirección y el teléfono de
+3. Si en la página del producto eliges un tamaño o un color (por ejemplo, del papel o del listón),
+   el precio es el del tamaño elegido y el color no lo cambia. Si el color elegido se acaba, la
+   florería te lo pregunta como en el punto anterior. [Validar con el abogado (PROFECO).]
+4. Si pides «Ármalo en ramo» para flores sueltas, la florería las arma en un ramo con papel al
+   precio que ves antes de enviar el pedido, y que decide la florería. Si la florería lo deja de
+   ofrecer o lo cambia antes de que envíes tu pedido, el pedido no se envía y lo ves en la página.
+   [Validar con el abogado (PROFECO).]
+5. La florería entrega en el día y el horario elegidos. Revisa que la dirección y el teléfono de
    quien recibe sean correctos.
-4. Si das datos de otra persona (quien recibe), hazlo solo con su permiso.
+6. Si das datos de otra persona (quien recibe), hazlo solo con su permiso.
 
 ## 6. Cancelaciones, cambios y devoluciones
 

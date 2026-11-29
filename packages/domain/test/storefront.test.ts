@@ -77,6 +77,9 @@ describe("parametri dell'indirizzo", () => {
   it('le schede corrispondono ai tipi online', () => {
     expect(storefrontCategoryOf('BOUQUET')).toBe('ramos');
     expect(storefrontCategoryOf('PLANT')).toBe('plantas');
+    // I floreros (M2-2) stanno con gli accessori.
+    expect(storefrontCategoryOf('ACCESSORY')).toBe('accesorios');
+    expect(storefrontCategoryOf('CONTAINER')).toBe('accesorios');
     expect(storefrontCategoryOf('FOLIAGE')).toBeNull();
   });
 });
@@ -97,6 +100,16 @@ describe('vetrina', () => {
     expect(planStorefront(rows, query({ q: 'orquidea' })).itemIds).toEqual([uuid(1)]);
     expect(planStorefront(rows, query({ q: 'ROSAS' })).itemIds).toEqual([uuid(2)]);
     expect(planStorefront(rows, query({ categoria: 'accesorios' })).itemIds).toEqual([uuid(3)]);
+    // Un florero conta nella scheda «Accesorios» e si trova lì.
+    const withVase = [...rows, row(4, { name: 'Florero de vidrio', type: 'CONTAINER' })];
+    expect(planStorefront(withVase, query()).categories).toContainEqual({
+      category: 'accesorios',
+      count: 2,
+    });
+    expect(planStorefront(withVase, query({ categoria: 'accesorios' })).itemIds).toEqual([
+      uuid(4),
+      uuid(3),
+    ]);
     const none = planStorefront(rows, query({ q: 'tulipán' }));
     expect(none).toMatchObject({ total: 0, page: 1, pageCount: 1, itemIds: [] });
   });
@@ -241,7 +254,8 @@ describe('costo di consegna in una riga', () => {
 describe('carrello', () => {
   it('il cookie rovinato non è un errore: si tiene quello che vale', () => {
     expect(parseCart(undefined)).toEqual([]);
-    expect(parseCart('v2.' + uuid(1) + '~1')).toEqual([]);
+    // Una versione che non conosciamo (`v2` è quella dei colori, M2-1).
+    expect(parseCart('v3.' + uuid(1) + '~1')).toEqual([]);
     expect(
       parseCart(
         [
@@ -319,6 +333,163 @@ describe('carrello', () => {
     expect(overflow.skipped).toBe(2);
     expect(overflow.lines).toHaveLength(20);
     expect(overflow.lines[0]).toEqual({ itemId: uuid(1), quantity: 2 });
+  });
+});
+
+describe('carrello con i colori scelti (M2-1)', () => {
+  const tag = (n: number) => String(n).padStart(8, '0').replace(/0/g, 'a');
+  const pink = { tag: tag(1), color: 'pink' as const };
+  const white = { tag: tag(2), color: 'white' as const };
+
+  it('legge `v2` con i colori e il vecchio `v1`; i pezzi con lettere sconosciute si saltano', () => {
+    expect(
+      parseCart(`v2.${uuid(1)}~2~c${pink.tag}pink_${white.tag}white.${uuid(2)}~1~zfuturo`),
+    ).toEqual([
+      { itemId: uuid(1), quantity: 2, choices: [pink, white] },
+      { itemId: uuid(2), quantity: 1 },
+    ]);
+    expect(parseCart(`v1.${uuid(1)}~2`)).toEqual([{ itemId: uuid(1), quantity: 2 }]);
+    // In `v1` i pezzi dopo la quantità non esistevano: non si leggono come colori.
+    expect(parseCart(`v1.${uuid(1)}~2~c${pink.tag}pink`)).toEqual([
+      { itemId: uuid(1), quantity: 2 },
+    ]);
+  });
+
+  it('colori rovinati: si tiene quello che vale, senza errori', () => {
+    expect(
+      parseCart(
+        `v2.${uuid(1)}~1~c${pink.tag}pink_${pink.tag}red_zzzzzzzzpink_${white.tag}viola_${tag(3)}gold_${tag(4)}blue_${tag(5)}green`,
+      ),
+    ).toEqual([
+      {
+        itemId: uuid(1),
+        quantity: 1,
+        // Tag ripetuto (vale il primo), tag non esadecimale e colore sconosciuto scartati; al massimo 3.
+        choices: [pink, { tag: tag(3), color: 'gold' }, { tag: tag(4), color: 'blue' }],
+      },
+    ]);
+    expect(parseCart(`v2.${uuid(1)}~1~c`)).toEqual([{ itemId: uuid(1), quantity: 1 }]);
+  });
+
+  it('scrive `v1` senza colori e `v2` con i colori; andata e ritorno', () => {
+    expect(serializeCart([{ itemId: uuid(1), quantity: 2 }])).toBe(`v1.${uuid(1)}~2`);
+    const lines = [
+      { itemId: uuid(1), quantity: 2, choices: [pink, white] },
+      { itemId: uuid(2), quantity: 1 },
+    ];
+    const value = serializeCart(lines);
+    expect(value).toBe(`v2.${uuid(1)}~2~c${pink.tag}pink_${white.tag}white.${uuid(2)}~1`);
+    // Solo caratteri che il cookie non trasforma.
+    expect(encodeURIComponent(value)).toBe(value);
+    expect(parseCart(value)).toEqual(lines);
+    // Una scelta non valida non entra nel cookie (non può rompere righe e pezzi).
+    expect(
+      serializeCart([
+        {
+          itemId: uuid(1),
+          quantity: 1,
+          choices: [{ tag: 'aaaa.bbb', color: 'pink' }] as unknown as (typeof lines)[0]['choices'],
+        },
+      ]),
+    ).toBe(`v1.${uuid(1)}~1`);
+  });
+
+  it("i colori nuovi sostituiscono; senza colori restano quelli che c'erano", () => {
+    const start = setCartLine([], uuid(1), 1, { choices: [pink] }).lines;
+    expect(start).toEqual([{ itemId: uuid(1), quantity: 1, choices: [pink] }]);
+    // «Agregar» dalla griglia: uno in più, i colori restano.
+    expect(addToCart(start, uuid(1)).lines).toEqual([
+      { itemId: uuid(1), quantity: 2, choices: [pink] },
+    ]);
+    // La scatola del prodotto: quantità e colori nuovi, non si somma.
+    expect(setCartLine(start, uuid(1), 3, { choices: [white] }).lines).toEqual([
+      { itemId: uuid(1), quantity: 3, choices: [white] },
+    ]);
+    // «Que elija la florería»: un elenco vuoto toglie i colori.
+    expect(setCartLine(start, uuid(1), 1, { choices: [] }).lines).toEqual([
+      { itemId: uuid(1), quantity: 1 },
+    ]);
+  });
+
+  it('«Pedir de nuevo» rimette i colori di allora; senza colori tiene quelli del carrello', () => {
+    const merged = mergeIntoCart(
+      [
+        { itemId: uuid(1), quantity: 1, choices: [pink] },
+        { itemId: uuid(2), quantity: 1, choices: [pink] },
+      ],
+      [
+        { itemId: uuid(1), quantity: 1, choices: [white] },
+        { itemId: uuid(2), quantity: 1, choices: [] },
+        { itemId: uuid(3), quantity: 2, choices: [white] },
+      ],
+    );
+    expect(merged.lines).toEqual([
+      { itemId: uuid(1), quantity: 2, choices: [white] },
+      { itemId: uuid(2), quantity: 2, choices: [pink] },
+      { itemId: uuid(3), quantity: 2, choices: [white] },
+    ]);
+  });
+
+  it('la confezione (M2-2): `~a` con il colore della carta o vuoto, andata e ritorno', () => {
+    const lines = [
+      { itemId: uuid(1), quantity: 12, arrange: { color: 'pink' as const } },
+      { itemId: uuid(2), quantity: 1, arrange: { color: null } },
+      { itemId: uuid(3), quantity: 1, choices: [pink], arrange: { color: 'white' as const } },
+      { itemId: uuid(4), quantity: 2 },
+    ];
+    const value = serializeCart(lines);
+    expect(value).toBe(
+      `v2.${uuid(1)}~12~apink.${uuid(2)}~1~a.${uuid(3)}~1~c${pink.tag}pink~awhite.${uuid(4)}~2`,
+    );
+    expect(encodeURIComponent(value)).toBe(value);
+    expect(parseCart(value)).toEqual(lines);
+    // Un colore sconosciuto vale «sceglie la fioreria»; in `v1` la lettera non si legge.
+    expect(parseCart(`v2.${uuid(1)}~3~aviola`)).toEqual([
+      { itemId: uuid(1), quantity: 3, arrange: { color: null } },
+    ]);
+    expect(parseCart(`v1.${uuid(1)}~3~apink`)).toEqual([{ itemId: uuid(1), quantity: 3 }]);
+  });
+
+  it("la confezione si mette, si toglie con null e senza indicazione resta com'era", () => {
+    const start = setCartLine([], uuid(1), 5, { arrange: { color: 'pink' } }).lines;
+    expect(start).toEqual([{ itemId: uuid(1), quantity: 5, arrange: { color: 'pink' } }]);
+    expect(addToCart(start, uuid(1)).lines).toEqual([
+      { itemId: uuid(1), quantity: 6, arrange: { color: 'pink' } },
+    ]);
+    expect(setCartLine(start, uuid(1), 5, { choices: [white] }).lines).toEqual([
+      { itemId: uuid(1), quantity: 5, choices: [white], arrange: { color: 'pink' } },
+    ]);
+    expect(setCartLine(start, uuid(1), 5, { arrange: null }).lines).toEqual([
+      { itemId: uuid(1), quantity: 5 },
+    ]);
+    // «Pedir de nuevo» rimette la confezione di allora; senza, il carrello tiene la sua.
+    const merged = mergeIntoCart(start, [
+      { itemId: uuid(1), quantity: 1, arrange: { color: null } },
+      { itemId: uuid(2), quantity: 3, arrange: { color: 'white' } },
+      { itemId: uuid(3), quantity: 1 },
+    ]);
+    expect(merged.lines).toEqual([
+      { itemId: uuid(1), quantity: 6, arrange: { color: null } },
+      { itemId: uuid(2), quantity: 3, arrange: { color: 'white' } },
+      { itemId: uuid(3), quantity: 1 },
+    ]);
+    const kept = mergeIntoCart(start, [{ itemId: uuid(1), quantity: 1 }]);
+    expect(kept.lines).toEqual([{ itemId: uuid(1), quantity: 6, arrange: { color: 'pink' } }]);
+  });
+
+  it('il caso peggiore sta in un cookie: 20 righe con 3 colori lunghi', () => {
+    const worst = Array.from({ length: MARKETPLACE_ORDER_LIMITS.lines }, (_, index) => ({
+      itemId: uuid(index + 1),
+      quantity: MARKETPLACE_ORDER_LIMITS.quantityMax,
+      choices: [
+        { tag: tag(1), color: 'transparent' as const },
+        { tag: tag(2), color: 'multicolor' as const },
+        { tag: tag(3), color: 'burgundy' as const },
+      ],
+    }));
+    const value = serializeCart(worst);
+    expect(value.length).toBeLessThan(2_200);
+    expect(parseCart(value)).toEqual(worst);
   });
 });
 

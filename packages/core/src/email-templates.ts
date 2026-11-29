@@ -327,6 +327,8 @@ export function onlineOrderAcceptedEmail(input: {
   paymentInstructions: string | null;
   url: string;
   replyTo: string | null;
+  /** «¿Tienes plantas?» (M2-2): Floral Care della fioreria con il suo «desde», o null. */
+  careUpsell?: { readonly priceLabel: string; readonly url: string } | null;
 }): EmailMessage {
   const { facts } = input;
   const payment =
@@ -340,6 +342,11 @@ export function onlineOrderAcceptedEmail(input: {
       payment,
       ...(input.paymentInstructions ? [input.paymentInstructions] : []),
       `Le pagas directamente a la florería: ${BRAND.productName} no recibe tu dinero.`,
+      ...(input.careUpsell
+        ? [
+            `¿Tienes plantas? ${facts.shopName} te las cuida con Floral Care desde ${input.careUpsell.priceLabel} por visita: ${input.careUpsell.url}`,
+          ]
+        : []),
     ],
     { label: 'Ver mi pedido', url: input.url },
     `Recibiste este correo porque hiciste un pedido en ${BRAND.productName}.`,

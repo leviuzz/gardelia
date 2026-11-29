@@ -286,6 +286,19 @@ describe('conto del cliente (routes.ts)', () => {
     expect(store.storefront({ categoria: 'ramos' })).toBe('/f/las-camelias?categoria=ramos');
   });
 
+  it('il tamaño scelto (M2-1) va nell’indirizzo del prodotto, codificato', () => {
+    const store = publicStoreLinks('las-camelias');
+    expect(store.item('i1')).toBe('/f/las-camelias/p/i1');
+    expect(store.item('i1', {})).toBe('/f/las-camelias/p/i1');
+    expect(store.item('i1', { tamano: 's 2' })).toBe('/f/las-camelias/p/i1?tamano=s+2');
+    // Nell'anteprima della fioreria la stessa scelta, con i link dell'app.
+    const preview = previewStoreLinks('las-camelias');
+    expect(preview.item('i1', { tamano: 's2' })).toBe(
+      '/app/las-camelias/settings/store/preview/p/i1?tamano=s2',
+    );
+    expect(isAccountPath(store.item('i1', { tamano: 's2' }))).toBe(true);
+  });
+
   it('privacy di chi compra e documenti legali (ADR-068)', () => {
     expect(accountRoutes.deleteConfirm('abc123')).toBe('/cuenta/eliminar?token=abc123');
     expect(isAccountPath(accountRoutes.deleteConfirm('abc123'))).toBe(true);

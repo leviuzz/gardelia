@@ -8,22 +8,33 @@
  */
 import { z } from 'zod';
 import {
+  addCatalogExtra,
+  addCatalogSize,
   addRecipeLine,
   createCatalogItem,
+  moveCatalogItemExtra,
+  removeCatalogExtra,
+  removeCatalogSize,
   removeRecipeLine,
+  renameCatalogSize,
   setCatalogItemArchived,
   setCatalogItemFeatured,
   setCatalogItemOnline,
   setCatalogItemsOnline,
   updateCatalogItem,
   updateRecipeDetails,
+  updateRecipeLineOptions,
   updateRecipeLineQuantity,
 } from '@floral/core';
 import {
   allowsPhotos,
+  catalogExtraFormSchema,
   catalogItemFormSchema,
+  catalogSizeFormSchema,
+  catalogSizeLabelFormSchema,
   recipeDetailsFormSchema,
   recipeLineFormSchema,
+  recipeLineOptionsFormSchema,
   requiredInteger,
   RECIPE_LIMITS,
 } from '@floral/domain';
@@ -202,5 +213,108 @@ export async function setItemsOnlineAction(
           .filter(Boolean)
           .join(' '),
     };
+  });
+}
+
+/**
+ * «Aggiungi una misura» (M2-1): una copia del prodotto con il prezzo nuovo o un prodotto che la
+ * fioreria ha già. Il servizio ricontrolla permessi, fioreria, tipo, gruppo e nomi.
+ */
+export async function addCatalogSizeAction(
+  slug: string,
+  mainId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await addCatalogSize(ctx, mainId, parseForm(catalogSizeFormSchema(ctx.currency), formData));
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.sizes.added' };
+  });
+}
+
+/** «Cambia nome» di una misura (o del principale del gruppo). */
+export async function renameCatalogSizeAction(
+  slug: string,
+  itemId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await renameCatalogSize(ctx, itemId, parseForm(catalogSizeLabelFormSchema, formData));
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.sizes.renamed' };
+  });
+}
+
+/** «Togli dalle misure»: il prodotto torna da solo. */
+export async function removeCatalogSizeAction(
+  slug: string,
+  sizeId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeCatalogSize(ctx, sizeId);
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.sizes.removed' };
+  });
+}
+
+/** «Agregar complemento» (M2-2): un accessorio o un florero da proporre con questo prodotto. */
+export async function addCatalogExtraAction(
+  slug: string,
+  itemId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await addCatalogExtra(ctx, itemId, parseForm(catalogExtraFormSchema, formData));
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.extras.added' };
+  });
+}
+
+/** «Togli» un complemento: il prodotto resta nel catalogo com'è. */
+export async function removeCatalogExtraAction(
+  slug: string,
+  itemId: string,
+  extraItemId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeCatalogExtra(ctx, itemId, extraItemId);
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.extras.removed' };
+  });
+}
+
+/** Le frecce dei complementi: prima o dopo (il servizio rifiuta ogni altro valore). */
+export async function moveCatalogExtraAction(
+  slug: string,
+  itemId: string,
+  extraItemId: string,
+  move: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await moveCatalogItemExtra(ctx, itemId, extraItemId, move);
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.extras.moved' };
+  });
+}
+
+/** Le due caselle di una riga della ricetta (M2-1): colore a scelta e «Incluye». */
+export async function updateRecipeLineOptionsAction(
+  slug: string,
+  bouquetId: string,
+  lineId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await updateRecipeLineOptions(
+      ctx,
+      bouquetId,
+      lineId,
+      parseForm(recipeLineOptionsFormSchema, formData),
+    );
+    return { revalidate: routes.catalog.item(bouquetId), success: 'recipe.optionsSaved' };
   });
 }

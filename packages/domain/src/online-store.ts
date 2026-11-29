@@ -7,11 +7,17 @@ import { z } from 'zod';
 import { checkboxField, multiValueField, optionalText, requiredInteger } from './validation';
 
 /**
- * Tipi di prodotto che un cliente può volere dalla pagina pubblica: ramos, piante, fiori sciolti
- * e accessori (globo, peluche, chocolates). Non i materiali di lavoro (fogliame, carte,
- * contenitori) né i servizi interni.
+ * Tipi di prodotto che un cliente può volere dalla pagina pubblica: ramos, piante, fiori sciolti,
+ * accessori (globo, peluche, chocolates) e, da M2-2, i floreros (contenitori) come complementi.
+ * Non i materiali di lavoro (fogliame, carte) né i servizi interni.
  */
-export const ONLINE_ITEM_TYPES = ['BOUQUET', 'PLANT', 'CUT_FLOWER', 'ACCESSORY'] as const;
+export const ONLINE_ITEM_TYPES = [
+  'BOUQUET',
+  'PLANT',
+  'CUT_FLOWER',
+  'ACCESSORY',
+  'CONTAINER',
+] as const;
 
 export function canShowOnline(type: string): boolean {
   return (ONLINE_ITEM_TYPES as readonly string[]).includes(type);

@@ -16,6 +16,8 @@ import {
   cancelMarketplaceOrder,
   cancelOrder,
   confirmDraftOrder,
+  addCatalogSize,
+  addCatalogExtra,
   createCatalogItem,
   createCustomer,
   createDraftOrder,
@@ -33,6 +35,7 @@ import {
   setOnlineStorePublished,
   updateOnlineOrderSettings,
   updateOnlineStore,
+  updateStoreArrange,
   updateTenantProfile,
   type ObjectStorage,
   type OrderMailDeps,
@@ -222,6 +225,33 @@ describe('cancellazione definitiva (manutenzione)', () => {
     const shop = await createTestShop('Florería Que Se Va');
     const rose = await createCatalogItem(shop.owner, itemInput({ name: 'Rosa con foto' }));
     await addCatalogItemPhoto(shop.owner, rose.id, await jpeg(), {});
+    // M2-1: un gruppo di tamaños (il principale e un tamaño) va via con la fioreria.
+    const group = await createCatalogItem(
+      shop.owner,
+      itemInput({ type: 'BOUQUET', name: 'Ramo con tamaños', saleUnit: 'PIECE', variety: null }),
+    );
+    await addCatalogSize(shop.owner, group.id, {
+      mode: 'copy',
+      label: 'Grande',
+      mainLabel: 'Chico',
+      priceMinor: 9000,
+    });
+    // M2-2: un complemento del ramo e la carta della confezione vanno via con la fioreria (la
+    // carta è legata al negozio senza CASCADE: non deve bloccare la cancellazione).
+    const vase = await createCatalogItem(
+      shop.owner,
+      itemInput({ type: 'CONTAINER', name: 'Florero', saleUnit: 'PIECE', variety: null }),
+    );
+    await addCatalogExtra(shop.owner, group.id, { extraItemId: vase.id });
+    const paper = await createCatalogItem(
+      shop.owner,
+      itemInput({ type: 'PACKAGING', name: 'Papel', saleUnit: 'PIECE', variety: null }),
+    );
+    await updateStoreArrange(shop.owner, {
+      enabled: true,
+      feeMinor: 8000,
+      paperItemId: paper.id,
+    });
     const prefix = `tenants/${shop.owner.tenantId}/`;
     expect([...storage.objects.keys()].some((key) => key.startsWith(prefix))).toBe(true);
     // M3: la foto di un messaggio di un ordine va via con la fioreria.

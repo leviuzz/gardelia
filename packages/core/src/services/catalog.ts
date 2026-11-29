@@ -26,6 +26,8 @@ import {
   isUuid,
   normalizeOccasions,
   resolveLocale,
+  sizeGroupFull,
+  sizeItemName,
   speciesOption,
   toFieldErrors,
   type Availability,
@@ -83,6 +85,12 @@ export interface CatalogItemDto {
   readonly recipeLineCount: number | null;
   /** Prima foto attiva (copertina), o null se l'articolo non ha foto. */
   readonly coverPhotoId: string | null;
+  /** Tamaños (M2-1): il principale di questo tamaño (null per un prodotto da solo o principale). */
+  readonly sizeOf: { readonly id: string; readonly name: string } | null;
+  /** Il nome del tamaño (lo hanno i tamaños e il principale di un gruppo). */
+  readonly sizeLabel: string | null;
+  /** Per il principale di un gruppo: quanti tamaños attivi ha. */
+  readonly activeSizeCount: number;
 }
 
 const itemInclude = {
@@ -97,6 +105,9 @@ const itemInclude = {
     take: 1,
     select: { id: true },
   },
+  // Tamaños (M2-1): stesso tenant per costruzione (FK composita).
+  sizeOf: { select: { id: true, name: true } },
+  _count: { select: { sizes: { where: { status: 'ACTIVE' } } } },
 } satisfies Prisma.CatalogItemInclude;
 
 type ItemWithRelations = Prisma.CatalogItemGetPayload<{ include: typeof itemInclude }>;
@@ -142,6 +153,9 @@ function toDto(item: ItemWithRelations, ctx: TenantContext): CatalogItemDto {
     updatedAt: item.updatedAt,
     recipeLineCount: item.recipe ? item.recipe._count.lines : null,
     coverPhotoId: item.photos[0]?.id ?? null,
+    sizeOf: item.sizeOf ? { id: item.sizeOf.id, name: item.sizeOf.name } : null,
+    sizeLabel: item.sizeLabel,
+    activeSizeCount: item._count.sizes,
   };
 }
 
@@ -175,7 +189,10 @@ export async function listCatalogItems(
     ...(filters.availability ? { availability: filters.availability } : {}),
     // «Negozio online» (M1-2): «no» guarda solo i tipi che la vetrina può vendere.
     ...(filters.online === 'yes' ? { isOnline: true } : {}),
-    ...(filters.online === 'no' ? { isOnline: false, type: onlineTypeFilter(filters.type) } : {}),
+    // I tamaños non si accendono da soli (M2-1): decide il principale.
+    ...(filters.online === 'no'
+      ? { isOnline: false, sizeOfItemId: null, type: onlineTypeFilter(filters.type) }
+      : {}),
     ...(filters.online === 'no_photo'
       ? { isOnline: true, photos: { none: { status: 'ACTIVE' as const } } }
       : {}),
@@ -375,6 +392,40 @@ const AUDITED_FIELDS = [
   'occasions',
 ] as const;
 
+/** Il nome del principale di un tamaño, con la riga bloccata. */
+async function lockedMainNameTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  mainId: string,
+): Promise<string> {
+  const [main] = await tx.$queryRaw<{ name: string }[]>`
+    SELECT "name" FROM "CatalogItem"
+    WHERE "tenantId" = ${tenantId}::uuid AND "id" = ${mainId}::uuid
+    FOR UPDATE`;
+  if (!main) throw new NotFoundError('CatalogItem');
+  return main.name;
+}
+
+/** I tamaños (anche archiviati) seguono il nome del principale. */
+async function renameSizesTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  mainId: string,
+  mainName: string,
+): Promise<void> {
+  const sizes = await tx.catalogItem.findMany({
+    where: { tenantId, sizeOfItemId: mainId },
+    select: { id: true, sizeLabel: true },
+  });
+  for (const size of sizes) {
+    if (size.sizeLabel === null) continue;
+    await tx.catalogItem.update({
+      where: { id: size.id },
+      data: { name: sizeItemName(mainName, size.sizeLabel) },
+    });
+  }
+}
+
 export async function updateCatalogItem(
   ctx: TenantContext,
   itemId: string,
@@ -395,17 +446,46 @@ export async function updateCatalogItem(
       await assertCanonicalCompatible(tx, input);
       await assertSupplierUsable(tx, ctx, input.supplierId, existing.supplierId);
 
-      if (input.isOnline && !existing.isOnline && existing.status === 'ACTIVE') {
+      // Un tamaño (M2-1) tiene il nome, il negozio e le occasioni del gruppo: li decide il
+      // principale, bloccato (un cambio di nome del principale non si incrocia con questo).
+      const mainName =
+        existing.sizeOfItemId !== null
+          ? await lockedMainNameTx(tx, ctx.tenantId, existing.sizeOfItemId)
+          : null;
+      // Il nome del tamaño si rilegge dopo il lock: un «Cambia nome» appena salvato vale, e un
+      // tamaño appena tolto dal gruppo tiene il suo nome (il modulo di un tamaño non lo manda).
+      const fresh =
+        mainName !== null
+          ? await tx.catalogItem.findFirst({
+              where: { id: existing.id, tenantId: ctx.tenantId },
+              select: { name: true, sizeOfItemId: true, sizeLabel: true },
+            })
+          : null;
+      const data =
+        mainName === null || !fresh
+          ? itemData(input)
+          : fresh.sizeOfItemId === existing.sizeOfItemId && fresh.sizeLabel !== null
+            ? {
+                ...itemData(input),
+                name: sizeItemName(mainName, fresh.sizeLabel),
+                isOnline: false,
+                occasions: [],
+              }
+            : { ...itemData(input), name: fresh.name, isOnline: false, occasions: [] };
+      if (data.isOnline && !existing.isOnline && existing.status === 'ACTIVE') {
         await assertOnlineRoomTx(tx, ctx.tenantId);
       }
-      const data = itemData(input);
       const changes = diffFields(existing, data, AUDITED_FIELDS);
       const updated = await tx.catalogItem.update({
         where: { id: existing.id },
         // Fuori dal negozio, fuori anche dalla riga «Destacados» (CHECK nel database).
-        data: { ...data, ...(input.isOnline ? {} : { featuredAt: null }) },
+        data: { ...data, ...(data.isOnline ? {} : { featuredAt: null }) },
         include: itemInclude,
       });
+      // Il principale ha cambiato nome: i suoi tamaños lo seguono («Principale · Tamaño»).
+      if (existing.sizeOfItemId === null && updated.name !== existing.name) {
+        await renameSizesTx(tx, ctx.tenantId, existing.id, updated.name);
+      }
       if (Object.keys(changes).length > 0) {
         await recordAudit(tx, ctx, {
           action: AUDIT_ACTIONS.catalogItemUpdated,
@@ -431,43 +511,103 @@ export async function setCatalogItemArchived(
 ): Promise<CatalogItemDto> {
   requirePermission(ctx, 'catalog:write');
   if (!isUuid(itemId)) throw new NotFoundError('CatalogItem');
-  const result = await withTenantContext(getDb(), ctx, async (tx) => {
-    const existing = await tx.catalogItem.findFirst({
-      where: { id: itemId, tenantId: ctx.tenantId },
-    });
-    if (!existing) return null;
-    const targetStatus: RecordStatus = archived ? 'ARCHIVED' : 'ACTIVE';
-    if (existing.status === targetStatus) {
-      const same = await tx.catalogItem.findUniqueOrThrow({
+  let result: CatalogItemDto | null;
+  try {
+    result = await withTenantContext(getDb(), ctx, async (tx) => {
+      const existing = await tx.catalogItem.findFirst({
+        where: { id: itemId, tenantId: ctx.tenantId },
+      });
+      if (!existing) return null;
+      const targetStatus: RecordStatus = archived ? 'ARCHIVED' : 'ACTIVE';
+      if (existing.status === targetStatus) {
+        const same = await tx.catalogItem.findUniqueOrThrow({
+          where: { id: existing.id },
+          include: itemInclude,
+        });
+        return toDto(same, ctx);
+      }
+      // Tamaños (M2-1): un tamaño torna solo con il principale attivo e con posto nel gruppo.
+      if (!archived && existing.sizeOfItemId !== null) {
+        await assertSizeCanReturnTx(tx, ctx.tenantId, existing.sizeOfItemId);
+      }
+      // Ripristinato e ancora «online»: torna nella vetrina, che ha un limite (M1).
+      if (!archived && existing.isOnline && canShowOnline(existing.type)) {
+        await assertOnlineRoomTx(tx, ctx.tenantId);
+      }
+      const now = new Date();
+      const updated = await tx.catalogItem.update({
         where: { id: existing.id },
+        data: {
+          status: targetStatus,
+          archivedAt: archived ? now : null,
+          // Archiviato: fuori dalla riga «Destacados» (CHECK nel database).
+          ...(archived ? { featuredAt: null } : {}),
+        },
         include: itemInclude,
       });
-      return toDto(same, ctx);
-    }
-    // Ripristinato e ancora «online»: torna nella vetrina, che ha un limite (M1).
-    if (!archived && existing.isOnline && canShowOnline(existing.type)) {
-      await assertOnlineRoomTx(tx, ctx.tenantId);
-    }
-    const updated = await tx.catalogItem.update({
-      where: { id: existing.id },
-      data: {
-        status: targetStatus,
-        archivedAt: archived ? new Date() : null,
-        // Archiviato: fuori dalla riga «Destacados» (CHECK nel database).
-        ...(archived ? { featuredAt: null } : {}),
-      },
-      include: itemInclude,
+      await recordAudit(tx, ctx, {
+        action: archived ? AUDIT_ACTIONS.catalogItemArchived : AUDIT_ACTIONS.catalogItemRestored,
+        entityType: 'CatalogItem',
+        entityId: existing.id,
+        metadata: { name: existing.name },
+      });
+      // Il principale porta con sé i suoi tamaños: archiviati con lui (alla stessa ora), e
+      // ripristinati con lui quelli archiviati insieme.
+      if (existing.sizeOfItemId === null) {
+        const sizes = await tx.catalogItem.findMany({
+          where: archived
+            ? { tenantId: ctx.tenantId, sizeOfItemId: existing.id, status: 'ACTIVE' }
+            : existing.archivedAt
+              ? {
+                  tenantId: ctx.tenantId,
+                  sizeOfItemId: existing.id,
+                  status: 'ARCHIVED',
+                  archivedAt: existing.archivedAt,
+                }
+              : { id: { in: [] } },
+          select: { id: true, name: true },
+        });
+        for (const size of sizes) {
+          await tx.catalogItem.update({
+            where: { id: size.id },
+            data: { status: targetStatus, archivedAt: archived ? now : null },
+          });
+          await recordAudit(tx, ctx, {
+            action: archived
+              ? AUDIT_ACTIONS.catalogItemArchived
+              : AUDIT_ACTIONS.catalogItemRestored,
+            entityType: 'CatalogItem',
+            entityId: size.id,
+            metadata: { name: size.name, withMainId: existing.id },
+          });
+        }
+      }
+      return toDto(updated, ctx);
     });
-    await recordAudit(tx, ctx, {
-      action: archived ? AUDIT_ACTIONS.catalogItemArchived : AUDIT_ACTIONS.catalogItemRestored,
-      entityType: 'CatalogItem',
-      entityId: existing.id,
-      metadata: { name: existing.name },
-    });
-    return toDto(updated, ctx);
-  });
+  } catch (error) {
+    // Il nome del tamaño ripristinato è già usato nel gruppo (indice unico del database).
+    if (isUniqueViolation(error)) throw new ConflictError('catalog_size_label_taken');
+    throw error;
+  }
   if (!result) return notFound(ctx, 'CatalogItem', itemId);
   return result;
+}
+
+/** Un tamaño archiviato torna nel gruppo solo con il principale attivo e con posto. */
+async function assertSizeCanReturnTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  mainId: string,
+): Promise<void> {
+  const [main] = await tx.$queryRaw<{ status: string }[]>`
+    SELECT "status"::text AS "status" FROM "CatalogItem"
+    WHERE "tenantId" = ${tenantId}::uuid AND "id" = ${mainId}::uuid
+    FOR UPDATE`;
+  if (!main || main.status !== 'ACTIVE') throw new ConflictError('catalog_size_main_archived');
+  const activeSizes = await tx.catalogItem.count({
+    where: { tenantId, sizeOfItemId: mainId, status: 'ACTIVE' },
+  });
+  if (sizeGroupFull(1 + activeSizes)) throw new ConflictError('catalog_size_group_full');
 }
 
 /**
@@ -520,11 +660,24 @@ export async function setCatalogItemOnline(
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     const existing = await tx.catalogItem.findFirst({
       where: { id: itemId, tenantId: ctx.tenantId },
-      select: { id: true, name: true, type: true, status: true, isOnline: true },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        status: true,
+        isOnline: true,
+        sizeOfItemId: true,
+      },
     });
     if (!existing) return false;
     if (existing.isOnline === online) return true;
-    if (online && (!canShowOnline(existing.type) || existing.status !== 'ACTIVE')) {
+    // Un tamaño non va nel negozio da solo (M2-1): decide il principale.
+    if (
+      online &&
+      (!canShowOnline(existing.type) ||
+        existing.status !== 'ACTIVE' ||
+        existing.sizeOfItemId !== null)
+    ) {
       throw new ValidationError({ isOnline: 'invalid_option' });
     }
     if (online) await assertOnlineRoomTx(tx, ctx.tenantId);

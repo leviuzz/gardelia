@@ -1770,7 +1770,121 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090)
+### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — sul ramo di lavoro
+
+- **Revisione:** `/code-review` a livello xhigh su tutto il diff di M2 (M2-1 e M2-2, da
+  `f832053`), più la mia rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni
+  servizio e azione, guardia di chi compra, RLS e CHECK, denaro in interi e solo dal server, doppi
+  invii, conteggi, tre lingue e 320 px, email dopo il commit e senza testi privati, registro senza
+  PII, documenti).
+- **Dieci segnalazioni, tutte corrette** (nessuna migrazione nuova):
+  1. la barra «Tu pedido» non contava la confezione: ora è uguale al modulo d'ordine;
+  2. un prodotto collegato come misura restava fra i complementi degli altri, dove non si vedeva
+     più: ora ne esce e perde i suoi, con il conteggio nel registro;
+  3. con le sole misure archiviate il principale si chiamava ancora «Ramo · Chico» in ordini,
+     preventivi e report: ora torna un prodotto solo;
+  4. il nome di una misura si calcolava da un nome letto prima del blocco: ora si rilegge;
+  5. «Principale · Misura» poteva superare i 120 caratteri: ora il principale si accorcia con «…»;
+  6. «Pedir por WhatsApp» portava alla misura più economica: ora a quella scelta;
+  7. «Pedir de nuevo» non diceva che una confezione senza i suoi fiori restava fuori: ora la conta;
+  8. l'invito a Floral Care si calcolava a ogni apertura del link di stato e della pagina
+     dell'ordine: ora solo per «¡Listo!»;
+  9. la scheda «Complementi» non contava gli esauriti fra quelli che non si vedono: ora li dice, con
+     la regola della vetrina;
+  10. le due caselle della ricetta non usavano `preserveOnSubmit` (CLAUDE.md §5).
+- **Test nuovi:** la barra con la confezione, il prodotto che diventa misura (complementi tolti e
+  rinumerati), il principale con le sole misure archiviate, il nome della misura cambiato durante
+  il salvataggio (fallisce con il codice di prima), il nome lungo, «Pedir de nuevo» con la
+  confezione rimasta sola, l'invito solo per «¡Listo!», i complementi esauriti e il gruppo con una
+  misura disponibile; nell'E2E `storefront-options.spec.ts` il link di WhatsApp con la misura.
+- **Prossimo:** controlli completi, build ed E2E completo, CI, staging e il recap; poi il piano di
+  M9.
+
+### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — sul ramo di lavoro
+
+- **Fatto (Catalogo → un prodotto):** la scheda «Complementi» per ramos, piante e fiori: «Aggiungi
+  complemento» (un accessorio o un vaso attivo, fino a 6), le frecce per l'ordine e «Togli»; il
+  segno dei complementi fuori dal negozio o archiviati; su una misura il rimando al principale. I
+  vasi (`CONTAINER`) possono andare nel negozio, nella scheda «Accesorios».
+- **Impostazioni → Negozio online → «Confezione a mazzo»** (es-MX «Ármalo en ramo»): accesa, prezzo
+  per mazzo (anche 0), carta facoltativa con i suoi colori; l'avviso se la carta salvata non è più
+  attiva.
+- **Chi compra:** «Complementos» sotto il prodotto; sui fiori sciolti «Ármalo en ramo (+ $80)» con
+  «Desde 3 tallos» e il colore della carta; nel modulo d'ordine «Agrega a tu pedido», la confezione
+  sulla riga dei fiori e nel totale; «¿Te la cuidamos?» sulle piante e «¿Tienes plantas?» in
+  «¡Listo!» con il link al servizio di Floral Care; l'email di accettazione con lo stesso invito.
+- **Dominio** (`catalog-extras.ts`, `arrange.ts`, `storefront.ts`, `marketplace-order.ts`,
+  `online-store.ts`): regole dei complementi e dei suggeriti, la confezione (steli minimi, carta,
+  colore, descrizione nella lingua del mercato, fotografia), il pezzo `~a` del carrello, il campo
+  `arrange.<id>`, i vasi online.
+- **Database** (migrazione `catalog_extras_arrange`): `CatalogItemExtra` con RLS, FK composite e
+  CHECK; le tre colonne della confezione su `OnlineStore` con CHECK e FK composita; il CHECK del
+  negozio e le funzioni della ricerca e della sitemap con i vasi.
+- **Servizi:** `catalog-extras.ts` (elenco, aggiungi, togli, sposta, con il prodotto bloccato),
+  `updateStoreArrange`, la vetrina (complementi, confezione, invito), il modulo d'ordine (suggeriti,
+  confezione), l'invio con la riga `CUSTOM` della confezione al prezzo del server, «Pedir de
+  nuevo», il link di stato e l'email con l'invito (solo con il negozio pubblicato),
+  `catalogo_complementos.csv`; le frasi del registro nelle tre lingue.
+- **Web:** la scheda «Complementi», la scheda della confezione, la pagina del prodotto, la scatola
+  dell'ordine, il modulo d'ordine, «¡Listo!»; testi nelle tre lingue.
+- **Test:** dominio, RLS (FK di un'altra fioreria rifiutata anche nel contesto di sistema, CHECK,
+  vasi online, funzioni), integrazione (`catalog-extras.test.ts`, `marketplace-extras.test.ts`:
+  regole, doppio clic e ultimo posto insieme, staff, isolamento A↔B con l'evento, vetrina,
+  suggeriti, la riga della confezione con il prezzo di adesso, colore strano, regole all'invio,
+  inventario, invito, «Pedir de nuevo», esportazione; cancellazione della fioreria con complementi
+  e carta), E2E `storefront-extras.spec.ts` a 320 px. In locale 1706 test verdi; E2E dei flussi
+  toccati 27 su 27.
+- **Correzione durante il lavoro:** un test del portale di Floral Care contava le chiusure di
+  accesso del lavoro di ogni giorno, che un altro file poteva fare prima; ora controlla l'esito.
+- **PROPOSTO e DA VALIDARE:** in ADR-091; bozze legali aggiornate (aviso de privacidad §7 con la
+  confezione nel cookie, termini per chi compra con il prezzo della confezione) e `legal:sync`.
+- **Commit:** `28680fc` dominio, `7bdf18e` migrazione, `894eadb` test del portale, `18c4488`
+  servizi, `0e25953` pagine ed E2E, `190b251` documenti.
+- **Prossimo:** la chiusura di M2 (sopra).
+
+### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — sul ramo di lavoro
+
+- **Fatto (Catalogo → un prodotto):** la scheda «Misure» con «Aggiungi una misura» (una copia del
+  prodotto con il prezzo nuovo, o un prodotto da solo dello stesso tipo), «Cambia nome» e «Togli
+  dalle misure»; una misura ha il nome «Principale · Misura», segue negozio, occasioni e archivio
+  del principale e dice di chi è. Nella ricetta le caselle «Il cliente sceglie il colore» (al
+  massimo 3 righe, ingredienti con almeno due colori) e «Mostra in "Incluye"». Nell'elenco del
+  Catalogo il segno della misura.
+- **Chi compra:** la vetrina mostra il gruppo una volta con «Desde» ed «Elegir»; la pagina del
+  prodotto ha le misure (`?tamano=`, l'indirizzo di una misura porta al principale) e i colori con
+  i campioni; la scatola aggiorna quantità e colori di un prodotto già nel carrello; modulo d'ordine
+  con misura, colori e «Cambiar»; «Pedir de nuevo» rimette i colori.
+- **Dominio** (`catalog-sizes.ts`, `color-choices.ts`, `recipe.ts`, `storefront.ts`,
+  `marketplace-order.ts`): limiti, nomi, riassunto del gruppo, le regole della scelta del colore e
+  il suo tag, il carrello `v2` (con la lettura del `v1`), le scelte nel modulo d'ordine.
+- **Database** (migrazione `catalog_sizes_colors`): `sizeOfItemId` e `sizeLabel` con la FK
+  composita, tre CHECK e l'indice unico del nome per gruppo; le due caselle di
+  `BouquetRecipeLine`. Nessuna tabella nuova e nessuna funzione SQL cambiata.
+- **Servizi:** `catalog-sizes.ts` (elenco, aggiungi, cambia nome, togli, con i lock), `catalog.ts`
+  (nome e negozio che seguono il principale, archivio a cascata e ripristino), `recipes.ts`
+  (`updateRecipeLineOptions`), la vetrina con `orderableItemWhere`, l'ordine che ricontrolla le
+  scelte e le scrive nella fotografia della riga, «Pedir de nuevo», esportazioni e report; le frasi
+  del registro nelle tre lingue.
+- **Web:** pagine del catalogo e della ricetta, vetrina, pagina del prodotto, scatola dell'ordine,
+  modulo d'ordine, anteprima della fioreria, la ricetta con i colori nella pagina dell'ordine, i dati
+  per Google (`AggregateOffer`); testi nelle tre lingue.
+- **Test:** dominio, RLS (FK di un'altra fioreria rifiutata anche nel contesto di sistema, CHECK,
+  nome per gruppo), integrazione (`catalog-sizes.test.ts`, `marketplace-sizes.test.ts`: copia e
+  collegamento, archivio, staff, isolamento A↔B con l'evento, scelte strane, ordine, «Pedir de
+  nuevo», cancellazione della fioreria), percorsi (`?tamano`), E2E `storefront-options.spec.ts` a
+  320 px (misura e carta a colore, indirizzo della misura, «Cambiar» senza raddoppiare, ordine con
+  l'email della fioreria, «Pedir de nuevo»).
+- **PROPOSTO e DA VALIDARE:** in ADR-091; bozze legali aggiornate (aviso de privacidad §7 col
+  cookie, termini per chi compra §5.3) e `legal:sync`.
+- **Commit:** `f832053` dominio, `cec282d` migrazione, `00d89cc` e `a9aff0e` servizi, `14a352a`
+  pagine, `81b9818` documenti. CI run 337 verde su `81b9818`, E2E compreso.
+- **E2E completo in locale:** 135 su 136; l'unico rosso, «Approva» in
+  `floral-care-assistant-offer.spec.ts`, veniva dai 100 crediti dell'assistente della fioreria di
+  prova finiti dopo molti giri in locale (nella CI il database è nuovo). Ricaricati in locale, 5 su
+  5 verdi. Da valutare: ricaricarli nel seed.
+- **Prossimo:** M2-2 (sotto), poi la revisione minuziosa di tutto M2, staging e il recap.
+
+### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M6 (da `fdf594c`), più la mia
   rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni servizio e azione, guardia di
@@ -1803,10 +1917,18 @@ founder il 26/11, in cinque passi come M3-1.
   dopo).
 - **Rilettura con l'elenco fisso:** nessun altro errore; conteggi di «Da gestire» uguali agli
   elenchi filtrati (prezzi rifiutati, pacchetti), registro con soli numeri, codici e sì/no.
-- **Prossimo:** controlli completi (lint, formato, tipi, test, build, E2E completo), CI verde,
-  merge `--no-ff` su `staging`, CI verde su `staging`, nota del rilascio, recap e piano di M2.
+- **Controlli:** lint, formato, tipi, 1603 test (158 file), build ed E2E completo in locale
+  (134 su 135 al primo giro: l'E2E della prenotazione con l'assistente supponeva che il contratto
+  partisse il giorno della fascia, mentre parte dal primo giorno della prenotazione; corretto in
+  `c907bc8` e ripassato).
+- **CI e staging:** CI run 330 verde su `5385ed9` (il piano di M2, sopra `c907bc8`: la run
+  329 su `c907bc8` l'ha annullata quel push), E2E compreso; merge `17a2df7` su
+  `staging` (`--no-ff`, autore il founder), CI run 331 verde su `staging`. Le migrazioni da
+  `care_bookings` a `care_assistant_month_rules` le applica il deploy di Vercel; nessuna variabile
+  nuova.
+- **Prossimo:** M2 «Opzioni ed extra», piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §9.
 
-### Marketplace M6-3b «Pacchetti chiesti dal cliente» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
+### Marketplace M6-3b «Pacchetti chiesti dal cliente» (29/11, ADR-085, ADR-090) — su staging
 
 - **Fatto:** in Mi Floral Care chi vede i prezzi trova il pacchetto del contratto («¿Necesitas más
   consultas? 10 consultas por $99») e lo chiede con «Pedir consultas», dopo l'avviso che le domande
@@ -1829,7 +1951,7 @@ founder il 26/11, in cinque passi come M3-1.
 - **Prossimo:** la revisione minuziosa di tutto M6 (`/code-review xhigh` più l'elenco fisso),
   correzioni con un test ciascuna, controlli completi, CI, staging e il recap; poi il piano di M2.
 
-### Marketplace M6-3a «L'assistente col prezzo della fioreria: offerta, contratto e canone» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
+### Marketplace M6-3a «L'assistente col prezzo della fioreria: offerta, contratto e canone» (29/11, ADR-085, ADR-090) — su staging
 
 - **Fatto:** in Impostazioni → Floral Care, nella scheda dell'assistente, la fioreria scrive la sua
   offerta: domande comprese ogni mese (1–100), il prezzo al mese (anche 0) e un pacchetto
@@ -1860,7 +1982,7 @@ founder il 26/11, in cinque passi come M3-1.
   termini per la fioreria) e `legal:sync`.
 - **Prossimo:** fatto M6-3b (sopra).
 
-### Marketplace M6-2b «Date scelte a mano» (29/11, ADR-090, ADR-075) — sul ramo di lavoro
+### Marketplace M6-2b «Date scelte a mano» (29/11, ADR-090, ADR-075) — su staging
 
 - **Fatto:** «Date scelte a mano» è una frequenza in più (Impostazioni → Floral Care, «Frequenze che
   offri»). Nel contratto il fiorista sceglie le date una per una su un calendario che mostra le
@@ -1884,7 +2006,7 @@ founder il 26/11, in cinque passi come M3-1.
 - **CI:** run 319 verde su `9de6f42`, E2E compreso (la 318 su `f2bbf9e` verde).
 - **Prossimo:** fatto M6-3a (sopra).
 
-### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — sul ramo di lavoro
+### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — su staging
 
 - **Fatto:** il fiorista corregge le piante del contratto (anche dalla visita, «Correggi le piante»)
   e, con il prezzo di adesso diverso da quello salvato, «Manda il prezzo nuovo al cliente» a chi vede
@@ -1906,7 +2028,7 @@ founder il 26/11, in cinque passi come M3-1.
   contratto, isolamento A↔B); E2E `floral-care-price-change.spec.ts`.
 - **Prossimo:** fatto M6-2b (sopra).
 
-### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — sul ramo di lavoro
+### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — su staging
 
 - **Fatto:** dalla vetrina chi compra prenota Floral Care dichiarando le piante per misura, con la
   frequenza, una fascia «Disponible» e il primo giorno, e vede subito il prezzo per visita e al mese

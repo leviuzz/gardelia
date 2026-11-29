@@ -2,10 +2,11 @@
 
 import { Plus, Trash } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useActionState, useRef } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import {
   RECIPE_LIMITS,
   SUBSTITUTION_POLICIES,
+  type CatalogColor,
   type CatalogItemType,
   type SubstitutionPolicy,
 } from '@floral/domain';
@@ -18,7 +19,7 @@ import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { fieldError, idleState, type ActionState } from '@/lib/action-state';
 import { preserveOnSubmit } from '@/lib/preserve-on-submit';
 import { money } from '@/lib/format';
-import { useActionToast } from '@/lib/use-action-toast';
+import { useActionToast, useToastActionState } from '@/lib/use-action-toast';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -32,8 +33,79 @@ export interface RecipeLineView {
   readonly unitCostMinor: number | null;
   readonly archived: boolean;
   readonly outOfStock: boolean;
+  /** Le due caselle (M2-1): colore scelto da chi compra e «Incluye» della vetrina. */
+  readonly customerPicksColor: boolean;
+  readonly showOnline: boolean;
+  /** L'ingrediente permette la scelta (attivo, con almeno due colori) e i suoi colori. */
+  readonly canPickColor: boolean;
+  readonly colors: readonly CatalogColor[];
+  readonly optionsAction: Action;
   readonly updateAction: Action;
   readonly removeAction: Action;
+}
+
+/**
+ * «Il cliente sceglie il colore» e «Mostra in "Incluye"» su una riga (M2-1): si salvano appena si
+ * toccano. Mentre si salva la casella resta come l'hai messa (`preserveOnSubmit`); se il server
+ * rifiuta (es. già 3 righe con il colore), le caselle tornano com'erano.
+ */
+function RecipeLineOptions({ line }: { readonly line: RecipeLineView }) {
+  const t = useTranslations('recipe');
+  const tCatalog = useTranslations('catalog');
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, formAction] = useToastActionState(line.optionsAction);
+  useEffect(() => {
+    if (state.status === 'error') formRef.current?.reset();
+  }, [state]);
+  const submit = () => formRef.current?.requestSubmit();
+  // Una riga che non permette più la scelta (colori tolti) si può solo spegnere.
+  const pickDisabled = !line.canPickColor && !line.customerPicksColor;
+  return (
+    <form
+      ref={formRef}
+      action={formAction}
+      onSubmit={preserveOnSubmit(formAction)}
+      className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
+      data-testid="recipe-line-options"
+    >
+      <label
+        className={
+          pickDisabled
+            ? 'flex items-center gap-1.5 text-muted-foreground'
+            : 'flex cursor-pointer items-center gap-1.5'
+        }
+      >
+        <input
+          type="checkbox"
+          name="customerPicksColor"
+          defaultChecked={line.customerPicksColor}
+          disabled={pickDisabled}
+          onChange={submit}
+          className="size-3.5 accent-primary"
+        />
+        {t('customerPicksColor')}
+      </label>
+      <label className="flex cursor-pointer items-center gap-1.5">
+        <input
+          type="checkbox"
+          name="showOnline"
+          defaultChecked={line.showOnline}
+          onChange={submit}
+          className="size-3.5 accent-primary"
+        />
+        {t('showOnline')}
+      </label>
+      {line.customerPicksColor && line.canPickColor ? (
+        <span className="basis-full text-muted-foreground">
+          {t('customerPicksFrom', {
+            colors: line.colors.map((color) => tCatalog(`colors.${color}`)).join(', '),
+          })}
+        </span>
+      ) : pickDisabled ? (
+        <span className="basis-full text-muted-foreground">{t('pickColorNeedsColors')}</span>
+      ) : null}
+    </form>
+  );
 }
 
 export function RecipeLineRow({
@@ -69,6 +141,12 @@ export function RecipeLineRow({
             </span>
           ) : null}
         </div>
+        {canEdit ? (
+          <RecipeLineOptions
+            key={`${line.id}-${line.customerPicksColor}-${line.showOnline}`}
+            line={line}
+          />
+        ) : null}
       </div>
       {canEdit ? (
         <QuantityForm

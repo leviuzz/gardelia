@@ -3,7 +3,7 @@
 import { Copy, Download, Eye, ExternalLink, ImageIcon, MessageCircle, Trash } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { toast } from 'sonner';
 import {
   MARKETPLACE_ORDER_LIMITS,
@@ -19,6 +19,7 @@ import { usePhotoUpload } from '@/components/photos/use-photo-upload';
 import { QrCode, qrPngBlob } from '@/components/security/qr-code';
 import { Field, controlProps } from '@/components/form/field';
 import { SubmitButton } from '@/components/form/submit-button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { fieldError, idleState, type ActionState } from '@/lib/action-state';
@@ -146,6 +147,104 @@ export function StorePoliciesForm({
           />
         </Field>
       ))}
+      <SubmitButton className="w-fit">{t('save')}</SubmitButton>
+    </form>
+  );
+}
+
+/**
+ * «Confezione a mazzo» (es-MX «Ármalo en ramo», M2-2): chi compra dei fiori a stelo li chiede
+ * confezionati, al prezzo per mazzo deciso qui (anche 0) e con la carta scelta qui (facoltativa:
+ * se ha almeno due colori, il colore lo sceglie il cliente). Il prezzo lo rifà sempre il server.
+ */
+export function StoreArrangeForm({
+  action,
+  defaults,
+  papers,
+  paperGone,
+}: {
+  readonly action: Action;
+  readonly defaults: {
+    readonly enabled: boolean;
+    /** Il prezzo per mazzo già scritto come nel campo (es. «80.00»), o vuoto. */
+    readonly fee: string;
+    readonly paperItemId: string;
+  };
+  /** Le carte attive della fioreria, con i colori (già nella lingua della pagina) se sono almeno due. */
+  readonly papers: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly colors: readonly string[];
+  }[];
+  /** La carta salvata non è più una carta attiva: la confezione si fa senza scegliere il colore. */
+  readonly paperGone: boolean;
+}) {
+  const t = useTranslations('store.arrange');
+  const [state, formAction] = useActionState(action, idleState);
+  useActionToast(state);
+  const err = (field: string) => fieldError(state, field);
+  const [paperId, setPaperId] = useState(paperGone ? '' : defaults.paperItemId);
+  const paper = papers.find((entry) => entry.id === paperId);
+  return (
+    <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-5">
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4">
+        <Checkbox name="enabled" defaultChecked={defaults.enabled} className="mt-0.5" />
+        <span className="grid gap-1">
+          <span className="text-sm font-medium">{t('enabled')}</span>
+          <span className="text-sm text-muted-foreground">{t('enabledHint')}</span>
+        </span>
+      </label>
+      <Field
+        id="store-arrange-fee"
+        label={t('fee')}
+        hint={t('feeHint')}
+        error={err('fee')}
+        className="sm:max-w-xs"
+      >
+        <Input
+          {...controlProps('store-arrange-fee', err('fee'), true)}
+          name="fee"
+          inputMode="decimal"
+          defaultValue={defaults.fee}
+          placeholder="80"
+        />
+      </Field>
+      <Field
+        id="store-arrange-paper"
+        label={t('paper')}
+        hint={t('paperHint')}
+        error={err('paperItemId')}
+        className="sm:max-w-md"
+      >
+        <NativeSelect
+          {...controlProps('store-arrange-paper', err('paperItemId'), true)}
+          name="paperItemId"
+          value={paperId}
+          onChange={(event) => setPaperId(event.target.value)}
+        >
+          <option value="">{t('paperNone')}</option>
+          {papers.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.name}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      {paper ? (
+        <p className="text-sm text-muted-foreground" data-testid="store-arrange-colors">
+          {paper.colors.length > 0
+            ? t('paperColors', { colors: paper.colors.join(', ') })
+            : t('paperOneColor')}
+        </p>
+      ) : null}
+      {paperGone ? (
+        <Alert variant="warning">
+          <AlertDescription>{t('paperGone')}</AlertDescription>
+        </Alert>
+      ) : null}
+      {papers.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('noPapers')}</p>
+      ) : null}
       <SubmitButton className="w-fit">{t('save')}</SubmitButton>
     </form>
   );

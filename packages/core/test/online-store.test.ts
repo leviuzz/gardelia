@@ -110,7 +110,7 @@ afterAll(async () => {
 });
 
 describe('prodotti in linea', () => {
-  it('solo ramos, piante, fiori e accessori; il resto resta fuori anche se chiesto', async () => {
+  it('solo ramos, piante, fiori, accessori e floreros; il resto resta fuori anche se chiesto', async () => {
     expect(bouquet.isOnline).toBe(true);
     expect(rose.isOnline).toBe(true);
     expect(plant.isOnline).toBe(false);

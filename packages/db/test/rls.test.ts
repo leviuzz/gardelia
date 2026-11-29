@@ -427,6 +427,327 @@ describe('foto del catalogo e Mis ramos', () => {
   });
 });
 
+describe('M2-1: tamaños dei prodotti e colori della ricetta (ADR-091)', () => {
+  const ctxA = () => ({ tenantId: tenantA.tenantId, userId: null });
+
+  /** Un prodotto di A creato senza i controlli dei servizi (come farebbe un codice sbagliato). */
+  function item(
+    tenantId: string,
+    data: Partial<{
+      id: string;
+      type: 'BOUQUET' | 'PLANT' | 'ACCESSORY' | 'CUT_FLOWER';
+      name: string;
+      sizeOfItemId: string | null;
+      sizeLabel: string | null;
+      isOnline: boolean;
+      occasions: string[];
+      status: 'ACTIVE' | 'ARCHIVED';
+    }> = {},
+  ) {
+    const type = data.type ?? 'BOUQUET';
+    return withTenantContext(db, { tenantId, userId: null }, (tx) =>
+      tx.catalogItem.create({
+        data: {
+          tenantId,
+          type,
+          name: data.name ?? `Ramo ${randomUUID().slice(0, 6)}`,
+          saleUnit: type === 'CUT_FLOWER' ? 'STEM' : 'PIECE',
+          priceMinor: 59_000,
+          currency: 'MXN',
+          ...(data.id ? { id: data.id } : {}),
+          sizeOfItemId: data.sizeOfItemId ?? null,
+          sizeLabel: data.sizeLabel ?? null,
+          isOnline: data.isOnline ?? false,
+          occasions: data.occasions ?? [],
+          status: data.status ?? 'ACTIVE',
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  it('il principale di un tamaño è della stessa fioreria: la FK composita lo impone', async () => {
+    const mainB = await item(tenantB.tenantId, { type: 'BOUQUET', sizeLabel: 'Chico' });
+    // Anche nel contesto di sistema (senza RLS) la chiave di un'altra fioreria non passa.
+    await expect(
+      withSystemContext(db, { reason: 'test: size of another shop' }, (tx) =>
+        tx.catalogItem.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            type: 'BOUQUET',
+            name: 'Intruso · Mediano',
+            saleUnit: 'PIECE',
+            priceMinor: 1,
+            currency: 'MXN',
+            sizeOfItemId: mainB.id,
+            sizeLabel: 'Mediano',
+          },
+        }),
+      ),
+    ).rejects.toSatisfy(isForeignKeyViolation);
+    // E dal contesto di A il principale di B non si vede: non si può nemmeno puntare.
+    await expect(
+      item(tenantA.tenantId, { sizeOfItemId: mainB.id, sizeLabel: 'Mediano' }),
+    ).rejects.toSatisfy(isForeignKeyViolation);
+  });
+
+  it('un tamaño ha il suo nome, non è sé stesso e non decide il negozio', async () => {
+    const main = await item(tenantA.tenantId, { sizeLabel: 'Chico' });
+    const selfId = randomUUID();
+    await expect(
+      item(tenantA.tenantId, { id: selfId, sizeOfItemId: selfId, sizeLabel: 'Grande' }),
+    ).rejects.toThrow(/CatalogItem_size_check/);
+    await expect(item(tenantA.tenantId, { sizeOfItemId: main.id })).rejects.toThrow(
+      /CatalogItem_size_check/,
+    );
+    await expect(
+      item(tenantA.tenantId, { sizeOfItemId: main.id, sizeLabel: 'Grande', isOnline: true }),
+    ).rejects.toThrow(/CatalogItem_size_check/);
+    await expect(
+      item(tenantA.tenantId, { sizeOfItemId: main.id, sizeLabel: 'Grande', occasions: ['LOVE'] }),
+    ).rejects.toThrow(/CatalogItem_size_check/);
+    // Un tamaño acceso dopo, con un aggiornamento, è rifiutato lo stesso.
+    const size = await item(tenantA.tenantId, { sizeOfItemId: main.id, sizeLabel: 'Grande' });
+    await expect(
+      withTenantContext(db, ctxA(), (tx) =>
+        tx.catalogItem.update({ where: { id: size.id }, data: { isOnline: true } }),
+      ),
+    ).rejects.toThrow(/CatalogItem_size_check/);
+  });
+
+  it('tamaños solo per ramos, piante e accessori; il nome senza spazi ai lati, fino a 40', async () => {
+    await expect(
+      item(tenantA.tenantId, { type: 'CUT_FLOWER', sizeLabel: 'Docena' }),
+    ).rejects.toThrow(/CatalogItem_size_type_check/);
+    for (const type of ['BOUQUET', 'PLANT', 'ACCESSORY'] as const) {
+      await expect(item(tenantA.tenantId, { type, sizeLabel: 'Chico' })).resolves.toBeTruthy();
+    }
+    await expect(item(tenantA.tenantId, { sizeLabel: ' Chico' })).rejects.toThrow(
+      /CatalogItem_sizeLabel_check/,
+    );
+    await expect(item(tenantA.tenantId, { sizeLabel: '' })).rejects.toThrow(
+      /CatalogItem_sizeLabel_check/,
+    );
+    await expect(item(tenantA.tenantId, { sizeLabel: 'x'.repeat(41) })).rejects.toThrow(
+      /CatalogItem_sizeLabel_check/,
+    );
+  });
+
+  it('un nome per gruppo fra gli attivi, senza badare alle maiuscole; il principale conta', async () => {
+    const main = await item(tenantA.tenantId, { sizeLabel: 'Chico' });
+    await item(tenantA.tenantId, { sizeOfItemId: main.id, sizeLabel: 'Mediano' });
+    await expect(
+      item(tenantA.tenantId, { sizeOfItemId: main.id, sizeLabel: 'MEDIANO' }),
+    ).rejects.toThrow(/CatalogItem_sizeLabel_group_key/);
+    await expect(
+      item(tenantA.tenantId, { sizeOfItemId: main.id, sizeLabel: 'chico' }),
+    ).rejects.toThrow(/CatalogItem_sizeLabel_group_key/);
+    // Un archiviato non tiene il nome; un altro gruppo (o un'altra fioreria) nemmeno.
+    await item(tenantA.tenantId, {
+      sizeOfItemId: main.id,
+      sizeLabel: 'Grande',
+      status: 'ARCHIVED',
+    });
+    await expect(
+      item(tenantA.tenantId, { sizeOfItemId: main.id, sizeLabel: 'Grande' }),
+    ).resolves.toBeTruthy();
+    const other = await item(tenantA.tenantId, { sizeLabel: 'Chico' });
+    await expect(
+      item(tenantA.tenantId, { sizeOfItemId: other.id, sizeLabel: 'Mediano' }),
+    ).resolves.toBeTruthy();
+    const mainB = await item(tenantB.tenantId, { sizeLabel: 'Chico' });
+    await expect(
+      item(tenantB.tenantId, { sizeOfItemId: mainB.id, sizeLabel: 'Mediano' }),
+    ).resolves.toBeTruthy();
+  });
+
+  it('un gruppo si cancella con la fioreria: il principale e i tamaños vanno via insieme', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería tamaños' });
+    const main = await item(fresh.tenantId, { sizeLabel: 'Chico' });
+    await item(fresh.tenantId, { sizeOfItemId: main.id, sizeLabel: 'Mediano' });
+    // La cancellazione della fioreria toglie i prodotti in un'istruzione sola (a cascata).
+    const removed = await withSystemContext(
+      db,
+      { reason: 'test: purge a size group' },
+      (tx) => tx.$executeRaw`DELETE FROM "CatalogItem" WHERE "tenantId" = ${fresh.tenantId}::uuid`,
+    );
+    expect(removed).toBe(2);
+  });
+
+  it('le caselle della ricetta: il colore lo decide la fioreria e la riga si vede, di default', async () => {
+    const bouquet = await item(tenantA.tenantId);
+    const paper = await createTestCatalogItem(db, tenantA.tenantId, { type: 'PACKAGING' });
+    const line = await withTenantContext(db, ctxA(), async (tx) => {
+      const recipe = await tx.bouquetRecipe.create({
+        data: { tenantId: tenantA.tenantId, catalogItemId: bouquet.id },
+      });
+      return tx.bouquetRecipeLine.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          recipeId: recipe.id,
+          ingredientItemId: paper.id,
+          quantity: 1,
+        },
+      });
+    });
+    expect({ picks: line.customerPicksColor, shown: line.showOnline }).toEqual({
+      picks: false,
+      shown: true,
+    });
+  });
+});
+
+describe('M2-2: complementi, floreros nel negozio e confezione (ADR-091)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+
+  /** Un prodotto creato senza i controlli dei servizi (come farebbe un codice sbagliato). */
+  function product(
+    tenantId: string,
+    type: 'BOUQUET' | 'CONTAINER' | 'ACCESSORY' | 'FOLIAGE' | 'PACKAGING',
+    isOnline = false,
+  ) {
+    return withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.catalogItem.create({
+        data: {
+          tenantId,
+          type,
+          name: `${type} ${randomUUID().slice(0, 6)}`,
+          saleUnit: type === 'FOLIAGE' ? 'BUNCH' : 'PIECE',
+          priceMinor: 25_000,
+          currency: 'MXN',
+          isOnline,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  function extra(tenantId: string, itemId: string, extraItemId: string, sortOrder = 0) {
+    return withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.catalogItemExtra.create({
+        data: { tenantId, itemId, extraItemId, sortOrder },
+        select: { id: true },
+      }),
+    );
+  }
+
+  it('il complemento è della stessa fioreria: la FK composita lo impone, anche senza RLS', async () => {
+    const bouquetA = await product(tenantA.tenantId, 'BOUQUET');
+    const vaseB = await product(tenantB.tenantId, 'CONTAINER');
+    await expect(
+      withSystemContext(db, { reason: 'test: extra of another shop' }, (tx) =>
+        tx.catalogItemExtra.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            itemId: bouquetA.id,
+            extraItemId: vaseB.id,
+            sortOrder: 0,
+          },
+        }),
+      ),
+    ).rejects.toSatisfy(isForeignKeyViolation);
+    await expect(extra(tenantA.tenantId, bouquetA.id, vaseB.id)).rejects.toSatisfy(
+      isForeignKeyViolation,
+    );
+  });
+
+  it('mai sé stesso, ordine da 0 a 5, uno per coppia; B non vede quelli di A', async () => {
+    const bouquet = await product(tenantA.tenantId, 'BOUQUET');
+    const vase = await product(tenantA.tenantId, 'CONTAINER');
+    await expect(extra(tenantA.tenantId, bouquet.id, bouquet.id)).rejects.toThrow(
+      /CatalogItemExtra_self_check/,
+    );
+    await expect(extra(tenantA.tenantId, bouquet.id, vase.id, 6)).rejects.toThrow(
+      /CatalogItemExtra_sortOrder_check/,
+    );
+    await expect(extra(tenantA.tenantId, bouquet.id, vase.id, -1)).rejects.toThrow(
+      /CatalogItemExtra_sortOrder_check/,
+    );
+    await extra(tenantA.tenantId, bouquet.id, vase.id, 5);
+    await expect(extra(tenantA.tenantId, bouquet.id, vase.id, 1)).rejects.toThrow(
+      /CatalogItemExtra_tenantId_itemId_extraItemId_key|Unique constraint/,
+    );
+    const seenByB = await withTenantContext(db, ctx(tenantB.tenantId), (tx) =>
+      tx.catalogItemExtra.count({ where: { itemId: bouquet.id } }),
+    );
+    expect(seenByB).toBe(0);
+  });
+
+  it('i complementi se ne vanno con i prodotti della fioreria', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería complementos' });
+    const bouquet = await product(fresh.tenantId, 'BOUQUET');
+    const vase = await product(fresh.tenantId, 'CONTAINER');
+    await extra(fresh.tenantId, bouquet.id, vase.id);
+    await withSystemContext(
+      db,
+      { reason: 'test: purge extras' },
+      (tx) => tx.$executeRaw`DELETE FROM "CatalogItem" WHERE "tenantId" = ${fresh.tenantId}::uuid`,
+    );
+    const left = await withSystemContext(db, { reason: 'test: count extras' }, (tx) =>
+      tx.catalogItemExtra.count({ where: { tenantId: fresh.tenantId } }),
+    );
+    expect(left).toBe(0);
+  });
+
+  it('i floreros possono andare nel negozio; il fogliame e la carta no', async () => {
+    await expect(product(tenantA.tenantId, 'CONTAINER', true)).resolves.toBeTruthy();
+    await expect(product(tenantA.tenantId, 'FOLIAGE', true)).rejects.toThrow(
+      /CatalogItem_isOnline_type_check/,
+    );
+    await expect(product(tenantA.tenantId, 'PACKAGING', true)).rejects.toThrow(
+      /CatalogItem_isOnline_type_check/,
+    );
+  });
+
+  it('la confezione: prezzo obbligatorio se accesa e mai negativo; la carta della stessa fioreria', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería armado' });
+    const paper = await product(fresh.tenantId, 'PACKAGING');
+    const paperB = await product(tenantB.tenantId, 'PACKAGING');
+    await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.onlineStore.create({ data: { tenantId: fresh.tenantId } }),
+    );
+    const update = (data: {
+      arrangeEnabled?: boolean;
+      arrangeFeeMinor?: number | null;
+      arrangePaperItemId?: string | null;
+    }) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.onlineStore.update({ where: { tenantId: fresh.tenantId }, data }),
+      );
+    await expect(update({ arrangeEnabled: true, arrangeFeeMinor: null })).rejects.toThrow(
+      /OnlineStore_arrange_check/,
+    );
+    await expect(update({ arrangeFeeMinor: -1 })).rejects.toThrow(/OnlineStore_arrange_check/);
+    await expect(
+      update({ arrangeEnabled: true, arrangeFeeMinor: 0, arrangePaperItemId: paper.id }),
+    ).resolves.toBeTruthy();
+    await expect(
+      withSystemContext(db, { reason: 'test: paper of another shop' }, (tx) =>
+        tx.onlineStore.update({
+          where: { tenantId: fresh.tenantId },
+          data: { arrangePaperItemId: paperB.id },
+        }),
+      ),
+    ).rejects.toSatisfy(isForeignKeyViolation);
+  });
+
+  it('la ricerca delle fiorerie e la sitemap contano i floreros online', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería floreros' });
+    const vase = await product(fresh.tenantId, 'CONTAINER', true);
+    await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.onlineStore.create({
+        data: { tenantId: fresh.tenantId, isPublished: true, publishedAt: new Date() },
+      }),
+    );
+    const directory = await db.$queryRaw<{ slug: string; online_items: number }[]>`
+      SELECT slug, online_items FROM app_public_store_directory()`;
+    expect(directory.find((row) => row.slug === fresh.slug)?.online_items).toBe(1);
+    const sitemap = await db.$queryRaw<{ slug: string; item_id: string | null }[]>`
+      SELECT slug, item_id FROM app_public_sitemap(50000)`;
+    expect(sitemap.some((row) => row.slug === fresh.slug && row.item_id === vase.id)).toBe(true);
+  });
+});
+
 describe('anteprime AI: crediti e coda', () => {
   it('i crediti extra si leggono solo nel proprio tenant e non si possono auto-assegnare', async () => {
     const tenantC = await createTestTenant(db, { displayName: 'Florería Créditos' });

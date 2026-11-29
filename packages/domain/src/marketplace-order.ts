@@ -5,7 +5,9 @@
  */
 import { z } from 'zod';
 import { zonedDateTime } from './ai';
+import { arrangeField } from './arrange';
 import { addDays, compareDates, dayOfWeek, type CalendarDate } from './calendar';
+import { colorChoicesField } from './color-choices';
 import { CUSTOMER_LIMITS, optionalPhoneField } from './customer';
 import type { MarketCountry } from './markets';
 import {
@@ -59,28 +61,45 @@ export const MARKETPLACE_ORDER_LIMITS = {
   buyerNotes: 500,
 } as const;
 
-/**
- * Righe del modulo: campi `qty.<itemId>` con la quantità → solo quelle maggiori di zero. Accetta
- * sia i campi piatti sia l'oggetto annidato `{ qty: { <itemId>: "2" } }` di `formDataToObject`.
- */
-export function marketplaceLinesFromForm(
+/** I campi `<prefisso>.<itemId>` del modulo, piatti o annidati (`{ qty: { <itemId>: "2" } }`). */
+function fieldsByItem(
   values: Readonly<Record<string, unknown>>,
-): { itemId: string; quantity: unknown }[] {
+  prefix: string,
+): [string, unknown][] {
   const entries: [string, unknown][] = Object.entries(values)
-    .filter(([key]) => key.startsWith('qty.'))
-    .map(([key, raw]) => [key.slice(4), raw]);
-  const nested = values.qty;
+    .filter(([key]) => key.startsWith(`${prefix}.`))
+    .map(([key, raw]) => [key.slice(prefix.length + 1), raw]);
+  const nested = values[prefix];
   if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
     entries.push(...Object.entries(nested as Record<string, unknown>));
   }
-  const lines: { itemId: string; quantity: unknown }[] = [];
-  for (const [itemId, raw] of entries) {
+  return entries;
+}
+
+/**
+ * Righe del modulo: campi `qty.<itemId>` con la quantità → solo quelle maggiori di zero, con i
+ * colori scelti da chi compra in `choices.<itemId>` (M2-1, il formato del carrello) e la confezione
+ * in `arrange.<itemId>` (M2-2). Accetta sia i campi piatti sia gli oggetti annidati di
+ * `formDataToObject`.
+ */
+export function marketplaceLinesFromForm(
+  values: Readonly<Record<string, unknown>>,
+): { itemId: string; quantity: unknown; choices: unknown; arrange: unknown }[] {
+  const choices = new Map(fieldsByItem(values, 'choices'));
+  const arrange = new Map(fieldsByItem(values, 'arrange'));
+  const lines: { itemId: string; quantity: unknown; choices: unknown; arrange: unknown }[] = [];
+  for (const [itemId, raw] of fieldsByItem(values, 'qty')) {
     const text = typeof raw === 'string' ? raw.trim() : raw;
     if (text === '' || text === undefined || text === null) continue;
     const quantity = Number(text);
     // Zero = non scelto; tutto il resto (anche 1.5 o "abc") passa allo schema, che lo rifiuta.
     if (quantity === 0) continue;
-    lines.push({ itemId, quantity: Number.isFinite(quantity) ? quantity : text });
+    lines.push({
+      itemId,
+      quantity: Number.isFinite(quantity) ? quantity : text,
+      choices: choices.get(itemId),
+      arrange: arrange.get(itemId),
+    });
   }
   return lines;
 }
@@ -118,6 +137,16 @@ export function marketplaceOrderSchema(country: MarketCountry) {
             .int({ error: 'out_of_range' })
             .min(1, { error: 'out_of_range' })
             .max(MARKETPLACE_ORDER_LIMITS.quantityMax, { error: 'out_of_range' }),
+          /**
+           * I colori scelti (M2-1): mai un errore, una scelta strana vale «sceglie la fioreria». Il
+           * servizio le accetta solo per le righe della ricetta di oggi che le permettono.
+           */
+          choices: colorChoicesField,
+          /**
+           * «Ármalo en ramo» (M2-2): la confezione con il colore della carta, o null. Il servizio
+           * la accetta solo per i fiori a stelo con le regole e il prezzo delle Impostazioni.
+           */
+          arrange: arrangeField,
         }),
       )
       .min(1, { error: 'checkout_no_items' })

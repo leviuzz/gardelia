@@ -13,6 +13,8 @@
  */
 import { getDb, withTenantContext, withUserContext, type TransactionClient } from '@floral/db';
 import {
+  ARRANGE_ITEM_TYPES,
+  ARRANGE_LIMITS,
   AUDIT_ACTIONS,
   EMPTY_PLACE,
   LEGAL_VERSION,
@@ -22,6 +24,12 @@ import {
   MARKETPLACE_UNCONFIRMED_REASON,
   MARKETPLACE_WITHDRAWN_REASON,
   addDays,
+  arrangeLineDescription,
+  arrangeProblem,
+  canBeExtra,
+  catalogItemDisplayName,
+  colorChoiceLines,
+  effectiveSizeLabel,
   deliveryAddressSchema,
   earliestMarketplaceDate,
   firstOrderableDate,
@@ -43,12 +51,16 @@ import {
   priceOrder,
   orderLinkExpiry,
   quoteDeliveryFee,
+  resolveArrangeColor,
   resolveLocale,
+  suggestedExtras,
   toFieldErrors,
   toIsoDate,
   todayInTimeZone,
   type Availability,
+  type CartArrange,
   type CartLine,
+  type CatalogColor,
   type CatalogItemType,
   type Coordinates,
   type DeliveryAddressInput,
@@ -58,6 +70,7 @@ import {
   type SaleUnit,
   type StorePaymentMethod,
   type StoredPlace,
+  type ColorChoice,
   type SupportedLocale,
 } from '@floral/domain';
 import type { RequestMeta } from './context';
@@ -77,7 +90,12 @@ import { linkBuyerCustomerTx } from './buyer-customer';
 import { withBuyerOrder } from './buyer-orders';
 import { claimReminderNoticeTx } from './order-message-internals';
 import { createPublicLinkToken, publicLinkUrl } from './public-links';
-import { onlineItemWhere, publishedTenantId } from './public-store';
+import {
+  orderableItemWhere,
+  publishedTenantId,
+  readStoreArrangeTx,
+  type PublicColorChoiceDto,
+} from './public-store';
 import { addBuyerAddress, type BuyerAddressDto, type BuyerContext } from './services/buyer-account';
 import { loadDeliveryPricing } from './services/delivery-settings';
 import { catalogLineDraft, lineRowData, type LineDraft } from './services/line-internals';
@@ -95,12 +113,30 @@ import {
 export interface CheckoutItemDto {
   readonly id: string;
   readonly type: CatalogItemType;
+  /** Il nome da mostrare, con il tamaño (M2-1): «Ramo Clásico · Mediano». */
   readonly name: string;
   readonly priceMinor: number;
   readonly saleUnit: SaleUnit;
   readonly availability: Availability;
+  /** La foto del prodotto, o del suo principale se è un tamaño senza foto (M2-1). */
   readonly photoId: string | null;
+  readonly photoItemId: string;
+  /** La pagina del prodotto: quella del principale per un tamaño (M2-1, «Cambiar»). */
+  readonly productId: string;
+  /** Il prodotto è un tamaño di un gruppo (il principale compreso). */
+  readonly inSizeGroup: boolean;
+  /** Le righe della ricetta di cui chi compra sceglie il colore (M2-1). */
+  readonly colorChoices: readonly PublicColorChoiceDto[];
+  /** Fiori a stelo: si possono confezionare (M2-2), se la confezione è accesa. */
+  readonly arrangeable: boolean;
 }
+
+const CHECKOUT_COVER = {
+  where: { status: 'ACTIVE' as const },
+  orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
+  take: 1,
+  select: { id: true },
+};
 
 export interface CheckoutFormDto {
   readonly store: {
@@ -145,6 +181,17 @@ export interface CheckoutFormDto {
   };
   /** Prodotti visibili e non esauriti, in ordine di nome. */
   readonly items: readonly CheckoutItemDto[];
+  /**
+   * «Agrega a tu pedido» (M2-2): i complementi dei prodotti del carrello, ordinabili e non già nel
+   * carrello, al massimo 6 (ID di `items`).
+   */
+  readonly suggestedIds: readonly string[];
+  /** «Ármalo en ramo» (M2-2): prezzo per ramo e colori della carta; null se è spenta. */
+  readonly arrange: {
+    readonly feeMinor: number;
+    readonly paperColors: readonly CatalogColor[];
+    readonly minStems: number;
+  } | null;
   /**
    * Il carrello di chi compra (cookie, M1) riconciliato con i prodotti ordinabili: le righe che
    * valgono, nell'ordine del carrello, e quante se ne sono tolte (tolte dalla vetrina o esaurite).
@@ -208,22 +255,34 @@ export async function getCheckoutForm(
           orderBy: [{ startMinutes: 'asc' }, { endMinutes: 'asc' }],
           select: { startMinutes: true, endMinutes: true },
         }),
-        // Tutti gli ordinabili (al massimo 500 online per fioreria, M1): niente tagli.
+        // Tutti gli ordinabili (al massimo 500 online per fioreria, M1, più i loro tamaños): niente
+        // tagli.
         tx.catalogItem.findMany({
-          where: { ...onlineItemWhere(tenantId), availability: { not: 'OUT_OF_STOCK' } },
+          where: { ...orderableItemWhere(tenantId), availability: { not: 'OUT_OF_STOCK' } },
           orderBy: [{ name: 'asc' }, { id: 'asc' }],
           select: {
             id: true,
             type: true,
             name: true,
+            sizeLabel: true,
+            sizeOfItemId: true,
+            // Un principale è «in un gruppo» solo con tamaños attivi (revisione M2).
+            _count: { select: { sizes: { where: { status: 'ACTIVE' } } } },
             priceMinor: true,
             saleUnit: true,
             availability: true,
-            photos: {
-              where: { status: 'ACTIVE' },
-              orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-              take: 1,
-              select: { id: true },
+            photos: CHECKOUT_COVER,
+            sizeOf: { select: { id: true, photos: CHECKOUT_COVER } },
+            recipe: {
+              select: {
+                lines: {
+                  orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+                  select: {
+                    customerPicksColor: true,
+                    ingredient: { select: { id: true, name: true, status: true, colors: true } },
+                  },
+                },
+              },
             },
           },
         }),
@@ -269,6 +328,38 @@ export async function getCheckoutForm(
     const orderable = new Set(items.map((item) => item.id));
     const cart = options.cart ?? [];
     const cartLines = cart.filter((line) => orderable.has(line.itemId));
+    // I complementi (M2-2) sono del principale: per un tamaño nel carrello valgono i suoi.
+    const ownerOf = new Map(items.map((item) => [item.id, item.sizeOfItemId ?? item.id]));
+    const owners = [...new Set(cartLines.map((line) => ownerOf.get(line.itemId) ?? line.itemId))];
+    const [arrange, extraLinks] = await Promise.all([
+      readStoreArrangeTx(tx, tenantId),
+      owners.length === 0
+        ? Promise.resolve([])
+        : tx.catalogItemExtra.findMany({
+            where: { tenantId, itemId: { in: owners } },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+            select: { itemId: true, extraItemId: true },
+          }),
+    ]);
+    const extrasOfOwner = new Map<string, string[]>();
+    for (const link of extraLinks) {
+      extrasOfOwner.set(link.itemId, [...(extrasOfOwner.get(link.itemId) ?? []), link.extraItemId]);
+    }
+    const suggestedIds = suggestedExtras({
+      cartItemIds: cartLines.map((line) => line.itemId),
+      extrasByOwner: new Map(
+        cartLines.map((line) => [
+          line.itemId,
+          extrasOfOwner.get(ownerOf.get(line.itemId) ?? line.itemId) ?? [],
+        ]),
+      ),
+      // Solo prodotti da soli o principali, del tipo giusto, ordinabili e non esauriti.
+      orderable: new Set(
+        items
+          .filter((item) => item.sizeOfItemId === null && canBeExtra(item.type))
+          .map((item) => item.id),
+      ),
+    });
     return {
       store: {
         slug: tenant.slug,
@@ -305,7 +396,38 @@ export async function getCheckoutForm(
         maxDate: toIsoDate(addDays(today, MARKETPLACE_ORDER_LIMITS.scheduleDaysMax)),
         firstDate: firstDate ? toIsoDate(firstDate) : null,
       },
-      items: items.map(({ photos, ...item }) => ({ ...item, photoId: photos[0]?.id ?? null })),
+      items: items.map((item): CheckoutItemDto => {
+        // Un tamaño senza foto mostra quella del principale (M2-1).
+        const own = item.photos[0]?.id ?? null;
+        const mainPhoto = item.sizeOf?.photos[0]?.id ?? null;
+        return {
+          id: item.id,
+          type: item.type,
+          name: catalogItemDisplayName({ ...item, activeSizes: item._count.sizes }),
+          priceMinor: item.priceMinor,
+          saleUnit: item.saleUnit,
+          availability: item.availability,
+          photoId: own ?? mainPhoto,
+          photoItemId: own === null && mainPhoto !== null && item.sizeOf ? item.sizeOf.id : item.id,
+          productId: item.sizeOfItemId ?? item.id,
+          // Un tamaño, o un principale con tamaños attivi: «Cambiar» riapre la scelta.
+          inSizeGroup: effectiveSizeLabel({ ...item, activeSizes: item._count.sizes }) !== null,
+          colorChoices: colorChoiceLines(item.recipe?.lines ?? []).map((line) => ({
+            tag: line.tag,
+            name: line.name,
+            colors: line.colors,
+          })),
+          arrangeable: (ARRANGE_ITEM_TYPES as readonly string[]).includes(item.type),
+        };
+      }),
+      suggestedIds,
+      arrange: arrange
+        ? {
+            feeMinor: arrange.feeMinor,
+            paperColors: arrange.paperColors,
+            minStems: ARRANGE_LIMITS.minStems,
+          }
+        : null,
       cart: { lines: cartLines, dropped: cart.length - cartLines.length },
       buyer: {
         name: user.name,
@@ -354,30 +476,91 @@ function unavailableLinesError(itemIds: readonly string[]): ValidationError {
   });
 }
 
-/** Righe pronte, con i prezzi del catalogo; un prodotto non più ordinabile ferma tutto. */
+/**
+ * Righe pronte, con i prezzi del catalogo; un prodotto non più ordinabile ferma tutto. Una
+ * confezione (M2-2) diventa una riga libera subito dopo i suoi fiori, al prezzo delle Impostazioni
+ * di adesso; se non vale più (spenta, meno steli, non sono fiori) l'invio si ferma con il motivo
+ * accanto al prodotto, perché cambierebbe il prezzo che chi compra ha visto.
+ */
 async function draftLines(
   tx: TransactionClient,
   tenantId: string,
-  lines: readonly { readonly itemId: string; readonly quantity: number }[],
+  lines: readonly {
+    readonly itemId: string;
+    readonly quantity: number;
+    readonly choices: readonly ColorChoice[];
+    readonly arrange: CartArrange | null;
+  }[],
+  locale: SupportedLocale,
 ): Promise<{ draft: LineDraft; quantity: number }[]> {
   const ids = lines.map((line) => line.itemId);
   const orderable = await tx.catalogItem.findMany({
-    where: { ...onlineItemWhere(tenantId), id: { in: ids }, availability: { not: 'OUT_OF_STOCK' } },
-    select: { id: true },
+    where: {
+      ...orderableItemWhere(tenantId),
+      id: { in: ids },
+      availability: { not: 'OUT_OF_STOCK' },
+    },
+    select: { id: true, type: true, saleUnit: true },
   });
-  const allowed = new Set(orderable.map((item) => item.id));
+  const allowed = new Map(orderable.map((item) => [item.id, item]));
   const gone = ids.filter((id) => !allowed.has(id));
   if (gone.length > 0) throw unavailableLinesError(gone);
+  const arrange = lines.some((line) => line.arrange !== null)
+    ? await readStoreArrangeTx(tx, tenantId)
+    : null;
+  const arrangeErrors: Record<string, string> = {};
+  for (const line of lines) {
+    if (!line.arrange) continue;
+    const problem = arrange
+      ? arrangeProblem(allowed.get(line.itemId)!, line.quantity)
+      : 'arrange_unavailable';
+    if (problem) arrangeErrors[`qty.${line.itemId}`] = problem;
+  }
+  if (Object.keys(arrangeErrors).length > 0) {
+    throw new ValidationError({ lines: 'checkout_arrange_problem', ...arrangeErrors });
+  }
   const result: { draft: LineDraft; quantity: number }[] = [];
   for (const line of lines) {
+    let draft: LineDraft;
     try {
-      result.push({
-        draft: await catalogLineDraft(tx, { tenantId }, line.itemId),
-        quantity: line.quantity,
+      // I colori scelti valgono solo dove la ricetta di oggi li permette (M2-1).
+      draft = await catalogLineDraft(tx, { tenantId }, line.itemId, {
+        choices: line.choices,
+        locale,
       });
     } catch (error) {
       if (error instanceof ValidationError) throw unavailableLinesError([line.itemId]);
       throw error;
+    }
+    result.push({ draft, quantity: line.quantity });
+    if (line.arrange && arrange) {
+      const paperColor = resolveArrangeColor(line.arrange.color, arrange.paperColors);
+      const description = arrangeLineDescription(
+        { flowerName: draft.description, paperColor },
+        locale,
+      );
+      result.push({
+        quantity: 1,
+        draft: {
+          kind: 'CUSTOM',
+          catalogItemId: null,
+          bouquetConfigurationId: null,
+          previewJobId: null,
+          bouquetPhotoId: null,
+          description,
+          unitPriceMinor: arrange.feeMinor,
+          unitCostMinor: null,
+          // Legata ai fiori: «Pedir de nuevo» la rimette sulla loro riga.
+          snapshot: {
+            arrangement: {
+              forItemId: line.itemId,
+              paperItemId: arrange.paperItemId,
+              paperColor,
+            },
+          },
+          itemName: description,
+        },
+      });
     }
   }
   return result;
@@ -430,6 +613,7 @@ export async function placeMarketplaceOrder(
           select: {
             timezone: true,
             currency: true,
+            defaultLocale: true,
             deliveryClosedWeekdays: true,
           },
         }),
@@ -462,7 +646,13 @@ export async function placeMarketplaceOrder(
         if (!window) throw new ValidationError({ window: 'invalid_option' });
       }
 
-      const lines = await draftLines(tx, tenantId, input.lines);
+      // La descrizione delle righe (con i colori scelti) nella lingua del mercato.
+      const lines = await draftLines(
+        tx,
+        tenantId,
+        input.lines,
+        resolveLocale(tenant.defaultLocale),
+      );
       const subtotalMinor = lines.reduce(
         (sum, line) => sum + line.quantity * line.draft.unitPriceMinor,
         0,

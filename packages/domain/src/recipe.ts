@@ -6,8 +6,10 @@
  * accurato": i valori diventano null e si segnala quanti dati mancano.
  */
 import { z } from 'zod';
+import { COLOR_CHOICE_LIMITS } from './color-choices';
 import { multiplyMinor, ratioInBasisPoints, sumMinor, type CurrencyCode } from './money';
 import {
+  checkboxField,
   optionalMoneyField,
   optionalText,
   requiredInteger,
@@ -24,6 +26,8 @@ export const RECIPE_LIMITS = {
   notes: 2000,
   styleTags: 12,
   styleTagLength: 30,
+  /** Righe con «Il cliente sceglie il colore» (marketplace M2-1). */
+  colorChoices: COLOR_CHOICE_LIMITS.linesPerRecipe,
 } as const;
 
 export interface RecipeCostingLine {
@@ -149,4 +153,29 @@ export function recipeDetailsFormSchema(currency: CurrencyCode) {
       laborCostMinor: laborCost,
     }))
     .pipe(recipeDetailsInputSchema);
+}
+
+/**
+ * Le due caselle di una riga della ricetta (marketplace M2-1): «Il cliente sceglie il colore» e
+ * «Mostra in "Incluye"» (spugna, liga e simili si spengono).
+ */
+export const recipeLineOptionsInputSchema = z.object({
+  customerPicksColor: z.boolean(),
+  showOnline: z.boolean(),
+});
+export type RecipeLineOptionsInput = z.infer<typeof recipeLineOptionsInputSchema>;
+
+export const recipeLineOptionsFormSchema = z
+  .object({ customerPicksColor: checkboxField(), showOnline: checkboxField() })
+  .pipe(recipeLineOptionsInputSchema);
+
+/**
+ * Una riga compare in «Incluye» della vetrina se il fiorista la lascia accesa, o se chi compra ne
+ * sceglie il colore (deve vederla per sceglierlo).
+ */
+export function recipeLineShownOnline(line: {
+  readonly showOnline: boolean;
+  readonly customerPicksColor: boolean;
+}): boolean {
+  return line.showOnline || line.customerPicksColor;
 }

@@ -165,12 +165,18 @@ export function ItemForm({
   canonicalOptions,
   suppliers = null,
   defaults = EMPTY,
+  sizeOf = null,
 }: {
   mode: 'create' | 'edit';
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   canonicalOptions: readonly CanonicalOption[];
   suppliers?: SupplierChoices | null;
   defaults?: ItemFormDefaults;
+  /**
+   * Una misura (M2-1): nome, negozio e occasioni li decide il principale, quindi il modulo non li
+   * chiede (il servizio li tiene comunque del gruppo).
+   */
+  sizeOf?: { readonly name: string } | null;
 }) {
   const t = useTranslations('catalog');
   const tOccasion = useTranslations('occasions');
@@ -326,17 +332,29 @@ export function ItemForm({
   const basicsFields = (
     <>
       {typeField}
-      <Field id="name" label={t('form.name')} error={err('name')} required>
-        <Input
-          {...controlProps('name', err('name'))}
-          name="name"
-          defaultValue={defaults.name}
-          onChange={(event) => setProductName(event.target.value)}
-          placeholder={t('form.namePlaceholder')}
-          maxLength={120}
-          required
-        />
-      </Field>
+      {sizeOf ? (
+        <div className="grid gap-1">
+          <span className="text-sm font-medium">{t('form.name')}</span>
+          <p className="text-sm">
+            {defaults.name}{' '}
+            <span className="text-muted-foreground">· {t('sizes.nameFollowsMain')}</span>
+          </p>
+          {/* Un nome valido qualsiasi: il servizio scrive quello del gruppo. */}
+          <input type="hidden" name="name" value={sizeOf.name} />
+        </div>
+      ) : (
+        <Field id="name" label={t('form.name')} error={err('name')} required>
+          <Input
+            {...controlProps('name', err('name'))}
+            name="name"
+            defaultValue={defaults.name}
+            onChange={(event) => setProductName(event.target.value)}
+            placeholder={t('form.namePlaceholder')}
+            maxLength={120}
+            required
+          />
+        </Field>
+      )}
       <Field id="variety" label={t('form.variety')} error={err('variety')}>
         <Input
           {...controlProps('variety', err('variety'))}
@@ -491,8 +509,9 @@ export function ItemForm({
           </Field>
         </>
       ) : null}
-      {/* Pagina pubblica della fioreria (ADR-065): solo ramos, piante, fiori e accessori. */}
-      {canShowOnline(type) ? (
+      {/* Pagina pubblica della fioreria (ADR-065): solo ramos, piante, fiori, accessori e floreros
+          (M2-2). Una misura (M2-1) segue il principale. */}
+      {canShowOnline(type) && !sizeOf ? (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 sm:col-span-2">
           <Checkbox name="isOnline" defaultChecked={defaults.isOnline} className="mt-0.5" />
           <span className="text-sm">
@@ -502,7 +521,7 @@ export function ItemForm({
         </label>
       ) : null}
       {/* Occasioni (M1-2): scorciatoie nella vetrina e nella ricerca delle fiorerie. */}
-      {canShowOnline(type) ? (
+      {canShowOnline(type) && !sizeOf ? (
         <fieldset className="grid gap-2 sm:col-span-2" data-testid="item-occasions">
           <legend className="text-sm font-medium">{t('form.occasions')}</legend>
           <p className="text-sm text-muted-foreground">{t('form.occasionsHint')}</p>

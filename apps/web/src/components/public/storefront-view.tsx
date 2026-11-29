@@ -84,6 +84,62 @@ const FACT_ICONS: Record<StoreFactKind, typeof Globe> = {
   pickup: Store,
 };
 
+type StoreTranslator = Awaited<ReturnType<typeof getTranslations<'publicStore'>>>;
+
+/**
+ * Una scheda della griglia (M1), usata anche dai complementi della pagina del prodotto (M2-2):
+ * «Agregar» mette il prodotto nel carrello; con i tamaños (M2-1) «Elegir» apre il prodotto, perché
+ * «Agregar» aggiungerebbe un tamaño a caso. In anteprima il pulsante è spento.
+ */
+function storeItemCard(
+  item: PublicStoreItemDto,
+  options: {
+    readonly slug: string;
+    readonly links: StoreLinks;
+    readonly t: StoreTranslator;
+    readonly fmt: (minor: number) => string;
+    readonly canOrder: boolean;
+    readonly preview: boolean;
+    readonly featuredBadge: boolean;
+  },
+) {
+  const { links, t, fmt, preview } = options;
+  const addButton = item.sizeGroup ? (
+    <Button asChild size="sm" variant="outline" className="w-full">
+      <Link href={links.item(item.id)} aria-label={t('chooseAria', { name: item.name })}>
+        {t('choose')}
+      </Link>
+    </Button>
+  ) : preview ? (
+    <Button type="button" size="sm" variant="outline" className="w-full" disabled>
+      <Plus />
+      {t('add')}
+    </Button>
+  ) : (
+    <AddToCartButton slug={options.slug} itemId={item.id} name={item.name} />
+  );
+  return (
+    <ProductCard
+      href={links.item(item.id)}
+      name={item.name}
+      photoSrc={item.photoId ? links.photo(item.id, item.photoId, { thumb: true }) : null}
+      price={
+        item.sizeGroup?.priceVaries
+          ? t('priceFrom', { price: fmt(item.priceMinor) })
+          : item.saleUnit === 'PIECE'
+            ? fmt(item.priceMinor)
+            : t('pricePerUnit', { price: fmt(item.priceMinor), unit: t(`units.${item.saleUnit}`) })
+      }
+      availability={
+        item.availability === 'AVAILABLE' ? null : t(`availability.${item.availability}`)
+      }
+      soldOut={item.availability === 'OUT_OF_STOCK'}
+      featuredLabel={options.featuredBadge && item.featured ? t('featuredBadge') : null}
+      action={options.canOrder && item.availability !== 'OUT_OF_STOCK' ? addButton : null}
+    />
+  );
+}
+
 /**
  * La vetrina della fioreria (marketplace, blocco C2, ADR-065; M1, ADR-087): in alto ordini online,
  * primo giorno e costo; poi «Destacados», schede, ricerca, ordine e pagine da 24; in fondo orari,
@@ -131,34 +187,8 @@ export async function StorefrontView({
     links.storefront({ ...query, pagina: 1, ...overrides });
   const messages = await getMessages({ locale });
 
-  const addButton = (item: PublicStoreItemDto) =>
-    preview ? (
-      <Button type="button" size="sm" variant="outline" className="w-full" disabled>
-        <Plus />
-        {t('add')}
-      </Button>
-    ) : (
-      <AddToCartButton slug={store.slug} itemId={item.id} name={item.name} />
-    );
-
-  const card = (item: PublicStoreItemDto, featuredBadge: boolean) => (
-    <ProductCard
-      href={links.item(item.id)}
-      name={item.name}
-      photoSrc={item.photoId ? links.photo(item.id, item.photoId, { thumb: true }) : null}
-      price={
-        item.saleUnit === 'PIECE'
-          ? fmt(item.priceMinor)
-          : t('pricePerUnit', { price: fmt(item.priceMinor), unit: t(`units.${item.saleUnit}`) })
-      }
-      availability={
-        item.availability === 'AVAILABLE' ? null : t(`availability.${item.availability}`)
-      }
-      soldOut={item.availability === 'OUT_OF_STOCK'}
-      featuredLabel={featuredBadge && item.featured ? t('featuredBadge') : null}
-      action={canOrder && item.availability !== 'OUT_OF_STOCK' ? addButton(item) : null}
-    />
-  );
+  const card = (item: PublicStoreItemDto, featuredBadge: boolean) =>
+    storeItemCard(item, { slug: store.slug, links, t, fmt, canOrder, preview, featuredBadge });
 
   return (
     <StoreShell {...shell} account={account}>
@@ -662,8 +692,15 @@ export async function ProductView({
     item.saleUnit === 'PIECE'
       ? fmt(item.priceMinor)
       : t('pricePerUnit', { price: fmt(item.priceMinor), unit: t(`units.${item.saleUnit}`) });
-  const url = `${serverEnv().APP_URL.replace(/\/+$/, '')}${links.item(item.id)}`;
-  const orderText = t('whatsappItem', { name: item.name, price, url });
+  const appUrl = serverEnv().APP_URL.replace(/\/+$/, '');
+  const url = `${appUrl}${links.item(item.id)}`;
+  const chosenSize = item.sizes.find((option) => option.id === item.orderItemId);
+  const orderText = t('whatsappItem', {
+    name: chosenSize ? `${item.name} · ${chosenSize.label}` : item.name,
+    price,
+    // Il link apre lo stesso tamaño del testo (revisione M2), non quello di default.
+    url: chosenSize ? `${appUrl}${links.item(item.id, { tamano: chosenSize.id })}` : url,
+  });
   const shell = await storeShellProps(store, t('whatsappHello'), links);
   const account = await accountLink(preview, links.item(item.id), {
     orders: t('accountOrders'),
@@ -696,8 +733,9 @@ export async function ProductView({
             name={item.name}
             photos={item.photoIds.map((photoId) => ({
               id: photoId,
-              src: links.photo(item.id, photoId),
-              thumbSrc: links.photo(item.id, photoId, { thumb: true }),
+              // Le foto del tamaño scelto, o del principale se non ne ha (M2-1).
+              src: links.photo(item.photoItemId, photoId),
+              thumbSrc: links.photo(item.photoItemId, photoId, { thumb: true }),
             }))}
           />
 
@@ -706,7 +744,9 @@ export async function ProductView({
               <h1 className="font-display text-3xl font-semibold tracking-tight break-words">
                 {item.name}
               </h1>
-              <p className="mt-2 text-xl font-semibold tabular-nums">{price}</p>
+              <p className="mt-2 text-xl font-semibold tabular-nums" data-testid="item-price">
+                {price}
+              </p>
               {item.availability !== 'AVAILABLE' ? (
                 <Badge className="mt-2" variant={soldOut ? 'muted' : 'warning'}>
                   {t(`availability.${item.availability}`)}
@@ -727,12 +767,78 @@ export async function ProductView({
               <p className="leading-relaxed whitespace-pre-line">{item.description}</p>
             ) : null}
 
+            {/* Tamaños (M2-1): link con `?tamano=`, in ordine di prezzo; gli esauriti spenti. */}
+            {item.sizes.length > 0 ? (
+              <div data-testid="item-sizes">
+                <h2 className="text-sm font-semibold">{t('sizeChoose')}</h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {item.sizes.map((option) => {
+                    const selected = option.id === item.orderItemId;
+                    const out = option.availability === 'OUT_OF_STOCK';
+                    const body = (
+                      <>
+                        <span className="font-medium">{option.label}</span>
+                        <span className="tabular-nums">{fmt(option.priceMinor)}</span>
+                      </>
+                    );
+                    const classes = `flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
+                      selected
+                        ? 'border-primary bg-secondary'
+                        : out
+                          ? 'text-muted-foreground line-through'
+                          : 'hover:bg-muted'
+                    }`;
+                    return out && !selected ? (
+                      <span key={option.id} className={classes} aria-disabled="true">
+                        {body}
+                      </span>
+                    ) : (
+                      <Link
+                        key={option.id}
+                        href={links.item(item.id, { tamano: option.id })}
+                        scroll={false}
+                        aria-current={selected ? 'true' : undefined}
+                        className={classes}
+                      >
+                        {body}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             {canOrder ? (
               <ProductOrderBox
+                key={item.orderItemId}
                 slug={store.slug}
-                itemId={item.id}
+                itemId={item.orderItemId}
                 name={item.name}
                 checkoutHref={links.checkout()}
+                // I colori nella lingua della pagina (quella del negozio).
+                colorChoices={item.colorChoices.map((line) => ({
+                  tag: line.tag,
+                  name: line.name,
+                  colors: line.colors.map((color) => ({
+                    color,
+                    label: tCatalog(`colors.${color}`),
+                  })),
+                }))}
+                inCart={item.cartLine}
+                // «Ármalo en ramo» (M2-2): solo i fiori sciolti, con il prezzo del server.
+                arrange={
+                  item.arrange
+                    ? {
+                        feeLabel: fmt(item.arrange.feeMinor),
+                        free: item.arrange.feeMinor === 0,
+                        minStems: item.arrange.minStems,
+                        paperColors: item.arrange.paperColors.map((color) => ({
+                          color,
+                          label: tCatalog(`colors.${color}`),
+                        })),
+                      }
+                    : null
+                }
                 disabled={preview}
               />
             ) : null}
@@ -771,6 +877,30 @@ export async function ProductView({
             {item.species ? (
               <div data-testid="item-plant-care">
                 <AssistantSpeciesFacts species={item.species} t={tRoot} />
+              </div>
+            ) : null}
+
+            {/* «¿Te la cuidamos?» (M2-2): Floral Care della fioreria, se lo offre in vetrina. */}
+            {item.careUpsell ? (
+              <div
+                className="rounded-2xl border bg-secondary/40 p-4"
+                data-testid="item-care-upsell"
+              >
+                <p className="flex items-center gap-2 font-medium">
+                  <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  {t('careUpsell.title')}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t('careUpsell.body', {
+                    shop: store.name,
+                    price: fmt(item.careUpsell.priceFromMinor),
+                  })}
+                </p>
+                <Button asChild size="sm" variant="outline" className="mt-3">
+                  <Link href={links.service(item.careUpsell.serviceId)}>
+                    {t('careUpsell.link')}
+                  </Link>
+                </Button>
               </div>
             ) : null}
 
@@ -817,6 +947,31 @@ export async function ProductView({
           </div>
         </div>
 
+        {/* «Complementos» (M2-2): quelli che la fioreria propone con questo prodotto. */}
+        {item.extras.length > 0 ? (
+          <section className="mt-10" aria-labelledby="item-extras-title" data-testid="item-extras">
+            <h2 id="item-extras-title" className="font-display text-xl font-semibold">
+              {t('extras.title')}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('extras.subtitle')}</p>
+            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {item.extras.map((extra) => (
+                <li key={extra.id}>
+                  {storeItemCard(extra, {
+                    slug: store.slug,
+                    links,
+                    t,
+                    fmt,
+                    canOrder: store.ordersEnabled && store.delivery.firstDate !== null,
+                    preview,
+                    featuredBadge: false,
+                  })}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {store.ordersEnabled && store.delivery.firstDate !== null && cart && !preview ? (
           <CartBar
             href={links.checkout()}
@@ -833,7 +988,7 @@ export async function ProductView({
                 productStructuredData(item, store, {
                   url,
                   imageUrls: item.photoIds.map((photoId) =>
-                    absoluteUrl(serverEnv().APP_URL, links.photo(item.id, photoId)),
+                    absoluteUrl(serverEnv().APP_URL, links.photo(item.photoItemId, photoId)),
                   ),
                 }),
               ),

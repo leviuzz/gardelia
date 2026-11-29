@@ -125,6 +125,7 @@ export async function exportTenantData(
       priceChanges,
       assistantCredits,
       assistantRequests,
+      catalogExtras,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -136,6 +137,8 @@ export async function exportTenantData(
         select: {
           quantity: true,
           ingredientItemId: true,
+          customerPicksColor: true,
+          showOnline: true,
           recipe: { select: { catalogItemId: true } },
         },
       }),
@@ -363,6 +366,12 @@ export async function exportTenantData(
           decidedAt: true,
         },
       }),
+      // M2-2: i complementi dei prodotti, nell'ordine della fioreria.
+      tx.catalogItemExtra.findMany({
+        where,
+        orderBy: [{ itemId: 'asc' }, { sortOrder: 'asc' }],
+        select: { itemId: true, extraItemId: true, sortOrder: true },
+      }),
     ]);
     return {
       customers,
@@ -399,6 +408,7 @@ export async function exportTenantData(
       priceChanges,
       assistantCredits,
       assistantRequests,
+      catalogExtras,
     };
   });
 
@@ -430,6 +440,7 @@ export async function exportTenantData(
   type Occasion = (typeof data.occasions)[number];
   type Item = (typeof data.items)[number];
   type RecipeLine = (typeof data.recipeLines)[number];
+  type CatalogExtraRow = (typeof data.catalogExtras)[number];
   type Quote = (typeof data.quotes)[number];
   type QuoteLine = (typeof data.quoteLines)[number];
   type Order = (typeof data.orders)[number];
@@ -547,6 +558,13 @@ export async function exportTenantData(
         { header: 'Moneda', value: (r) => r.currency },
         { header: 'Disponibilidad', value: (r) => LABELS.availability[r.availability] },
         { header: 'En la tienda en línea', value: (r) => yesNo(r.isOnline) },
+        // Tamaños (M2-1): il nome del tamaño e il principale del gruppo.
+        { header: 'Tamaño', value: (r) => r.sizeLabel },
+        { header: 'tamaño_de_id', value: (r) => r.sizeOfItemId },
+        {
+          header: 'Tamaño de',
+          value: (r) => (r.sizeOfItemId ? itemName.get(r.sizeOfItemId) : null),
+        },
         { header: 'Colores', value: (r) => r.colors.join(', ') },
         { header: 'Etiquetas', value: (r) => r.tags.join(', ') },
         // ADR-081: tempo di preparazione, proveedor habitual, durata e raggio dei servizi.
@@ -575,8 +593,23 @@ export async function exportTenantData(
         { header: 'ingrediente_id', value: (r) => r.ingredientItemId },
         { header: 'Ingrediente', value: (r) => itemName.get(r.ingredientItemId) },
         { header: 'Cantidad', value: (r) => r.quantity, numeric: true },
+        // Le caselle della riga (M2-1).
+        { header: 'El cliente elige el color', value: (r) => yesNo(r.customerPicksColor) },
+        { header: 'Se muestra en «Incluye»', value: (r) => yesNo(r.showOnline) },
       ],
       data.recipeLines,
+    ),
+    section<CatalogExtraRow>(
+      'catalogo_complementos.csv',
+      'complementos que la florería propone con cada producto en la tienda en línea',
+      [
+        { header: 'producto_id', value: (r) => r.itemId },
+        { header: 'Producto', value: (r) => itemName.get(r.itemId) },
+        { header: 'complemento_id', value: (r) => r.extraItemId },
+        { header: 'Complemento', value: (r) => itemName.get(r.extraItemId) },
+        { header: 'Orden', value: (r) => r.sortOrder + 1, numeric: true },
+      ],
+      data.catalogExtras,
     ),
     section<Quote>(
       'cotizaciones.csv',

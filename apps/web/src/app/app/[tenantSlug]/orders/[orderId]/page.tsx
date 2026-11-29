@@ -59,7 +59,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { serverEnv } from '@/lib/env';
 import { money, phoneForInput } from '@/lib/format';
-import { serviceSummary } from '@/lib/line-ui';
+import { lineFormatters, serviceSummary } from '@/lib/line-ui';
 import { calendarDate } from '@/lib/quote-ui';
 import { deliveryFormOptions, savedAddressOptions } from '@/lib/delivery-options';
 import { tenantRoutes } from '@/lib/routes';
@@ -150,6 +150,7 @@ export default async function OrderPage({
   const slug = ctx.tenantSlug;
   const routes = tenantRoutes(slug);
   const fmt = (minor: number) => money(minor, order.currency);
+  const formatters = await lineFormatters(order.currency);
   const longDate = (value: string) =>
     format.dateTime(calendarDate(value), {
       weekday: 'long',
@@ -623,22 +624,13 @@ export default async function OrderPage({
                         <span className="tabular-nums">{line.quantity} ×</span> {line.description}
                       </p>
                       {line.recipe && line.recipe.length > 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                          {t('quotes.editor.recipeOf')}{' '}
-                          {format.list(
-                            line.recipe.map((ingredient) => {
-                              const item = t('quotes.editor.recipeItem', {
-                                quantity: ingredient.quantity,
-                                name: ingredientLabel(ingredient),
-                              });
-                              // Sostituito nel pedido (ADR-081): chi arma il ramo lo vede.
-                              return ingredient.replaces
-                                ? `${item} (${t('quotes.editor.recipeReplaces', {
-                                    name: ingredientLabel(ingredient.replaces),
-                                  })})`
-                                : item;
-                            }),
-                          )}
+                        <p
+                          className="text-sm text-muted-foreground"
+                          data-testid="order-line-recipe"
+                        >
+                          {/* Con i colori scelti (M2-1, come nel Diseñador) e le sostituzioni
+                              (ADR-081): chi arma il ramo li vede. */}
+                          {t('quotes.editor.recipeOf')} {formatters.recipe(line.recipe)}
                         </p>
                       ) : null}
                       {line.service ? (

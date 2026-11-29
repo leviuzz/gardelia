@@ -16,10 +16,15 @@ import { flushSync } from 'react-dom';
 import {
   MARKETPLACE_ORDER_LIMITS,
   ORDER_LIMITS,
+  formatColorChoices,
   isClosedOn,
   quoteDeliveryFee,
   readCoordinates,
   type Availability,
+  type CartArrange,
+  type CartLine,
+  type CatalogColor,
+  type ColorChoice,
   type Coordinates,
   type DeliveryFeeQuote,
   type SaleUnit,
@@ -35,7 +40,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox, Input, Textarea } from '@/components/ui/input';
+import { Checkbox, Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { fieldError, idleState, type ActionState } from '@/lib/action-state';
 import { money } from '@/lib/format';
 import { firstInvalidControl, firstStepWithError, focusFirstControl } from '@/lib/form-steps';
@@ -53,6 +58,25 @@ export interface CheckoutItem {
   readonly saleUnit: SaleUnit;
   readonly availability: Availability;
   readonly photoSrc: string | null;
+  /** La pagina del prodotto con il tamaño (M2-1): «Cambiar» riapre le scelte. */
+  readonly href: string;
+  /** Si può cambiare dalla pagina del prodotto: ha tamaños o colori a scelta. */
+  readonly changeable: boolean;
+  /** Le righe con il colore a scelta, con i nomi dei colori nella lingua della pagina. */
+  readonly colorChoices: readonly {
+    readonly tag: string;
+    readonly name: string;
+    readonly colors: readonly { readonly color: CatalogColor; readonly label: string }[];
+  }[];
+  /** Fiori sciolti: si possono confezionare (M2-2), se la fioreria lo offre. */
+  readonly arrangeable: boolean;
+}
+
+/** «Ármalo en ramo» (M2-2) nel modulo: prezzo per mazzo, colori della carta, steli minimi. */
+export interface CheckoutArrange {
+  readonly feeMinor: number;
+  readonly paperColors: readonly { readonly color: CatalogColor; readonly label: string }[];
+  readonly minStems: number;
 }
 
 const STEPS = ['products', 'delivery', 'card', 'confirm'] as const;
@@ -82,6 +106,8 @@ export function CheckoutForm({
   buyer,
   regions,
   initialQuantities,
+  arrange = null,
+  suggestedIds = [],
 }: {
   readonly action: Action;
   /** Per tenere allineato il carrello (cookie della fioreria) mentre si cambiano le quantità. */
@@ -120,7 +146,11 @@ export function CheckoutForm({
    * Il carrello già riconciliato dal server (prodotti ordinabili, nell'ordine del carrello): questi
    * prodotti vanno in cima, gli altri sotto «Agregar otros productos».
    */
-  readonly initialQuantities: readonly { readonly itemId: string; readonly quantity: number }[];
+  readonly initialQuantities: readonly CartLine[];
+  /** La confezione della fioreria, o null se non la offre. */
+  readonly arrange?: CheckoutArrange | null;
+  /** «Agrega a tu pedido» (M2-2): i complementi dei prodotti del carrello (ID di `items`). */
+  readonly suggestedIds?: readonly string[];
 }) {
   const t = useTranslations('checkout');
   const ts = useTranslations('steps');
@@ -138,10 +168,47 @@ export function CheckoutForm({
         .map((line) => [line.itemId, line.quantity]),
     ),
   );
-  // I prodotti del carrello in cima (ordine stabile per tutta la visita), gli altri sotto.
+  // I colori scelti nella pagina del prodotto (M2-1): restano quelli del carrello.
+  const [choices] = useState<Readonly<Record<string, readonly ColorChoice[]>>>(() =>
+    Object.fromEntries(initialQuantities.map((line) => [line.itemId, line.choices ?? []])),
+  );
+  /** «Papel coreano (rosa), Listón (blanco)»: le scelte che valgono per i colori di oggi. */
+  const choicesText = (item: CheckoutItem): string | null => {
+    const parts = item.colorChoices.flatMap((line) => {
+      const chosen = (choices[item.id] ?? []).find((choice) => choice.tag === line.tag);
+      const option = chosen ? line.colors.find((entry) => entry.color === chosen.color) : null;
+      return option ? [`${line.name} (${option.label.toLocaleLowerCase(locale)})`] : [];
+    });
+    return parts.length > 0 ? parts.join(', ') : null;
+  };
+  // La confezione chiesta per riga (M2-2): resta quella del carrello finché non si cambia qui.
+  const [arranges, setArranges] = useState<Readonly<Record<string, CartArrange | null>>>(() =>
+    Object.fromEntries(initialQuantities.map((line) => [line.itemId, line.arrange ?? null])),
+  );
+  /** La confezione che vale per la riga: solo per i fiori sciolti, con la confezione accesa. */
+  const arrangeOf = (item: CheckoutItem): CartArrange | null =>
+    arrange && item.arrangeable && (quantities[item.id] ?? 0) > 0
+      ? (arranges[item.id] ?? null)
+      : null;
+  const paperLabel = (value: CartArrange): string | null => {
+    const option = arrange?.paperColors.find((entry) => entry.color === value.color);
+    return option ? option.label.toLocaleLowerCase(locale) : null;
+  };
+  /** Fiori a stelo confezionati sotto il minimo di steli (il server lo rifiuta comunque). */
+  const tooFewStems = (item: CheckoutItem): boolean =>
+    arrange !== null &&
+    arrangeOf(item) !== null &&
+    item.saleUnit === 'STEM' &&
+    (quantities[item.id] ?? 0) < arrange.minStems;
+  // I prodotti del carrello in cima (ordine stabile per tutta la visita), poi «Agrega a tu
+  // pedido» (M2-2) con i complementi, gli altri sotto.
   const [cartIds] = useState(() => initialQuantities.map((line) => line.itemId));
+  const [suggestionIds] = useState(() => suggestedIds.filter((id) => !cartIds.includes(id)));
   const cartItems = cartIds.flatMap((id) => items.filter((item) => item.id === id));
-  const otherItems = items.filter((item) => !cartIds.includes(item.id));
+  const suggestedItems = suggestionIds.flatMap((id) => items.filter((item) => item.id === id));
+  const otherItems = items.filter(
+    (item) => !cartIds.includes(item.id) && !suggestionIds.includes(item.id),
+  );
   const [othersFilter, setOthersFilter] = useState('');
   const fold = (text: string) =>
     text
@@ -170,9 +237,19 @@ export function CheckoutForm({
       order
         .filter((id) => (quantities[id] ?? 0) > 0)
         .slice(0, MARKETPLACE_ORDER_LIMITS.lines)
-        .map((id) => ({ itemId: id, quantity: quantities[id]! })),
+        // Con i colori scelti (M2-1) e la confezione (M2-2): riscrivendo il carrello non si perdono.
+        .map((id) => {
+          const item = items.find((entry) => entry.id === id);
+          const confection = arrange && item?.arrangeable ? (arranges[id] ?? null) : null;
+          return {
+            itemId: id,
+            quantity: quantities[id]!,
+            choices: choices[id] ?? [],
+            ...(confection ? { arrange: confection } : {}),
+          };
+        }),
     );
-  }, [quantities, cartIds, items, slug]);
+  }, [quantities, cartIds, items, slug, choices, arranges, arrange]);
   const [productsError, setProductsError] = useState(false);
   const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [date, setDate] = useState('');
@@ -200,7 +277,11 @@ export function CheckoutForm({
   }
 
   const chosen = items.filter((item) => (quantities[item.id] ?? 0) > 0);
-  const subtotal = chosen.reduce((sum, item) => sum + item.priceMinor * quantities[item.id]!, 0);
+  // La confezione (M2-2) si conta una volta per riga, al prezzo della fioreria (lo rifà il server).
+  const arrangedCount = chosen.filter((item) => arrangeOf(item) !== null).length;
+  const subtotal =
+    chosen.reduce((sum, item) => sum + item.priceMinor * quantities[item.id]!, 0) +
+    arrangedCount * (arrange?.feeMinor ?? 0);
   // Costo di consegna: si calcola lasciando il passo "Entrega" (`checkStep(1)`), con l'indirizzo
   // scelto; il server lo rifà uguale. Senza fasce o senza posizioni vale il costo abituale.
   const [feeQuote, setFeeQuote] = useState<DeliveryFeeQuote | null>(null);
@@ -311,6 +392,10 @@ export function CheckoutForm({
       });
       return false;
     }
+    if (index === 0 && chosen.some(tooFewStems)) {
+      flushSync(() => setStep(0));
+      return false;
+    }
     const invalid = firstInvalidControl(sectionOf(index));
     if (invalid) {
       flushSync(() => setStep(index));
@@ -336,6 +421,68 @@ export function CheckoutForm({
     preserveOnSubmit(formAction)(event);
   }
 
+  /**
+   * «Ármalo en ramo» su una riga di fiori sciolti (M2-2): la casella, il colore della carta se
+   * se ne sceglie uno, e il campo nascosto `arrange.<id>` (`1` = senza colore). Il prezzo e le
+   * regole li rifà il server.
+   */
+  function arrangeControls(item: CheckoutItem) {
+    if (!arrange) return null;
+    const current = arranges[item.id] ?? null;
+    const selectId = `arrange-color-${item.id}`;
+    const setArrange = (value: CartArrange | null) =>
+      setArranges((all) => ({ ...all, [item.id]: value }));
+    return (
+      <span className="mt-2 block space-y-2" data-testid="checkout-arrange">
+        <label className="flex cursor-pointer items-start gap-2 text-sm">
+          <Checkbox
+            checked={current !== null}
+            onChange={(event) => setArrange(event.target.checked ? { color: null } : null)}
+            className="mt-0.5"
+          />
+          <span>
+            {arrange.feeMinor === 0
+              ? tStore('arrange.labelFree')
+              : tStore('arrange.label', { fee: fmt(arrange.feeMinor) })}
+          </span>
+        </label>
+        {current !== null && arrange.paperColors.length > 0 ? (
+          <span className="flex flex-wrap items-center gap-2">
+            <label htmlFor={selectId} className="text-xs font-medium">
+              {tStore('arrange.paperColor')}
+            </label>
+            <NativeSelect
+              id={selectId}
+              value={current.color ?? ''}
+              onChange={(event) => {
+                const option = arrange.paperColors.find(
+                  (entry) => entry.color === event.target.value,
+                );
+                setArrange({ color: option?.color ?? null });
+              }}
+              className="h-9 w-auto text-sm"
+            >
+              <option value="">{tStore('colorShopChooses')}</option>
+              {arrange.paperColors.map((option) => (
+                <option key={option.color} value={option.color}>
+                  {option.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </span>
+        ) : null}
+        {current !== null ? (
+          <input type="hidden" name={`arrange.${item.id}`} value={current.color ?? '1'} />
+        ) : null}
+        {tooFewStems(item) ? (
+          <span className="block text-sm text-destructive" role="alert">
+            {tStore('arrange.needStems', { count: arrange.minStems })}
+          </span>
+        ) : null}
+      </span>
+    );
+  }
+
   /** Una riga del passo «Productos»: foto, nome, prezzo, errore e quantità. */
   function productRowContent(item: CheckoutItem) {
     const quantity = quantities[item.id] ?? 0;
@@ -354,6 +501,24 @@ export function CheckoutForm({
           <label htmlFor={inputId} className="block text-sm font-medium">
             {item.name}
           </label>
+          {choicesText(item) ? (
+            <span className="block text-xs text-muted-foreground" data-testid="checkout-choices">
+              {choicesText(item)}
+            </span>
+          ) : null}
+          {item.changeable && quantity > 0 ? (
+            <a href={item.href} className="text-xs font-medium text-primary underline">
+              {t('changeChoices')}
+            </a>
+          ) : null}
+          {/* I colori scelti vanno con la riga; il server li ricontrolla tutti. */}
+          {quantity > 0 && (choices[item.id] ?? []).length > 0 ? (
+            <input
+              type="hidden"
+              name={`choices.${item.id}`}
+              value={formatColorChoices(choices[item.id] ?? [])}
+            />
+          ) : null}
           <span className="block text-sm text-muted-foreground tabular-nums">
             {item.saleUnit === 'PIECE'
               ? fmt(item.priceMinor)
@@ -367,6 +532,7 @@ export function CheckoutForm({
               {tStore(`availability.${item.availability}`)}
             </Badge>
           ) : null}
+          {arrange && item.arrangeable && quantity > 0 ? arrangeControls(item) : null}
           {/* Tolto o esaurito mentre si ordinava: l'errore accanto al prodotto (M0). */}
           {err(`qty.${item.id}`) ? (
             <span id={`${inputId}-error`} className="mt-1 block text-sm text-destructive">
@@ -480,6 +646,14 @@ export function CheckoutForm({
               <ul className="divide-y" data-testid="checkout-cart-items">
                 {cartItems.map((item) => productRow(item))}
               </ul>
+            ) : null}
+            {/* «Agrega a tu pedido» (M2-2): i complementi dei prodotti scelti. */}
+            {suggestedItems.length > 0 ? (
+              <section className="space-y-2 rounded-xl border p-4" data-testid="checkout-suggested">
+                <h3 className="text-sm font-semibold">{t('suggested.title')}</h3>
+                <p className="text-xs text-muted-foreground">{t('suggested.hint')}</p>
+                <ul className="divide-y">{suggestedItems.map((item) => productRow(item))}</ul>
+              </section>
             ) : null}
             {otherItems.length > 0 ? (
               <details
@@ -804,9 +978,29 @@ export function CheckoutForm({
                 <li key={item.id} className="flex justify-between gap-4 py-2 first:pt-0">
                   <span>
                     <span className="tabular-nums">{quantities[item.id]} ×</span> {item.name}
+                    {choicesText(item) ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {choicesText(item)}
+                      </span>
+                    ) : null}
+                    {arrangeOf(item) ? (
+                      <span
+                        className="block text-xs text-muted-foreground"
+                        data-testid="checkout-arrange-summary"
+                      >
+                        {paperLabel(arrangeOf(item)!)
+                          ? t('arrangeSummaryPaper', { paper: paperLabel(arrangeOf(item)!)! })
+                          : t('arrangeSummary')}
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="tabular-nums">
+                  <span className="text-right tabular-nums">
                     {fmt(item.priceMinor * quantities[item.id]!)}
+                    {arrangeOf(item) && arrange && arrange.feeMinor > 0 ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {t('arrangeFee', { fee: fmt(arrange.feeMinor) })}
+                      </span>
+                    ) : null}
                   </span>
                 </li>
               ))}

@@ -63,6 +63,7 @@ export default async function CheckoutPage({
   const locale = store.locale;
   const t = await getTranslations({ locale, namespace: 'checkout' });
   const tStore = await getTranslations({ locale, namespace: 'publicStore' });
+  const tCatalog = await getTranslations({ locale, namespace: 'catalog' });
   const shell = await storeShellProps(store, tStore('whatsappHello'));
   const storeRoutes = publicStoreRoutes(store.slug);
   const atLimit = form.pendingCount >= MARKETPLACE_ORDER_LIMITS.pendingPerStore;
@@ -141,9 +142,38 @@ export default async function CheckoutPage({
                 saleUnit: item.saleUnit,
                 availability: item.availability,
                 photoSrc: item.photoId
-                  ? storeRoutes.photo(item.id, item.photoId, { thumb: true })
+                  ? storeRoutes.photo(item.photoItemId, item.photoId, { thumb: true })
                   : null,
+                // Tamaños e colori (M2-1): «Cambiar» riapre il prodotto con il tamaño.
+                href: storeRoutes.item(
+                  item.productId,
+                  item.inSizeGroup ? { tamano: item.id } : undefined,
+                ),
+                changeable: item.inSizeGroup || item.colorChoices.length > 0,
+                colorChoices: item.colorChoices.map((line) => ({
+                  tag: line.tag,
+                  name: line.name,
+                  colors: line.colors.map((color) => ({
+                    color,
+                    label: tCatalog(`colors.${color}`),
+                  })),
+                })),
+                arrangeable: item.arrangeable,
               }))}
+              // «Ármalo en ramo» e «Agrega a tu pedido» (M2-2): prezzo e regole dal server.
+              arrange={
+                form.arrange
+                  ? {
+                      feeMinor: form.arrange.feeMinor,
+                      minStems: form.arrange.minStems,
+                      paperColors: form.arrange.paperColors.map((color) => ({
+                        color,
+                        label: tCatalog(`colors.${color}`),
+                      })),
+                    }
+                  : null
+              }
+              suggestedIds={form.suggestedIds}
               delivery={form.delivery}
               buyer={{
                 phone: phoneForInput(form.buyer.phone),

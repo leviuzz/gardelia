@@ -24,12 +24,16 @@ import {
   parseOrderChangeSnapshot,
   paymentProofProblem,
   pendingOrderDeadline,
+  readArrangementSnapshot,
   toFieldErrors,
+  type CartArrange,
+  type ColorChoice,
   type MoneyReviewStatus,
   type OrderChangeDiff,
   type OrderChangeStatus,
   type OrderStatus,
 } from '@floral/domain';
+import { snapshotColorChoices } from './services/line-internals';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
 import { deleteUnusedFiles, storeFilesThenCommit, type StoredImage } from './media/stored-files';
@@ -532,9 +536,20 @@ export async function markBuyerOrderRead(buyer: BuyerContext, orderId: string): 
 
 export interface BuyerReorderDto {
   readonly shopSlug: string;
-  /** I prodotti del catalogo dell'ordine, con la quantità: il carrello li ricontrolla tutti. */
-  readonly lines: readonly { readonly itemId: string; readonly quantity: number }[];
-  /** Righe che non si ripetono online (composizioni del Designer, voci libere). */
+  /**
+   * I prodotti del catalogo dell'ordine, con la quantità, i colori scelti allora (M2-1) e la
+   * confezione (M2-2): il carrello li ricontrolla tutti.
+   */
+  readonly lines: readonly {
+    readonly itemId: string;
+    readonly quantity: number;
+    readonly choices: readonly ColorChoice[];
+    readonly arrange: CartArrange | null;
+  }[];
+  /**
+   * Righe che non si ripetono online (composizioni del Designer, voci libere); la riga di una
+   * confezione non conta: torna con i suoi fiori.
+   */
   readonly skipped: number;
 }
 
@@ -558,16 +573,34 @@ export async function buyerReorderLines(
     const lines = await tx.orderLine.findMany({
       where: { tenantId: shop.tenantId, orderId: order.id },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: { kind: true, catalogItemId: true, quantity: true },
+      select: { kind: true, catalogItemId: true, quantity: true, snapshot: true },
     });
     const catalog = lines.filter(
       (line): line is typeof line & { catalogItemId: string } =>
         line.kind === 'CATALOG_ITEM' && line.catalogItemId !== null,
     );
+    // Le confezioni (M2-2) sono righe libere legate ai loro fiori: tornano su quella riga. Una
+    // confezione rimasta senza i suoi fiori (la fioreria li ha tolti) conta fra gli «omitidos».
+    const reordered = new Set(catalog.map((line) => line.catalogItemId));
+    const arrangements = new Map<string, CartArrange>();
+    let arrangementLines = 0;
+    for (const line of lines) {
+      if (line.kind !== 'CUSTOM') continue;
+      const arrangement = readArrangementSnapshot(line.snapshot);
+      if (!arrangement || !reordered.has(arrangement.forItemId)) continue;
+      if (arrangements.has(arrangement.forItemId)) continue;
+      arrangementLines += 1;
+      arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
+    }
     return {
       shopSlug: shop.slug,
-      lines: catalog.map((line) => ({ itemId: line.catalogItemId, quantity: line.quantity })),
-      skipped: lines.length - catalog.length,
+      lines: catalog.map((line) => ({
+        itemId: line.catalogItemId,
+        quantity: line.quantity,
+        choices: snapshotColorChoices(line.snapshot),
+        arrange: arrangements.get(line.catalogItemId) ?? null,
+      })),
+      skipped: lines.length - catalog.length - arrangementLines,
     };
   });
 }

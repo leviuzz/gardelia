@@ -9,7 +9,7 @@ import {
   hasPermission,
   listFeaturedItems,
 } from '@floral/core';
-import { STORE_LIMITS, whatsappShareLink } from '@floral/domain';
+import { STORE_LIMITS, minorToDecimalString, whatsappShareLink } from '@floral/domain';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { ActionButton } from '@/components/form/action-button';
 import { Forbidden } from '@/components/forbidden';
@@ -26,11 +26,13 @@ import {
   setOnlineStorePublishedAction,
   updateOnlineOrderSettingsAction,
   updateOnlineStoreAction,
+  updateStoreArrangeAction,
   updateStorePoliciesAction,
   uploadStoreImageAction,
 } from '../actions';
 import {
   OnlineOrdersForm,
+  StoreArrangeForm,
   StoreImageField,
   StoreInfoForm,
   StoreLinkCard,
@@ -253,6 +255,43 @@ export default async function StoreSettingsPage({
           {settings.ordersEnabled && !settings.isPublished ? (
             <p className="text-sm text-muted-foreground">{t('store.orders.notPublished')}</p>
           ) : null}
+        </CardContent>
+      </Card>
+
+      {/* M2-2: «Ármalo en ramo» per i fiori a stelo. */}
+      <Card id="store-arrange" className="scroll-mt-20" data-testid="store-arrange">
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            {t('store.arrange.title')}
+            {settings.arrange.enabled ? (
+              <Badge variant="success">{t('store.arrange.on')}</Badge>
+            ) : (
+              <Badge variant="secondary">{t('store.arrange.off')}</Badge>
+            )}
+          </CardTitle>
+          <CardDescription>{t('store.arrange.subtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <StoreArrangeForm
+            action={updateStoreArrangeAction.bind(null, slug)}
+            defaults={{
+              enabled: settings.arrange.enabled,
+              fee:
+                settings.arrange.feeMinor === null
+                  ? ''
+                  : minorToDecimalString(settings.arrange.feeMinor, ctx.currency),
+              paperItemId: settings.arrange.paperItemId ?? '',
+            }}
+            papers={settings.arrange.papers.map((paper) => ({
+              id: paper.id,
+              name: paper.name,
+              colors: paper.colors.map((color) => t(`catalog.colors.${color}`)),
+            }))}
+            paperGone={
+              settings.arrange.paperItemId !== null &&
+              !settings.arrange.papers.some((paper) => paper.id === settings.arrange.paperItemId)
+            }
+          />
         </CardContent>
       </Card>
 

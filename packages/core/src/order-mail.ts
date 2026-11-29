@@ -50,6 +50,7 @@ import {
 import { logger } from './logger';
 import type { EmailMessage, Mailer } from './mailer';
 import { createPublicLinkToken, publicLinkUrl } from './public-links';
+import { careUpsellTx } from './public-store';
 import { dateToParts } from './services/quote-internals';
 
 export interface OrderMailDeps {
@@ -74,6 +75,8 @@ export interface OrderMailDeps {
     /** M5: la richiesta di un servizio nel gestionale e nel conto di chi compra. */
     readonly serviceRequest?: (tenantSlug: string, requestId: string) => string;
     readonly buyerServiceRequest?: (requestId: string) => string;
+    /** M2-2: la pagina pubblica di un servizio della vetrina (l'invito a Floral Care). */
+    readonly storeService?: (shopSlug: string, serviceId: string) => string;
   };
 }
 
@@ -269,14 +272,30 @@ export async function buyerOrderMail(
         ...common,
         acceptDays: MARKETPLACE_ORDER_LIMITS.acceptDays,
       });
-    case 'accepted':
+    case 'accepted': {
+      // «¿Tienes plantas?» (M2-2): solo se la fioreria offre Floral Care in vetrina.
+      const upsell = deps.links.storeService
+        ? await careUpsellTx(tx, tenantId, { publishedStore: true })
+        : null;
       return onlineOrderAcceptedEmail({
         ...common,
         paymentMethods: ((store?.paymentMethods ?? []) as StorePaymentMethod[]).map(
           (method) => PAYMENT_LABELS[method],
         ),
         paymentInstructions: store?.paymentInstructions ?? null,
+        careUpsell:
+          upsell && deps.links.storeService
+            ? {
+                priceLabel: formatMoney(
+                  upsell.priceFromMinor,
+                  order.currency as CurrencyCode,
+                  LOCALE,
+                ),
+                url: deps.links.storeService(upsell.shopSlug, upsell.serviceId),
+              }
+            : null,
       });
+    }
     case 'changed':
       return onlineOrderChangedEmail({
         ...common,
