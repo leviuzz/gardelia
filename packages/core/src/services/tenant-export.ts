@@ -136,6 +136,8 @@ export async function exportTenantData(
         select: {
           quantity: true,
           ingredientItemId: true,
+          customerPicksColor: true,
+          showOnline: true,
           recipe: { select: { catalogItemId: true } },
         },
       }),
@@ -547,6 +549,13 @@ export async function exportTenantData(
         { header: 'Moneda', value: (r) => r.currency },
         { header: 'Disponibilidad', value: (r) => LABELS.availability[r.availability] },
         { header: 'En la tienda en línea', value: (r) => yesNo(r.isOnline) },
+        // Tamaños (M2-1): il nome del tamaño e il principale del gruppo.
+        { header: 'Tamaño', value: (r) => r.sizeLabel },
+        { header: 'tamaño_de_id', value: (r) => r.sizeOfItemId },
+        {
+          header: 'Tamaño de',
+          value: (r) => (r.sizeOfItemId ? itemName.get(r.sizeOfItemId) : null),
+        },
         { header: 'Colores', value: (r) => r.colors.join(', ') },
         { header: 'Etiquetas', value: (r) => r.tags.join(', ') },
         // ADR-081: tempo di preparazione, proveedor habitual, durata e raggio dei servizi.
@@ -575,6 +584,9 @@ export async function exportTenantData(
         { header: 'ingrediente_id', value: (r) => r.ingredientItemId },
         { header: 'Ingrediente', value: (r) => itemName.get(r.ingredientItemId) },
         { header: 'Cantidad', value: (r) => r.quantity, numeric: true },
+        // Le caselle della riga (M2-1).
+        { header: 'El cliente elige el color', value: (r) => yesNo(r.customerPicksColor) },
+        { header: 'Se muestra en «Incluye»', value: (r) => yesNo(r.showOnline) },
       ],
       data.recipeLines,
     ),

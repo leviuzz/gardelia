@@ -10,19 +10,25 @@ import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@
 import {
   MX_REGIONS,
   ONLINE_ITEM_TYPES,
+  colorChoiceLines,
   deliveryFeeSummary,
   firstOrderableDate,
   formatTimeOfDay,
   hasOpeningHours,
   isStoreImageKind,
   isUuid,
+  orderSizeOptions,
   parseStorefrontQuery,
+  pickSizeOption,
   planStorefront,
+  recipeLineShownOnline,
   resolveLocale,
+  sizeGroupSummary,
   toIsoDate,
   todayInTimeZone,
   type Availability,
   type CartLine,
+  type CatalogColor,
   type CatalogOccasion,
   type CatalogItemType,
   type DeliveryFeeSummary,
@@ -62,6 +68,11 @@ export interface PublicStoreItemDto {
   readonly photoId: string | null;
   /** «In evidenza» nella vetrina (M1). */
   readonly featured: boolean;
+  /**
+   * Tamaños (M2-1): il gruppo del prodotto, o null per un prodotto da solo. Con un gruppo il prezzo
+   * è quello «desde» (il più basso fra i non esauriti) e la scheda dice «Elegir».
+   */
+  readonly sizeGroup: { readonly count: number; readonly priceVaries: boolean } | null;
 }
 
 export interface PublicStoreDto {
@@ -182,15 +193,50 @@ export interface PublicStoreServiceDetailDto {
   };
 }
 
+/** Un tamaño della pagina del prodotto (M2-1), il principale compreso. */
+export interface PublicStoreSizeDto {
+  readonly id: string;
+  readonly label: string;
+  readonly priceMinor: number;
+  readonly availability: Availability;
+}
+
+/** Una riga della ricetta di cui chi compra sceglie il colore (M2-1). */
+export interface PublicColorChoiceDto {
+  /** Le ultime 8 cifre dell'ingrediente: la chiave della scelta nel carrello. */
+  readonly tag: string;
+  readonly name: string;
+  readonly colors: readonly CatalogColor[];
+}
+
 export interface PublicStoreItemDetailDto {
   readonly store: PublicStoreDto;
   /** Il carrello di chi guarda, o null se è vuoto. */
   readonly cart: PublicCartSummaryDto | null;
+  /**
+   * L'indirizzo chiesto era quello di un tamaño (M2-1): la pagina è quella del principale, e la web
+   * rimanda a `/p/<principale>?tamano=<tamaño>`.
+   */
+  readonly requestedSizeId: string | null;
   readonly item: PublicStoreItemDto & {
-    /** Tutte le foto, nell'ordine del catalogo. */
+    /**
+     * Il prodotto da mettere nel carrello: il tamaño scelto (M2-1) o il prodotto. Prezzo,
+     * disponibilità, «Incluye» e colori sono i suoi; `id` resta quello della pagina (il principale).
+     */
+    readonly orderItemId: string;
+    /** I tamaños in ordine di prezzo, il principale compreso; vuoto per un prodotto da solo. */
+    readonly sizes: readonly PublicStoreSizeDto[];
+    /** Tutte le foto, nell'ordine del catalogo: quelle del tamaño, o del principale se non ne ha. */
     readonly photoIds: readonly string[];
-    /** Di cosa è fatto un ramo (dalla sua distinta), senza costi. */
+    /** Il prodotto delle foto (per il loro indirizzo). */
+    readonly photoItemId: string;
+    /**
+     * Di cosa è fatto un ramo (dalla sua distinta), senza costi: le righe accese dal fiorista e
+     * quelle di cui chi compra sceglie il colore (M2-1).
+     */
     readonly includes: readonly { readonly name: string; readonly quantity: number }[];
+    /** Le righe con il colore a scelta (M2-1), al massimo 3; vuoto senza scelte. */
+    readonly colorChoices: readonly PublicColorChoiceDto[];
     /**
      * Solo per le piante con la specie: luce, acqua e cani e gatti dai nostri dati, con la fonte
      * (ADR-085). Null se mancano: la pagina allora non dice niente (mai «sicura»).
@@ -227,6 +273,33 @@ export const onlineItemWhere = (tenantId: string) => ({
   type: { in: [...ONLINE_ITEM_TYPES] },
 });
 
+/**
+ * Prodotti che chi compra può ordinare (M2-1): quelli online, più i tamaños attivi di un
+ * principale online e attivo (un tamaño non è mai online da solo). Vale per carrello, foto, modulo
+ * d'ordine e invio; la griglia mostra solo quelli di `onlineItemWhere`.
+ */
+export const orderableItemWhere = (tenantId: string): Prisma.CatalogItemWhereInput => ({
+  tenantId,
+  status: 'ACTIVE',
+  type: { in: [...ONLINE_ITEM_TYPES] },
+  OR: [{ isOnline: true }, { sizeOf: { is: { tenantId, isOnline: true, status: 'ACTIVE' } } }],
+});
+
+/** I tamaños attivi dei principali dati, per la griglia e la pagina del prodotto. */
+async function activeSizesTx(tx: TransactionClient, tenantId: string, mainIds: readonly string[]) {
+  if (mainIds.length === 0) return [];
+  return tx.catalogItem.findMany({
+    where: { tenantId, status: 'ACTIVE', sizeOfItemId: { in: [...mainIds] } },
+    select: {
+      id: true,
+      sizeOfItemId: true,
+      sizeLabel: true,
+      priceMinor: true,
+      availability: true,
+    },
+  });
+}
+
 const ITEM_SELECT = {
   id: true,
   type: true,
@@ -239,6 +312,7 @@ const ITEM_SELECT = {
   heightCm: true,
   widthCm: true,
   featuredAt: true,
+  sizeLabel: true,
 } as const;
 
 const COVER_PHOTO = {
@@ -260,10 +334,52 @@ function itemDto(item: {
   readonly heightCm: number | null;
   readonly widthCm: number | null;
   readonly featuredAt: Date | null;
+  readonly sizeLabel: string | null;
   readonly photos: readonly { readonly id: string }[];
 }): PublicStoreItemDto {
-  const { photos, featuredAt, ...rest } = item;
-  return { ...rest, photoId: photos[0]?.id ?? null, featured: featuredAt !== null };
+  const { photos, featuredAt, sizeLabel: _sizeLabel, ...rest } = item;
+  return {
+    ...rest,
+    photoId: photos[0]?.id ?? null,
+    featured: featuredAt !== null,
+    sizeGroup: null,
+  };
+}
+
+type GroupRows = Map<
+  string,
+  {
+    readonly id: string;
+    readonly sizeLabel: string | null;
+    priceMinor: number;
+    availability: Availability;
+  }[]
+>;
+
+/** I gruppi dei principali (il principale e i suoi tamaños attivi), per il «desde» della griglia. */
+async function sizeGroupsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  mains: readonly {
+    readonly id: string;
+    readonly sizeLabel: string | null;
+    readonly priceMinor: number;
+    readonly availability: Availability;
+  }[],
+): Promise<GroupRows> {
+  const withLabel = mains.filter((main) => main.sizeLabel !== null);
+  const sizes = await activeSizesTx(
+    tx,
+    tenantId,
+    withLabel.map((main) => main.id),
+  );
+  const groups: GroupRows = new Map();
+  for (const main of withLabel) {
+    const members = sizes.filter((size) => size.sizeOfItemId === main.id);
+    if (members.length === 0) continue;
+    groups.set(main.id, [main, ...members]);
+  }
+  return groups;
 }
 
 /**
@@ -381,7 +497,7 @@ export async function readStorefrontTx(
   tenantId: string,
   query: StorefrontQuery,
 ) {
-  const rows = await tx.catalogItem.findMany({
+  const online = await tx.catalogItem.findMany({
     where: onlineItemWhere(tenantId),
     select: {
       id: true,
@@ -391,7 +507,24 @@ export async function readStorefrontTx(
       availability: true,
       featuredAt: true,
       occasions: true,
+      sizeLabel: true,
     },
+  });
+  // Un prodotto con tamaños (M2-1) compare una volta, al prezzo «desde»: l'ordine per prezzo e gli
+  // esauriti in fondo seguono il gruppo, che è esaurito solo se lo sono tutti.
+  const groups = await sizeGroupsTx(tx, tenantId, online);
+  const summaries = new Map(
+    [...groups].map(([id, members]) => [id, sizeGroupSummary(members)!] as const),
+  );
+  const rows = online.map((row) => {
+    const summary = summaries.get(row.id);
+    return summary
+      ? {
+          ...row,
+          priceMinor: summary.fromMinor,
+          availability: summary.soldOut ? 'OUT_OF_STOCK' : summary.availability,
+        }
+      : row;
   });
   const plan = planStorefront(rows, query);
   const ids = [...plan.featuredIds, ...plan.itemIds];
@@ -402,7 +535,25 @@ export async function readStorefrontTx(
           where: { ...onlineItemWhere(tenantId), id: { in: ids } },
           select: { ...ITEM_SELECT, photos: COVER_PHOTO },
         });
-  const byId = new Map(details.map((item) => [item.id, itemDto(item)]));
+  const byId = new Map(
+    details.map((item) => {
+      const dto = itemDto(item);
+      const summary = summaries.get(item.id);
+      return [
+        item.id,
+        summary
+          ? {
+              ...dto,
+              priceMinor: summary.fromMinor,
+              availability: (summary.soldOut
+                ? 'OUT_OF_STOCK'
+                : summary.availability) as Availability,
+              sizeGroup: { count: summary.count, priceVaries: summary.priceVaries },
+            }
+          : dto,
+      ];
+    }),
+  );
   const pick = (list: readonly string[]) =>
     list.flatMap((id) => {
       const item = byId.get(id);
@@ -497,7 +648,7 @@ async function readCartSummaryTx(
   if (cart.length === 0) return null;
   const items = await tx.catalogItem.findMany({
     where: {
-      ...onlineItemWhere(tenantId),
+      ...orderableItemWhere(tenantId),
       availability: { not: 'OUT_OF_STOCK' },
       id: { in: cart.map((line) => line.itemId) },
     },
@@ -530,53 +681,124 @@ export async function getPublicStorefront(
   });
 }
 
+const PAGE_SELECT = {
+  ...ITEM_SELECT,
+  photos: {
+    where: { status: 'ACTIVE' as const },
+    orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
+    select: { id: true },
+  },
+  canonicalFlower: { select: FLOWER_SELECT },
+  recipe: {
+    select: {
+      lines: {
+        orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
+        select: {
+          quantity: true,
+          customerPicksColor: true,
+          showOnline: true,
+          ingredient: { select: { id: true, name: true, status: true, colors: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.CatalogItemSelect;
+
 /**
  * Un prodotto della vetrina con le foto, di cosa è fatto e (per le piante) la cura; null se non è
- * online. La usa anche l'anteprima della fioreria (M1-2), nel suo contesto.
+ * online. Con tamaños (M2-1) la pagina è quella del principale con il tamaño scelto (`?tamano=`, se
+ * no il primo ordinabile per prezzo); l'indirizzo di un tamaño dà la pagina del principale con quel
+ * tamaño e `requestedSizeId`. La usa anche l'anteprima della fioreria (M1-2), nel suo contesto.
  */
 export async function readStoreItemTx(
   tx: TransactionClient,
   tenantId: string,
   itemId: string,
   cartLines: readonly CartLine[],
+  options: { readonly sizeId?: unknown } = {},
 ): Promise<PublicStoreItemDetailDto | null> {
-  const item = await tx.catalogItem.findFirst({
-    where: { ...onlineItemWhere(tenantId), id: itemId },
-    select: {
-      ...ITEM_SELECT,
-      photos: {
-        where: { status: 'ACTIVE' },
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-        select: { id: true },
-      },
-      canonicalFlower: { select: FLOWER_SELECT },
-      recipe: {
-        select: {
-          lines: {
-            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-            select: { quantity: true, ingredient: { select: { name: true } } },
-          },
-        },
-      },
-    },
+  const asked = await tx.catalogItem.findFirst({
+    where: { ...orderableItemWhere(tenantId), id: itemId },
+    select: { id: true, sizeOfItemId: true },
   });
-  if (!item) return null;
+  if (!asked) return null;
+  const mainId = asked.sizeOfItemId ?? asked.id;
+  const main = await tx.catalogItem.findFirst({
+    where: { ...onlineItemWhere(tenantId), id: mainId },
+    select: PAGE_SELECT,
+  });
+  if (!main) return null;
+  const sizes = main.sizeLabel !== null ? await activeSizesTx(tx, tenantId, [main.id]) : [];
+  const sizeOptions =
+    sizes.length > 0
+      ? orderSizeOptions([
+          {
+            id: main.id,
+            sizeLabel: main.sizeLabel,
+            priceMinor: main.priceMinor,
+            availability: main.availability,
+          },
+          ...sizes,
+        ])
+      : [];
+  const wanted = asked.sizeOfItemId !== null ? asked.id : options.sizeId;
+  const picked = sizeOptions.length > 0 ? pickSizeOption(sizeOptions, wanted) : null;
+  const selected =
+    picked && picked.id !== main.id
+      ? await tx.catalogItem.findFirst({
+          where: { ...orderableItemWhere(tenantId), id: picked.id },
+          select: PAGE_SELECT,
+        })
+      : main;
+  if (!selected) return null;
+
   const [store, cart] = await Promise.all([
     readStoreHeaderTx(tx, tenantId),
     readCartSummaryTx(tx, tenantId, cartLines),
   ]);
-  const { recipe, canonicalFlower, ...rest } = item;
   const species =
-    item.type === 'PLANT' && canonicalFlower ? speciesDto(canonicalFlower, store.locale) : null;
+    main.type === 'PLANT' && main.canonicalFlower
+      ? speciesDto(main.canonicalFlower, store.locale)
+      : null;
+  const recipeLines = selected.recipe?.lines ?? [];
+  // Le foto del tamaño; se non ne ha, quelle del principale.
+  const photoSource = selected.photos.length > 0 ? selected : main;
+  const { recipe: _recipe, canonicalFlower: _flower, ...mainRest } = main;
   return {
     store,
     cart,
+    requestedSizeId: asked.sizeOfItemId !== null ? asked.id : null,
     item: {
-      ...itemDto(rest),
-      photoIds: rest.photos.map((photo) => photo.id),
-      includes: (recipe?.lines ?? []).map((line) => ({
+      ...itemDto({ ...mainRest, photos: photoSource.photos }),
+      priceMinor: selected.priceMinor,
+      availability: selected.availability,
+      description: selected.description ?? main.description,
+      heightCm: selected.heightCm,
+      widthCm: selected.widthCm,
+      sizeGroup:
+        sizeOptions.length > 0
+          ? {
+              count: sizeOptions.length,
+              priceVaries: new Set(sizeOptions.map((option) => option.priceMinor)).size > 1,
+            }
+          : null,
+      orderItemId: selected.id,
+      sizes: sizeOptions.map((option) => ({
+        id: option.id,
+        label: option.sizeLabel ?? '',
+        priceMinor: option.priceMinor,
+        availability: option.availability,
+      })),
+      photoIds: photoSource.photos.map((photo) => photo.id),
+      photoItemId: photoSource.id,
+      includes: recipeLines.filter(recipeLineShownOnline).map((line) => ({
         name: line.ingredient.name,
         quantity: line.quantity,
+      })),
+      colorChoices: colorChoiceLines(recipeLines).map((line) => ({
+        tag: line.tag,
+        name: line.name,
+        colors: line.colors,
       })),
       // Senza dati di cura non si dice niente (né «tossica» né «sicura»).
       species: species?.care ? species : null,
@@ -588,11 +810,11 @@ export async function readStoreItemTx(
 export async function getPublicStoreItem(
   slug: unknown,
   itemId: unknown,
-  options: { readonly cart?: readonly CartLine[] } = {},
+  options: { readonly cart?: readonly CartLine[]; readonly sizeId?: unknown } = {},
 ): Promise<PublicStoreItemDetailDto | null> {
   if (!isUuid(itemId)) return null;
   return withPublishedStore(slug, (tx, tenantId) =>
-    readStoreItemTx(tx, tenantId, itemId, options.cart ?? []),
+    readStoreItemTx(tx, tenantId, itemId, options.cart ?? [], { sizeId: options.sizeId }),
   );
 }
 
@@ -611,7 +833,8 @@ export async function getPublicStoreItemPhoto(
         tenantId,
         catalogItemId: itemId,
         status: 'ACTIVE',
-        catalogItem: onlineItemWhere(tenantId),
+        // Anche le foto di un tamaño (M2-1), che si ordina dalla pagina del principale.
+        catalogItem: orderableItemWhere(tenantId),
       },
       select: { storageKey: true, thumbKey: true, contentType: true },
     }),

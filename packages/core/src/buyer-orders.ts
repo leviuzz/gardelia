@@ -25,11 +25,13 @@ import {
   paymentProofProblem,
   pendingOrderDeadline,
   toFieldErrors,
+  type ColorChoice,
   type MoneyReviewStatus,
   type OrderChangeDiff,
   type OrderChangeStatus,
   type OrderStatus,
 } from '@floral/domain';
+import { snapshotColorChoices } from './services/line-internals';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
 import { deleteUnusedFiles, storeFilesThenCommit, type StoredImage } from './media/stored-files';
@@ -532,8 +534,15 @@ export async function markBuyerOrderRead(buyer: BuyerContext, orderId: string): 
 
 export interface BuyerReorderDto {
   readonly shopSlug: string;
-  /** I prodotti del catalogo dell'ordine, con la quantità: il carrello li ricontrolla tutti. */
-  readonly lines: readonly { readonly itemId: string; readonly quantity: number }[];
+  /**
+   * I prodotti del catalogo dell'ordine, con la quantità e i colori scelti allora (M2-1): il
+   * carrello li ricontrolla tutti.
+   */
+  readonly lines: readonly {
+    readonly itemId: string;
+    readonly quantity: number;
+    readonly choices: readonly ColorChoice[];
+  }[];
   /** Righe che non si ripetono online (composizioni del Designer, voci libere). */
   readonly skipped: number;
 }
@@ -558,7 +567,7 @@ export async function buyerReorderLines(
     const lines = await tx.orderLine.findMany({
       where: { tenantId: shop.tenantId, orderId: order.id },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: { kind: true, catalogItemId: true, quantity: true },
+      select: { kind: true, catalogItemId: true, quantity: true, snapshot: true },
     });
     const catalog = lines.filter(
       (line): line is typeof line & { catalogItemId: string } =>
@@ -566,7 +575,11 @@ export async function buyerReorderLines(
     );
     return {
       shopSlug: shop.slug,
-      lines: catalog.map((line) => ({ itemId: line.catalogItemId, quantity: line.quantity })),
+      lines: catalog.map((line) => ({
+        itemId: line.catalogItemId,
+        quantity: line.quantity,
+        choices: snapshotColorChoices(line.snapshot),
+      })),
       skipped: lines.length - catalog.length,
     };
   });

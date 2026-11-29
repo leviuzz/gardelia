@@ -9,8 +9,17 @@ import type { Prisma, TransactionClient } from '@floral/db';
 import {
   BUILDER_PRICING_VERSION,
   PRICING_ENGINE_VERSION,
+  catalogItemDisplayName,
+  catalogLineDescription,
+  colorChoiceLines,
+  colorChoiceTag,
+  colorChoicesText,
   computeRecipeCosting,
+  isCatalogColor,
+  resolveColorChoices,
+  type ColorChoice,
   type SaleUnit,
+  type SupportedLocale,
 } from '@floral/domain';
 import type { TenantContext } from '../context';
 import { ConflictError, ValidationError } from '../errors';
@@ -94,15 +103,27 @@ export interface LineDraft {
   readonly itemName: string;
 }
 
+/** Le scelte di colore di chi compra, per una riga del catalogo nata da un ordine online. */
+export interface CatalogLineChoices {
+  /** Le scelte arrivate dal carrello (`tag` dell'ingrediente e colore), già lette dal dominio. */
+  readonly choices: readonly ColorChoice[];
+  /** La lingua del mercato della fioreria: la descrizione della riga la legge chi compra. */
+  readonly locale: SupportedLocale;
+}
+
 /**
  * Articolo ATTIVO e non esaurito del catalogo del tenant, con lo snapshot di nome, tipo e (per i
- * ramos) distinta e costo calcolato dalla ricetta.
+ * ramos) distinta e costo calcolato dalla ricetta. Il nome è quello da mostrare (con il tamaño,
+ * M2-1). Con `options` (ordine online) i colori scelti valgono solo sulle righe della ricetta di oggi
+ * che li permettono, fra i colori di oggi dell'ingrediente: il resto lo decide la fioreria, mai un
+ * errore, mai un prezzo diverso.
  */
 export async function catalogLineDraft(
   tx: TransactionClient,
   // Basta la fioreria: lo usano anche gli ordini del cliente online, senza un membro (ADR-067).
   scope: { readonly tenantId: string },
   catalogItemId: string,
+  options?: CatalogLineChoices,
 ): Promise<LineDraft> {
   const item = await tx.catalogItem.findFirst({
     where: { id: catalogItemId, tenantId: scope.tenantId, status: 'ACTIVE' },
@@ -125,14 +146,31 @@ export async function catalogLineDraft(
 
   let unitCostMinor = item.costMinor;
   let recipe: RecipeLineSnapshot[] | undefined;
+  let choicesText: string | null = null;
   if (item.type === 'BOUQUET' && item.recipe) {
-    recipe = item.recipe.lines.map((line) => ({
-      catalogItemId: line.ingredientItemId,
-      name: line.ingredient.name,
-      variety: line.ingredient.variety,
-      quantity: line.quantity,
-      saleUnit: line.ingredient.saleUnit,
-    }));
+    const choiceLines = colorChoiceLines(item.recipe.lines);
+    const chosen = resolveColorChoices(choiceLines, options?.choices ?? []);
+    if (options && chosen.size > 0) {
+      choicesText = colorChoicesText(
+        choiceLines.flatMap((line) => {
+          const color = chosen.get(line.ingredientId);
+          return color ? [{ name: line.name, color }] : [];
+        }),
+        options.locale,
+      );
+    }
+    recipe = item.recipe.lines.map((line) => {
+      const color = chosen.get(line.ingredientItemId);
+      return {
+        catalogItemId: line.ingredientItemId,
+        name: line.ingredient.name,
+        variety: line.ingredient.variety,
+        quantity: line.quantity,
+        saleUnit: line.ingredient.saleUnit,
+        // Il colore scelto da chi compra (M2-1), come quello del Diseñador.
+        ...(color ? { color } : {}),
+      };
+    });
     const costing = computeRecipeCosting({
       salePriceMinor: item.priceMinor,
       laborCostMinor: item.recipe.laborCostMinor,
@@ -144,16 +182,19 @@ export async function catalogLineDraft(
     });
     unitCostMinor = costing.totalCostMinor;
   }
+  const displayName = catalogItemDisplayName(item);
   const snapshot = {
     version: 1,
     engine: PRICING_ENGINE_VERSION,
     item: {
-      name: item.name,
+      name: displayName,
       variety: item.variety,
       sku: item.sku,
       type: item.type,
       saleUnit: item.saleUnit,
       availability: item.availability,
+      // Il tamaño (M2-1): il nome del tamaño, per chi rilegge la riga.
+      ...(item.sizeLabel !== null ? { sizeLabel: item.sizeLabel } : {}),
       // Servizi (ADR-081): durata e fin dove arriva, come concordati con il cliente.
       ...(item.serviceDurationMinutes !== null
         ? { serviceDurationMinutes: item.serviceDurationMinutes }
@@ -168,12 +209,30 @@ export async function catalogLineDraft(
     bouquetConfigurationId: null,
     previewJobId: null,
     bouquetPhotoId: null,
-    description: item.variety ? `${item.name} · ${item.variety}` : item.name,
+    description: catalogLineDescription({ displayName, variety: item.variety, choicesText }),
     unitPriceMinor: item.priceMinor,
     unitCostMinor,
     snapshot: snapshot as unknown as Prisma.InputJsonValue,
-    itemName: item.name,
+    itemName: displayName,
   };
+}
+
+/**
+ * I colori scelti da chi compra in una riga nata da un ordine online (M2-1), dalla sua fotografia:
+ * per «Pedir de nuevo». Il carrello li rimette, e l'ordine nuovo li ricontrolla tutti.
+ */
+export function snapshotColorChoices(snapshot: unknown): ColorChoice[] {
+  if (!snapshot || typeof snapshot !== 'object') return [];
+  const recipe = (snapshot as { recipe?: unknown }).recipe;
+  if (!Array.isArray(recipe)) return [];
+  return recipe.flatMap((line: unknown) => {
+    if (!line || typeof line !== 'object') return [];
+    const { catalogItemId, color } = line as { catalogItemId?: unknown; color?: unknown };
+    if (typeof catalogItemId !== 'string' || typeof color !== 'string' || !isCatalogColor(color)) {
+      return [];
+    }
+    return [{ tag: colorChoiceTag(catalogItemId), color }];
+  });
 }
 
 /** Riga libera con il prezzo del fiorista (consegna speciale, allestimento…). */

@@ -902,7 +902,8 @@ describe('foto cancellate, «Pedir de nuevo» e dati della persona', () => {
     expect((await getBuyerOrder(who, orderId, { secret: SECRET })).canReorder).toBe(true);
     expect(await buyerReorderLines(who, orderId)).toEqual({
       shopSlug: shop.tenant.slug,
-      lines: [{ itemId: bouquet.id, quantity: 2 }],
+      // Senza colori scelti (M2-1): decide la fioreria.
+      lines: [{ itemId: bouquet.id, quantity: 2, choices: [] }],
       skipped: 0,
     });
   });

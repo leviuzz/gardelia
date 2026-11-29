@@ -8,6 +8,7 @@
 import { getDb, withTenantContext } from '@floral/db';
 import {
   addDays,
+  catalogItemDisplayName,
   bucketOf,
   changePercent,
   marginSummary,
@@ -176,7 +177,8 @@ export async function getSalesReport(
     ];
     const items = await tx.catalogItem.findMany({
       where: { tenantId, id: { in: itemIds } },
-      select: { id: true, name: true },
+      // Con il tamaño (M2-1): il principale di un gruppo si chiama «Ramo Clásico · Chico».
+      select: { id: true, name: true, sizeLabel: true, sizeOfItemId: true },
     });
 
     const fromIso = toIsoDate(period.from);
@@ -270,7 +272,7 @@ export async function getSalesReport(
     buckets.set(key, (buckets.get(key) ?? 0) + order.totalMinor);
   }
 
-  const names = new Map(data.items.map((item) => [item.id, item.name]));
+  const names = new Map(data.items.map((item) => [item.id, catalogItemDisplayName(item)]));
   const reportLines = data.lines.map((line) => ({
     ...line,
     // Il nome attuale del prodotto; per i concetti liberi e i disegni, la descrizione della riga.
