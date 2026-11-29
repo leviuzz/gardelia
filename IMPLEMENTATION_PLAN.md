@@ -1791,8 +1791,9 @@ founder il 26/11, in cinque passi come M3-1.
   (il test archivia le fasce che crea: la fioreria demo ne ha al massimo 40 attive).
 - **Controlli in locale:** lint, formato, tipi, build; 618 + 74 + 758 + 116 test; E2E di Floral
   Care, prenotazione, servizi ed errori 29/29.
-- **Prossimo:** CI verde di M6-2, poi il piano di dettaglio di M6-3 «Assistente col prezzo del
-  fiorista».
+- **CI:** run 319 verde su `9de6f42`, E2E compreso (la 318 su `f2bbf9e` verde).
+- **Prossimo:** M6-3 «Assistente col prezzo del fiorista», con il piano di dettaglio del 29/11 in
+  `docs/MARKETPLACE_FLOWS.md` §8 (M6-3a l'offerta, il contratto e il canone; M6-3b i pacchetti).
 
 ### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — sul ramo di lavoro
 

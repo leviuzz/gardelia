@@ -522,9 +522,36 @@ dettaglio tecnico va in ADR-090 quando parte.
       le visite del mese; il lavoro di ogni giorno non crea visite per i contratti a date;
     - dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale;
       la fioreria accetta solo se c'è posto in tutte, se no «Proponi altre date».
-- **M6-3 «Assistente col prezzo del fiorista»:** prezzo al mese e domande comprese nelle
-  Impostazioni → Floral Care; scelto prenotando o nel contratto; domande ogni mese, il canone
-  nell'addebito, pacchetti chiesti dal cliente e approvati dalla fioreria.
+- **M6-3 «Assistente col prezzo del fiorista» (piano di dettaglio del 29/11, in due parti):**
+  - **M6-3a, l'offerta, il contratto e il canone:**
+    - Impostazioni → Floral Care, nella scheda dell'assistente, «La tua offerta»: domande comprese
+      ogni mese (da 1 a 100), prezzo al mese (anche 0), pacchetto facoltativo (quante domande e
+      prezzo); vale per i contratti nuovi;
+    - il contratto la sceglie nel modulo (la casella fra i servizi) e la copia alla conferma; su un
+      contratto confermato «Attiva l'assistente» e «Togli l'assistente», con «Sì, ho avvisato il
+      cliente»;
+    - dalla vetrina chi compra la sceglie prenotando e vede il canone nel riepilogo; la fioreria
+      accetta solo con l'offerta ancora uguale;
+    - le domande del mese arrivano il primo del mese (lavoro di ogni giorno, prima degli addebiti)
+      e subito all'attivazione, dal saldo della fioreria, una volta per mese (`MONTHLY`); senza
+      saldo non arrivano e la fioreria lo vede;
+    - il canone è una riga «Asistente de plantas» (`ASSISTANT`) nel primo addebito del mese delle
+      domande o dopo: niente domande, niente canone.
+  - **M6-3b, i pacchetti chiesti dal cliente:**
+    - in Mi Floral Care chi vede i prezzi chiede il pacchetto del contratto, dopo aver letto che le
+      domande comprate non si rimborsano a fine contratto; una richiesta in attesa per contratto,
+      scritta solo da `app_portal_assistant_request` (il pacchetto lo legge dal contratto);
+    - la fioreria approva (crediti dal suo saldo, la riga nel prossimo addebito) o rifiuta con un
+      motivo facoltativo; «Da gestire» conta le richieste; a fine contratto quelle in attesa si
+      annullano;
+    - email ai gestori per la richiesta, a chi l'ha chiesta per la risposta.
+  - **PROPOSTO:** domande del mese e canone solo insieme; niente frazioni di mese; canone e
+    pacchetti come righe, mai come ajustes; le domande non usate restano fino alla fine e tornano
+    alla fioreria; avviso al cliente per attivare o togliere; l'offerta cambiata solo per i
+    contratti nuovi; pacchetti solo con l'assistente e da chi vede i prezzi; «Dar créditos» resta
+    per i regali.
+  - **DA VALIDARE:** termini per chi compra (canone, domande comprate non rimborsabili) e IVA della
+    rivendita (contador della fioreria).
 - **PROPOSTO (M6-1):** la prenotazione è una richiesta di Floral Care (con un rimando in Floral
   Care); «desde $X» dalle tariffe; «Disponible» = posto in tutte le visite del primo mese; le
   piante dichiarate in tre righe da completare alla prima visita; un posto per visita; fascia piena
