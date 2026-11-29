@@ -101,6 +101,15 @@ che si registra con ogni ordine online.
     la rivendita al cliente è della fioreria: basta dirlo nei termini? Le domande restano alla
     fioreria anche se la persona elimina il conto (senza il suo nome), come i messaggi.
 
+- **Assistente con il prezzo al mese della fioreria (M6-3a, ADR-085, bozze del 29/11/2026):** la
+  fioreria offre l'Asistente de plantas con un numero di domande al mese e un canone deciso da lei,
+  che va come riga a parte nell'addebito del servizio (pagato alla fioreria, D-26); le domande del
+  mese escono dai crediti della fioreria e, se non bastano, quel mese non arrivano e non si
+  pagano; le domande non usate tornano alla fioreria a fine contratto, senza rimborso. Domande:
+  basta dirlo nei termini per chi compra (§7 bis) e in quelli per la fioreria (PROFECO)? Il canone
+  deciso dalla fioreria e la sua ricevuta (CFDI) restano della fioreria: va scritto così? IVA della
+  rivendita delle domande con il contador della fioreria.
+
 - **Prezzo nuovo in Mi Floral Care (M6-2a, ADR-090, bozze del 29/11/2026):** dopo la prima visita
   la fioreria propone il prezzo nuovo e la persona che vede i prezzi lo accetta o dice no nell'app,
   con un motivo facoltativo; accettato vale dal mese dopo. Basta l'accettazione nell'app per il

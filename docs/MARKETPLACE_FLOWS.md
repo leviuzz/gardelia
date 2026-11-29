@@ -523,7 +523,9 @@ dettaglio tecnico va in ADR-090 quando parte.
     - dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale;
       la fioreria accetta solo se c'è posto in tutte, se no «Proponi altre date».
 - **M6-3 «Assistente col prezzo del fiorista» (piano di dettaglio del 29/11, in due parti):**
-  - **M6-3a, l'offerta, il contratto e il canone:**
+  - **M6-3a, l'offerta, il contratto e il canone** (fatto sul ramo di lavoro il 29/11; il primo
+    canone va nell'addebito del mese dopo, perché quello del mese della conferma nasce prima delle
+    domande):
     - Impostazioni → Floral Care, nella scheda dell'assistente, «La tua offerta»: domande comprese
       ogni mese (da 1 a 100), prezzo al mese (anche 0), pacchetto facoltativo (quante domande e
       prezzo); vale per i contratti nuovi;

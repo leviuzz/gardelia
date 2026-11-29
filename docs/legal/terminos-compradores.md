@@ -151,6 +151,16 @@ vienen de la lista de Gardelia, con su fuente. El asistente no indica dosis de p
 Las consultas te las da tu florería, con sus condiciones. [Borrador del 25/11/2026 — validar con el
 abogado.]
 
+**El asistente con precio al mes.** Tu florería puede ofrecer el Asistente de plantas con tu servicio
+de Floral Care: un número de consultas cada mes, por el precio que ella decide (puede ser 0). Lo ves
+antes de reservar o de que tu florería confirme el servicio. El precio de cada mes va como una línea
+"Asistente de plantas" en el cargo de ese mes o en el siguiente, y un mes en que tu florería no te
+entrega las consultas no se cobra. Las consultas que no uses se quedan mientras tu servicio siga
+activo; cuando termina, vuelven a tu florería y **no se reembolsan**. Si tu florería activa o quita
+el asistente en tu servicio, te avisa antes. [Borrador del 29/11/2026 — validar con el abogado
+(PROFECO: precio decidido por la florería, consultas no usadas sin reembolso) y con el contador de la
+florería (IVA).]
+
 ## 8. Responsabilidad
 
 Gardelia responde por el funcionamiento de la plataforma. La florería responde por los productos,

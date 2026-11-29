@@ -182,6 +182,17 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   `/app/[slug]/subscriptions/date-slots` (solo lettura, 404 per chi non scrive i contratti); dalla
   vetrina le chiede all'anteprima della prenotazione (`pickDate`). Sulla prenotazione le date sono
   `customDates`, parallele a `slotIds`, con un CHECK per frequenza.
+- **L'assistente col prezzo della fioreria** (M6-3a, ADR-085): l'offerta sta su `CareSettings` e il
+  contratto ne copia le quattro colonne alla conferma (il portale non legge le Impostazioni);
+  `careAssistantOfferTx` la dà solo con l'assistente configurato. Le domande del mese sono righe
+  `MONTHLY` di `AssistantCreditAllocation` (periodo e canone, una per contratto e mese): le scrive
+  solo `grantMonthlyAssistantCreditsTx` (`services/assistant-credits-internals.ts`), con il lock
+  della fioreria e poi del contratto, chiamata dopo il commit di conferma, accettazione e «Attiva»
+  (`grantAssistantMonthNow`) e dal lavoro di ogni giorno prima degli addebiti
+  (`grantCareAssistantMonthly`, candidati da `app_care_assistant_monthly_due`). `planCareChargeLines`
+  mette le allocazioni con un prezzo e senza riga nel primo addebito del loro mese o dopo, come righe
+  `ASSISTANT` legate una volta sola (`CareChargeLine.assistantAllocationId`). La prenotazione salva
+  l'offerta vista e `sameBookingAssistant` la confronta all'accettazione, come il prezzo.
 - **L'ordine online di chi compra** (M3, ADR-088): un solo ingresso, `withBuyerOrder` di
   `core/src/buyer-orders.ts`. `app_buyer_order_shop(ordine)` (SECURITY DEFINER, persona da
   `app.user_id`) dà la fioreria solo per un ordine della persona; poi `withBuyerOrderContext` apre il
