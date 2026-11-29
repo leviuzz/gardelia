@@ -748,6 +748,181 @@ describe('M2-2: complementi, floreros nel negozio e confezione (ADR-091)', () =>
   });
 });
 
+describe('M9-1: «Disegna il tuo ramo» (ADR-092)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+
+  /** Un articolo creato senza i controlli dei servizi (come farebbe un codice sbagliato). */
+  function item(
+    tenantId: string,
+    type: 'CUT_FLOWER' | 'FOLIAGE' | 'PACKAGING' | 'CONTAINER' | 'ACCESSORY' | 'BOUQUET' | 'PLANT',
+    data: { isDesignerOnline?: boolean; status?: 'ACTIVE' | 'ARCHIVED' } = {},
+  ) {
+    return withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.catalogItem.create({
+        data: {
+          tenantId,
+          type,
+          name: `${type} ${randomUUID().slice(0, 6)}`,
+          saleUnit: type === 'CUT_FLOWER' ? 'STEM' : 'PIECE',
+          priceMinor: 3_500,
+          currency: 'MXN',
+          ...data,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  it('si offrono solo fiori, verde, carta, vasi e accessori attivi', async () => {
+    for (const type of ['CUT_FLOWER', 'FOLIAGE', 'PACKAGING', 'CONTAINER', 'ACCESSORY'] as const) {
+      await expect(item(tenantA.tenantId, type, { isDesignerOnline: true })).resolves.toBeTruthy();
+    }
+    for (const type of ['BOUQUET', 'PLANT'] as const) {
+      await expect(item(tenantA.tenantId, type, { isDesignerOnline: true })).rejects.toThrow(
+        /CatalogItem_isDesignerOnline_check/,
+      );
+    }
+    await expect(
+      item(tenantA.tenantId, 'CUT_FLOWER', { isDesignerOnline: true, status: 'ARCHIVED' }),
+    ).rejects.toThrow(/CatalogItem_isDesignerOnline_check/);
+  });
+
+  it('archiviare un articolo offerto vuole il consenso tolto nella stessa istruzione', async () => {
+    const offered = await item(tenantA.tenantId, 'CUT_FLOWER', { isDesignerOnline: true });
+    const archive = (data: { status: 'ARCHIVED'; isDesignerOnline?: boolean }) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.catalogItem.update({ where: { id: offered.id }, data }),
+      );
+    await expect(archive({ status: 'ARCHIVED' })).rejects.toThrow(
+      /CatalogItem_isDesignerOnline_check/,
+    );
+    await expect(archive({ status: 'ARCHIVED', isDesignerOnline: false })).resolves.toBeTruthy();
+  });
+
+  it('una misura non si offre', async () => {
+    const main = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.catalogItem.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          type: 'ACCESSORY',
+          name: `Globo ${randomUUID().slice(0, 6)}`,
+          saleUnit: 'PIECE',
+          priceMinor: 9_000,
+          currency: 'MXN',
+          sizeLabel: 'Chico',
+        },
+        select: { id: true },
+      }),
+    );
+    await expect(
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.catalogItem.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            type: 'ACCESSORY',
+            name: `Globo grande ${randomUUID().slice(0, 6)}`,
+            saleUnit: 'PIECE',
+            priceMinor: 12_000,
+            currency: 'MXN',
+            sizeOfItemId: main.id,
+            sizeLabel: 'Grande',
+            isDesignerOnline: true,
+          },
+        }),
+      ),
+    ).rejects.toThrow(/CatalogItem_isDesignerOnline_check/);
+  });
+
+  it('la scheda si accende solo con gli ordini online; spegnendoli si spegne anche lei', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería diseña' });
+    await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.onlineStore.create({ data: { tenantId: fresh.tenantId } }),
+    );
+    const update = (data: { designerEnabled?: boolean; ordersEnabled?: boolean }) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.onlineStore.update({ where: { tenantId: fresh.tenantId }, data }),
+      );
+    await expect(update({ designerEnabled: true })).rejects.toThrow(/OnlineStore_designer_check/);
+    await expect(update({ designerEnabled: true, ordersEnabled: true })).resolves.toBeTruthy();
+    await expect(update({ ordersEnabled: false })).rejects.toThrow(/OnlineStore_designer_check/);
+    await expect(update({ ordersEnabled: false, designerEnabled: false })).resolves.toBeTruthy();
+  });
+
+  it('la chiave d’invio è unica nella fioreria, non fra fiorerie', async () => {
+    const key = randomUUID();
+    const first = await onlineOrder(tenantA.tenantId, null);
+    const second = await onlineOrder(tenantA.tenantId, null);
+    const other = await onlineOrder(tenantB.tenantId, null);
+    const setKey = (order: { id: string; tenantId: string }) =>
+      withTenantContext(db, ctx(order.tenantId), (tx) =>
+        tx.order.update({ where: { id: order.id }, data: { submitKey: key } }),
+      );
+    await setKey(first);
+    await expect(setKey(second)).rejects.toThrow(/Order_tenantId_submitKey_key|Unique constraint/);
+    await expect(setKey(other)).resolves.toBeTruthy();
+  });
+
+  it('il boceto solo sulle righe del Diseñador, nella cartella della fioreria', async () => {
+    const order = await onlineOrder(tenantA.tenantId, null);
+    const design = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.bouquetConfiguration.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          name: 'Ramo personalizado',
+          currency: 'MXN',
+          componentsMinor: 42_000,
+          laborMinor: 8_000,
+          totalMinor: 50_000,
+          pricingVersion: 'builder-v1',
+          origin: 'STOREFRONT',
+          createdById: randomUUID(),
+        },
+        select: { id: true },
+      }),
+    );
+    const line = (data: {
+      kind: 'BUILDER' | 'CUSTOM';
+      sketchKey: string;
+      bouquetConfigurationId?: string;
+    }) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.orderLine.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            orderId: order.id,
+            description: 'Ramo personalizado',
+            quantity: 1,
+            unitPriceMinor: 50_000,
+            lineTotalMinor: 50_000,
+            ...data,
+          },
+          select: { id: true },
+        }),
+      );
+    const own = `tenants/${tenantA.tenantId}/order-sketches/${randomUUID()}.png`;
+    await expect(
+      line({ kind: 'BUILDER', bouquetConfigurationId: design.id, sketchKey: own }),
+    ).resolves.toBeTruthy();
+    await expect(line({ kind: 'CUSTOM', sketchKey: own })).rejects.toThrow(
+      /OrderLine_sketchKey_check/,
+    );
+    await expect(
+      line({
+        kind: 'BUILDER',
+        bouquetConfigurationId: design.id,
+        sketchKey: `tenants/${tenantB.tenantId}/order-sketches/${randomUUID()}.png`,
+      }),
+    ).rejects.toThrow(/OrderLine_sketchKey_check/);
+    await expect(
+      line({
+        kind: 'BUILDER',
+        bouquetConfigurationId: design.id,
+        sketchKey: `tenants/${tenantA.tenantId}/catalog-photos/${randomUUID()}.png`,
+      }),
+    ).rejects.toThrow(/OrderLine_sketchKey_check/);
+  });
+});
+
 describe('anteprime AI: crediti e coda', () => {
   it('i crediti extra si leggono solo nel proprio tenant e non si possono auto-assegnare', async () => {
     const tenantC = await createTestTenant(db, { displayName: 'Florería Créditos' });
