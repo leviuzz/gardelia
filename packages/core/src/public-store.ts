@@ -35,6 +35,7 @@ import {
   type Availability,
   type CartArrange,
   type CartLine,
+  type StoreDesign,
   type CatalogColor,
   type ColorChoice,
   type CatalogOccasion,
@@ -59,6 +60,7 @@ import {
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careFeesOf, loadCareSettings } from './services/care-internals';
 import { careOfferReadyTx } from './services/storefront-services';
+import { designCartSummaryTx } from './storefront-designer';
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
@@ -782,24 +784,32 @@ export async function readStoreServicesTx(
     }));
 }
 
-/** Il carrello ai prezzi di oggi, solo con i prodotti ancora ordinabili (non esauriti). */
+/**
+ * Il carrello ai prezzi di oggi, solo con i prodotti ancora ordinabili (non esauriti), più il ramo
+ * disegnato nel pedido (M9-1), contato come una riga con i suoi rami.
+ */
 async function readCartSummaryTx(
   tx: TransactionClient,
   tenantId: string,
   cart: readonly CartLine[],
+  design: StoreDesign | null = null,
 ): Promise<PublicCartSummaryDto | null> {
-  if (cart.length === 0) return null;
-  const items = await tx.catalogItem.findMany({
-    where: {
-      ...orderableItemWhere(tenantId),
-      availability: { not: 'OUT_OF_STOCK' },
-      id: { in: cart.map((line) => line.itemId) },
-    },
-    select: { id: true, priceMinor: true, type: true, saleUnit: true },
-  });
+  const designed = design ? await designCartSummaryTx(tx, tenantId, design) : null;
+  if (cart.length === 0 && !designed) return null;
+  const items =
+    cart.length > 0
+      ? await tx.catalogItem.findMany({
+          where: {
+            ...orderableItemWhere(tenantId),
+            availability: { not: 'OUT_OF_STOCK' },
+            id: { in: cart.map((line) => line.itemId) },
+          },
+          select: { id: true, priceMinor: true, type: true, saleUnit: true },
+        })
+      : [];
   const byId = new Map(items.map((item) => [item.id, item]));
   const valid = cart.filter((line) => byId.has(line.itemId));
-  if (valid.length === 0) return null;
+  if (valid.length === 0 && !designed) return null;
   // «Ármalo en ramo» (M2-2): il prezzo per mazzo delle Impostazioni, una volta per riga di fiori
   // che si può confezionare, come lo conterà l'invio (`draftLines`).
   const arrange = valid.some((line) => line.arrange)
@@ -811,11 +821,12 @@ async function readCartSummaryTx(
       ).length
     : 0;
   return {
-    lines: valid.length,
-    units: valid.reduce((sum, line) => sum + line.quantity, 0),
+    lines: valid.length + (designed ? 1 : 0),
+    units: valid.reduce((sum, line) => sum + line.quantity, 0) + (designed?.bouquets ?? 0),
     subtotalMinor:
       valid.reduce((sum, line) => sum + byId.get(line.itemId)!.priceMinor * line.quantity, 0) +
-      arranged * (arrange?.feeMinor ?? 0),
+      arranged * (arrange?.feeMinor ?? 0) +
+      (designed ? designed.bouquets * designed.totalMinor : 0),
   };
 }
 
@@ -823,14 +834,14 @@ async function readCartSummaryTx(
 export async function getPublicStorefront(
   slug: unknown,
   rawQuery: unknown,
-  options: { readonly cart?: readonly CartLine[] } = {},
+  options: { readonly cart?: readonly CartLine[]; readonly design?: StoreDesign | null } = {},
 ): Promise<PublicStorefrontDto | null> {
   const query = parseStorefrontQuery(rawQuery);
   return withPublishedStore(slug, async (tx, tenantId) => {
     const [store, catalog, cart] = await Promise.all([
       readStoreHeaderTx(tx, tenantId),
       readStorefrontTx(tx, tenantId, query),
-      readCartSummaryTx(tx, tenantId, options.cart ?? []),
+      readCartSummaryTx(tx, tenantId, options.cart ?? [], options.design ?? null),
     ]);
     return { store, query, ...catalog, cart };
   });
@@ -870,7 +881,7 @@ export async function readStoreItemTx(
   tenantId: string,
   itemId: string,
   cartLines: readonly CartLine[],
-  options: { readonly sizeId?: unknown } = {},
+  options: { readonly sizeId?: unknown; readonly design?: StoreDesign | null } = {},
 ): Promise<PublicStoreItemDetailDto | null> {
   const asked = await tx.catalogItem.findFirst({
     where: { ...orderableItemWhere(tenantId), id: itemId },
@@ -909,7 +920,7 @@ export async function readStoreItemTx(
 
   const [store, cart, extraLinks, arrange] = await Promise.all([
     readStoreHeaderTx(tx, tenantId),
-    readCartSummaryTx(tx, tenantId, cartLines),
+    readCartSummaryTx(tx, tenantId, cartLines, options.design ?? null),
     // I complementi del principale (M2-2): un gruppo di tamaños usa quelli del principale.
     tx.catalogItemExtra.findMany({
       where: { tenantId, itemId: main.id },
@@ -995,11 +1006,18 @@ export async function readStoreItemTx(
 export async function getPublicStoreItem(
   slug: unknown,
   itemId: unknown,
-  options: { readonly cart?: readonly CartLine[]; readonly sizeId?: unknown } = {},
+  options: {
+    readonly cart?: readonly CartLine[];
+    readonly sizeId?: unknown;
+    readonly design?: StoreDesign | null;
+  } = {},
 ): Promise<PublicStoreItemDetailDto | null> {
   if (!isUuid(itemId)) return null;
   return withPublishedStore(slug, (tx, tenantId) =>
-    readStoreItemTx(tx, tenantId, itemId, options.cart ?? [], { sizeId: options.sizeId }),
+    readStoreItemTx(tx, tenantId, itemId, options.cart ?? [], {
+      sizeId: options.sizeId,
+      design: options.design ?? null,
+    }),
   );
 }
 
@@ -1043,7 +1061,7 @@ export async function getPublicStoreItemPhoto(
 export async function getPublicStoreService(
   slug: unknown,
   serviceId: unknown,
-  options: { readonly cart?: readonly CartLine[] } = {},
+  options: { readonly cart?: readonly CartLine[]; readonly design?: StoreDesign | null } = {},
 ): Promise<PublicStoreServiceDetailDto | null> {
   if (!isUuid(serviceId)) return null;
   return withPublishedStore(slug, async (tx, tenantId) => {
@@ -1051,7 +1069,7 @@ export async function getPublicStoreService(
     if (!service) return null;
     const [store, cart] = await Promise.all([
       readStoreHeaderTx(tx, tenantId),
-      readCartSummaryTx(tx, tenantId, options.cart ?? []),
+      readCartSummaryTx(tx, tenantId, options.cart ?? [], options.design ?? null),
     ]);
     const { photos, ...rest } = service;
     return {

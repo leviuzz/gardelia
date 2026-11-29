@@ -219,6 +219,41 @@ export function setDesignLine(
   };
 }
 
+/**
+ * «Pedir de nuevo» (M9-1): il disegno di un ramo disegnato da chi compra, dalla fotografia della sua
+ * riga d'ordine (`builder.origin = 'STOREFRONT'`, i componenti con quantità e colore), con tanti
+ * rami quanti ne aveva l'ordine. Con le regole del cookie: le parti rovinate si scartano. Null per
+ * le altre righe.
+ */
+export function designFromOrderSnapshot(snapshot: unknown, bouquets: number): StoreDesign | null {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+  const value = snapshot as { builder?: unknown; components?: unknown };
+  const builder = value.builder as { origin?: unknown } | null | undefined;
+  if (!builder || typeof builder !== 'object' || builder.origin !== 'STOREFRONT') return null;
+  if (!Array.isArray(value.components)) return null;
+  const parts: string[] = [];
+  for (const component of value.components as unknown[]) {
+    if (!component || typeof component !== 'object') continue;
+    const { catalogItemId, quantity, color } = component as {
+      catalogItemId?: unknown;
+      quantity?: unknown;
+      color?: unknown;
+    };
+    if (typeof catalogItemId !== 'string' || typeof quantity !== 'number') continue;
+    parts.push(
+      typeof color === 'string'
+        ? `${catalogItemId}~${quantity}~${color}`
+        : `${catalogItemId}~${quantity}`,
+    );
+  }
+  const design = parseDesign(
+    [DESIGN_VERSION, String(clampInt(bouquets, 1, DESIGNER_LIMITS.bouquetsMax)), ...parts].join(
+      '.',
+    ),
+  );
+  return design.lines.length > 0 ? design : null;
+}
+
 /** Quanti rami così vanno nel pedido (0 = toglierlo dal pedido, il disegno resta). */
 export function setDesignBouquets(design: StoreDesign, bouquets: number): StoreDesign {
   if (design.lines.length === 0) return EMPTY_DESIGN;

@@ -78,7 +78,9 @@
     "size_label_taken": "C'è già una misura con quel nome.",
     "arrange_unavailable": "La fioreria non confeziona più a mazzo: togli la confezione.",
     "arrange_min_stems": "Per la confezione a mazzo scegli almeno 3 steli.",
-    "arrange_not_flowers": "Questo prodotto non si confeziona a mazzo: togli la confezione."
+    "arrange_not_flowers": "Questo prodotto non si confeziona a mazzo: togli la confezione.",
+    "designer_unavailable": "Il negozio non prende più rami disegnati online: togli il tuo ramo dall'ordine.",
+    "designer_changed": "Il tuo ramo è cambiato (un prezzo, o un fiore non più disponibile): controllalo e invia di nuovo l'ordine."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -2322,7 +2324,8 @@
       "orderHint": "Il cliente ha accettato: trasformalo in ordine per fissare consegna, biglietto e pagamenti.",
       "orderDone": "Questo preventivo è già l’ordine {number}.",
       "serviceDuration": "Durata indicativa {duration}",
-      "recipeReplaces": "al posto di {name}"
+      "recipeReplaces": "al posto di {name}",
+      "imageNoteSketch": "Il boceto che ha visto il cliente disegnando il ramo: preparalo con la ricetta."
     },
     "whatsapp": {
       "greeting": "Ciao {name}, ti invio il preventivo {number} di {shop}:",

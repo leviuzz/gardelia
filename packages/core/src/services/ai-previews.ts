@@ -281,6 +281,8 @@ async function specForConfiguration(
     where: {
       id: configurationId,
       tenantId: ctx.tenantId,
+      // I rami disegnati dai clienti nella vetrina (M9-1) non hanno l'anteprima del Designer.
+      origin: 'SHOP',
       ...(options.includeArchived ? {} : { status: 'ACTIVE' as const }),
     },
     include: { lines: { where: { tenantId: ctx.tenantId } } },
@@ -432,6 +434,7 @@ async function identicalDesignShowing(
     where: {
       tenantId: ctx.tenantId,
       id: { not: deletedId },
+      origin: 'SHOP',
       style: spec.style,
       size: spec.size,
       AND: spec.components.map((component) => ({

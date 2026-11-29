@@ -399,6 +399,39 @@ describe('cancellazione definitiva (manutenzione)', () => {
       });
     });
 
+    // M9-1: il ramo disegnato da un cliente (disegno STOREFRONT, riga del Diseñador) e il suo
+    // boceto salvato con l'ordine vanno via con la fioreria.
+    const sketchKey = `${prefix}order-sketches/${orderId}.png`;
+    await storage.put(sketchKey, await jpeg());
+    await withTenantContext(db, shop.owner, async (tx) => {
+      const config = await tx.bouquetConfiguration.create({
+        data: {
+          tenantId: shop.owner.tenantId,
+          name: 'Ramo personalizado',
+          currency: 'MXN',
+          componentsMinor: 5000,
+          laborMinor: 8000,
+          totalMinor: 13000,
+          pricingVersion: 'v1',
+          origin: 'STOREFRONT',
+          createdById: shop.owner.userId,
+        },
+      });
+      await tx.orderLine.create({
+        data: {
+          tenantId: shop.owner.tenantId,
+          orderId,
+          kind: 'BUILDER',
+          bouquetConfigurationId: config.id,
+          description: 'Ramo personalizado: 6 Rosa',
+          quantity: 1,
+          unitPriceMinor: 13000,
+          lineTotalMinor: 13000,
+          sketchKey,
+        },
+      });
+    });
+
     await requestTenantDeletion(shop.owner, { confirmName: 'Florería Que Se Va' }, null);
     // Prima della data non si tocca nulla.
     await purgeDeletedTenants();
@@ -411,6 +444,7 @@ describe('cancellazione definitiva (manutenzione)', () => {
     expect(messageKeys.some((key) => storage.objects.has(key))).toBe(false);
     expect(proofKeys.some((key) => storage.objects.has(key))).toBe(false);
     expect(requestKeys.some((key) => storage.objects.has(key))).toBe(false);
+    expect(storage.objects.has(sketchKey)).toBe(false);
     const event = await withSystemContext(db, { reason: 'test: evento' }, (tx) =>
       tx.auditLog.findFirst({
         where: { tenantId: null, action: 'platform.tenant_purged', entityId: shop.owner.tenantId },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DESIGNER_LIMITS,
   EMPTY_DESIGN,
+  designFromOrderSnapshot,
   designOrderField,
   designSeenTotalField,
   designerBouquetName,
@@ -180,6 +181,54 @@ describe('cambiare il disegno', () => {
     expect(setDesignBouquets(start, 40).bouquets).toBe(10);
     expect(setDesignBouquets(start, -2).bouquets).toBe(0);
     expect(setDesignBouquets(EMPTY_DESIGN, 3)).toEqual(EMPTY_DESIGN);
+  });
+});
+
+describe('«Pedir de nuevo» con il ramo disegnato', () => {
+  const snapshot = {
+    builder: { configurationId: uuid(9), origin: 'STOREFRONT' },
+    components: [
+      { catalogItemId: ROSE, quantity: 12, color: 'red', role: 'FLOWER' },
+      { catalogItemId: EUCALYPTUS, quantity: 3, color: null, role: 'FOLIAGE' },
+      { catalogItemId: PAPER, quantity: 1, color: 'pink', role: 'WRAP' },
+    ],
+  };
+
+  it('dalla fotografia della riga torna il disegno, con i colori e i rami dell’ordine', () => {
+    expect(designFromOrderSnapshot(snapshot, 2)).toEqual({
+      bouquets: 2,
+      lines: [
+        { itemId: ROSE, quantity: 12, color: 'red' },
+        { itemId: EUCALYPTUS, quantity: 3, color: null },
+        { itemId: PAPER, quantity: 1, color: 'pink' },
+      ],
+    });
+    // I rami stanno fra 1 e 10: il disegno torna nel pedido.
+    expect(designFromOrderSnapshot(snapshot, 0)?.bouquets).toBe(1);
+    expect(designFromOrderSnapshot(snapshot, 40)?.bouquets).toBe(10);
+  });
+
+  it('solo i rami disegnati da chi compra; le parti rovinate si scartano', () => {
+    expect(designFromOrderSnapshot({ ...snapshot, builder: { origin: 'SHOP' } }, 1)).toBeNull();
+    expect(designFromOrderSnapshot({ components: snapshot.components }, 1)).toBeNull();
+    expect(designFromOrderSnapshot(null, 1)).toBeNull();
+    expect(designFromOrderSnapshot([snapshot], 1)).toBeNull();
+    const broken = {
+      builder: { origin: 'STOREFRONT' },
+      components: [
+        { catalogItemId: 'non-un-id', quantity: 2 },
+        { catalogItemId: ROSE, quantity: 0 },
+        { catalogItemId: PAPER, quantity: 1, color: 'fucsia-strano' },
+        null,
+      ],
+    };
+    expect(designFromOrderSnapshot(broken, 1)).toEqual({
+      bouquets: 1,
+      lines: [{ itemId: PAPER, quantity: 1, color: null }],
+    });
+    expect(
+      designFromOrderSnapshot({ builder: { origin: 'STOREFRONT' }, components: [] }, 1),
+    ).toBeNull();
   });
 });
 

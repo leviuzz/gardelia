@@ -11,7 +11,13 @@
  * (`PENDING_ACCEPTANCE`): lo accetta o lo rifiuta la fioreria (`services/orders.ts`), o si annulla
  * da solo se nessuno risponde (`expireUnacceptedOrders`).
  */
-import { getDb, withTenantContext, withUserContext, type TransactionClient } from '@floral/db';
+import {
+  getDb,
+  isUniqueViolation,
+  withTenantContext,
+  withUserContext,
+  type TransactionClient,
+} from '@floral/db';
 import {
   ARRANGE_ITEM_TYPES,
   ARRANGE_LIMITS,
@@ -61,6 +67,7 @@ import {
   type CartArrange,
   type CartLine,
   type CatalogColor,
+  type DesignLine,
   type CatalogItemType,
   type Coordinates,
   type DeliveryAddressInput,
@@ -68,6 +75,7 @@ import {
   type OrderChangeStatus,
   type OrderStatus,
   type SaleUnit,
+  type StoreDesign,
   type StorePaymentMethod,
   type StoredPlace,
   type ColorChoice,
@@ -76,6 +84,7 @@ import {
 import type { RequestMeta } from './context';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
+import { deleteUnusedFiles, storeFilesThenCommit } from './media/stored-files';
 import {
   buyerOrderMail,
   changeReminderMailTx,
@@ -98,6 +107,12 @@ import {
 } from './public-store';
 import { addBuyerAddress, type BuyerAddressDto, type BuyerContext } from './services/buyer-account';
 import { loadDeliveryPricing } from './services/delivery-settings';
+import {
+  prepareDesignForOrder,
+  readStoreDesignerStateTx,
+  resolveDesignTx,
+  storefrontDesignLineTx,
+} from './storefront-designer';
 import { catalogLineDraft, lineRowData, type LineDraft } from './services/line-internals';
 import {
   dateToParts,
@@ -200,6 +215,12 @@ export interface CheckoutFormDto {
     readonly lines: readonly CartLine[];
     readonly dropped: number;
   };
+  /**
+   * Il ramo disegnato da chi compra (M9-1, cookie del disegno) rifatto sugli articoli offerti di
+   * adesso: le righe che valgono con nome, prezzo e colore, il totale per ramo e quante righe si
+   * sono scartate. Null senza disegno nel pedido o con «Disegna il tuo ramo» spento.
+   */
+  readonly design: CheckoutDesignDto | null;
   readonly buyer: {
     readonly name: string;
     readonly email: string;
@@ -209,6 +230,29 @@ export interface CheckoutFormDto {
   };
   /** Ordini di questa persona ancora da accettare in questa fioreria (limite: `pendingPerStore`). */
   readonly pendingCount: number;
+}
+
+export interface CheckoutDesignDto {
+  /** Quanti rami così (1–10). */
+  readonly bouquets: number;
+  /** Le righe che valgono, nel formato del cookie (per riscriverlo e per il campo `design`). */
+  readonly lines: readonly DesignLine[];
+  readonly components: readonly {
+    readonly itemId: string;
+    readonly name: string;
+    readonly quantity: number;
+    readonly saleUnit: SaleUnit;
+    readonly unitPriceMinor: number;
+    /** Colore di carta, vaso o nastro; null = lo sceglie la fioreria (o non serve). */
+    readonly color: CatalogColor | null;
+  }[];
+  /** Righe scartate: articoli non più offerti, archiviati o esauriti. */
+  readonly dropped: number;
+  /** Perché così non si può ordinare (manca un fiore, due carte…), o null. */
+  readonly problem: string | null;
+  /** Totale per ramo con la manodopera, e la manodopera; null con un problema. */
+  readonly unitTotalMinor: number | null;
+  readonly laborMinor: number | null;
 }
 
 function assertBuyer(buyer: BuyerContext): void {
@@ -222,7 +266,7 @@ function assertBuyer(buyer: BuyerContext): void {
 export async function getCheckoutForm(
   buyer: BuyerContext,
   slug: unknown,
-  options: { readonly cart?: readonly CartLine[] } = {},
+  options: { readonly cart?: readonly CartLine[]; readonly design?: StoreDesign } = {},
 ): Promise<CheckoutFormDto | null> {
   assertBuyer(buyer);
   const tenantId = await publishedTenantId(slug);
@@ -429,6 +473,7 @@ export async function getCheckoutForm(
           }
         : null,
       cart: { lines: cartLines, dropped: cart.length - cartLines.length },
+      design: await checkoutDesignTx(tx, tenantId, options.design),
       buyer: {
         name: user.name,
         email: user.email,
@@ -566,6 +611,67 @@ async function draftLines(
   return result;
 }
 
+/** Il ramo disegnato nel modulo d'ordine (M9-1), se è nel pedido e «Disegna il tuo ramo» è acceso. */
+async function checkoutDesignTx(
+  tx: TransactionClient,
+  tenantId: string,
+  design: StoreDesign | undefined,
+): Promise<CheckoutDesignDto | null> {
+  if (!design || design.bouquets === 0 || design.lines.length === 0) return null;
+  if (!(await readStoreDesignerStateTx(tx, tenantId)).enabled) return null;
+  const resolved = await resolveDesignTx(tx, tenantId, design);
+  return {
+    bouquets: design.bouquets,
+    lines: resolved.lines,
+    components: resolved.components.map((component, index) => ({
+      itemId: component.item.id,
+      name: component.item.name,
+      quantity: component.quantity,
+      saleUnit: component.item.saleUnit,
+      unitPriceMinor: component.item.priceMinor,
+      color: resolved.lines[index]?.color ?? null,
+    })),
+    dropped: resolved.dropped,
+    problem: resolved.problem,
+    unitTotalMinor: resolved.pricing?.totalMinor ?? null,
+    laborMinor: resolved.pricing?.laborMinor ?? null,
+  };
+}
+
+/** L'ordine già fatto con questa chiave d'invio da questa persona, o null (M9-1). */
+async function placedWithKeyTx(
+  tx: TransactionClient,
+  tenantId: string,
+  buyerUserId: string,
+  submitKey: string,
+  secret: string,
+): Promise<PlacedOrderDto | null> {
+  const order = await tx.order.findFirst({
+    where: { tenantId, submitKey, buyerUserId },
+    select: {
+      id: true,
+      number: true,
+      publicLinks: {
+        where: { kind: 'ORDER' },
+        orderBy: { createdAt: 'asc' },
+        take: 1,
+        select: { id: true },
+      },
+    },
+  });
+  const link = order?.publicLinks[0];
+  if (!order || !link) return null;
+  return {
+    orderId: order.id,
+    numberLabel: formatOrderNumber(order.number),
+    trackingPath: publicLinkUrl(
+      '',
+      'ORDER',
+      createPublicLinkToken(secret, { tenantId, linkId: link.id }),
+    ),
+  };
+}
+
 /**
  * "Enviar pedido". L'ordine entra nella fioreria "Por aceptar", con il cliente collegato al CRM
  * (stessa email) o creato; chi compra e la fioreria ricevono un'email.
@@ -585,8 +691,6 @@ export async function placeMarketplaceOrder(
   });
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
-  // Il ramo disegnato (M9-1) arriva con i servizi della vetrina: fino ad allora serve un prodotto.
-  if (input.lines.length === 0) throw new ValidationError({ lines: 'checkout_no_items' });
   const ids = input.lines.map((line) => line.itemId);
   if (new Set(ids).size !== ids.length) throw new ValidationError({ lines: 'invalid_option' });
 
@@ -600,14 +704,39 @@ export async function placeMarketplaceOrder(
 
   const tenantId = await publishedTenantId(slug);
   if (!tenantId) throw new NotFoundError('OnlineStore');
+  const scope = { tenantId, userId: buyer.userId };
 
-  const placed = await withTenantContext(
-    getDb(),
-    { tenantId, userId: buyer.userId },
-    async (tx) => {
+  // Lo stesso invio arrivato due volte (doppio tocco, rete lenta): l'ordine già fatto (M9-1).
+  const already = (): Promise<PlacedOrderDto | null> =>
+    input.submitKey
+      ? withTenantContext(getDb(), scope, (tx) =>
+          placedWithKeyTx(tx, tenantId, buyer.userId, input.submitKey!, deps.secret),
+        )
+      : Promise.resolve(null);
+  const done = await already();
+  if (done) return done;
+
+  // Il ramo disegnato (M9-1): rifatto e disegnato prima della transazione (il boceto è lavoro di
+  // CPU), poi ricontrollato dentro; il boceto si salva prima del commit.
+  const prepared = input.design
+    ? await prepareDesignForOrder(scope, input.design, input.designTotal)
+    : null;
+
+  const commit = () =>
+    withTenantContext(getDb(), scope, async (tx) => {
       // Una richiesta alla volta per persona e fioreria: il limite degli ordini in attesa regge
       // anche a due invii contemporanei.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`checkout:${tenantId}:${buyer.userId}`}))`;
+      if (input.submitKey) {
+        const twin = await placedWithKeyTx(
+          tx,
+          tenantId,
+          buyer.userId,
+          input.submitKey,
+          deps.secret,
+        );
+        if (twin) return { result: twin, mails: [], duplicate: true };
+      }
       const [store, tenant, user] = await Promise.all([
         tx.onlineStore.findUnique({ where: { tenantId } }),
         tx.tenant.findUniqueOrThrow({
@@ -649,12 +778,26 @@ export async function placeMarketplaceOrder(
       }
 
       // La descrizione delle righe (con i colori scelti) nella lingua del mercato.
-      const lines = await draftLines(
-        tx,
-        tenantId,
-        input.lines,
-        resolveLocale(tenant.defaultLocale),
-      );
+      const locale = resolveLocale(tenant.defaultLocale);
+      const catalogLines = await draftLines(tx, tenantId, input.lines, locale);
+      // Il ramo disegnato è la prima riga: il disegno STOREFRONT e la riga del Diseñador.
+      const designLine =
+        input.design && prepared
+          ? await storefrontDesignLineTx(tx, {
+              tenantId,
+              buyerUserId: buyer.userId,
+              currency: tenant.currency,
+              locale,
+              design: input.design,
+              prepared,
+            })
+          : null;
+      const lines = [
+        ...(designLine && input.design
+          ? [{ draft: designLine, quantity: input.design.bouquets }]
+          : []),
+        ...catalogLines,
+      ];
       const subtotalMinor = lines.reduce(
         (sum, line) => sum + line.quantity * line.draft.unitPriceMinor,
         0,
@@ -768,6 +911,7 @@ export async function placeMarketplaceOrder(
           placedOnline: true,
           buyerUserId: buyer.userId,
           buyerNotes: input.buyerNotes,
+          submitKey: input.submitKey,
         },
       });
       await tx.orderLine.createMany({
@@ -775,6 +919,10 @@ export async function placeMarketplaceOrder(
           tenantId,
           orderId: order.id,
           ...lineRowData(line.draft, line.quantity, index),
+          // Il boceto che ha visto chi compra, con la riga del ramo disegnato.
+          ...(line.draft === designLine && prepared?.sketch
+            ? { sketchKey: prepared.sketch.key }
+            : {}),
         })),
       });
       await tx.orderStatusEvent.create({
@@ -805,6 +953,7 @@ export async function placeMarketplaceOrder(
             source: acquisitionSource,
             newCustomer: crm.created,
             customerPhoneAdded,
+            ...(designLine ? { designed: true } : {}),
             // Versione dei termini e dell'aviso accettati inviando l'ordine (ADR-068).
             termsVersion: LEGAL_VERSION,
           },
@@ -832,9 +981,34 @@ export async function placeMarketplaceOrder(
           ),
         },
         mails,
+        duplicate: false,
       };
-    },
-  );
+    });
+
+  let placed: Awaited<ReturnType<typeof commit>>;
+  try {
+    const sketch = prepared?.sketch;
+    const stored = sketch
+      ? await storeFilesThenCommit(
+          [{ key: sketch.key, bytes: sketch.bytes, contentType: 'image/png' }],
+          commit,
+        )
+      : await commit();
+    if (!stored) throw new NotFoundError('OnlineStore');
+    placed = stored;
+  } catch (error) {
+    // Due invii con la stessa chiave nello stesso istante: vale quello già salvato.
+    if (input.submitKey && isUniqueViolation(error)) {
+      const twin = await already();
+      if (twin) return twin;
+    }
+    throw error;
+  }
+  if (placed.duplicate) {
+    // Il boceto di questo secondo invio non serve: l'ordine c'era già.
+    if (prepared?.sketch) await deleteUnusedFiles([prepared.sketch.key]);
+    return placed.result;
+  }
 
   logger.info({ tenantId, orderId: placed.result.orderId }, 'ordine online ricevuto');
   await sendOrderMails(deps.mailer, placed.mails);

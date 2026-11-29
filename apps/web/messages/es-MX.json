@@ -78,7 +78,9 @@
     "size_label_taken": "Ya hay un tamaño con ese nombre.",
     "arrange_unavailable": "La florería ya no arma ramos: quita «Ármalo en ramo».",
     "arrange_min_stems": "Para armarlo en ramo elige al menos 3 tallos.",
-    "arrange_not_flowers": "Este producto no se arma en ramo: quita «Ármalo en ramo»."
+    "arrange_not_flowers": "Este producto no se arma en ramo: quita «Ármalo en ramo».",
+    "designer_unavailable": "La florería ya no recibe ramos diseñados en línea: quita tu ramo del pedido.",
+    "designer_changed": "Tu ramo cambió (un precio, o una flor que ya no está disponible): revísalo y vuelve a enviar el pedido."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -2322,7 +2324,8 @@
       "orderHint": "El cliente aceptó: conviértela en pedido para fijar entrega, tarjeta y pagos.",
       "orderDone": "Esta cotización ya es el pedido {number}.",
       "serviceDuration": "Duración aprox. {duration}",
-      "recipeReplaces": "en lugar de {name}"
+      "recipeReplaces": "en lugar de {name}",
+      "imageNoteSketch": "Boceto que vio el cliente al diseñar su ramo: ármalo con la receta."
     },
     "whatsapp": {
       "greeting": "Hola {name}, te comparto la cotización {number} de {shop}:",

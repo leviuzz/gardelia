@@ -47,9 +47,11 @@ export async function OrderLinesEditor({
     recipeSummary: lineUi.recipe(line.recipe),
     serviceSummary: lineUi.service(line.service),
     warning: lineWarning(line, canEdit ? quotableById : null),
-    designHref: line.bouquetConfigurationId
-      ? routes.builder.design(line.bouquetConfigurationId)
-      : null,
+    // Il ramo disegnato da chi compra non è fra i disegni del Designer (M9-1).
+    designHref:
+      line.bouquetConfigurationId && !line.designedByBuyer
+        ? routes.builder.design(line.bouquetConfigurationId)
+        : null,
     image: line.image
       ? {
           url: routes.orders.lineImage(order.id, line.id),

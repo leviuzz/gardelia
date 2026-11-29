@@ -118,6 +118,7 @@ import {
 import { activeOrderReservationId, syncOrderReservationTx } from './order-reservation';
 import { loadShopPlace } from './care-internals';
 import { ensureOrderPublicLinkTx, extendOrderPublicLinkTx } from './public-links';
+import { lineImageSource } from '../public-links';
 import {
   catalogLineDraft,
   configurationLineDraft,
@@ -201,13 +202,16 @@ export interface OrderLineDto {
   readonly bouquetConfigurationId: string | null;
   /**
    * Immagine del ramo dalla riga del preventivo: `photo` = foto vera caricata dalla fioreria
-   * (ADR-052, ha la precedenza), `ai` = anteprima generata (ADR-035).
+   * (ADR-052, ha la precedenza), `ai` = anteprima generata (ADR-035), `sketch` = il boceto che ha
+   * visto chi compra disegnando il ramo nella vetrina (M9-1).
    */
   readonly image: {
-    readonly source: 'photo' | 'ai';
+    readonly source: 'photo' | 'ai' | 'sketch';
     readonly verified: boolean;
     readonly simulated: boolean;
   } | null;
+  /** Il ramo l'ha disegnato chi compra (M9-1): il disegno non è fra quelli del Designer. */
+  readonly designedByBuyer: boolean;
 }
 
 export interface OrderPaymentDto {
@@ -400,6 +404,8 @@ interface LineSnapshot {
   readonly item?: { readonly saleUnit: SaleUnit; readonly availability?: Availability };
   readonly recipe?: readonly OrderRecipeLineSnapshot[];
   readonly components?: readonly { readonly availability: Availability }[];
+  /** Righe del Diseñador: `STOREFRONT` se il ramo l'ha disegnato chi compra (M9-1). */
+  readonly builder?: { readonly origin?: string };
 }
 
 function readSnapshot(value: Prisma.JsonValue | null): LineSnapshot | null {
@@ -805,7 +811,8 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
         recipe: recipeForDisplay(snapshot?.recipe),
         service: serviceForDisplay(snapshot?.item),
         bouquetConfigurationId: line.bouquetConfigurationId,
-        // La foto vera del ramo (ADR-052) ha la precedenza sull'anteprima AI.
+        // La foto vera del ramo (ADR-052) ha la precedenza sull'anteprima AI; poi il boceto
+        // salvato del ramo disegnato da chi compra (M9-1).
         image: line.bouquetPhoto
           ? { source: 'photo' as const, verified: false, simulated: false }
           : line.previewJob?.status === 'SUCCEEDED' && line.previewJob.outputKey
@@ -815,7 +822,11 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
                   (line.previewJob.output as { verified?: unknown } | null)?.verified === true,
                 simulated: line.previewJob.provider === 'simulated',
               }
-            : null,
+            : line.sketchKey
+              ? { source: 'sketch' as const, verified: false, simulated: false }
+              : null,
+        designedByBuyer:
+          line.bouquetConfigurationId !== null && snapshot?.builder?.origin === 'STOREFRONT',
       };
     }),
     payments: payments.map((payment) => ({
@@ -1829,17 +1840,16 @@ export async function getOrderLineImage(
       select: {
         previewJob: { select: { status: true, outputKey: true, outputContentType: true } },
         bouquetPhoto: { select: { storageKey: true, contentType: true } },
+        sketchKey: true,
       },
     }),
   );
   if (!line) return notFound(ctx, 'Order', orderId);
-  // La foto vera resta all'ordine anche se nel disegno viene sostituita o archiviata.
-  if (line.bouquetPhoto) {
-    return readStoredImage(line.bouquetPhoto.storageKey, line.bouquetPhoto.contentType, 'Order');
-  }
-  const job = line.previewJob;
-  if (job?.status !== 'SUCCEEDED' || !job.outputKey) throw new NotFoundError('Order');
-  return readStoredImage(job.outputKey, job.outputContentType ?? 'image/png', 'Order');
+  // La foto vera resta all'ordine anche se nel disegno viene sostituita o archiviata; poi
+  // l'anteprima, poi il boceto salvato del ramo disegnato da chi compra (M9-1).
+  const source = lineImageSource(line);
+  if (!source) throw new NotFoundError('Order');
+  return readStoredImage(source.key, source.contentType, 'Order');
 }
 
 // -----------------------------------------------------------------------------

@@ -518,6 +518,7 @@ describe('la confezione nell’ordine', () => {
         { itemId: ramo.id, quantity: 1, choices: [], arrange: null },
         { itemId: rosa.id, quantity: 6, choices: [], arrange: { color: 'pink' } },
       ],
+      design: null,
       skipped: 0,
     });
   });
@@ -544,6 +545,7 @@ describe('la confezione nell’ordine', () => {
     expect(await buyerReorderLines(ana, placed.orderId)).toEqual({
       shopSlug: shop.tenant.slug,
       lines: [{ itemId: ramo.id, quantity: 1, choices: [], arrange: null }],
+      design: null,
       skipped: 1,
     });
   });

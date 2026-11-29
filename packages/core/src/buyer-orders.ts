@@ -11,6 +11,7 @@
 import { getDb, withBuyerOrderContext, withUserContext, type TransactionClient } from '@floral/db';
 import {
   ORDER_MESSAGE_LIMITS,
+  designFromOrderSnapshot,
   formatOrderNumber,
   isOrderClosed,
   isUuid,
@@ -32,6 +33,7 @@ import {
   type OrderChangeDiff,
   type OrderChangeStatus,
   type OrderStatus,
+  type StoreDesign,
 } from '@floral/domain';
 import { snapshotColorChoices } from './services/line-internals';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
@@ -547,8 +549,13 @@ export interface BuyerReorderDto {
     readonly arrange: CartArrange | null;
   }[];
   /**
+   * Il ramo disegnato da chi compra (M9-1), dalla fotografia della sua riga: torna nel disegno, con
+   * tanti rami quanti ne aveva l'ordine; il modulo d'ordine lo ricontrolla. Null senza ramo.
+   */
+  readonly design: StoreDesign | null;
+  /**
    * Righe che non si ripetono online (composizioni del Designer, voci libere); la riga di una
-   * confezione non conta: torna con i suoi fiori.
+   * confezione non conta (torna con i suoi fiori), né quella del ramo disegnato da chi compra.
    */
   readonly skipped: number;
 }
@@ -592,6 +599,13 @@ export async function buyerReorderLines(
       arrangementLines += 1;
       arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
     }
+    // Un solo ramo disegnato per ordine (M9-1): torna il primo.
+    let design: StoreDesign | null = null;
+    for (const line of lines) {
+      if (line.kind !== 'BUILDER') continue;
+      design = designFromOrderSnapshot(line.snapshot, line.quantity);
+      if (design) break;
+    }
     return {
       shopSlug: shop.slug,
       lines: catalog.map((line) => ({
@@ -600,7 +614,8 @@ export async function buyerReorderLines(
         choices: snapshotColorChoices(line.snapshot),
         arrange: arrangements.get(line.catalogItemId) ?? null,
       })),
-      skipped: lines.length - catalog.length - arrangementLines,
+      design,
+      skipped: lines.length - catalog.length - arrangementLines - (design ? 1 : 0),
     };
   });
 }

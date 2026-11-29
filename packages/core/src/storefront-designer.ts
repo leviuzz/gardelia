@@ -9,11 +9,21 @@
  * regole di composizione e il prezzo sono quelli del Diseñador (`checkComposition`,
  * `priceBouquet`).
  */
-import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@floral/db';
+import { randomUUID } from 'node:crypto';
 import {
+  getDb,
+  withTenantContext,
+  type Prisma,
+  type TenantScope,
+  type TransactionClient,
+} from '@floral/db';
+import {
+  BUILDER_PRICING_VERSION,
   DESIGNER_ITEM_TYPES,
   builderRoleOf,
   checkComposition,
+  designerBouquetName,
+  designerLineDescription,
   designerStepOf,
   exactPreviewPlan,
   isCatalogColor,
@@ -30,9 +40,10 @@ import {
   type DesignerStep,
   type SaleUnit,
   type StoreDesign,
+  type SupportedLocale,
 } from '@floral/domain';
 import { SketchUnavailableError, renderSketchForTenant } from './ai/sketch-source';
-import { NotFoundError } from './errors';
+import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { publishedTenantId } from './public-store';
@@ -44,6 +55,7 @@ import {
   type ComponentItem,
   type PricedComponent,
 } from './services/builder-internals';
+import type { LineDraft } from './services/line-internals';
 
 /** Gli articoli offerti che chi compra vede: con il consenso, attivi, di un tipo componente. */
 export const designerItemWhere = (tenantId: string): Prisma.CatalogItemWhereInput => ({
@@ -59,7 +71,11 @@ export const designerItemWhere = (tenantId: string): Prisma.CatalogItemWhereInpu
 export async function readStoreDesignerStateTx(
   tx: TransactionClient,
   tenantId: string,
-): Promise<{ readonly enabled: boolean; readonly laborFeeMinor: number }> {
+): Promise<{
+  readonly enabled: boolean;
+  readonly ordersEnabled: boolean;
+  readonly laborFeeMinor: number;
+}> {
   const [store, tenant] = await Promise.all([
     tx.onlineStore.findUnique({
       where: { tenantId },
@@ -72,6 +88,7 @@ export async function readStoreDesignerStateTx(
   ]);
   return {
     enabled: Boolean(store?.designerEnabled && store.ordersEnabled),
+    ordersEnabled: Boolean(store?.ordersEnabled),
     laborFeeMinor: tenant.builderLaborFeeMinor,
   };
 }
@@ -274,6 +291,24 @@ export async function resolveDesignTx(
   };
 }
 
+/**
+ * Il ramo disegnato nel pedido per la barra «Tu pedido» (M9-1): quanti rami e il totale per ramo di
+ * adesso, come lo conterà l'invio; null se non è nel pedido o non si può ordinare così.
+ */
+export async function designCartSummaryTx(
+  tx: TransactionClient,
+  tenantId: string,
+  design: StoreDesign,
+): Promise<{ readonly bouquets: number; readonly totalMinor: number } | null> {
+  if (design.bouquets === 0 || design.lines.length === 0) return null;
+  const state = await readStoreDesignerStateTx(tx, tenantId);
+  if (!state.enabled) return null;
+  const resolved = await resolveDesignTx(tx, tenantId, design);
+  return resolved.pricing
+    ? { bouquets: design.bouquets, totalMinor: resolved.pricing.totalMinor }
+    : null;
+}
+
 // -----------------------------------------------------------------------------
 // Il boceto e le foto
 // -----------------------------------------------------------------------------
@@ -356,4 +391,169 @@ export async function getStoreDesignerItemPhoto(
     logger.error({ err: error }, 'disegna il tuo ramo: errore nella lettura di una foto');
     return null;
   }
+}
+
+// -----------------------------------------------------------------------------
+// Il ramo disegnato nell'ordine
+// -----------------------------------------------------------------------------
+
+/** Il ramo disegnato pronto per l'invio: com'è adesso e il suo boceto (se si disegna). */
+export interface PreparedDesign {
+  readonly resolved: ResolvedDesign;
+  readonly sketch: { readonly key: string; readonly bytes: Uint8Array } | null;
+}
+
+/**
+ * Prima dell'invio, fuori dalla transazione (il boceto è lavoro di CPU): rifà il disegno, controlla
+ * che sia quello visto da chi compra (le stesse righe e lo stesso totale per ramo) e disegna il
+ * boceto da salvare con l'ordine. `designer_unavailable` con «Disegna il tuo ramo» spento,
+ * `designer_changed` se è cambiato qualcosa da quando chi compra l'ha visto.
+ */
+export async function prepareDesignForOrder(
+  scope: TenantScope,
+  design: StoreDesign,
+  seenTotalMinor: number | null,
+): Promise<PreparedDesign> {
+  const { resolved, spec } = await withTenantContext(getDb(), scope, async (tx) => {
+    const state = await readStoreDesignerStateTx(tx, scope.tenantId);
+    // Senza ordini online vale il messaggio di sempre (lo stesso dell'invio).
+    if (!state.ordersEnabled) throw new ConflictError('checkout_closed');
+    if (!state.enabled) throw new ValidationError({ design: 'designer_unavailable' });
+    const current = await resolveDesignTx(tx, scope.tenantId, design);
+    if (
+      current.dropped > 0 ||
+      current.problem !== null ||
+      current.pricing === null ||
+      current.pricing.totalMinor !== seenTotalMinor
+    ) {
+      throw new ValidationError({ design: 'designer_changed' });
+    }
+    return { resolved: current, spec: await designSketchSpecTx(tx, scope.tenantId, current) };
+  });
+  if (!spec) return { resolved, sketch: null };
+  try {
+    const { png } = await renderSketchForTenant(scope, spec);
+    return {
+      resolved,
+      sketch: { key: `tenants/${scope.tenantId}/order-sketches/${randomUUID()}.png`, bytes: png },
+    };
+  } catch (error) {
+    // Un ritaglio sparito nel frattempo: si ordina con la ricetta, senza boceto.
+    if (error instanceof SketchUnavailableError) return { resolved, sketch: null };
+    throw error;
+  }
+}
+
+/**
+ * Nella transazione dell'invio: rifà il disegno e lo confronta con quello preparato (se è cambiato
+ * nel frattempo, `designer_changed`), poi crea il disegno STOREFRONT con le sue righe e restituisce
+ * la riga BUILDER, con la stessa fotografia del Diseñador e la descrizione nella lingua del mercato.
+ */
+export async function storefrontDesignLineTx(
+  tx: TransactionClient,
+  input: {
+    readonly tenantId: string;
+    readonly buyerUserId: string;
+    readonly currency: string;
+    readonly locale: SupportedLocale;
+    readonly design: StoreDesign;
+    readonly prepared: PreparedDesign;
+  },
+): Promise<LineDraft> {
+  const state = await readStoreDesignerStateTx(tx, input.tenantId);
+  if (!state.enabled) throw new ValidationError({ design: 'designer_unavailable' });
+  const current = await resolveDesignTx(tx, input.tenantId, input.design);
+  const pricing = current.pricing;
+  if (
+    current.dropped > 0 ||
+    current.problem !== null ||
+    pricing === null ||
+    pricing.totalMinor !== input.prepared.resolved.pricing?.totalMinor ||
+    JSON.stringify(current.lines) !== JSON.stringify(input.prepared.resolved.lines)
+  ) {
+    throw new ValidationError({ design: 'designer_changed' });
+  }
+  const name = designerBouquetName(input.locale);
+  const config = await tx.bouquetConfiguration.create({
+    data: {
+      tenantId: input.tenantId,
+      name,
+      currency: input.currency,
+      componentsMinor: pricing.componentsMinor,
+      laborMinor: pricing.laborMinor,
+      totalMinor: pricing.totalMinor,
+      estimatedCostMinor: pricing.estimatedCostMinor,
+      pricingVersion: BUILDER_PRICING_VERSION,
+      origin: 'STOREFRONT',
+      createdById: input.buyerUserId,
+    },
+    select: { id: true },
+  });
+  await tx.bouquetConfigurationLine.createMany({
+    data: current.components.map((component, index) => ({
+      tenantId: input.tenantId,
+      configurationId: config.id,
+      catalogItemId: component.item.id,
+      role: component.role,
+      quantity: component.quantity,
+      color: component.color,
+      unitPriceMinor: component.item.priceMinor,
+      unitCostMinor: component.item.costMinor,
+      lineTotalMinor: pricing.lineTotals[index] ?? 0,
+      sortOrder: index,
+    })),
+  });
+  // La stessa fotografia di una riga del Diseñador (`configurationLineDraft`): inventario,
+  // sostituzioni, produzione e pagine dell'ordine la leggono già.
+  const snapshot = {
+    version: 1,
+    engine: BUILDER_PRICING_VERSION,
+    builder: {
+      configurationId: config.id,
+      name,
+      style: null,
+      size: null,
+      componentsMinor: pricing.componentsMinor,
+      laborMinor: pricing.laborMinor,
+      origin: 'STOREFRONT',
+    },
+    recipe: current.components.map((component) => ({
+      name: component.item.name,
+      variety: component.item.variety,
+      quantity: component.quantity,
+      saleUnit: component.item.saleUnit,
+      color: component.color,
+    })),
+    components: current.components.map((component) => ({
+      catalogItemId: component.item.id,
+      name: component.item.name,
+      variety: component.item.variety,
+      role: component.role,
+      quantity: component.quantity,
+      color: component.color,
+      saleUnit: component.item.saleUnit,
+      unitPriceMinor: component.item.priceMinor,
+      availability: component.item.availability,
+    })),
+  };
+  return {
+    kind: 'BUILDER',
+    catalogItemId: null,
+    bouquetConfigurationId: config.id,
+    previewJobId: null,
+    bouquetPhotoId: null,
+    description: designerLineDescription(
+      current.lines.map((line, index) => ({
+        name: current.components[index]!.item.name,
+        quantity: line.quantity,
+        color: line.color,
+      })),
+      input.locale,
+    ),
+    unitPriceMinor: pricing.totalMinor,
+    // Costo dei materiali: la manodopera è un ricavo della fioreria, non un costo stimato.
+    unitCostMinor: pricing.estimatedCostMinor,
+    snapshot: snapshot as unknown as Prisma.InputJsonValue,
+    itemName: name,
+  };
 }

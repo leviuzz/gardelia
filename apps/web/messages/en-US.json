@@ -78,7 +78,9 @@
     "size_label_taken": "There is already a size with that name.",
     "arrange_unavailable": "The shop no longer arranges bouquets: remove the arrangement.",
     "arrange_min_stems": "Choose at least 3 stems for the arrangement.",
-    "arrange_not_flowers": "This product can't be arranged: remove the arrangement."
+    "arrange_not_flowers": "This product can't be arranged: remove the arrangement.",
+    "designer_unavailable": "The shop no longer takes designed bouquets online: remove your bouquet from the order.",
+    "designer_changed": "Your bouquet changed (a price, or a flower no longer available): check it and send the order again."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -2322,7 +2324,8 @@
       "orderHint": "The customer accepted: turn it into an order to set delivery, card and payments.",
       "orderDone": "This quote is already order {number}.",
       "serviceDuration": "Approx. {duration}",
-      "recipeReplaces": "instead of {name}"
+      "recipeReplaces": "instead of {name}",
+      "imageNoteSketch": "The sketch the customer saw while designing the bouquet: make it from the recipe."
     },
     "whatsapp": {
       "greeting": "Hi {name}, here’s quote {number} from {shop}:",

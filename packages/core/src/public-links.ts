@@ -199,6 +199,8 @@ function toPublicLine(line: {
   snapshot: Prisma.JsonValue;
   bouquetPhotoId: string | null;
   previewJob: { status: string; outputKey: string | null } | null;
+  /** Il boceto salvato del ramo disegnato da chi compra (M9-1); le righe dei preventivi non ce l'hanno. */
+  sketchKey?: string | null;
 }): PublicLineDto {
   const snapshot = readSnapshot(line.snapshot);
   return {
@@ -219,7 +221,8 @@ function toPublicLine(line: {
     service: serviceForDisplay(snapshot?.item),
     hasImage:
       line.bouquetPhotoId !== null ||
-      (line.previewJob?.status === 'SUCCEEDED' && line.previewJob.outputKey !== null),
+      (line.previewJob?.status === 'SUCCEEDED' && line.previewJob.outputKey !== null) ||
+      Boolean(line.sketchKey),
   };
 }
 
@@ -446,7 +449,7 @@ export async function readCustomerOrderTx(
   const lines = await tx.orderLine.findMany({
     where: { tenantId, orderId: order.id },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-    select: lineSelect,
+    select: { ...lineSelect, sketchKey: true },
   });
   const events = await tx.orderStatusEvent.findMany({
     where: { tenantId, orderId: order.id },
@@ -583,16 +586,23 @@ interface LineImageRow {
     readonly outputKey: string | null;
     readonly outputContentType: string | null;
   } | null;
+  /** Il boceto salvato del ramo disegnato da chi compra (M9-1), solo sulle righe dell'ordine. */
+  readonly sketchKey?: string | null;
 }
 
-/** La foto vera del ramo o la sua anteprima riuscita; null se non c'è. */
-function lineImageSource(line: LineImageRow): { key: string; contentType: string } | null {
+/**
+ * La foto vera del ramo, la sua anteprima riuscita o il boceto salvato del ramo disegnato da chi
+ * compra (M9-1), in quest'ordine; null se non c'è.
+ */
+export function lineImageSource(line: LineImageRow): { key: string; contentType: string } | null {
   if (line.bouquetPhoto) {
     return { key: line.bouquetPhoto.storageKey, contentType: line.bouquetPhoto.contentType };
   }
   const job = line.previewJob;
-  if (job?.status !== 'SUCCEEDED' || !job.outputKey) return null;
-  return { key: job.outputKey, contentType: job.outputContentType ?? 'image/png' };
+  if (job?.status === 'SUCCEEDED' && job.outputKey) {
+    return { key: job.outputKey, contentType: job.outputContentType ?? 'image/png' };
+  }
+  return line.sketchKey ? { key: line.sketchKey, contentType: 'image/png' } : null;
 }
 
 /**
@@ -610,6 +620,7 @@ export async function readOrderLineImageSourceTx(
     select: {
       bouquetPhoto: { select: { storageKey: true, contentType: true } },
       previewJob: { select: { status: true, outputKey: true, outputContentType: true } },
+      sketchKey: true,
     },
   });
   return line ? lineImageSource(line) : null;

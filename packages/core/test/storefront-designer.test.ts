@@ -1,15 +1,40 @@
+import { strFromU8, unzipSync } from 'fflate';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
-import type { StoreDesign } from '@floral/domain';
+import {
+  addDays,
+  dayOfWeek,
+  parseCsv,
+  serializeDesign,
+  toIsoDate,
+  todayInTimeZone,
+  type CalendarDate,
+  type StoreDesign,
+} from '@floral/domain';
 import {
   ChromaKeyBackgroundRemover,
   type ConflictError,
   ForbiddenError,
+  MemoryMailer,
   MemoryStorage,
   NotFoundError,
+  ValidationError,
+  acceptOnlineOrder,
   addCatalogItemPhoto,
+  buyerReorderLines,
+  cancelOrder,
+  exportTenantData,
+  getBouquetConfiguration,
+  getBuyerOrderLineImage,
+  getCheckoutForm,
+  getOrder,
+  getOrderLineImage,
+  getPublicOrder,
+  getPublicStorefront,
+  listBouquetConfigurations,
+  placeMarketplaceOrder,
   addDeliveryWindow,
   archiveCatalogItemPhoto,
   createCatalogItem,
@@ -31,8 +56,10 @@ import {
   updateTenantProfile,
   type BuyerContext,
   type CatalogItemDto,
+  type OrderMailDeps,
 } from '../src/index';
 import { processNextAiJob } from '../src/ai/worker';
+import { orderStockRequest } from '../src/services/order-inventory';
 import { resolveDesignTx } from '../src/storefront-designer';
 import { createTestShop, itemInput, type TestShop } from '../src/testing';
 
@@ -46,6 +73,18 @@ import { createTestShop, itemInput, type TestShop } from '../src/testing';
 const db = getDb();
 const storage = new MemoryStorage();
 const remover = new ChromaKeyBackgroundRemover();
+const SECRET = 'segreto-di-prova-per-i-link-pubblici-0123456789';
+const mailer = new MemoryMailer();
+const deps: OrderMailDeps = {
+  mailer,
+  appUrl: 'http://localhost:3000',
+  secret: SECRET,
+  links: {
+    order: (slug, id) => `http://localhost:3000/app/${slug}/orders/${id}`,
+    account: 'http://localhost:3000/cuenta',
+    search: 'http://localhost:3000/',
+  },
+};
 
 let shop: TestShop;
 let other: TestShop;
@@ -130,6 +169,32 @@ async function offeredFlag(itemId: string) {
     tx.catalogItem.findUniqueOrThrow({ where: { id: itemId }, select: { isDesignerOnline: true } }),
   );
 }
+
+function openDay(): CalendarDate {
+  let day = addDays(todayInTimeZone('America/Mexico_City'), 1);
+  while (dayOfWeek(day) === 0) day = addDays(day, 1);
+  return day;
+}
+
+/** Il modulo d'ordine con il ritiro in negozio e il ramo disegnato (i campi nascosti del web). */
+function designForm(
+  design: StoreDesign,
+  seenTotal: number | null,
+  fields: Record<string, string> = {},
+) {
+  return {
+    ...fields,
+    design: serializeDesign(design),
+    designTotal: seenTotal === null ? '' : String(seenTotal),
+    fulfillmentMode: 'PICKUP',
+    scheduledDate: toIsoDate(openDay()),
+    window: '',
+    contactPhone: '449 555 0101',
+  };
+}
+
+const sketchKeys = () =>
+  [...storage.objects.keys()].filter((key) => key.includes('/order-sketches/'));
 
 function resolve(design: StoreDesign, target: TestShop = shop) {
   return withTenantContext(db, { tenantId: target.tenant.tenantId, userId: null }, (tx) =>
@@ -464,5 +529,297 @@ describe('il boceto per chi compra', () => {
     ).toBeNull();
     expect(await getStoreDesigner(shop.tenant.slug)).toBeNull();
     await updateStoreDesigner(shop.owner, { enabled: true });
+  });
+});
+
+describe('l’ordine con il ramo disegnato', () => {
+  // I componenti si leggono dopo il beforeAll: il disegno si costruisce nei test.
+  const designNow = (): StoreDesign => ({
+    bouquets: 2,
+    lines: [
+      { itemId: rose.id, quantity: 9, color: null },
+      { itemId: eucalyptus.id, quantity: 1, color: null },
+      { itemId: paper.id, quantity: 1, color: 'pink' },
+    ],
+  });
+  // 9 × 35 + 40 + 25 + 80 di manodopera.
+  const unitTotal = 31_500 + 4_000 + 2_500 + 8_000;
+  let orderId: string;
+
+  it('il modulo d’ordine e la barra «Tu pedido» contano il ramo con i prezzi di adesso', async () => {
+    const form = await getCheckoutForm(ana, shop.tenant.slug, { design: designNow() });
+    expect(form?.design).toMatchObject({
+      bouquets: 2,
+      dropped: 0,
+      problem: null,
+      unitTotalMinor: unitTotal,
+      laborMinor: 8_000,
+    });
+    expect(form!.design!.components.map((row) => [row.name, row.quantity, row.color])).toEqual([
+      ['Rosa roja', 9, null],
+      ['Eucalipto', 1, null],
+      ['Papel coreano', 1, 'pink'],
+    ]);
+    expect(JSON.stringify(form!.design)).not.toMatch(/costMinor/);
+    // Fuori dal pedido (0 rami) il modulo non lo mostra.
+    expect(
+      (await getCheckoutForm(ana, shop.tenant.slug, { design: { ...designNow(), bouquets: 0 } }))
+        ?.design,
+    ).toBeNull();
+
+    const store = await getPublicStorefront(shop.tenant.slug, {}, { design: designNow() });
+    expect(store?.cart).toEqual({ lines: 1, units: 2, subtotalMinor: 2 * unitTotal });
+  });
+
+  it('si ordina con il solo ramo: disegno STOREFRONT, riga del Diseñador, boceto salvato', async () => {
+    const submitKey = crypto.randomUUID();
+    const before = sketchKeys().length;
+    const placed = await placeMarketplaceOrder(
+      ana,
+      shop.tenant.slug,
+      designForm(designNow(), unitTotal, { submitKey }),
+      { fromSearch: false },
+      deps,
+    );
+    orderId = placed.orderId;
+    const order = await getOrder(shop.owner, orderId);
+    expect(order.status).toBe('PENDING_ACCEPTANCE');
+    expect(order.totalMinor).toBe(2 * unitTotal);
+    expect(order.lines).toHaveLength(1);
+    const line = order.lines[0]!;
+    expect(line).toMatchObject({
+      kind: 'BUILDER',
+      quantity: 2,
+      unitPriceMinor: unitTotal,
+      lineTotalMinor: 2 * unitTotal,
+      description: 'Ramo personalizado: 9 Rosa roja, 1 Eucalipto, 1 Papel coreano (rosa)',
+      designedByBuyer: true,
+      image: { source: 'sketch' },
+    });
+    expect(line.recipe?.map((row) => [row.name, row.quantity, row.color ?? null])).toEqual([
+      ['Rosa roja', 9, null],
+      ['Eucalipto', 1, null],
+      ['Papel coreano', 1, 'pink'],
+    ]);
+
+    const rows = await withTenantContext(db, shop.owner, (tx) =>
+      tx.orderLine.findFirstOrThrow({
+        where: { tenantId: shop.owner.tenantId, orderId },
+        select: {
+          sketchKey: true,
+          snapshot: true,
+          bouquetConfiguration: { select: { origin: true, createdById: true, totalMinor: true } },
+        },
+      }),
+    );
+    expect(rows.bouquetConfiguration).toEqual({
+      origin: 'STOREFRONT',
+      createdById: ana.userId,
+      totalMinor: unitTotal,
+    });
+    expect(rows.snapshot).toMatchObject({ builder: { origin: 'STOREFRONT', laborMinor: 8_000 } });
+    expect(rows.sketchKey).toMatch(
+      new RegExp(`^tenants/${shop.owner.tenantId}/order-sketches/[0-9a-f-]+\\.png$`),
+    );
+    expect(sketchKeys()).toHaveLength(before + 1);
+    // La fioreria e chi compra vedono il boceto che ha visto il cliente.
+    const image = await getOrderLineImage(shop.owner, orderId, line.id);
+    expect(image.contentType).toBe('image/png');
+    expect(await getBuyerOrderLineImage(ana, orderId, line.id)).not.toBeNull();
+    const tracking = await getPublicOrder(SECRET, placed.trackingPath.split('/').pop());
+    expect(tracking?.lines[0]?.hasImage).toBe(true);
+
+    const audit = await auditOf(shop, orderId);
+    expect(audit.find((row) => row.action === 'order.placed_online')?.metadata).toMatchObject({
+      designed: true,
+    });
+
+    // Lo stesso invio una seconda volta: lo stesso ordine, nessun boceto in più.
+    const again = await placeMarketplaceOrder(
+      ana,
+      shop.tenant.slug,
+      designForm(designNow(), unitTotal, { submitKey }),
+      { fromSearch: false },
+      deps,
+    );
+    expect(again.orderId).toBe(orderId);
+    expect(sketchKeys()).toHaveLength(before + 1);
+    const count = await withTenantContext(db, shop.owner, (tx) =>
+      tx.order.count({ where: { tenantId: shop.owner.tenantId, submitKey } }),
+    );
+    expect(count).toBe(1);
+  });
+
+  it('il disegno del cliente non è fra i disegni del Designer', async () => {
+    const configId = (
+      await withTenantContext(db, shop.owner, (tx) =>
+        tx.orderLine.findFirstOrThrow({
+          where: { tenantId: shop.owner.tenantId, orderId },
+          select: { bouquetConfigurationId: true },
+        }),
+      )
+    ).bouquetConfigurationId!;
+    const list = await listBouquetConfigurations(shop.owner);
+    expect(list.items.some((item) => item.id === configId)).toBe(false);
+    await expect(getBouquetConfiguration(shop.owner, configId)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    // Della stessa fioreria: nessun evento di sicurezza.
+    expect(await securityEventsFor(configId)).toHaveLength(0);
+  });
+
+  it('accettato, l’inventario legge i componenti per i rami dell’ordine', async () => {
+    await acceptOnlineOrder(shop.owner, orderId, deps);
+    const request = await withTenantContext(db, shop.owner, (tx) =>
+      orderStockRequest(tx, shop.owner.tenantId, orderId),
+    );
+    expect(request).toEqual(
+      expect.arrayContaining([
+        { catalogItemId: rose.id, quantity: 18 },
+        { catalogItemId: eucalyptus.id, quantity: 2 },
+        { catalogItemId: paper.id, quantity: 2 },
+      ]),
+    );
+  });
+
+  it('«Pedir de nuevo» rimette il ramo nel disegno, con i rami dell’ordine', async () => {
+    await cancelOrder(shop.owner, orderId, { reason: 'Prueba de pedir de nuevo' }, deps);
+    expect(await buyerReorderLines(ana, orderId)).toEqual({
+      shopSlug: shop.tenant.slug,
+      lines: [],
+      design: {
+        bouquets: 2,
+        lines: [
+          { itemId: rose.id, quantity: 9, color: null },
+          { itemId: eucalyptus.id, quantity: 1, color: null },
+          { itemId: paper.id, quantity: 1, color: 'pink' },
+        ],
+      },
+      skipped: 0,
+    });
+  });
+
+  it('se cambia il prezzo o un articolo si esaurisce l’invio si ferma, senza ordine né boceto', async () => {
+    const before = sketchKeys().length;
+    const count = () =>
+      withTenantContext(db, shop.owner, (tx) =>
+        tx.order.count({ where: { tenantId: shop.owner.tenantId, buyerUserId: ana.userId } }),
+      );
+    const orders = await count();
+    // Il totale visto non è quello di adesso.
+    await expect(
+      placeMarketplaceOrder(
+        ana,
+        shop.tenant.slug,
+        designForm(designNow(), unitTotal - 100),
+        { fromSearch: false },
+        deps,
+      ),
+    ).rejects.toMatchObject({ fieldErrors: { design: 'designer_changed' } });
+    // Senza il totale visto, lo stesso.
+    await expect(
+      placeMarketplaceOrder(
+        ana,
+        shop.tenant.slug,
+        designForm(designNow(), null),
+        {
+          fromSearch: false,
+        },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await setCatalogItemAvailability(shop.owner, eucalyptus.id, 'OUT_OF_STOCK');
+    await expect(
+      placeMarketplaceOrder(
+        ana,
+        shop.tenant.slug,
+        designForm(designNow(), unitTotal),
+        { fromSearch: false },
+        deps,
+      ),
+    ).rejects.toMatchObject({ fieldErrors: { design: 'designer_changed' } });
+    await setCatalogItemAvailability(shop.owner, eucalyptus.id, 'AVAILABLE');
+    expect(await count()).toBe(orders);
+    expect(sketchKeys()).toHaveLength(before);
+  });
+
+  it('spento si ferma con il suo messaggio; senza ordini online, quello di sempre', async () => {
+    await updateStoreDesigner(shop.owner, { enabled: false });
+    await expect(
+      placeMarketplaceOrder(
+        ana,
+        shop.tenant.slug,
+        designForm(designNow(), unitTotal),
+        { fromSearch: false },
+        deps,
+      ),
+    ).rejects.toMatchObject({ fieldErrors: { design: 'designer_unavailable' } });
+    expect((await getCheckoutForm(ana, shop.tenant.slug, { design: designNow() }))?.design).toBe(
+      null,
+    );
+    expect(
+      (await getPublicStorefront(shop.tenant.slug, {}, { design: designNow() }))?.cart,
+    ).toBeNull();
+    await updateOnlineOrderSettings(shop.owner, { ordersEnabled: '', minLeadDays: '1' });
+    await expect(
+      placeMarketplaceOrder(
+        ana,
+        shop.tenant.slug,
+        designForm(designNow(), unitTotal),
+        { fromSearch: false },
+        deps,
+      ),
+    ).rejects.toMatchObject({ reason: 'checkout_closed' } satisfies Partial<ConflictError>);
+    await updateOnlineOrderSettings(shop.owner, { ordersEnabled: 'on', minLeadDays: '1' });
+    await updateStoreDesigner(shop.owner, { enabled: true });
+  });
+
+  it('A↔B: un articolo di un’altra fioreria nel disegno ferma l’invio; l’ordine non si vede da B', async () => {
+    const mixed: StoreDesign = {
+      bouquets: 1,
+      lines: [
+        { itemId: rose.id, quantity: 6, color: null },
+        { itemId: roseB.id, quantity: 3, color: null },
+      ],
+    };
+    const form = await getCheckoutForm(ana, shop.tenant.slug, { design: mixed });
+    expect(form?.design?.dropped).toBe(1);
+    expect(form!.design!.components.map((row) => row.itemId)).toEqual([rose.id]);
+    await expect(
+      placeMarketplaceOrder(
+        ana,
+        shop.tenant.slug,
+        designForm(mixed, 6 * 3_500 + 8_000),
+        { fromSearch: false },
+        deps,
+      ),
+    ).rejects.toMatchObject({ fieldErrors: { design: 'designer_changed' } });
+    // Il boceto con un articolo di B non si disegna in A.
+    expect(
+      await getStoreDesignerSketch(ana, shop.tenant.slug, {
+        bouquets: 1,
+        lines: [{ itemId: roseB.id, quantity: 6, color: null }],
+      }),
+    ).toBeNull();
+    // L'ordine di A con il ramo disegnato non esiste per B: 404 con l'evento di sicurezza.
+    await expect(getOrder(other.owner, orderId)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await securityEventsFor(orderId)).toHaveLength(1);
+    const lineId = (await getOrder(shop.owner, orderId)).lines[0]!.id;
+    await expect(getOrderLineImage(other.owner, orderId, lineId)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it('catalogo.csv dice quali articoli sono in «Diseña tu ramo»', async () => {
+    const entries = unzipSync((await exportTenantData(shop.owner)).bytes);
+    const [header, ...rows] = parseCsv(
+      strFromU8(entries['catalogo.csv']!).replace(/^\uFEFF/, ''),
+      ',',
+    );
+    const column = header!.indexOf('En «Diseña tu ramo»');
+    expect(column).toBeGreaterThan(-1);
+    const byId = new Map(rows.map((row) => [row[0], row[column]]));
+    expect(byId.get(rose.id)).toBe('sí');
+    expect(byId.get(tulip.id)).toBe('no');
   });
 });

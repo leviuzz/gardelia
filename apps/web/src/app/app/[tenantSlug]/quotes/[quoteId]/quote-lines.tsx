@@ -36,8 +36,11 @@ export interface QuoteLineView {
   readonly image: {
     readonly url: string;
     readonly downloadUrl: string;
-    /** `photo` = foto vera del ramo caricata dalla fioreria (ADR-052); `ai` = anteprima. */
-    readonly source: 'photo' | 'ai';
+    /**
+     * `photo` = foto vera del ramo caricata dalla fioreria (ADR-052); `ai` = anteprima; `sketch` =
+     * il boceto che ha visto chi compra disegnando il ramo nella vetrina (M9-1).
+     */
+    readonly source: 'photo' | 'ai' | 'sketch';
     readonly verified: boolean;
     readonly simulated: boolean;
   } | null;
@@ -134,9 +137,11 @@ export function QuoteLineList({
                     <span className="block">
                       {line.image.source === 'photo'
                         ? t('imageNotePhoto')
-                        : line.image.verified
-                          ? t('imageNoteVerified')
-                          : t('imageNote')}
+                        : line.image.source === 'sketch'
+                          ? t('imageNoteSketch')
+                          : line.image.verified
+                            ? t('imageNoteVerified')
+                            : t('imageNote')}
                     </span>
                     <a
                       href={line.image.downloadUrl}
