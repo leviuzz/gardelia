@@ -924,8 +924,9 @@ describe('revoche, fine del contratto e dati della persona', () => {
       }),
     );
     expect(await listMyCareContracts(person.buyer)).toEqual([]);
-    const result = await runCareMaintenance(null);
-    expect(result.portalAccessClosed).toBeGreaterThanOrEqual(1);
+    // Il lavoro vale per tutte le fiorerie: un altro file di test che lo fa girare nello stesso
+    // momento può chiudere questo accesso per primo. Conta l'esito, non chi l'ha chiuso.
+    await runCareMaintenance(null);
     const access = await withSystemContext(db, { reason: 'test: accesso' }, (tx) =>
       tx.carePortalAccess.findFirstOrThrow({ where: { userId: person.user.id } }),
     );
