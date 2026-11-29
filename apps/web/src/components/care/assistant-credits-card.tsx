@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getContractAssistantCredits, type TenantContext } from '@floral/core';
 import {
+  approveAssistantPackAction,
+  declineAssistantPackAction,
   disableContractAssistantAction,
   enableContractAssistantAction,
   giveAssistantCreditsAction,
@@ -14,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { money } from '@/lib/format';
 import { tenantRoutes } from '@/lib/routes';
 import { AssistantCreditsForm } from './assistant-credits-form';
+import { AssistantPackDecision } from './assistant-pack-decision';
 import { AssistantToggleDialog } from './assistant-toggle-dialog';
 
 /**
@@ -69,6 +72,51 @@ export async function AssistantCreditsCard({
                 })}
               </p>
             ) : null}
+          </div>
+        ) : null}
+        {/* M6-3b: il pacchetto chiesto dal cliente, da approvare o rifiutare. */}
+        {credits.pendingPack ? (
+          <div
+            className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm"
+            data-testid="assistant-pack-pending"
+          >
+            <p className="font-medium">
+              {t('care.assistant.pack.pending', {
+                summary: t('care.assistant.pack.summary', {
+                  count: credits.pendingPack.credits,
+                  amount: money(credits.pendingPack.priceMinor, ctx.currency),
+                }),
+                name: credits.pendingPack.requestedByName ?? t('care.assistant.pack.someone'),
+                date: format.dateTime(credits.pendingPack.createdAt, {
+                  dateStyle: 'medium',
+                  timeZone: ctx.timezone,
+                }),
+              })}
+            </p>
+            {credits.canDecidePacks ? (
+              <AssistantPackDecision
+                approve={approveAssistantPackAction.bind(
+                  null,
+                  ctx.tenantSlug,
+                  subscriptionId,
+                  credits.pendingPack.id,
+                )}
+                decline={declineAssistantPackAction.bind(
+                  null,
+                  ctx.tenantSlug,
+                  subscriptionId,
+                  credits.pendingPack.id,
+                )}
+                summary={t('care.assistant.pack.summary', {
+                  count: credits.pendingPack.credits,
+                  amount: money(credits.pendingPack.priceMinor, ctx.currency),
+                })}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t('care.assistant.pack.onlyManagers')}
+              </p>
+            )}
           </div>
         ) : null}
         {credits.enabled && credits.open && !credits.monthlyThisMonth ? (

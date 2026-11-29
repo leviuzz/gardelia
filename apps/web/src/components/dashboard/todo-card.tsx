@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import {
   countDeclinedCarePriceChanges,
+  countPendingAssistantPacks,
   countUnreadCareMessages,
   countUnreadServiceRequestMessages,
   getOrderInbox,
@@ -30,12 +31,13 @@ import { tenantRoutes } from '@/lib/routes';
  * «Da gestire» in cima alla Home (M3, ADR-088): solo le righe che hanno qualcosa, ognuna con il suo
  * link — gli ordini online da accettare (con la prima scadenza), quelli tornati dopo un «No,
  * gracias» ai cambi (M3-2), i messaggi da leggere degli ordini e quelli di Floral Care e, per chi
- * gestisce i soldi, le prove di pagamento da controllare e i contanti da confermare (M3-3). Niente
+ * gestisce i soldi, le prove di pagamento da controllare e i contanti da confermare (M3-3), i pacchetti
+ * dell'assistente chiesti dai clienti (M6-3b). Niente
  * se non c'è niente. Gli ordini che aspettano la conferma di chi compra non sono da gestire.
  */
 export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
   const canSeeRequests = hasPermission(ctx, 'requests:read');
-  const [inbox, care, requests, requestMessages, priceDeclined] = await Promise.all([
+  const [inbox, care, requests, requestMessages, priceDeclined, packs] = await Promise.all([
     getOrderInbox(ctx),
     countUnreadCareMessages(ctx),
     // M5: le richieste nuove e (M5-2) quelle accettate da trasformare in ordine: gli stessi numeri
@@ -44,6 +46,8 @@ export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
     canSeeRequests ? countUnreadServiceRequestMessages(ctx) : { messages: 0, requests: 0 },
     // M6-2a: i «no» al prezzo nuovo di Floral Care, per chi gestisce i contratti.
     hasPermission(ctx, 'subscriptions:write') ? countDeclinedCarePriceChanges(ctx) : null,
+    // M6-3b: i pacchetti dell'assistente chiesti dai clienti, per chi li approva.
+    hasPermission(ctx, 'subscriptions:read') ? countPendingAssistantPacks(ctx) : null,
   ]);
   const newRequests = requests.newCount;
   const t = await getTranslations('dashboard.todo');
@@ -163,6 +167,16 @@ export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
       detail: null,
       href: routes.subscriptions.list({ view: 'active', price: 'declined' }),
       link: t('carePriceDeclinedLink'),
+    });
+  }
+  if (packs && packs > 0) {
+    rows.push({
+      testId: 'todo-care-assistant-packs',
+      icon: <Sprout />,
+      text: t('careAssistantPacks', { count: packs }),
+      detail: null,
+      href: routes.subscriptions.list({ view: 'active', assistant: 'requested' }),
+      link: t('careAssistantPacksLink'),
     });
   }
   if (rows.length === 0) return null;

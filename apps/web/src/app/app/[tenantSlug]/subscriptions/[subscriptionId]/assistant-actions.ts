@@ -6,11 +6,15 @@
  * sessione, controlla il permesso (proprietario e gerente) e il saldo della fioreria.
  */
 import {
+  approveAssistantPack,
+  declineAssistantPack,
   disableContractAssistant,
   enableContractAssistant,
   giveAssistantCredits,
 } from '@floral/core';
 import type { ActionState } from '@/lib/action-state';
+import { carePriceMailDeps } from '@/lib/care-portal';
+import { formDataToObject } from '@/lib/form-data';
 import { runTenantAction } from '@/lib/tenant-action';
 
 /** «Dar créditos» a un contratto attivo o in pausa. */
@@ -61,6 +65,53 @@ export async function disableContractAssistantAction(
     return {
       revalidate: [routes.subscriptions.detail(subscriptionId), routes.settings.care],
       success: 'care.assistant.toggle.disabled',
+    };
+  });
+}
+
+/**
+ * M6-3b «Approva» il pacchetto chiesto dal cliente: crediti dal saldo della fioreria, il prezzo nel
+ * prossimo addebito. Contratto e richiesta legati con `.bind()` vengono dal browser: il servizio
+ * cerca la richiesta solo nella fioreria della sessione e la ricontrolla sotto i lock.
+ */
+export async function approveAssistantPackAction(
+  slug: string,
+  subscriptionId: string,
+  requestId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await approveAssistantPack(ctx, requestId, carePriceMailDeps());
+    return {
+      revalidate: [
+        routes.subscriptions.detail(subscriptionId),
+        routes.subscriptions.list(),
+        routes.home,
+        routes.settings.care,
+      ],
+      success: 'care.assistant.pack.approved',
+    };
+  });
+}
+
+/** M6-3b «Rifiuta» il pacchetto, con un motivo facoltativo per il cliente. */
+export async function declineAssistantPackAction(
+  slug: string,
+  subscriptionId: string,
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await declineAssistantPack(ctx, requestId, formDataToObject(formData), carePriceMailDeps());
+    return {
+      revalidate: [
+        routes.subscriptions.detail(subscriptionId),
+        routes.subscriptions.list(),
+        routes.home,
+      ],
+      success: 'care.assistant.pack.declined',
     };
   });
 }

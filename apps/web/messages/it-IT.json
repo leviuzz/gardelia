@@ -1169,7 +1169,9 @@
       "requestMessages": "{unread, plural, one {# messaggio da leggere} other {# messaggi da leggere}} in {requests, plural, one {# richiesta} other {# richieste}}",
       "requestMessagesLink": "Vedi le richieste",
       "carePriceDeclined": "{count, plural, one {# cliente ha detto no al prezzo nuovo} other {# clienti hanno detto no al prezzo nuovo}}",
-      "carePriceDeclinedLink": "Vedi i contratti"
+      "carePriceDeclinedLink": "Vedi i contratti",
+      "careAssistantPacks": "{count, plural, one {# cliente chiede domande dell'Assistente delle piante} other {# clienti chiedono domande dell'Assistente delle piante}}",
+      "careAssistantPacksLink": "Vedi i contratti"
     }
   },
   "activity": {
@@ -4311,7 +4313,9 @@
       "chargesLink": "Incassi",
       "priceDeclined": "No al prezzo nuovo",
       "priceDeclinedFilter": "Contratti il cui cliente ha detto no al prezzo nuovo.",
-      "priceDeclinedClear": "Vedi tutti"
+      "priceDeclinedClear": "Vedi tutti",
+      "packRequested": "Chiede domande",
+      "packRequestedFilter": "Contratti il cui cliente ha chiesto domande dell'Assistente delle piante: approvale o rifiutale in ogni contratto."
     },
     "contractStatus": {
       "DRAFT": "Bozza",
@@ -4917,7 +4921,8 @@
         "ADJUSTMENT": "Rettifica",
         "ADJUSTMENT_WITH": "Rettifica: {reason}",
         "ASSISTANT_MONTH": "Assistente delle piante · {month}",
-        "ASSISTANT_PACK": "Pacchetto di domande dell’Assistente delle piante"
+        "ASSISTANT_PACK": "Pacchetto di domande dell’Assistente delle piante",
+        "ASSISTANT_PACK_COUNT": "Pacchetto di {count, plural, one {# domanda} other {# domande}} dell'Assistente delle piante"
       },
       "creditReasons": {
         "TO_RESCHEDULE": "da riprogrammare",
@@ -5336,6 +5341,24 @@
         "disableBody": "Dal mese prossimo non riceve più domande e non paga l'assistente. Le domande che gli restano le può usare fino alla fine del contratto.",
         "enabled": "Assistente attivato.",
         "disabled": "Assistente tolto dal contratto."
+      },
+      "pack": {
+        "summary": "{count, plural, one {# domanda} other {# domande}} per {amount}",
+        "pending": "{name} ha chiesto {summary} il {date}.",
+        "someone": "Il cliente",
+        "onlyManagers": "Solo il titolare o un responsabile può approvarlo.",
+        "approve": "Approva",
+        "approveTitle": "Approvare le domande?",
+        "approveBody": "Gli dai {summary}: le domande escono dai tuoi crediti e il prezzo va nel suo prossimo addebito.",
+        "approveSubmit": "Approva",
+        "decline": "Rifiuta",
+        "declineTitle": "Rifiutare le domande?",
+        "declineBody": "Il cliente vedrà che non le hai approvate, con il motivo se lo scrivi.",
+        "reason": "Motivo (facoltativo)",
+        "reasonHint": "Lo legge il cliente in Mi Floral Care; non va nell'email.",
+        "declineSubmit": "Rifiuta",
+        "approved": "Domande approvate: il prezzo va nel suo prossimo addebito.",
+        "declined": "Hai detto no alle domande."
       }
     },
     "setup": {
@@ -5695,7 +5718,10 @@
       "shop_credits": "Non hai abbastanza crediti: comprane altri in Impostazioni → Floral Care.",
       "contract_closed": "Il servizio non è attivo: non si possono usare né dare domande.",
       "nothing_to_send": "Prima fai una domanda.",
-      "not_offered": "Non offri più l'Assistente delle piante: toglilo dal contratto o offrilo di nuovo in Impostazioni → Floral Care."
+      "not_offered": "Non offri più l'Assistente delle piante: toglilo dal contratto o offrilo di nuovo in Impostazioni → Floral Care.",
+      "pack_unavailable": "La tua fioreria non offre pacchetti di domande in questo servizio.",
+      "pack_pending": "Hai già chiesto delle domande: la tua fioreria le sta controllando.",
+      "pack_not_pending": "Questa richiesta ha già una risposta o è stata annullata."
     },
     "credits": "{count, plural, =0 {Non ti restano domande} one {Ti resta # domanda} other {Ti restano # domande}}",
     "creditsHint": "Ogni risposta usa 1 domanda. Analizzare la foto non conta, e nemmeno una risposta non riuscita.",
@@ -5725,7 +5751,21 @@
       "not_offered": "Non offri più l'Assistente delle piante: toglilo dal contratto o offrilo di nuovo in Impostazioni → Floral Care."
     },
     "monthly": "Ogni mese ricevi {count, plural, one {# domanda} other {# domande}}.",
-    "monthlyFee": "Ogni mese ricevi {count, plural, one {# domanda} other {# domande}} per {amount}."
+    "monthlyFee": "Ogni mese ricevi {count, plural, one {# domanda} other {# domande}} per {amount}.",
+    "pack": {
+      "summary": "{count, plural, one {# domanda} other {# domande}} per {amount}",
+      "offer": "Ti servono altre domande? La tua fioreria offre {summary}.",
+      "open": "Chiedi domande",
+      "title": "Chiedere altre domande",
+      "body": "Chiedi {summary}. La tua fioreria lo controlla: se lo approva, le domande arrivano in Mi Floral Care e il costo va nel tuo prossimo addebito.",
+      "notRefunded": "Le domande comprate non si rimborsano alla fine del contratto: quelle che non usi tornano alla tua fioreria.",
+      "submit": "Chiedi le domande",
+      "sent": "Hai chiesto le domande alla tua fioreria.",
+      "pending": "Hai chiesto {count, plural, one {# domanda} other {# domande}} il {date}: la tua fioreria lo controlla.",
+      "approved": "La tua fioreria ha approvato {count, plural, one {la tua # domanda} other {le tue # domande}}: il costo va nel tuo prossimo addebito.",
+      "declined": "La tua fioreria non ha approvato {count, plural, one {la # domanda} other {le # domande}} che hai chiesto.",
+      "reason": "Motivo: {reason}"
+    }
   },
   "occasions": {
     "BIRTHDAY": "Compleanno",

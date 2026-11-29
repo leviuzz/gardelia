@@ -70,7 +70,9 @@ export async function ChargeLines({
                 timeZone: 'UTC',
               }),
             })
-          : t('lines.ASSISTANT_PACK');
+          : line.assistantPackCredits !== null
+            ? t('lines.ASSISTANT_PACK_COUNT', { count: line.assistantPackCredits })
+            : t('lines.ASSISTANT_PACK');
     }
   };
   const inFavor = charge.balanceMinor < 0;

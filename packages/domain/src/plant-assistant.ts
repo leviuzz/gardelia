@@ -225,6 +225,8 @@ export type AssistantPackRequestStatus = (typeof ASSISTANT_PACK_REQUEST_STATUSES
 export const ASSISTANT_PACK_LIMITS = {
   /** Caratteri del motivo di un rifiuto (lo legge il cliente in Mi Floral Care). */
   declineReason: 300,
+  /** Per quanti giorni Mi Floral Care mostra la risposta della fioreria a un pacchetto. */
+  answerShownDays: 30,
 } as const;
 
 /**

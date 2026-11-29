@@ -1169,7 +1169,9 @@
       "requestMessages": "{unread, plural, one {# unread message} other {# unread messages}} in {requests, plural, one {# request} other {# requests}}",
       "requestMessagesLink": "See the requests",
       "carePriceDeclined": "{count, plural, one {# customer said no to the new price} other {# customers said no to the new price}}",
-      "carePriceDeclinedLink": "See contracts"
+      "carePriceDeclinedLink": "See contracts",
+      "careAssistantPacks": "{count, plural, one {# customer is requesting plant assistant questions} other {# customers are requesting plant assistant questions}}",
+      "careAssistantPacksLink": "See contracts"
     }
   },
   "activity": {
@@ -4311,7 +4313,9 @@
       "chargesLink": "Billing",
       "priceDeclined": "No to the new price",
       "priceDeclinedFilter": "Contracts whose customer said no to the new price.",
-      "priceDeclinedClear": "See all"
+      "priceDeclinedClear": "See all",
+      "packRequested": "Requests questions",
+      "packRequestedFilter": "Contracts whose customer requested plant assistant questions: approve or decline them in each contract."
     },
     "contractStatus": {
       "DRAFT": "Draft",
@@ -4917,7 +4921,8 @@
         "ADJUSTMENT": "Adjustment",
         "ADJUSTMENT_WITH": "Adjustment: {reason}",
         "ASSISTANT_MONTH": "Plant assistant · {month}",
-        "ASSISTANT_PACK": "Plant assistant question pack"
+        "ASSISTANT_PACK": "Plant assistant question pack",
+        "ASSISTANT_PACK_COUNT": "Pack of {count, plural, one {# plant assistant question} other {# plant assistant questions}}"
       },
       "creditReasons": {
         "TO_RESCHEDULE": "to reschedule",
@@ -5336,6 +5341,24 @@
         "disableBody": "From next month they no longer get questions or pay for the assistant. They can use the questions they have left until the contract ends.",
         "enabled": "Assistant turned on.",
         "disabled": "Assistant removed from the contract."
+      },
+      "pack": {
+        "summary": "{count, plural, one {# question} other {# questions}} for {amount}",
+        "pending": "{name} requested {summary} on {date}.",
+        "someone": "The customer",
+        "onlyManagers": "Only the owner or a manager can approve it.",
+        "approve": "Approve",
+        "approveTitle": "Approve the questions?",
+        "approveBody": "You give them {summary}: the questions come out of your credits and the price goes on their next charge.",
+        "approveSubmit": "Approve",
+        "decline": "Decline",
+        "declineTitle": "Decline the questions?",
+        "declineBody": "Your customer will see you didn't approve them, with the reason if you write one.",
+        "reason": "Reason (optional)",
+        "reasonHint": "Your customer reads it in Mi Floral Care; it isn't in the email.",
+        "declineSubmit": "Decline",
+        "approved": "Questions approved: the price goes on their next charge.",
+        "declined": "You declined the questions."
       }
     },
     "setup": {
@@ -5695,7 +5718,10 @@
       "shop_credits": "You don't have enough credits: buy more in Settings → Floral Care.",
       "contract_closed": "The service isn't active: questions can't be used or given.",
       "nothing_to_send": "Ask a question first.",
-      "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care."
+      "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care.",
+      "pack_unavailable": "Your shop doesn't offer question packs for this service.",
+      "pack_pending": "You already requested questions: your shop is reviewing it.",
+      "pack_not_pending": "This request was already answered or cancelled."
     },
     "credits": "{count, plural, =0 {You have no questions left} one {You have # question left} other {You have # questions left}}",
     "creditsHint": "Each answer uses 1 question. Analyzing the photo doesn't count, and neither does an answer that fails.",
@@ -5725,7 +5751,21 @@
       "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care."
     },
     "monthly": "Every month you get {count, plural, one {# question} other {# questions}}.",
-    "monthlyFee": "Every month you get {count, plural, one {# question} other {# questions}} for {amount}."
+    "monthlyFee": "Every month you get {count, plural, one {# question} other {# questions}} for {amount}.",
+    "pack": {
+      "summary": "{count, plural, one {# question} other {# questions}} for {amount}",
+      "offer": "Need more questions? Your shop offers {summary}.",
+      "open": "Request questions",
+      "title": "Request more questions",
+      "body": "You're requesting {summary}. Your shop reviews it: if it approves, the questions arrive in Mi Floral Care and the cost goes on your next charge.",
+      "notRefunded": "Purchased questions aren't refunded when the contract ends: the ones you don't use go back to your shop.",
+      "submit": "Request questions",
+      "sent": "You requested the questions from your shop.",
+      "pending": "You requested {count, plural, one {# question} other {# questions}} on {date}: your shop is reviewing it.",
+      "approved": "Your shop approved your {count, plural, one {# question} other {# questions}}: the cost goes on your next charge.",
+      "declined": "Your shop didn't approve the {count, plural, one {# question} other {# questions}} you requested.",
+      "reason": "Reason: {reason}"
+    }
   },
   "occasions": {
     "BIRTHDAY": "Birthday",

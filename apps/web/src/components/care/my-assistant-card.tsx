@@ -4,13 +4,17 @@ import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getMyAssistant, type BuyerContext } from '@floral/core';
 import type { SupportedLocale } from '@floral/domain';
-import { askMoreAssistantCreditsAction } from '@/app/cuenta/floral-care/[subscriptionId]/asistente/actions';
+import {
+  askMoreAssistantCreditsAction,
+  requestMyAssistantPackAction,
+} from '@/app/cuenta/floral-care/[subscriptionId]/asistente/actions';
 import { ActionButton } from '@/components/form/action-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { money } from '@/lib/format';
 import { accountRoutes } from '@/lib/routes';
+import { MyAssistantPackDialog } from './my-assistant-pack-dialog';
 
 /**
  * «Asistente de plantas» nella pagina del contratto di Mi Floral Care (ADR-085, blocco 6b): le
@@ -34,6 +38,17 @@ export async function MyAssistantCard({
   const when = (date: Date) =>
     format.dateTime(date, { dateStyle: 'medium', timeZone: data.shopTimeZone });
   const first = data.credits.allocated === 0;
+  // M6-3b: il pacchetto (solo chi vede i prezzi) e l'ultima richiesta del contratto.
+  const request = data.packRequest;
+  const pending = request?.status === 'PENDING';
+  // La risposta della fioreria (il servizio la dà per 30 giorni).
+  const answered = request?.status === 'APPROVED' || request?.status === 'DECLINED';
+  const packSummary = data.pack
+    ? t('assistant.pack.summary', {
+        count: data.pack.credits,
+        amount: money(data.pack.priceMinor, data.currency),
+      })
+    : null;
 
   return (
     <Card data-testid="my-assistant">
@@ -63,6 +78,42 @@ export async function MyAssistantCard({
                   amount: money(data.monthly.feeMinor, data.currency),
                 })}
           </p>
+        ) : null}
+        {data.open && request && pending ? (
+          <p className="rounded-xl bg-muted/60 p-3 text-sm" data-testid="my-assistant-pack-pending">
+            {t('assistant.pack.pending', {
+              count: request.credits,
+              date: when(request.createdAt),
+            })}
+          </p>
+        ) : null}
+        {data.open && request && answered ? (
+          <div
+            className="rounded-xl bg-muted/60 p-3 text-sm"
+            data-testid="my-assistant-pack-answer"
+          >
+            <p>
+              {request.status === 'APPROVED'
+                ? t('assistant.pack.approved', { count: request.credits })
+                : t('assistant.pack.declined', { count: request.credits })}
+            </p>
+            {request.status === 'DECLINED' && request.declineReason ? (
+              <p className="mt-1 text-muted-foreground">
+                {t('assistant.pack.reason', { reason: request.declineReason })}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {data.open && data.pack && packSummary && !pending ? (
+          <div className="grid gap-2" data-testid="my-assistant-pack">
+            <p className="text-sm text-muted-foreground">
+              {t('assistant.pack.offer', { summary: packSummary })}
+            </p>
+            <MyAssistantPackDialog
+              action={requestMyAssistantPackAction.bind(null, subscriptionId)}
+              summary={packSummary}
+            />
+          </div>
         ) : null}
         {data.open && data.credits.remaining === 0 ? (
           <div className="grid gap-3">

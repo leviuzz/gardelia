@@ -30,6 +30,7 @@ import {
   AUDIT_ACTIONS,
   ASSISTANT_CREDITS,
   ASSISTANT_LIMITS,
+  ASSISTANT_PACK_LIMITS,
   assistantPackRequestSchema,
   careEmailsAllowed,
   formatMoney,
@@ -181,7 +182,8 @@ export interface MyAssistantDto {
   readonly currency: string;
   /**
    * M6-3b, solo per chi vede i prezzi: il pacchetto del contratto da chiedere (con l'assistente e
-   * il contratto aperto) e l'ultima richiesta del contratto, con il suo stato.
+   * il contratto aperto) e la richiesta da mostrare (in attesa, o la risposta degli ultimi 30
+   * giorni).
    */
   readonly pack: { readonly credits: number; readonly priceMinor: number } | null;
   readonly packRequest: MyAssistantPackRequestDto | null;
@@ -268,11 +270,15 @@ async function contractAssistantTx(
   return contract;
 }
 
-/** M6-3b: l'ultima richiesta di pacchetto del contratto (il portale la legge solo con i prezzi). */
+/**
+ * M6-3b: l'ultima richiesta di pacchetto del contratto da mostrare (il portale la legge solo con i
+ * prezzi): in attesa, o la risposta della fioreria degli ultimi 30 giorni; le annullate no.
+ */
 async function lastPackRequestTx(
   tx: TransactionClient,
   entry: PortalEntry,
   subscriptionId: string,
+  now: Date = new Date(),
 ): Promise<MyAssistantPackRequestDto | null> {
   if (!entry.canSeeMoney) return null;
   const row = await tx.assistantCreditRequest.findFirst({
@@ -288,7 +294,12 @@ async function lastPackRequestTx(
       declineReason: true,
     },
   });
-  return row ? { ...row, status: row.status as AssistantPackRequestStatus } : null;
+  if (!row || row.status === 'CANCELLED') return null;
+  const shownUntil = row.decidedAt
+    ? row.decidedAt.getTime() + ASSISTANT_PACK_LIMITS.answerShownDays * 86_400_000
+    : null;
+  if (row.status !== 'PENDING' && (shownUntil === null || shownUntil < now.getTime())) return null;
+  return { ...row, status: row.status as AssistantPackRequestStatus };
 }
 
 /** I casi della persona su questo contratto (difesa in profondità: la RLS fa già lo stesso). */

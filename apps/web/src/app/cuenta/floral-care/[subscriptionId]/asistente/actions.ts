@@ -11,12 +11,15 @@ import { getLocale } from 'next-intl/server';
 import {
   answerMyAssistantCase,
   askMyShopForAssistantCredits,
+  requestMyAssistantPack,
   sendMyAssistantCaseToShop,
   startMyAssistantCase,
 } from '@floral/core';
 import { assistantQuestionSchema, resolveLocale, type SupportedLocale } from '@floral/domain';
 import type { ActionState } from '@/lib/action-state';
 import { runBuyerAction } from '@/lib/buyer';
+import { carePriceAnswerDeps } from '@/lib/care-portal';
+import { getRequestMeta } from '@/lib/request-meta';
 import { parseForm } from '@/lib/form-data';
 import { accountRoutes } from '@/lib/routes';
 import { uploadedBytes } from '@/lib/uploads';
@@ -109,6 +112,33 @@ export async function askMoreAssistantCreditsAction(
       return {
         revalidate: [accountRoutes.care.contract(subscriptionId), accountRoutes.care.home],
         success: sent.duplicate ? 'assistant.more.already' : 'assistant.more.sent',
+      };
+    },
+    { next: accountRoutes.care.contract(subscriptionId) },
+  );
+}
+
+/**
+ * M6-3b «Pedir consultas»: il pacchetto del contratto (solo chi vede i prezzi). Dal browser arriva
+ * solo la chiave d'invio: domande e prezzo li legge il database dal contratto.
+ */
+export async function requestMyAssistantPackAction(
+  subscriptionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await requestMyAssistantPack(
+        ctx,
+        subscriptionId,
+        { submitKey: formData.get('submitKey') },
+        carePriceAnswerDeps(),
+        await getRequestMeta(),
+      );
+      return {
+        revalidate: [accountRoutes.care.contract(subscriptionId), accountRoutes.care.home],
+        success: 'assistant.pack.sent',
       };
     },
     { next: accountRoutes.care.contract(subscriptionId) },

@@ -1169,7 +1169,9 @@
       "requestMessages": "{unread, plural, one {# mensaje por leer} other {# mensajes por leer}} en {requests, plural, one {# solicitud} other {# solicitudes}}",
       "requestMessagesLink": "Ver las solicitudes",
       "carePriceDeclined": "{count, plural, one {# cliente dijo que no al precio nuevo} other {# clientes dijeron que no al precio nuevo}}",
-      "carePriceDeclinedLink": "Ver contratos"
+      "carePriceDeclinedLink": "Ver contratos",
+      "careAssistantPacks": "{count, plural, one {# cliente pide consultas del Asistente de plantas} other {# clientes piden consultas del Asistente de plantas}}",
+      "careAssistantPacksLink": "Ver contratos"
     }
   },
   "activity": {
@@ -4311,7 +4313,9 @@
       "chargesLink": "Cobros",
       "priceDeclined": "No al precio nuevo",
       "priceDeclinedFilter": "Contratos cuyo cliente dijo que no al precio nuevo.",
-      "priceDeclinedClear": "Ver todos"
+      "priceDeclinedClear": "Ver todos",
+      "packRequested": "Pide consultas",
+      "packRequestedFilter": "Contratos cuyo cliente pidió consultas del Asistente de plantas: apruébalas o recházalas en cada contrato."
     },
     "contractStatus": {
       "DRAFT": "Borrador",
@@ -4917,7 +4921,8 @@
         "ADJUSTMENT": "Ajuste",
         "ADJUSTMENT_WITH": "Ajuste: {reason}",
         "ASSISTANT_MONTH": "Asistente de plantas · {month}",
-        "ASSISTANT_PACK": "Paquete de consultas del Asistente de plantas"
+        "ASSISTANT_PACK": "Paquete de consultas del Asistente de plantas",
+        "ASSISTANT_PACK_COUNT": "Paquete de {count, plural, one {# consulta} other {# consultas}} del Asistente de plantas"
       },
       "creditReasons": {
         "TO_RESCHEDULE": "por reprogramar",
@@ -5336,6 +5341,24 @@
         "disableBody": "Desde el mes que viene ya no recibe consultas ni paga el asistente. Las consultas que le quedan las puede usar hasta que termine el contrato.",
         "enabled": "Asistente activado.",
         "disabled": "Asistente quitado del contrato."
+      },
+      "pack": {
+        "summary": "{count, plural, one {# consulta} other {# consultas}} por {amount}",
+        "pending": "{name} pidió {summary} el {date}.",
+        "someone": "El cliente",
+        "onlyManagers": "Solo el propietario o un gerente puede aprobarlo.",
+        "approve": "Aprobar",
+        "approveTitle": "¿Aprobar las consultas?",
+        "approveBody": "Le das {summary}: las consultas salen de tus créditos y el precio va en su próximo cargo.",
+        "approveSubmit": "Aprobar",
+        "decline": "Rechazar",
+        "declineTitle": "¿Rechazar las consultas?",
+        "declineBody": "Tu cliente verá que no las aprobaste, con el motivo si lo escribes.",
+        "reason": "Motivo (opcional)",
+        "reasonHint": "Lo lee tu cliente en Mi Floral Care; no va en el correo.",
+        "declineSubmit": "Rechazar",
+        "approved": "Consultas aprobadas: el precio va en su próximo cargo.",
+        "declined": "Le dijiste que no a las consultas."
       }
     },
     "setup": {
@@ -5695,7 +5718,10 @@
       "shop_credits": "No tienes suficientes créditos: compra más en Ajustes → Floral Care.",
       "contract_closed": "El servicio no está activo: no se pueden usar ni dar consultas.",
       "nothing_to_send": "Primero haz una pregunta.",
-      "not_offered": "Ya no ofreces el Asistente de plantas: quítalo del contrato o vuelve a ofrecerlo en Ajustes → Floral Care."
+      "not_offered": "Ya no ofreces el Asistente de plantas: quítalo del contrato o vuelve a ofrecerlo en Ajustes → Floral Care.",
+      "pack_unavailable": "Tu florería no ofrece paquetes de consultas en este servicio.",
+      "pack_pending": "Ya pediste consultas: tu florería lo está revisando.",
+      "pack_not_pending": "Esta solicitud ya se respondió o se canceló."
     },
     "credits": "{count, plural, =0 {No te quedan consultas} one {Te queda # consulta} other {Te quedan # consultas}}",
     "creditsHint": "Cada respuesta usa 1 consulta. Analizar la foto no cuenta, y una respuesta que falla tampoco.",
@@ -5725,7 +5751,21 @@
       "not_offered": "Ya no ofreces el Asistente de plantas: quítalo del contrato o vuelve a ofrecerlo en Ajustes → Floral Care."
     },
     "monthly": "Cada mes recibes {count, plural, one {# consulta} other {# consultas}}.",
-    "monthlyFee": "Cada mes recibes {count, plural, one {# consulta} other {# consultas}} por {amount}."
+    "monthlyFee": "Cada mes recibes {count, plural, one {# consulta} other {# consultas}} por {amount}.",
+    "pack": {
+      "summary": "{count, plural, one {# consulta} other {# consultas}} por {amount}",
+      "offer": "¿Necesitas más consultas? Tu florería ofrece {summary}.",
+      "open": "Pedir consultas",
+      "title": "Pedir más consultas",
+      "body": "Pides {summary}. Tu florería lo revisa: si lo aprueba, las consultas llegan a Mi Floral Care y el costo va en tu próximo cargo.",
+      "notRefunded": "Las consultas compradas no se reembolsan al terminar el contrato: las que no uses vuelven a tu florería.",
+      "submit": "Pedir consultas",
+      "sent": "Le pediste las consultas a tu florería.",
+      "pending": "Pediste {count, plural, one {# consulta} other {# consultas}} el {date}: tu florería lo revisa.",
+      "approved": "Tu florería aprobó tus {count, plural, one {# consulta} other {# consultas}}: el costo va en tu próximo cargo.",
+      "declined": "Tu florería no aprobó las {count, plural, one {# consulta} other {# consultas}} que pediste.",
+      "reason": "Motivo: {reason}"
+    }
   },
   "occasions": {
     "BIRTHDAY": "Cumpleaños",

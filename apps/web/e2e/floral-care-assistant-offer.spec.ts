@@ -23,6 +23,8 @@ import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store
  *    il pacchetto tutto o niente);
  *  - un contratto con la casella «Asistente de plantas»: alla conferma arrivano le 2 consultas del
  *    mese, e la persona invitata le vede in Mi Floral Care con il canone;
+ *  - M6-3b: la persona chiede il pacchetto (con l'avviso che non si rimborsano), la fioreria lo
+ *    trova in «Da gestire» e lo approva dal contratto: le consultas arrivano;
  *  - «Quitar el asistente» e «Activar el asistente» chiedono «Sí, avisé al cliente», e le consultas
  *    di un mese arrivano una volta sola;
  *  - una prenotazione dalla vetrina con l'assistente: il canone nel riepilogo, la fioreria la
@@ -94,6 +96,51 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
           /Cada mes recibes 2 consultas por \$49/,
         );
         await expectFitsAt320(person, 'assistant-offer-portal');
+
+        // M6-3b: «Pedir consultas» con l'avviso che non si rimborsano; poi la fioreria lo approva.
+        const pack = person.getByTestId('my-assistant-pack');
+        await expect(pack).toContainText(/10 consultas por \$99/);
+        await pack.getByTestId('my-assistant-pack-open').click();
+        const ask = person.getByRole('dialog');
+        await expect(ask.getByTestId('my-assistant-pack-notice')).toContainText('no se reembolsan');
+        await ask.getByRole('button', { name: 'Pedir consultas' }).click();
+        await expect(person.getByText('Le pediste las consultas a tu florería.')).toBeVisible();
+        await expect(person.getByTestId('my-assistant-pack-pending')).toContainText(
+          'Pediste 10 consultas',
+        );
+        await expect(person.getByTestId('my-assistant-pack')).toHaveCount(0);
+
+        // La fioreria: «Da gestire» porta all'elenco filtrato, poi «Aprobar» nel contratto.
+        await page.goto(SHOP);
+        await page
+          .getByTestId('todo-care-assistant-packs')
+          .getByRole('link', { name: 'Ver contratos' })
+          .click();
+        await expect(page.getByTestId('care-contracts-pack-filter')).toBeVisible();
+        await expect(page.getByTestId('care-contract-pack-requested').first()).toBeVisible();
+        await page.goto(contractUrl);
+        const pending = card.getByTestId('assistant-pack-pending');
+        await expect(pending).toContainText(/Marta Plantas pidió 10 consultas por \$99/);
+        await expectFitsAt320(page, 'assistant-pack-contract');
+        await pending.getByTestId('assistant-pack-approve').click();
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: 'Aprobar', exact: true })
+          .click();
+        await expect(
+          page.getByText('Consultas aprobadas: el precio va en su próximo cargo.'),
+        ).toBeVisible();
+        await expect(card.getByTestId('assistant-pack-pending')).toHaveCount(0);
+        await expect(card.getByTestId('assistant-credits-given')).toHaveText('12');
+
+        await person.reload();
+        await expect(person.getByTestId('my-assistant-credits')).toHaveText(
+          'Te quedan 12 consultas',
+        );
+        await expect(person.getByTestId('my-assistant-pack-answer')).toContainText(
+          'Tu florería aprobó tus 10 consultas',
+        );
+        await expectFitsAt320(person, 'assistant-pack-portal');
       } finally {
         await visitor.close();
       }
@@ -109,7 +156,7 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
       await expect(page.getByText('Asistente quitado del contrato.')).toBeVisible();
       await expect(card.getByTestId('assistant-contract-offer')).toHaveCount(0);
       // Le consultas rimaste restano.
-      await expect(card.getByTestId('assistant-credits-remaining')).toHaveText('2');
+      await expect(card.getByTestId('assistant-credits-remaining')).toHaveText('12');
 
       await card.getByTestId('assistant-enable').click();
       const on = page.getByRole('dialog');
@@ -119,7 +166,7 @@ test.describe('Floral Care: el Asistente de plantas con el precio de la florerí
       await expect(page.getByText('Asistente activado.')).toBeVisible();
       await expect(card.getByTestId('assistant-contract-offer')).toBeVisible();
       // Le consultas di questo mese sono già arrivate: non arrivano due volte.
-      await expect(card.getByTestId('assistant-credits-given')).toHaveText('2');
+      await expect(card.getByTestId('assistant-credits-given')).toHaveText('12');
 
       await endContract(page, contractUrl, tomorrow);
     } finally {
