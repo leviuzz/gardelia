@@ -138,12 +138,21 @@ export async function setCatalogItemsOnline(
     }
     const items = await tx.catalogItem.findMany({
       where: { tenantId: ctx.tenantId, id: { in: [...ids] } },
-      select: { id: true, name: true, type: true, status: true, isOnline: true, featuredAt: true },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        status: true,
+        isOnline: true,
+        featuredAt: true,
+        sizeOfItemId: true,
+      },
     });
     const missing = ids.find((id) => !items.some((item) => item.id === id));
     if (missing !== undefined) return { missing, changed: 0, skipped: 0 };
+    // Un tamaño (M2-1) non va nel negozio da solo: si salta come un materiale.
     const showable = (item: (typeof items)[number]) =>
-      item.status === 'ACTIVE' && canShowOnline(item.type);
+      item.status === 'ACTIVE' && canShowOnline(item.type) && item.sizeOfItemId === null;
     const toChange = items.filter(
       (item) => item.isOnline !== online && (!online || showable(item)),
     );

@@ -61,6 +61,9 @@ export const AUDIT_ACTIONS = {
   catalogItemUpdated: 'catalog_item.updated',
   catalogItemArchived: 'catalog_item.archived',
   catalogItemRestored: 'catalog_item.restored',
+  /** Tamaños (marketplace M2-1): un tamaño aggiunto (copia o collegato) o tolto dal gruppo. */
+  catalogItemSizeAdded: 'catalog_item.size_added',
+  catalogItemSizeRemoved: 'catalog_item.size_removed',
   catalogPhotoAdded: 'catalog_item.photo_added',
   catalogPhotoArchived: 'catalog_item.photo_archived',
   catalogPhotosReordered: 'catalog_item.photos_reordered',
@@ -68,6 +71,8 @@ export const AUDIT_ACTIONS = {
   recipeLineAdded: 'recipe.line_added',
   recipeLineUpdated: 'recipe.line_updated',
   recipeLineRemoved: 'recipe.line_removed',
+  /** Le caselle di una riga (M2-1): «Il cliente sceglie il colore», «Mostra in "Incluye"». */
+  recipeLineOptionsUpdated: 'recipe.line_options_updated',
   customerCreated: 'customer.created',
   customerUpdated: 'customer.updated',
   customerArchived: 'customer.archived',

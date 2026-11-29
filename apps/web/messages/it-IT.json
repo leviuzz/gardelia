@@ -1205,13 +1205,16 @@
       "restored": "{actor} ha ripristinato «{name}»",
       "photo_added": "{actor} ha aggiunto una foto di «{name}»",
       "photo_archived": "{actor} ha rimosso una foto di «{name}»",
-      "photos_reordered": "{actor} ha cambiato l’ordine delle foto di «{name}»"
+      "photos_reordered": "{actor} ha cambiato l’ordine delle foto di «{name}»",
+      "size_added": "{actor} ha aggiunto una misura a «{name}»",
+      "size_removed": "{actor} ha tolto una misura da «{name}»"
     },
     "recipe": {
       "updated": "{actor} ha aggiornato la ricetta di «{name}»",
       "line_added": "{actor} ha aggiunto {ingredient} a una ricetta",
       "line_updated": "{actor} ha cambiato la quantità di {ingredient} in una ricetta",
-      "line_removed": "{actor} ha rimosso {ingredient} da una ricetta"
+      "line_removed": "{actor} ha rimosso {ingredient} da una ricetta",
+      "line_options_updated": "{actor} ha cambiato le opzioni di {ingredient} in una ricetta"
     },
     "fallback": "{actor} ha apportato una modifica",
     "customer": {

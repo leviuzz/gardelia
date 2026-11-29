@@ -35,6 +35,15 @@ export class ValidationError extends AppError {
 
 export type ConflictReason =
   | 'sku_taken'
+  // Tamaños dei prodotti (marketplace M2-1, ADR-091).
+  | 'catalog_size_not_allowed'
+  | 'catalog_size_main_archived'
+  | 'catalog_size_group_full'
+  | 'catalog_size_not_linkable'
+  | 'catalog_size_label_taken'
+  // Colori a scelta nella ricetta (M2-1).
+  | 'recipe_color_needs_colors'
+  | 'recipe_color_choices_full'
   | 'last_owner'
   | 'already_member'
   | 'ingredient_already_in_recipe'

@@ -6,12 +6,17 @@ import { getDb, isUniqueViolation, withTenantContext, type TransactionClient } f
 import {
   AUDIT_ACTIONS,
   RECIPE_LIMITS,
+  colorChoiceLineProblem,
   computeRecipeCosting,
+  isColorChoiceIngredient,
   isIngredientType,
   isUuid,
+  knownColors,
   recipeDetailsInputSchema,
   recipeLineInputSchema,
+  recipeLineOptionsInputSchema,
   toFieldErrors,
+  type CatalogColor,
   type Availability,
   type CatalogItemType,
   type RecipeCosting,
@@ -27,6 +32,12 @@ import { ConflictError, NotFoundError, ValidationError } from '../errors';
 export interface RecipeLineDto {
   readonly id: string;
   readonly quantity: number;
+  /** «Il cliente sceglie il colore» (M2-1): vale solo con `canPickColor`. */
+  readonly customerPicksColor: boolean;
+  /** «Mostra in "Incluye"» della vetrina (M2-1). */
+  readonly showOnline: boolean;
+  /** L'ingrediente permette la scelta del colore: attivo, con almeno due colori. */
+  readonly canPickColor: boolean;
   readonly ingredient: {
     readonly id: string;
     readonly name: string;
@@ -38,6 +49,8 @@ export interface RecipeLineDto {
     readonly priceMinor: number;
     /** null se non compilato o se l'utente non può vedere i costi. */
     readonly costMinor: number | null;
+    /** I colori conosciuti dell'ingrediente (quelli fra cui sceglie chi compra). */
+    readonly colors: readonly CatalogColor[];
   };
 }
 
@@ -90,6 +103,9 @@ export async function getRecipe(ctx: TenantContext, bouquetId: string): Promise<
   const lines: RecipeLineDto[] = (recipe?.lines ?? []).map((line) => ({
     id: line.id,
     quantity: line.quantity,
+    customerPicksColor: line.customerPicksColor,
+    showOnline: line.showOnline,
+    canPickColor: isColorChoiceIngredient(line.ingredient),
     ingredient: {
       id: line.ingredient.id,
       name: line.ingredient.name,
@@ -100,6 +116,7 @@ export async function getRecipe(ctx: TenantContext, bouquetId: string): Promise<
       status: line.ingredient.status,
       priceMinor: line.ingredient.priceMinor,
       costMinor: canSeeCosts ? line.ingredient.costMinor : null,
+      colors: knownColors(line.ingredient.colors),
     },
   }));
 
@@ -249,6 +266,74 @@ export async function updateRecipeLineQuantity(
         ingredientName: line.ingredient.name,
         changes: { quantity: { from: line.quantity, to: parsed.data } },
       },
+    });
+    return true;
+  });
+  if (!found) await notFound(ctx, 'BouquetRecipeLine', lineId);
+}
+
+/**
+ * Le due caselle di una riga (marketplace M2-1): «Il cliente sceglie il colore» (solo per un
+ * ingrediente attivo con almeno due colori, al massimo 3 righe per ricetta, con la ricetta
+ * bloccata) e «Mostra in "Incluye"». Il prezzo non cambia mai.
+ */
+export async function updateRecipeLineOptions(
+  ctx: TenantContext,
+  bouquetId: string,
+  lineId: string,
+  rawInput: unknown,
+): Promise<void> {
+  requirePermission(ctx, 'catalog:write');
+  if (!isUuid(bouquetId) || !isUuid(lineId)) throw new NotFoundError('BouquetRecipeLine');
+  const parsed = recipeLineOptionsInputSchema.safeParse(rawInput);
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const input = parsed.data;
+
+  const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    const line = await tx.bouquetRecipeLine.findFirst({
+      where: {
+        id: lineId,
+        tenantId: ctx.tenantId,
+        recipe: { tenantId: ctx.tenantId, catalogItemId: bouquetId },
+      },
+      include: { ingredient: { select: { name: true, status: true, colors: true } } },
+    });
+    if (!line) return false;
+    // La ricetta bloccata: due caselle accese insieme non superano le 3 righe.
+    await tx.$queryRaw`
+      SELECT "id" FROM "BouquetRecipe"
+      WHERE "tenantId" = ${ctx.tenantId}::uuid AND "id" = ${line.recipeId}::uuid
+      FOR UPDATE`;
+    if (input.customerPicksColor && !line.customerPicksColor) {
+      const othersPicking = await tx.bouquetRecipeLine.count({
+        where: {
+          tenantId: ctx.tenantId,
+          recipeId: line.recipeId,
+          customerPicksColor: true,
+          id: { not: line.id },
+        },
+      });
+      const problem = colorChoiceLineProblem(line.ingredient, othersPicking);
+      if (problem) throw new ConflictError(problem);
+    }
+    const changes = {
+      ...(line.customerPicksColor !== input.customerPicksColor
+        ? { customerPicksColor: { from: line.customerPicksColor, to: input.customerPicksColor } }
+        : {}),
+      ...(line.showOnline !== input.showOnline
+        ? { showOnline: { from: line.showOnline, to: input.showOnline } }
+        : {}),
+    };
+    if (Object.keys(changes).length === 0) return true;
+    await tx.bouquetRecipeLine.update({
+      where: { id: line.id },
+      data: { customerPicksColor: input.customerPicksColor, showOnline: input.showOnline },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.recipeLineOptionsUpdated,
+      entityType: 'BouquetRecipeLine',
+      entityId: line.id,
+      metadata: { bouquetId, ingredientName: line.ingredient.name, changes },
     });
     return true;
   });

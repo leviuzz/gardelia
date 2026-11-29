@@ -323,6 +323,7 @@ export * from './services/billing';
 export * from './services/builder';
 export * from './services/buyer-account';
 export * from './services/catalog';
+export * from './services/catalog-sizes';
 export * from './services/calendar';
 export * from './services/customers';
 export * from './services/dashboard';
