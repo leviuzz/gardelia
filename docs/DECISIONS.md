@@ -2961,7 +2961,7 @@ un'email per ognuno").
   fioreria, fuori dall'app), notifiche push, allegati diversi dalle foto, ricerca nei messaggi. Le
   consultas a pagamento sono del blocco 6.
 
-### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — IN CORSO (25/11/2026; M6-3a e M6-3b il 29/11)
+### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — FATTO (25/11/2026; M6-3a e M6-3b su staging il 29/11)
 
 **Cambio del 25/11 pomeriggio (founder, dopo la prova pagata), che prevale su quanto segue:**
 
@@ -2982,7 +2982,7 @@ un'email per ognuno").
   brillante» (non più «lontano dalle finestre»), pubblico = il cliente, «tú», risposte più brevi,
   piante in terra o in fioriera.
 
-**M6-3a «L'offerta, il contratto e il canone» (29/11, sul ramo di lavoro; decisioni del founder del
+**M6-3a «L'offerta, il contratto e il canone» (29/11, su staging; decisioni del founder del
 25/11, DECISO; piano in `docs/MARKETPLACE_FLOWS.md` §8):**
 
 - **L'offerta della fioreria** (Impostazioni → Floral Care, scheda dell'assistente, proprietario e
@@ -3047,7 +3047,7 @@ prende togliendo e riattivando l'assistente); «Dar créditos» resta per i rega
 non usate non si rimborsano a fine contratto, PROFECO), bozza aggiornata il 29/11; l'IVA della
 rivendita delle domande (contador della fioreria).
 
-**M6-3b «Pacchetti chiesti dal cliente» (29/11, sul ramo di lavoro; founder, 25/11, DECISO):**
+**M6-3b «Pacchetti chiesti dal cliente» (29/11, su staging; founder, 25/11, DECISO):**
 
 - **Il cliente** (chi vede i prezzi in Mi Floral Care, non in sola lettura) vede il pacchetto del suo
   contratto («¿Necesitas más consultas? 100 consultas por $299») e lo chiede con «Pedir consultas»,
@@ -3281,10 +3281,11 @@ niente codice nuovo»):**
   pannello «Da accettare»; errore accanto al prodotto non più disponibile; conferma per accettare
   con la consegna a 0; pagina del prodotto tolto; link di stato fino a 30 giorni dopo la consegna,
   allungato se la consegna si sposta. Dettagli in `docs/MARKETPLACE_FLOWS.md` §4.
-- **Stato (28/11):** M0, M1 (ADR-087) e M3 (ADR-088: M3-1, M3-2, M3-3 e la revisione di tutto il
+- **Stato (29/11):** M0, M1 (ADR-087) e M3 (ADR-088: M3-1, M3-2, M3-3 e la revisione di tutto il
   blocco) su staging; M5 «Servizi in vetrina e richieste» (ADR-089: M5-1, M5-2 e la revisione
-  di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» in corso (piano in
-  `docs/MARKETPLACE_FLOWS.md` §8), poi M2, M9, M4, M8, M7.
+  di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» (ADR-090: M6-1, M6-2,
+  M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» in corso (piano
+  in `docs/MARKETPLACE_FLOWS.md` §9), poi M9, M4, M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -3696,7 +3697,7 @@ niente codice nuovo»):**
 - **Fuori da M5:** le prenotazioni di Floral Care con prezzo subito (M6); gli abbonamenti di «Flores
   cada semana» (M7).
 
-### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1, M6-2 e M6-3 sul ramo di lavoro, 29/11/2026)
+### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — FATTO (M6-1, M6-2, M6-3 e la revisione su staging, 29/11/2026)
 
 - **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C8, F10 e §8) e le
   decisioni del founder del 25/11: prezzo subito dalle piante dichiarate, il cliente prenota fra le
@@ -3704,7 +3705,7 @@ niente codice nuovo»):**
   assistente col prezzo del fiorista (ADR-085); «Date scelte a mano» come frequenza (ADR-075).
   Tre rilasci: M6-1 «Prenota Floral Care», M6-2 «Correggi le piante e date scelte a mano», M6-3
   «Assistente col prezzo del fiorista».
-- **M6-1 «Prenota Floral Care» (28/11, sul ramo di lavoro):**
+- **M6-1 «Prenota Floral Care» (28/11, su staging il 29/11):**
   - **la prenotazione è una richiesta di Floral Care** (M5): stesso elenco, messaggi, «Da
     gestire», conteggi e guardia di chi compra. La riga `CareBookingRequest` (una per richiesta,
     FK composita, RLS e `buyer_request_guard`) tiene piante chicas, medianas e grandes, frequenza,
@@ -3744,7 +3745,7 @@ niente codice nuovo»):**
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che può
   cambiare dopo la prima visita con l'accettazione del cliente, PROFECO) e aviso de privacidad
   (prenotazione, posizione dell'indirizzo per 30 giorni): bozze aggiornate il 28/11.
-- **M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, sul ramo di lavoro):**
+- **M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, su staging):**
   - **`CarePriceChange`** (RLS, `portal_read` solo per chi vede i soldi del contratto): il prima e il
     dopo con le parti del prezzo (visita, cura per misura, traslado, una tantum, distanza, fuori
     raggio) e la versione del prezzo di partenza; stato `PENDING | ACCEPTED | DECLINED | WITHDRAWN |
@@ -3777,7 +3778,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   prezzo e ai gestori quando risponde, niente email quando si ritira o si applica.
 - **DA VALIDARE (M6-2a):** termini per chi compra (il prezzo nuovo dopo la prima visita, accettato o
   rifiutato nell'app, PROFECO) e aviso de privacidad (il motivo del «no»).
-- **M6-2b «Date scelte a mano» (29/11, sul ramo di lavoro; ADR-075, DECISO il 25/11):**
+- **M6-2b «Date scelte a mano» (29/11, su staging; ADR-075, DECISO il 25/11):**
   - **la frequenza `CUSTOM`** («Date scelte a mano», in vetrina «Fechas que tú eliges»): il valore
     dell'enum in una migrazione sua (`care_custom_frequency_enum`), poi `care_custom_dates`; fino a
     4 frequenze offerte; fuori dal simulatore (non ha una stima al mese);
@@ -3811,12 +3812,12 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   fioreria accetta solo con posto in tutte le date.
 - **DA VALIDARE (M6-2b):** termini per chi compra (le date scelte dalla vetrina non sono vincolanti
   finché la fioreria non accetta, PROFECO).
-- **M6-3a «L'offerta, il contratto e il canone» (29/11, sul ramo di lavoro):** l'offerta
+- **M6-3a «L'offerta, il contratto e il canone» (29/11, su staging):** l'offerta
   dell'Asistente de plantas nelle Impostazioni, copiata dal contratto alla conferma; le domande di
   ogni mese e il canone come riga dell'addebito; «Attiva» e «Togli» sul contratto; nella
   prenotazione dalla vetrina la casella con il canone, salvata con l'offerta vista e controllata
   all'accettazione come il prezzo. Il dettaglio, i PROPOSTO e i DA VALIDARE sono in ADR-085.
-- **M6-3b «Pacchetti chiesti dal cliente» (29/11, sul ramo di lavoro):** in Mi Floral Care chi vede
+- **M6-3b «Pacchetti chiesti dal cliente» (29/11, su staging):** in Mi Floral Care chi vede
   i prezzi chiede il pacchetto del contratto (solo con `app_portal_assistant_request`); la fioreria
   lo approva (crediti dal saldo, il prezzo nel prossimo addebito) o lo rifiuta con un motivo; «Da
   gestire» e l'elenco filtrato. Dettaglio in ADR-085.

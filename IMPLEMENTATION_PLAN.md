@@ -1770,7 +1770,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090)
+### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M6 (da `fdf594c`), più la mia
   rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni servizio e azione, guardia di
@@ -1803,10 +1803,18 @@ founder il 26/11, in cinque passi come M3-1.
   dopo).
 - **Rilettura con l'elenco fisso:** nessun altro errore; conteggi di «Da gestire» uguali agli
   elenchi filtrati (prezzi rifiutati, pacchetti), registro con soli numeri, codici e sì/no.
-- **Prossimo:** controlli completi (lint, formato, tipi, test, build, E2E completo), CI verde,
-  merge `--no-ff` su `staging`, CI verde su `staging`, nota del rilascio, recap e piano di M2.
+- **Controlli:** lint, formato, tipi, 1603 test (158 file), build ed E2E completo in locale
+  (134 su 135 al primo giro: l'E2E della prenotazione con l'assistente supponeva che il contratto
+  partisse il giorno della fascia, mentre parte dal primo giorno della prenotazione; corretto in
+  `c907bc8` e ripassato).
+- **CI e staging:** CI run 330 verde su `5385ed9` (il piano di M2, sopra `c907bc8`: la run
+  329 su `c907bc8` l'ha annullata quel push), E2E compreso; merge `17a2df7` su
+  `staging` (`--no-ff`, autore il founder), CI run 331 verde su `staging`. Le migrazioni da
+  `care_bookings` a `care_assistant_month_rules` le applica il deploy di Vercel; nessuna variabile
+  nuova.
+- **Prossimo:** M2 «Opzioni ed extra», piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §9.
 
-### Marketplace M6-3b «Pacchetti chiesti dal cliente» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
+### Marketplace M6-3b «Pacchetti chiesti dal cliente» (29/11, ADR-085, ADR-090) — su staging
 
 - **Fatto:** in Mi Floral Care chi vede i prezzi trova il pacchetto del contratto («¿Necesitas más
   consultas? 10 consultas por $99») e lo chiede con «Pedir consultas», dopo l'avviso che le domande
@@ -1829,7 +1837,7 @@ founder il 26/11, in cinque passi come M3-1.
 - **Prossimo:** la revisione minuziosa di tutto M6 (`/code-review xhigh` più l'elenco fisso),
   correzioni con un test ciascuna, controlli completi, CI, staging e il recap; poi il piano di M2.
 
-### Marketplace M6-3a «L'assistente col prezzo della fioreria: offerta, contratto e canone» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
+### Marketplace M6-3a «L'assistente col prezzo della fioreria: offerta, contratto e canone» (29/11, ADR-085, ADR-090) — su staging
 
 - **Fatto:** in Impostazioni → Floral Care, nella scheda dell'assistente, la fioreria scrive la sua
   offerta: domande comprese ogni mese (1–100), il prezzo al mese (anche 0) e un pacchetto
@@ -1860,7 +1868,7 @@ founder il 26/11, in cinque passi come M3-1.
   termini per la fioreria) e `legal:sync`.
 - **Prossimo:** fatto M6-3b (sopra).
 
-### Marketplace M6-2b «Date scelte a mano» (29/11, ADR-090, ADR-075) — sul ramo di lavoro
+### Marketplace M6-2b «Date scelte a mano» (29/11, ADR-090, ADR-075) — su staging
 
 - **Fatto:** «Date scelte a mano» è una frequenza in più (Impostazioni → Floral Care, «Frequenze che
   offri»). Nel contratto il fiorista sceglie le date una per una su un calendario che mostra le
@@ -1884,7 +1892,7 @@ founder il 26/11, in cinque passi come M3-1.
 - **CI:** run 319 verde su `9de6f42`, E2E compreso (la 318 su `f2bbf9e` verde).
 - **Prossimo:** fatto M6-3a (sopra).
 
-### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — sul ramo di lavoro
+### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — su staging
 
 - **Fatto:** il fiorista corregge le piante del contratto (anche dalla visita, «Correggi le piante»)
   e, con il prezzo di adesso diverso da quello salvato, «Manda il prezzo nuovo al cliente» a chi vede
@@ -1906,7 +1914,7 @@ founder il 26/11, in cinque passi come M3-1.
   contratto, isolamento A↔B); E2E `floral-care-price-change.spec.ts`.
 - **Prossimo:** fatto M6-2b (sopra).
 
-### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — sul ramo di lavoro
+### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — su staging
 
 - **Fatto:** dalla vetrina chi compra prenota Floral Care dichiarando le piante per misura, con la
   frequenza, una fascia «Disponible» e il primo giorno, e vede subito il prezzo per visita e al mese

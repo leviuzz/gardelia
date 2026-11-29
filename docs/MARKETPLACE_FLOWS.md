@@ -477,7 +477,7 @@ di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 qua
     tutta la squadra; «Chiudi» senza email; Floral Care chiusa a mano dopo il contratto; le note
     del preventivo con il riassunto della richiesta.
 
-## 8. M6, Floral Care prenotabile dal cliente (piano di dettaglio del 28/11)
+## 8. M6, Floral Care prenotabile dal cliente (su staging il 29/11, con la revisione)
 
 Il piano del giro (C8, F10) in tre rilasci, con la revisione di tutto il blocco alla fine. Il
 dettaglio tecnico va in ADR-090 quando parte.
@@ -495,14 +495,14 @@ dettaglio tecnico va in ADR-090 quando parte.
     cambiato), «Rifiuta»; in Floral Care il rimando alle prenotazioni da gestire;
   - database: `CareBookingRequest` e le sue fasce, con RLS e la guardia delle richieste; le
     coordinate dell'indirizzo sulla richiesta, cancellate dopo 30 giorni.
-  - **fatto sul ramo di lavoro (28/11, ADR-090)**, con due scostamenti dal piano: le fasce scelte
+  - **fatto (28/11, su staging il 29/11, ADR-090)**, con due scostamenti dal piano: le fasce scelte
     stanno sulla prenotazione come elenco (ricontrollate all'accettazione) e, quando chi compra
     accetta la proposta, la prenotazione torna alla fioreria che la accetta con un tocco (il
     contratto lo fa partire sempre la fioreria, PROPOSTO).
 - **M6-2 «Correggi le piante e date scelte a mano»:** alla prima visita il fiorista corregge le
   piante e il cliente accetta il prezzo nuovo in Mi Floral Care, dal mese dopo; la frequenza «Date
   scelte a mano» per i contratti e per le prenotazioni.
-  - **M6-2a, il prezzo nuovo (fatto sul ramo di lavoro il 29/11):**
+  - **M6-2a, il prezzo nuovo (fatto il 29/11, su staging):**
     - il fiorista corregge le piante nel contratto (dalla visita, «Correggi le piante») e, con il
       prezzo di adesso diverso, «Manda il prezzo nuovo al cliente» a chi vede i prezzi in Mi Floral
       Care (o «Aggiorna prezzo» se l'ha concordato a voce);
@@ -513,7 +513,7 @@ dettaglio tecnico va in ADR-090 quando parte.
       filtrato, e il fiorista tiene il prezzo di prima o ne manda un altro;
     - un prezzo mandato si ritira da solo se cambiano piante, servizi o calendario, con «Aggiorna
       prezzo» e alla fine del contratto.
-  - **M6-2b, le date scelte a mano (fatto sul ramo di lavoro il 29/11):**
+  - **M6-2b, le date scelte a mano (fatto il 29/11, su staging):**
     - nel contratto il fiorista sceglie le date una per una (fino a 24, fino a 12 mesi) su un
       calendario con le fasce del giorno, «C'è posto» o «Piena»; la bozza non tiene posti;
     - «Conferma contratto» crea una visita per data: con la fascia piena un'altra dello stesso
@@ -523,7 +523,7 @@ dettaglio tecnico va in ADR-090 quando parte.
     - dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale;
       la fioreria accetta solo se c'è posto in tutte, se no «Proponi altre date».
 - **M6-3 «Assistente col prezzo del fiorista» (piano di dettaglio del 29/11, in due parti):**
-  - **M6-3a, l'offerta, il contratto e il canone** (fatto sul ramo di lavoro il 29/11; il primo
+  - **M6-3a, l'offerta, il contratto e il canone** (fatto il 29/11, su staging; il primo
     canone va nell'addebito del mese dopo, perché quello del mese della conferma nasce prima delle
     domande):
     - Impostazioni → Floral Care, nella scheda dell'assistente, «La tua offerta»: domande comprese
@@ -540,7 +540,7 @@ dettaglio tecnico va in ADR-090 quando parte.
       (un contratto che parte il mese dopo le riceve il primo del suo mese, revisione di M6);
     - il canone è una riga «Asistente de plantas» (`ASSISTANT`) nel primo addebito del mese delle
       domande o dopo: niente domande, niente canone.
-  - **M6-3b, i pacchetti chiesti dal cliente** (fatto sul ramo di lavoro il 29/11; in più: «Togli
+  - **M6-3b, i pacchetti chiesti dal cliente** (fatto il 29/11, su staging; in più: «Togli
     l'assistente» annulla la richiesta in attesa, la risposta resta in Mi Floral Care 30 giorni):
     - in Mi Floral Care chi vede i prezzi chiede il pacchetto del contratto, dopo aver letto che le
       domande comprate non si rimborsano a fine contratto; una richiesta in attesa per contratto,
