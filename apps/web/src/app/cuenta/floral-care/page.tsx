@@ -102,6 +102,11 @@ export default async function MyFloralCarePage() {
                         {t('account.care.unread', { count: contract.unreadMessages })}
                       </Badge>
                     ) : null}
+                    {contract.priceChangePending ? (
+                      <Badge variant="warning" data-testid="my-care-price-pending">
+                        {t('account.care.priceChangePending')}
+                      </Badge>
+                    ) : null}
                   </span>
                 </span>
                 <ChevronRight

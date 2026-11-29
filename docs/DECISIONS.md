@@ -2961,7 +2961,7 @@ un'email per ognuno").
   fioreria, fuori dall'app), notifiche push, allegati diversi dalle foto, ricerca nei messaggi. Le
   consultas a pagamento sono del blocco 6.
 
-### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — IN CORSO (25/11/2026)
+### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — IN CORSO (25/11/2026; M6-3a e M6-3b il 29/11)
 
 **Cambio del 25/11 pomeriggio (founder, dopo la prova pagata), che prevale su quanto segue:**
 
@@ -2981,6 +2981,110 @@ un'email per ognuno").
 - prompt v2 dopo la prova: luce bassa «tollera poca luce, ma cresce meglio con luce indiretta
   brillante» (non più «lontano dalle finestre»), pubblico = il cliente, «tú», risposte più brevi,
   piante in terra o in fioriera.
+
+**M6-3a «L'offerta, il contratto e il canone» (29/11, sul ramo di lavoro; decisioni del founder del
+25/11, DECISO; piano in `docs/MARKETPLACE_FLOWS.md` §8):**
+
+- **L'offerta della fioreria** (Impostazioni → Floral Care, scheda dell'assistente, proprietario e
+  gerente con `subscriptions:write` e Floral Care nel piano): domande comprese ogni mese (1–100), il
+  prezzo al mese (anche 0: compreso nel servizio) e il pacchetto facoltativo (domande 1–500 e prezzo
+  sopra 0, tutto o niente); colonne su `CareSettings` con CHECK; registro
+  `care.assistant_offer_updated` con i valori; nessun prezzo di Gardelia nel codice (D-16/17). Con
+  l'assistente spento sulla piattaforma l'offerta non vale e non si mostra.
+- **Il contratto copia l'offerta** (`CustomerSubscription.assistantEnabled` e le quattro colonne, CHECK:
+  solo Floral Care): la casella «Asistente de plantas» in «Nuovo contratto» e nella bozza; alla
+  conferma l'offerta di quel momento (senza offerta «Conferma contratto» si ferma,
+  `assistant_not_offered`); «Attiva l'assistente» e «Togli l'assistente» su un contratto attivo, con
+  «Sì, ho avvisato il cliente» (registro `customer_subscription.assistant_enabled` /
+  `.assistant_disabled`); togliendolo, le domande rimaste restano fino alla fine del contratto.
+- **Le domande del mese** (`AssistantCreditAllocation` di tipo `MONTHLY`: `period` il primo del mese
+  della fioreria, `priceMinor` il canone; indice unico, una per contratto e mese):
+  - arrivano dopo la conferma, l'accettazione di una prenotazione e «Attiva», in una transazione a
+    parte dopo il commit (lock della fioreria, poi del contratto, come «Dar créditos»), e dal lavoro
+    di ogni giorno prima degli addebiti (`app_care_assistant_monthly_due`, contatori
+    `careAssistantMonthlyGiven` e `careAssistantMonthlyShort`);
+  - con il saldo della fioreria che non basta: niente domande e niente canone, l'avviso nelle
+    Impostazioni e nella pagina del contratto, e il lavoro riprova ogni giorno del mese;
+  - registro `care.assistant_monthly_given` (autore il lavoro o la persona), mai email o telefoni.
+- **Il canone nell'addebito:** una riga `ASSISTANT` («Asistente de plantas · {mes}») legata alla sua
+  allocazione una volta sola (`CareChargeLine.assistantAllocationId`, indice unico), nel primo
+  addebito del suo mese o dopo. L'addebito del mese della conferma nasce prima delle domande, quindi
+  il primo canone va nell'addebito del mese dopo, accanto a quello nuovo; l'addebito finale prende
+  quelli rimasti (`app_care_contracts_to_charge` guarda anche i contratti finiti con canoni da
+  fatturare).
+- **La prenotazione dalla vetrina (M6-1):** con l'offerta, la casella «Asistente de plantas» e il
+  canone nel riepilogo del prezzo; la prenotazione salva l'offerta vista (`CareBookingRequest.assistant`
+  e le due colonne, CHECK) e la fioreria accetta solo se è ancora quella. Se non la offre più, la
+  scheda lo dice e «Accetta» si ferma con il motivo (`care_booking_assistant_unavailable`); la
+  proposta porta l'offerta di adesso, o niente.
+- **Mi Floral Care:** «Cada mes recibes N consultas», con il canone solo per chi vede i prezzi.
+- **Dati:** `floral_care_asistente.csv` (i movimenti dei crediti dei contratti, con tipo, mese e
+  prezzo per il cliente) nell'esportazione della fioreria.
+
+**PROPOSTO di M6-3a** (da confermare in staging): le domande del mese il primo del mese (lavoro di
+ogni giorno) e subito all'attivazione; il canone di un mese solo se le domande di quel mese sono
+arrivate; niente frazioni di mese; il canone come riga «Asistente de plantas», mai come ajuste; le
+domande non usate restano fino alla fine del contratto, poi tornano alla fioreria; «Sì, ho avvisato
+il cliente» per attivare e togliere; l'offerta cambiata vale per i contratti nuovi (un contratto la
+prende togliendo e riattivando l'assistente); «Dar créditos» resta per i regali, senza prezzo.
+
+**Revisione di fine M6 (29/11):**
+
+- **Un mese conta solo dentro le date del contratto** (`careAssistantMonthDue`, nel dominio, nel
+  servizio sotto lock e nella funzione del lavoro): dal mese del primo giorno al mese dell'ultimo,
+  interi (PROPOSTO, come «niente frazioni di mese»). Un contratto confermato oggi che parte il mese
+  dopo non riceve né paga il mese della conferma (le domande arrivano il primo del suo mese); uno
+  con l'ultimo giorno prima del primo del mese non riceve il mese nuovo, anche se il giro lo chiude
+  più tardi. L'avviso «le domande non sono arrivate» della scheda e il conteggio delle Impostazioni
+  seguono la stessa regola.
+- **Il lavoro di ogni giorno sceglie solo i contratti delle fiorerie con il saldo che basta**
+  (migrazione `care_assistant_month_rules`): prima quelli senza saldo restavano in testa ogni giorno
+  e potevano lasciare fuori gli altri; tornano da soli quando la fioreria compra crediti.
+- **«Rifiuta» un pacchetto** vuole gli stessi permessi di «Approva» (`care:assistant` e
+  `subscriptions:payments`), come i pulsanti.
+
+**DA VALIDARE (M6-3a):** termini per chi compra (il canone lo decide la fioreria; le domande del mese
+non usate non si rimborsano a fine contratto, PROFECO), bozza aggiornata il 29/11; l'IVA della
+rivendita delle domande (contador della fioreria).
+
+**M6-3b «Pacchetti chiesti dal cliente» (29/11, sul ramo di lavoro; founder, 25/11, DECISO):**
+
+- **Il cliente** (chi vede i prezzi in Mi Floral Care, non in sola lettura) vede il pacchetto del suo
+  contratto («¿Necesitas más consultas? 100 consultas por $299») e lo chiede con «Pedir consultas»,
+  dopo aver letto che le domande comprate non si rimborsano a fine contratto. La richiesta la scrive
+  solo `app_portal_assistant_request(submit_key)` (SECURITY DEFINER, CLAUDE.md §4.3), con domande e
+  prezzo letti dal contratto sotto il suo lock, mai dal browser; la stessa chiave dà la stessa
+  richiesta (doppio clic), una sola in attesa per contratto (indice parziale). Poi «Pediste…: tu
+  florería lo revisa», e la risposta per 30 giorni (approvata, o rifiutata con il motivo).
+- **`AssistantCreditRequest`** (RLS, `portal_read` solo con i prezzi visibili): domande e prezzo
+  copiati, stato `PENDING | APPROVED | DECLINED | CANCELLED` con CHECK, il motivo solo sui rifiutati,
+  l'approvata legata ai suoi crediti `PACK` (FK composita), chi ha chiesto e chi ha deciso `SET NULL`.
+  Le allocazioni con un prezzo (`MONTHLY`, `PACK`) si leggono dal portale con i prezzi visibili:
+  l'addebito dice «Paquete de 100 consultas del Asistente de plantas».
+- **La fioreria** vede la richiesta nella card dell'assistente del contratto, in «Da gestire» («N
+  clienti chiedono domande») e nell'elenco filtrato (`assistant=requested`, con il segno sulle
+  righe). «Approva» (proprietario e gerente: `care:assistant` e `subscriptions:payments`): lock della
+  fioreria, poi del contratto, la richiesta riletta; i crediti `PACK` dal saldo (con il saldo che
+  non basta niente cambia, `assistant_shop_credits`) e il prezzo nel prossimo addebito come riga
+  «Asistente de plantas». «Rifiuta» con un motivo facoltativo (fino a 300 caratteri) che il cliente
+  legge in Mi Floral Care.
+- **Annullata** da «Togli l'assistente» e dalla fine del contratto (a mano o dal lavoro di ogni
+  giorno), con il registro.
+- **Email** dopo il commit, solo dalle fiorerie LIVE: ai gestori quando il cliente chiede, a chi ha
+  chiesto quando la fioreria decide (mai il motivo, che resta nell'app).
+- **Registro:** `care.assistant_pack_requested` (la persona del portale), `.._approved`,
+  `.._declined` (con `withReason`, mai il testo), `.._cancelled`; mai email o telefoni.
+- **Dati:** `floral_care_asistente_pedidos.csv` nell'esportazione della fioreria; le richieste in
+  «Descargar mis datos» (`app_buyer_assistant_requests()`).
+
+**PROPOSTO di M6-3b** (da confermare in staging): pacchetti solo con l'assistente e il pacchetto nel
+contratto, solo da chi vede i prezzi; una richiesta in attesa per contratto; annullata da «Togli
+l'assistente» e dalla fine del contratto; la risposta in Mi Floral Care per 30 giorni; email ai
+gestori per la richiesta e a chi l'ha chiesta per la risposta, senza il motivo.
+
+**DA VALIDARE (M6-3b):** termini per chi compra (le domande comprate non si rimborsano a fine
+contratto; il prezzo del pacchetto lo decide la fioreria, PROFECO), bozza aggiornata il 29/11; IVA
+della rivendita (contador della fioreria).
 
 **Il 6b com'è fatto (25/11; su staging con il via libera del founder, merge `5142e81`):**
 
@@ -3178,8 +3282,9 @@ niente codice nuovo»):**
   con la consegna a 0; pagina del prodotto tolto; link di stato fino a 30 giorni dopo la consegna,
   allungato se la consegna si sposta. Dettagli in `docs/MARKETPLACE_FLOWS.md` §4.
 - **Stato (28/11):** M0, M1 (ADR-087) e M3 (ADR-088: M3-1, M3-2, M3-3 e la revisione di tutto il
-  blocco) su staging; M5 «Servizi in vetrina e richieste» in corso (ADR-089: M5-1 e M5-2 sul
-  ramo di lavoro, poi la revisione di tutto il blocco), poi M6, M2, M9, M4, M8, M7.
+  blocco) su staging; M5 «Servizi in vetrina e richieste» (ADR-089: M5-1, M5-2 e la revisione
+  di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» in corso (piano in
+  `docs/MARKETPLACE_FLOWS.md` §8), poi M2, M9, M4, M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -3456,7 +3561,7 @@ niente codice nuovo»):**
   (M6), tempo per accettare regolabile e capienza (M4), notifiche push o WhatsApp automatico,
   pagamenti online (D-26).
 
-### ADR-089 — Marketplace M5: servizi in vetrina e richieste — IN CORSO (M5-1 e M5-2 sul ramo di lavoro, 28/11/2026)
+### ADR-089 — Marketplace M5: servizi in vetrina e richieste — FATTO (M5-1, M5-2 e la revisione su staging, 28/11/2026)
 
 - **Perché:** blocco M5 del giro del marketplace (ADR-086, C7 e F9 di `docs/MARKETPLACE_FLOWS.md`),
   nell'ordine approvato il 25/11 e con il «tutto di fila» del 28/11: chi compra chiede dalla
@@ -3527,7 +3632,7 @@ niente codice nuovo»):**
 - **DA VALIDARE:** aviso de privacidad (richieste con foto e indirizzi, chi le vede, cancellazione
   delle foto); termini per chi compra (la richiesta non è vincolante, il preventivo accettato è un
   accordo con la fioreria, PROFECO).
-- **M5-2 «Dal preventivo all'ordine» (28/11, sul ramo di lavoro):**
+- **M5-2 «Dal preventivo all'ordine» (28/11, su staging):**
   - **preventivo legato:** `Quote.serviceRequestId` (FK composita) e al massimo un preventivo
     aperto (bozza, inviato, accettato) per richiesta, con un indice unico parziale. «Prepara
     preventivo» (`quoteFromServiceRequest`, `requests:write` e `quotes:write`) crea la bozza per il
@@ -3590,6 +3695,153 @@ niente codice nuovo»):**
   solicitudes): bozze aggiornate il 28/11.
 - **Fuori da M5:** le prenotazioni di Floral Care con prezzo subito (M6); gli abbonamenti di «Flores
   cada semana» (M7).
+
+### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1, M6-2 e M6-3 sul ramo di lavoro, 29/11/2026)
+
+- **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C8, F10 e §8) e le
+  decisioni del founder del 25/11: prezzo subito dalle piante dichiarate, il cliente prenota fra le
+  fasce libere, il fiorista approva, alla prima visita corregge; pagamento diretto (D-26);
+  assistente col prezzo del fiorista (ADR-085); «Date scelte a mano» come frequenza (ADR-075).
+  Tre rilasci: M6-1 «Prenota Floral Care», M6-2 «Correggi le piante e date scelte a mano», M6-3
+  «Assistente col prezzo del fiorista».
+- **M6-1 «Prenota Floral Care» (28/11, sul ramo di lavoro):**
+  - **la prenotazione è una richiesta di Floral Care** (M5): stesso elenco, messaggi, «Da
+    gestire», conteggi e guardia di chi compra. La riga `CareBookingRequest` (una per richiesta,
+    FK composita, RLS e `buyer_request_guard`) tiene piante chicas, medianas e grandes, frequenza,
+    fasce (`slotIds`, ricontrollate all'accettazione: niente FK verso `CareSlot`, una fascia si
+    archivia e non si cancella), primo giorno, il prezzo visto con le sue parti, la distanza, il
+    testo dei termini accettato e quando, la proposta con il giro e la risposta, il contratto nato;
+    CHECK su piante, fasce per frequenza, prezzo coerente, termini e proposta. La richiesta ha la
+    posizione dell'indirizzo (cancellata dopo 30 giorni con le altre, `app_purge_place_coordinates`);
+  - **il prezzo e le fasce li calcola solo il server** (`evaluateCareBookingTx`): visita + cura per
+    misura + traslado dalla distanza in linea d'aria (fasce di distanza della fioreria); fuori
+    raggio non si prenota; distanza sconosciuta = traslado 0 «lo confirma la florería»; una fascia
+    è «Disponible» se c'è posto in tutte le visite del primo mese (1, 2 o 4), mai i posti;
+    l'anteprima del modulo non scrive niente;
+  - **«Accetta la prenotazione»** (proprietario e gerente, Floral Care nel piano), in una sola
+    transazione e con il lock della richiesta e poi delle fasce: l'indirizzo nella rubrica (con la
+    posizione), il contratto con le piante dichiarate in tre righe («Plantas chicas / medianas /
+    grandes», da completare alla prima visita), i lavori compresi e un posto per visita, confermato
+    come «Conferma il contratto» (le due parti di «Nuovo contratto» estratte in `createCareDraftTx`
+    e `confirmCareDraftTx`), Mi Floral Care per chi ha prenotato con un invito già accettato (stessi
+    CHECK, con i soldi visibili), la richiesta chiusa; email a chi compra. Con la fascia piena o le
+    tariffe cambiate non si accetta: si propone;
+  - **«Proponi un'altra fascia»**: fasce e primo giorno nuovi con il prezzo di adesso e un
+    messaggio; la richiesta è `QUOTED` finché chi compra risponde sul giro visto. «Aceptar» la
+    riporta alla fioreria con «il cliente ha accettato» (un tocco su «Accetta» e parte), «No,
+    gracias» con il motivo facoltativo; email ai gestori senza il motivo;
+  - per le prenotazioni niente preventivo né «Crea il contratto» (restano per le richieste di
+    Floral Care di M5); registro `care_booking.accepted`, `.proposed`, `.proposal_accepted`,
+    `.proposal_declined`, mai testi, indirizzi o telefoni.
+- **PROPOSTO di M6-1 (da confermare in staging):** la prenotazione è una richiesta di Floral Care;
+  «desde $X por visita» dalle tariffe (visita + una pianta chica); «Disponible» = posto in tutte le
+  visite del primo mese; le piante dichiarate in tre righe; un posto per visita; fascia piena o
+  prezzo cambiato → proposta; **il contratto lo fa partire sempre la fioreria**: quando chi compra
+  accetta la proposta, la prenotazione torna alla fioreria che la accetta con un tocco (il piano
+  diceva che partiva da sola); Mi Floral Care aperto subito con i soldi visibili; distanza
+  sconosciuta con il traslado da confermare; si salva il testo dei termini accettato; nessuna
+  scadenza automatica.
+- **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che può
+  cambiare dopo la prima visita con l'accettazione del cliente, PROFECO) e aviso de privacidad
+  (prenotazione, posizione dell'indirizzo per 30 giorni): bozze aggiornate il 28/11.
+- **M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, sul ramo di lavoro):**
+  - **`CarePriceChange`** (RLS, `portal_read` solo per chi vede i soldi del contratto): il prima e il
+    dopo con le parti del prezzo (visita, cura per misura, traslado, una tantum, distanza, fuori
+    raggio) e la versione del prezzo di partenza; stato `PENDING | ACCEPTED | DECLINED | WITHDRAWN |
+APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» gestito
+    (`handledAt`); le piante del prima solo se si sanno (un contratto nato da una prenotazione, alla
+    prima versione del prezzo);
+  - **la fioreria** (proprietario e gerente) manda il prezzo di adesso solo se è diverso da quello
+    salvato, senza un altro aperto e con almeno una persona che vede i prezzi in Mi Floral Care;
+    lo ritira, o dopo un «no» tiene il prezzo di prima; «Aggiorna prezzo» resta per i cambi
+    concordati a voce (ritira quello in attesa e si ferma su uno accettato);
+  - **il cliente** risponde solo con `app_portal_answer_price_change` (SECURITY DEFINER, persona e
+    contratto dal contesto del portale, contratto aperto, una volta), nel contesto di scrittura del
+    portale per il registro; avviso ai gestori dopo il commit, mai il motivo;
+  - **il lavoro di ogni giorno** applica i prezzi accettati prima di emettere gli addebiti
+    (`app_care_price_changes_to_apply`): l'addebito del mese della risposta resta al prezzo vecchio,
+    poi il prezzo esattamente come accettato con una versione nuova (`writeContractPriceTx`, lo
+    stesso pezzo di «Aggiorna prezzo»);
+  - **si ritira da solo** se cambiano le piante per misura, i servizi con un prezzo diverso o il
+    calendario, con «Aggiorna prezzo» e alla fine del contratto (anche uno accettato e non ancora
+    applicato, che tiene la risposta);
+  - «Da gestire» con i «no» da gestire e l'elenco dei contratti filtrato; le risposte in «Descargar
+    mis datos» (`app_buyer_care_price_answers`), `floral_care_precios.csv` nell'esportazione;
+    registro `care_price_change.sent`, `.withdrawn`, `.kept`, `.applied` (fioreria o lavoro) e
+    `.accepted`, `.declined` (la persona del portale), mai il motivo.
+- **PROPOSTO di M6-2a (da confermare in staging):** il prezzo accettato lo applica il lavoro di ogni
+  giorno, entro un giorno, dal mese dopo la risposta; si manda solo se qualcuno del cliente vede i
+  prezzi; uno aperto per contratto, ritirato da solo come sopra; le tariffe cambiate dopo l'invio
+  non lo toccano e si applica esattamente il prezzo accettato; il «no» resta in «Da gestire» finché
+  il fiorista tiene il prezzo di prima o ne manda un altro; email al cliente quando arriva il
+  prezzo e ai gestori quando risponde, niente email quando si ritira o si applica.
+- **DA VALIDARE (M6-2a):** termini per chi compra (il prezzo nuovo dopo la prima visita, accettato o
+  rifiutato nell'app, PROFECO) e aviso de privacidad (il motivo del «no»).
+- **M6-2b «Date scelte a mano» (29/11, sul ramo di lavoro; ADR-075, DECISO il 25/11):**
+  - **la frequenza `CUSTOM`** («Date scelte a mano», in vetrina «Fechas que tú eliges»): il valore
+    dell'enum in una migrazione sua (`care_custom_frequency_enum`), poi `care_custom_dates`; fino a
+    4 frequenze offerte; fuori dal simulatore (non ha una stima al mese);
+  - **nei contratti della fioreria:** al posto di fasce e primo giorno le date una per una con la
+    loro fascia (da 1 a 24, da oggi a 12 mesi), scelte su un calendario che mostra le fasce del
+    giorno con «C'è posto» o «Piena» (`previewCareDateSlots`, percorso JSON
+    `subscriptions/date-slots`); nella bozza in `CareContractDate` (una per giorno, FK composite,
+    RLS) senza tenere posti; «Conferma contratto» crea una visita per data
+    (`createCareDateVisitsTx`): fascia piena → un'altra fascia dello stesso giorno, se no «Da
+    riprogrammare»; giorno bloccato → come la generazione (annullata con «Cancelar», il giorno più
+    vicino del mese con «Mover»); una data della bozza ormai passata ferma la conferma; il contratto
+    parte dal giorno della conferma;
+  - **dopo la conferma:** «Aggiungi date» crea subito le visite con i controlli stretti (giorno
+    passato o oltre 12 mesi o dopo la fine, data già in programma, fascia piena, giorno chiuso) e
+    «Sì, ho avvisato il cliente» (registro `customer_subscription.dates_added`); una data si toglie
+    con «Cancella visita»; al mese contano le visite del mese (niente stima); il lavoro di ogni
+    giorno non estende i contratti a date (`app_care_contracts_to_extend` li esclude, e
+    `extendCareVisitsTx` si ferma); «Cambia calendario» verso le date lascia le visite in agenda e
+    non ne crea altre (versione nuova del calendario), dalle date a una frequenza come sempre dal
+    giorno scelto;
+  - **dalla vetrina:** chi compra sceglie da 1 a 12 date (dal primo giorno possibile a 12 mesi),
+    ognuna con la sua fascia «Disponible»; vede il prezzo a visita e il totale delle date (al mese
+    resta vuoto: `CareBookingRequest.customDates` parallele a `slotIds`, CHECK per frequenza); la
+    fioreria accetta solo se c'è ancora posto in tutte le date (una visita per data), se no
+    «Proponi altre date»; chi compra risponde come in M6-1.
+- **PROPOSTO di M6-2b (da confermare in staging):** da 1 a 24 date per volta nel contratto (12 dalla
+  vetrina), fino a 12 mesi; nella bozza senza tenere posti; alla conferma con la fascia piena
+  un'altra dello stesso giorno o «Da riprogrammare»; dopo la conferma controlli stretti; una data
+  già usata non si rimette; il contratto a date parte dalla conferma e il prezzo al mese è quello
+  delle visite del mese; passando alle date le visite già in agenda restano; dalla vetrina la
+  fioreria accetta solo con posto in tutte le date.
+- **DA VALIDARE (M6-2b):** termini per chi compra (le date scelte dalla vetrina non sono vincolanti
+  finché la fioreria non accetta, PROFECO).
+- **M6-3a «L'offerta, il contratto e il canone» (29/11, sul ramo di lavoro):** l'offerta
+  dell'Asistente de plantas nelle Impostazioni, copiata dal contratto alla conferma; le domande di
+  ogni mese e il canone come riga dell'addebito; «Attiva» e «Togli» sul contratto; nella
+  prenotazione dalla vetrina la casella con il canone, salvata con l'offerta vista e controllata
+  all'accettazione come il prezzo. Il dettaglio, i PROPOSTO e i DA VALIDARE sono in ADR-085.
+- **M6-3b «Pacchetti chiesti dal cliente» (29/11, sul ramo di lavoro):** in Mi Floral Care chi vede
+  i prezzi chiede il pacchetto del contratto (solo con `app_portal_assistant_request`); la fioreria
+  lo approva (crediti dal saldo, il prezzo nel prossimo addebito) o lo rifiuta con un motivo; «Da
+  gestire» e l'elenco filtrato. Dettaglio in ADR-085.
+- **Revisione di fine M6 (29/11, `/code-review` più l'elenco fisso):** undici segnalazioni, nove
+  corrette con un test ciascuna:
+  - **dopo un «No, gracias»** la prenotazione porta le fasce e il prezzo che il cliente ha
+    rifiutato: la fioreria propone di nuovo o rifiuta, «Accetta» si ferma
+    (`care_booking_proposal_declined`);
+  - **una prenotazione dalla vetrina** diventa contratto solo con «Accetta la prenotazione»: anche
+    «Crea il contratto» (`prepareCareContractFromRequest`) la rimanda lì, come il preventivo;
+  - **il contratto nasce al prezzo che il cliente ha visto:** il traslado della fioreria, della
+    proposta e del contratto viene dalla stessa posizione (`bookingDestinationTx`: prima lo stesso
+    indirizzo già nella rubrica del cliente con la sua posizione, poi quella della richiesta, poi la
+    distanza misurata all'invio, anche dopo la cancellazione delle coordinate a 30 giorni); un
+    prezzo diverso annulla «Accetta»;
+  - **il riassunto delle piante** di una prenotazione grande (fino a 500 per misura, 1500 in tutto)
+    si legge nell'elenco, nelle email e nell'esportazione;
+  - le domande del mese dell'assistente e il lavoro di ogni giorno (sopra, in ADR-085);
+  - **i pezzi `…Tx` di `@floral/core`** (lavorano in una transazione già aperta, senza permessi):
+    un test delle convenzioni del web impedisce di importarli.
+  - **Non cambiate:** la richiesta del pacchetto in sola lettura era già respinta («contratto
+    chiuso», test RLS); **limite noto:** le coordinate dell'indirizzo arrivano dal browser dopo la
+    nostra chiamata a Google (ADR-059, come la consegna per distanza degli ordini online), quindi
+    chi compra potrebbe falsarle: la fioreria vede indirizzo, distanza e traslado prima di
+    accettare. La verifica sul server del place ID è un lavoro a parte.
 
 ## 3. Proposte da approvare
 

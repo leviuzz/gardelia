@@ -135,13 +135,35 @@ describe('richieste di chi compra (M5)', () => {
     ).toBe(false);
   });
 
-  it('Floral Care: piante e frequenza; il servizio della fioreria vuole il messaggio', () => {
+  it('Floral Care: la prenotazione (M6-1); il servizio della fioreria vuole il messaggio', () => {
     const care = serviceRequestSchema(preset('CARE'), 'MX', 'MXN').parse({
       ...base,
-      plants: '12',
+      plantsSmall: '8',
+      plantsMedium: '',
+      plantsLarge: '4',
       frequency: 'MONTHLY_2',
+      slotIds: '01936f3e-0000-7000-8000-000000000001',
+      startDate: '2026-12-07',
+      termsAccepted: 'on',
     });
+    expect(care).toMatchObject({
+      kind: 'CARE',
+      plantsSmall: 8,
+      plantsMedium: 0,
+      plantsLarge: 4,
+      slotIds: ['01936f3e-0000-7000-8000-000000000001'],
+      termsAccepted: true,
+    });
+    // Nel JSON della richiesta resta il riassunto: quante piante in tutto e la frequenza.
     expect(serviceRequestAnswers(care)).toEqual({ plants: 12, frequency: 'MONTHLY_2' });
+    // Senza fascia né primo giorno non passa.
+    expect(
+      serviceRequestSchema(preset('CARE'), 'MX', 'MXN').safeParse({
+        ...base,
+        plantsSmall: '1',
+        frequency: 'WEEKLY',
+      }).success,
+    ).toBe(false);
     const custom = { kind: 'CUSTOM' as const, askDate: true, askAddress: false };
     expect(
       serviceRequestSchema(custom, 'MX', 'MXN').safeParse({ ...base, message: ' ' }).success,
@@ -164,8 +186,10 @@ describe('richieste di chi compra (M5)', () => {
 
   it('telefono e chiave del modulo sempre obbligatori', () => {
     const result = serviceRequestSchema(preset('CARE'), 'MX', 'MXN').safeParse({
-      plants: '3',
+      plantsSmall: '3',
       frequency: 'WEEKLY',
+      slotIds: '01936f3e-0000-7000-8000-000000000001',
+      startDate: '2026-12-07',
       contactPhone: '',
       submitKey: 'no',
     });
@@ -229,6 +253,12 @@ describe('richieste di chi compra (M5)', () => {
     expect(parseServiceRequestAnswers({ guests: -1 })).toBeNull();
     expect(parseServiceRequestAnswers({ extra: 'x' })).toBeNull();
     expect(parseServiceRequestAnswers('nope')).toBeNull();
+    // Una prenotazione di Floral Care con 500 piante per misura: il riassunto si legge (1500).
+    expect(parseServiceRequestAnswers({ plants: 1500, frequency: 'WEEKLY' })).toEqual({
+      plants: 1500,
+      frequency: 'WEEKLY',
+    });
+    expect(parseServiceRequestAnswers({ plants: 1501 })).toBeNull();
   });
 
   it('«Rifiuta»: un motivo pronto, con «Altro» il dettaglio obbligatorio', () => {

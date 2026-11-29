@@ -204,7 +204,7 @@ export async function issueNextCareChargeTx(
     },
   });
 
-  const [pastCharges, carried, adjustments] = await Promise.all([
+  const [pastCharges, carried, adjustments, assistant] = await Promise.all([
     tx.careCharge.findMany({
       where: { tenantId, subscriptionId },
       select: { period: true, unitPriceMinor: true },
@@ -225,6 +225,17 @@ export async function issueNextCareChargeTx(
       where: { tenantId, subscriptionId, removedAt: null, lines: { none: {} } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, amountMinor: true, reason: true },
+    }),
+    // M6-3: canoni e pacchetti dell'assistente con un prezzo e non ancora in un cargo.
+    tx.assistantCreditAllocation.findMany({
+      where: {
+        tenantId,
+        subscriptionId,
+        kind: { in: ['MONTHLY', 'PACK'] },
+        priceMinor: { gt: 0 },
+        chargeLines: { none: {} },
+      },
+      select: { id: true, kind: true, period: true, priceMinor: true, createdAt: true },
     }),
   ]);
 
@@ -250,6 +261,13 @@ export async function issueNextCareChargeTx(
     })),
     carriedIn: carried.map((line) => ({ chargeId: line.chargeId, amountMinor: line.amountMinor })),
     adjustments,
+    assistant: assistant.map((item) => ({
+      id: item.id,
+      kind: item.kind === 'PACK' ? ('PACK' as const) : ('MONTHLY' as const),
+      period: dateToParts(item.period),
+      priceMinor: item.priceMinor,
+      createdAt: item.createdAt,
+    })),
     final,
   });
   if (!plan.ok) throw new ConflictError('care_charge_too_large');
@@ -293,6 +311,7 @@ export async function issueNextCareChargeTx(
         serviceId: line.serviceId,
         sourceChargeId: line.sourceChargeId,
         adjustmentId: line.adjustmentId,
+        assistantAllocationId: line.assistantAllocationId,
         creditReason: line.creditReason,
         label: line.label,
         quantity: line.quantity,
@@ -313,6 +332,9 @@ export async function issueNextCareChargeTx(
         visits: plan.visitCount,
         lines: plan.lines.length,
         ...(adjustments.length > 0 ? { adjustments: adjustments.length } : {}),
+        ...(plan.lines.some((line) => line.kind === 'ASSISTANT')
+          ? { assistant: plan.lines.filter((line) => line.kind === 'ASSISTANT').length }
+          : {}),
         final,
       },
     });
@@ -435,6 +457,8 @@ export interface CareChargeLineDto {
   readonly label: string | null;
   /** CREDIT_CARRIED_IN: il cargo da cui viene il saldo a favore. */
   readonly sourceCharge: { readonly id: string; readonly numberLabel: string } | null;
+  /** M6-3b ASSISTANT di un pacchetto: quante domande («Paquete de 100 consultas»). */
+  readonly assistantPackCredits: number | null;
 }
 
 /** Un movimento visto da un cargo: quanto è andato su questo cargo e quanto vale in tutto. */
@@ -698,6 +722,8 @@ export async function getCareCharge(
             creditReason: true,
             label: true,
             sourceCharge: { select: { id: true, number: true } },
+            // Il portale le legge solo con i prezzi visibili (policy `portal_read`, M6-3b).
+            assistantAllocation: { select: { kind: true, credits: true } },
           },
         },
         carriedInto: { take: 1, select: { charge: { select: { id: true, number: true } } } },
@@ -766,6 +792,8 @@ export async function getCareCharge(
             numberLabel: formatCareChargeNumber(line.sourceCharge.number),
           }
         : null,
+      assistantPackCredits:
+        line.assistantAllocation?.kind === 'PACK' ? line.assistantAllocation.credits : null,
     })),
     payments: row.allocations.map((item) => ({
       id: item.payment.id,

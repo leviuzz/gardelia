@@ -1730,7 +1730,7 @@ founder il 26/11, in cinque passi come M3-1.
 - **Prossimo:** M5 «Servizi in vetrina e richieste», col piano di dettaglio del 28/11
   (`docs/MARKETPLACE_FLOWS.md` §7): prima M5-1.
 
-### Marketplace M5-1 «Servizi in vetrina e richieste» (28/11, ADR-089) — sul ramo di lavoro
+### Marketplace M5-1 «Servizi in vetrina e richieste» (28/11, ADR-089) — su staging
 
 - **Dominio** (`packages/domain/src/storefront-services.ts`): i quattro predefiniti e i servizi
   della fioreria, lo schema del servizio (nome solo per quelli della fioreria, «Desde $X» in unità
@@ -1770,7 +1770,164 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — sul ramo di lavoro
+### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090)
+
+- **Revisione:** `/code-review` a livello xhigh su tutto il diff di M6 (da `fdf594c`), più la mia
+  rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni servizio e azione, guardia di
+  chi compra, RLS e CHECK, denaro in interi e solo dal server, doppi invii, conteggi coerenti fra
+  menu, «Da gestire» ed elenco, tre lingue e 320 px, email dopo il commit e senza testi privati,
+  registro senza PII, documenti).
+- **Undici segnalazioni, nove corrette con un test ciascuna** (commit `d1233f2`):
+  1. una prenotazione con la proposta rifiutata dal cliente si poteva accettare: ora «Accetta» si
+     ferma e la scheda dice di proporre di nuovo o rifiutare;
+  2. domande del mese e canone anche dopo l'ultimo giorno del contratto;
+  3. canone dei mesi prima del primo giorno (contratto confermato in anticipo). Per la 2 e la 3: un
+     mese conta solo se il contratto è in corso almeno un giorno (`careAssistantMonthDue`);
+  4. il lavoro di ogni giorno poteva restare fermo sulle fiorerie senza saldo: migrazione
+     `care_assistant_month_rules`;
+  5. il contratto di una prenotazione poteva nascere a un prezzo diverso da quello visto
+     (indirizzo già in rubrica con un'altra posizione, coordinate cancellate dopo 30 giorni): una
+     sola regola per la posizione (`bookingDestinationTx`) e «Accetta» annullato se il prezzo non
+     torna;
+  6. il riassunto delle piante di una prenotazione grande (oltre 500) spariva: tetto 1500;
+  7. «Crea il contratto» lato servizio accettava una prenotazione: ora la rimanda ad «Accetta»;
+  8. non cambiata, limite noto: le coordinate arrivano dal browser come per gli ordini online
+     (ADR-059); la fioreria vede indirizzo, distanza e traslado prima di accettare; la verifica sul
+     server è un lavoro a parte;
+  9. i pezzi `…Tx` esportati da core: un test delle convenzioni impedisce al web di importarli
+     (regola in CLAUDE.md §4.5);
+  10. nessun cambio: la richiesta del pacchetto in sola lettura era già respinta;
+  11. «Rifiuta» un pacchetto vuole anche `subscriptions:payments`, come «Approva».
+- **E2E:** `floral-care-assistant-offer.spec.ts` segue la regola nuova: le domande del mese alla
+  conferma solo se il contratto parte questo mese (l'ultimo giorno del mese «domani» è già il mese
+  dopo).
+- **Rilettura con l'elenco fisso:** nessun altro errore; conteggi di «Da gestire» uguali agli
+  elenchi filtrati (prezzi rifiutati, pacchetti), registro con soli numeri, codici e sì/no.
+- **Prossimo:** controlli completi (lint, formato, tipi, test, build, E2E completo), CI verde,
+  merge `--no-ff` su `staging`, CI verde su `staging`, nota del rilascio, recap e piano di M2.
+
+### Marketplace M6-3b «Pacchetti chiesti dal cliente» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
+
+- **Fatto:** in Mi Floral Care chi vede i prezzi trova il pacchetto del contratto («¿Necesitas más
+  consultas? 10 consultas por $99») e lo chiede con «Pedir consultas», dopo l'avviso che le domande
+  comprate non si rimborsano; poi vede «Pediste…: tu florería lo revisa» e la risposta. La fioreria
+  la trova in «Da gestire» («N clienti chiedono domande»), nell'elenco dei contratti filtrato e nella
+  card dell'assistente del contratto: «Approva» dà i crediti dal suo saldo e mette il prezzo nel
+  prossimo addebito («Paquete de 10 consultas del Asistente de plantas»), «Rifiuta» con un motivo
+  facoltativo. «Togli l'assistente» e la fine del contratto annullano la richiesta in attesa. Email
+  ai gestori e a chi ha chiesto (fiorerie LIVE), mai il motivo; le richieste nell'esportazione e in
+  «Descargar mis datos».
+- **Commit:** `8bd9b91` dominio e migrazione `care_assistant_packs`, `e7a9f16` e `25133d1` servizi;
+  poi pagine, testi ed E2E; poi documenti e bozze legali.
+- **Test:** unit (schemi della richiesta e del rifiuto, codici, filtro), RLS (CHECK, una in attesa,
+  la funzione con e senza i prezzi, niente scritture dirette dal portale, letture con i prezzi, dati
+  della persona), integrazione `care-assistant-packs.test.ts` (5 casi: richiesta e doppio clic,
+  approvazione con la riga nell'addebito, saldo che non basta e rifiuto, annullamento, isolamento
+  A↔B), E2E `floral-care-assistant-offer.spec.ts` allungato (la persona chiede, la fioreria approva
+  da «Da gestire» e dal contratto, a 320 px).
+- **PROPOSTO e DA VALIDARE:** in ADR-085; bozze legali aggiornate e `legal:sync`.
+- **Prossimo:** la revisione minuziosa di tutto M6 (`/code-review xhigh` più l'elenco fisso),
+  correzioni con un test ciascuna, controlli completi, CI, staging e il recap; poi il piano di M2.
+
+### Marketplace M6-3a «L'assistente col prezzo della fioreria: offerta, contratto e canone» (29/11, ADR-085, ADR-090) — sul ramo di lavoro
+
+- **Fatto:** in Impostazioni → Floral Care, nella scheda dell'assistente, la fioreria scrive la sua
+  offerta: domande comprese ogni mese (1–100), il prezzo al mese (anche 0) e un pacchetto
+  facoltativo. «Nuovo contratto» e la bozza hanno la casella «Assistente delle piante»; alla
+  conferma il contratto copia l'offerta e le domande del mese arrivano subito dal saldo della
+  fioreria; nella pagina del contratto «Attiva l'assistente» e «Togli l'assistente» con «Sì, ho
+  avvisato il cliente», i crediti per tipo e l'avviso quando il saldo non basta. Il lavoro di ogni
+  giorno dà le domande del mese prima degli addebiti; il canone è la riga «Asistente de plantas ·
+  {mes}» nel primo addebito del suo mese o dopo (il primo va nel mese dopo la conferma); niente
+  domande, niente canone. Dalla vetrina chi prenota sceglie l'assistente e vede il canone nel
+  riepilogo; la fioreria accetta solo con l'offerta ancora uguale (se non la offre più, lo dice e
+  propone). In Mi Floral Care «Cada mes recibes N consultas», con il canone per chi vede i prezzi.
+  `floral_care_asistente.csv` nell'esportazione.
+- **Commit:** `29f6115` dominio e migrazioni (`care_assistant_enum`, `care_assistant_offer`),
+  `aa041f3` servizi, lavoro e prenotazione; poi pagine, testi ed E2E; poi documenti e bozze legali.
+- **Trovato e corretto rileggendo:** con l'offerta tolta dopo una prenotazione, «Accetta» diceva «la
+  fascia è piena» (ora `care_booking_assistant_unavailable`, con un test); dopo «Togli
+  l'assistente» il dialogo «Attiva l'assistente» riusava lo stesso componente e non si apriva (una
+  `key` per modo, coperto dall'E2E).
+- **Test:** unit (schema dell'offerta, righe `ASSISTANT` nell'addebito, problema della
+  prenotazione), RLS (CHECK di offerta, contratto, prenotazione e allocazioni per tipo, un `MONTHLY`
+  per mese, la funzione del lavoro), integrazione `care-assistant-offer.test.ts` (7 casi: offerta e
+  conferma, domande del mese una volta e «short», canone nell'addebito, «Attiva» e «Togli», fine
+  del contratto, isolamento A↔B) e `care-bookings.test.ts` (2 casi con l'assistente), E2E
+  `floral-care-assistant-offer.spec.ts` a 320 px (offerta, contratto, Mi Floral Care, «Togli» e
+  «Attiva», prenotazione dalla vetrina accettata; alla fine l'offerta si toglie).
+- **PROPOSTO e DA VALIDARE:** in ADR-085; bozze legali aggiornate (termini per chi compra §7 bis,
+  termini per la fioreria) e `legal:sync`.
+- **Prossimo:** fatto M6-3b (sopra).
+
+### Marketplace M6-2b «Date scelte a mano» (29/11, ADR-090, ADR-075) — sul ramo di lavoro
+
+- **Fatto:** «Date scelte a mano» è una frequenza in più (Impostazioni → Floral Care, «Frequenze che
+  offri»). Nel contratto il fiorista sceglie le date una per una su un calendario che mostra le
+  fasce del giorno con «C'è posto» o «Piena» (fino a 24, da oggi a 12 mesi); la bozza le tiene
+  senza posti, «Conferma contratto» crea una visita per data (fascia piena: un'altra dello stesso
+  giorno o «Da riprogrammare»; giorno bloccato: come la generazione). Dopo, «Aggiungi date» crea
+  subito le visite con i controlli stretti e «Sì, ho avvisato il cliente»; al mese contano le visite
+  del mese; il lavoro di ogni giorno non le estende; «Cambia calendario» funziona nei due versi.
+  Dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale; la
+  fioreria accetta solo con posto in tutte, se no «Proponi altre date».
+- **Commit:** `f2bbf9e` dominio, migrazioni (`care_custom_frequency_enum`, `care_custom_dates`) e
+  servizi; poi pagine, testi ed E2E; poi documenti.
+- **Test:** unit (schemi, date, mesi, prenotazione con le date), RLS (CHECK della prenotazione per
+  frequenza, date della bozza isolate, frequenze offerte, lavoro di ogni giorno), integrazione
+  `care-custom-dates.test.ts` (8 casi: bozza e conferma, controlli, fascia piena e giorno chiuso,
+  data passata, «Aggiungi date», calendario del giorno, cambio di calendario, isolamento A↔B) e
+  `care-bookings.test.ts` (2 casi nuovi con le date), E2E `floral-care-custom-dates.spec.ts` a 320 px
+  (il test archivia le fasce che crea: la fioreria demo ne ha al massimo 40 attive).
+- **Controlli in locale:** lint, formato, tipi, build; 618 + 74 + 758 + 116 test; E2E di Floral
+  Care, prenotazione, servizi ed errori 29/29.
+- **CI:** run 319 verde su `9de6f42`, E2E compreso (la 318 su `f2bbf9e` verde).
+- **Prossimo:** fatto M6-3a (sopra).
+
+### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — sul ramo di lavoro
+
+- **Fatto:** il fiorista corregge le piante del contratto (anche dalla visita, «Correggi le piante»)
+  e, con il prezzo di adesso diverso da quello salvato, «Manda il prezzo nuovo al cliente» a chi vede
+  i prezzi in Mi Floral Care, con l'email (fiorerie LIVE); «Aggiorna prezzo» resta per i cambi
+  concordati a voce. Il cliente vede prima e dopo e le piante contate, e risponde «Aceptar precio
+  nuevo» o «No, gracias» con un motivo facoltativo. Accettato, lo applica il lavoro di ogni giorno
+  prima degli addebiti: il mese della risposta resta al prezzo vecchio, dal mese dopo vale il nuovo.
+  Il «no» va in «Da gestire» con l'elenco dei contratti filtrato; il fiorista tiene il prezzo di
+  prima o ne manda un altro. Un prezzo mandato si ritira da solo con piante, servizi o calendario
+  cambiati, con «Aggiorna prezzo» e alla fine del contratto.
+- **Commit:** `f8a69d6` dominio, `b5d3a94` migrazione `care_price_changes`, `6bd8a32` migrazione
+  `care_price_changes_followup` (il «no» gestito, candidati del lavoro, dati della persona, il
+  segno nel conto), `09703dd` servizi e lavoro, `35efd28` pagine ed E2E, poi documenti e bozze
+  legali.
+- **Test:** unit `floral-care-price-change.test.ts`; RLS (CHECK, lettura del portale solo con i
+  soldi, la risposta una volta, candidati del lavoro, dati della persona, il segno); integrazione
+  `care-price-changes.test.ts` (8 casi: invio, ritiri, risposta solo con i soldi, applicazione una
+  volta e dal mese dopo, accettato il mese prima, «Da gestire» e prezzo di prima, fine del
+  contratto, isolamento A↔B); E2E `floral-care-price-change.spec.ts`.
+- **Prossimo:** fatto M6-2b (sopra).
+
+### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — sul ramo di lavoro
+
+- **Fatto:** dalla vetrina chi compra prenota Floral Care dichiarando le piante per misura, con la
+  frequenza, una fascia «Disponible» e il primo giorno, e vede subito il prezzo per visita e al mese
+  (traslado dalla distanza) calcolato dal server; accetta i termini della fioreria e invia. Nel conto
+  vede la prenotazione, risponde alla proposta di un'altra fascia e, accettata, apre Mi Floral Care.
+  La fioreria la trova in Richieste: «Accetta la prenotazione» (indirizzo in rubrica, contratto con
+  le piante, visite, addebito, accesso a Mi Floral Care, richiesta chiusa) o «Proponi un'altra
+  fascia» (obbligata con la fascia piena o le tariffe cambiate).
+- **Commit:** `6eccf3c` dominio, `a8642fb` migrazione `care_bookings` (RLS, guardia, CHECK,
+  posizione cancellata dopo 30 giorni), `712524e` servizi, `d71b3a4` pagine ed E2E, poi documenti e
+  bozze legali.
+- **Test:** unit `floral-care-booking.test.ts` (prezzo, fasce del primo mese, primo giorno,
+  problemi, proposta), RLS (CHECK, guardia, isolamento, coordinate), integrazione
+  `care-bookings.test.ts` (6 casi: anteprima e prezzo, invio col prezzo del server, accettazione
+  una volta sola, fascia piena e tariffe cambiate → proposta, la risposta sul giro visto,
+  isolamento A↔B e fra persone), E2E `marketplace-care-booking.spec.ts`.
+- **CI:** run 312 verde su `da9934d`, E2E compreso.
+- **Prossimo:** M6-2 «Correggi le piante e date scelte a mano», con il piano di dettaglio del 29/11
+  (sopra).
+
+### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — su staging
 
 - **Fatto:** il preventivo nasce dalla richiesta (legato, uno aperto per richiesta, titolo e note
   dalla richiesta) e la richiesta ne segue lo stato ovunque cambi; chi compra lo vede nel conto e
@@ -1795,7 +1952,15 @@ founder il 26/11, in cinque passi come M3-1.
   aperte con le accettate; «Crea l'ordine» che ricarica richieste e Home). Lasciato com'è: con il
   conto eliminato l'errore di un messaggio dice «chiusa» (la pagina mostra già il testo giusto,
   come negli ordini).
-- **Prossimo:** controlli completi, CI, staging e il recap; poi il piano di M6.
+- **Controlli e staging:** in locale lint, formato, tipi, 1504 test, migrazioni uguali allo
+  schema, build ed E2E 129/129 (un E2E di M3-1 cercava il primo numero del menu: con le richieste
+  aperte anche «Solicitudes» ne ha uno, corretto in `28315d0`). CI run 305 verde su `28315d0`,
+  E2E compreso (la 304 annullata dal push dopo). Merge `54466cd` su `staging` con il via libera
+  del «tutto di fila», CI run 306 verde su `staging`. Le tre migrazioni (`storefront_services`,
+  `service_request_quotes`, `service_request_quotes_followup`) le applica il deploy di Vercel;
+  nessuna variabile nuova.
+- **Prossimo:** M6 «Floral Care prenotabile dal cliente», dal rilascio M6-1 «Prenota Floral Care»
+  (piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §8).
 
 Prossimo: da parte del founder le variabili su Vercel (`ASSISTANT_PROVIDER=anthropic`, una chiave solo per staging,
 `ASSISTANT_MODEL=claude-opus-5-5`, `ASSISTANT_CARE_MODEL=claude-haiku-5-5`,

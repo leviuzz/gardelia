@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarRange, CircleStop, Pencil, RefreshCw } from 'lucide-react';
+import { CalendarPlus, CalendarRange, CircleStop, Pencil, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import {
@@ -31,6 +31,7 @@ import { fieldError, type ActionState } from '@/lib/action-state';
 import { money } from '@/lib/format';
 import { preserveOnSubmit } from '@/lib/preserve-on-submit';
 import { useToastActionState } from '@/lib/use-action-toast';
+import { CareDatesField, fetchCareDay, type CareChosenDate } from './care-dates-field';
 import { CustomerNoticeCheckbox } from './customer-notice';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
@@ -70,23 +71,50 @@ function ServicePrice({
   );
 }
 
-/** Frequenza e fasce: una fascia per le mensili, da 1 a 3 giorni diversi per la settimanale. */
+/** M6-2b: i limiti del calendario delle date e dove chiedere le fasce di un giorno. */
+export interface CareDatesConfig {
+  /** `AAAA-MM-GG`: da oggi a 12 mesi. */
+  readonly min: string;
+  readonly max: string;
+  readonly limit: number;
+  /** Il percorso JSON delle fasce di un giorno (`tenantRoutes(...).subscriptions.dateSlots()`). */
+  readonly lookupPath: string;
+}
+
+/** Le fasce di un giorno dal server (`seats` posti, il contratto se c'è già). */
+function careDayLookup(config: CareDatesConfig, seats: string, subscriptionId?: string) {
+  return (date: string) => {
+    const query = new URLSearchParams({ date, seats: seats || '1' });
+    if (subscriptionId) query.set('subscription', subscriptionId);
+    return fetchCareDay(`${config.lookupPath}?${query.toString()}`);
+  };
+}
+
+/**
+ * Frequenza e fasce: una fascia per le mensili, da 1 a 3 giorni diversi per la settimanale; con le
+ * date scelte a mano (M6-2b) al posto delle fasce c'è `customPanel`.
+ */
 function ScheduleFields({
   idPrefix,
   frequencies,
   slots,
   defaults,
   state,
+  frequency,
+  onFrequency,
+  customPanel,
 }: {
   readonly idPrefix: string;
   readonly frequencies: readonly CareFrequency[];
   readonly slots: readonly CareSlotOption[];
-  readonly defaults: { readonly frequency: CareFrequency; readonly slotIds: readonly string[] };
+  readonly defaults: { readonly slotIds: readonly string[] };
   readonly state: ActionState;
+  readonly frequency: CareFrequency;
+  readonly onFrequency: (frequency: CareFrequency) => void;
+  readonly customPanel: ReactNode;
 }) {
   const t = useTranslations('care.contractForm');
   const to = useTranslations('care.offer');
-  const [frequency, setFrequency] = useState<CareFrequency>(defaults.frequency);
   const err = (field: string) => fieldError(state, field);
   const weekly = frequency === 'WEEKLY';
   return (
@@ -105,7 +133,7 @@ function ScheduleFields({
               name="frequency"
               value={value}
               checked={frequency === value}
-              onChange={() => setFrequency(value)}
+              onChange={() => onFrequency(value)}
               className="mt-0.5 size-4 accent-primary"
             />
             <span>
@@ -118,49 +146,53 @@ function ScheduleFields({
         ))}
         {err('frequency') ? <p className="text-sm text-destructive">{err('frequency')}</p> : null}
       </fieldset>
-      <fieldset className="grid gap-2" key={weekly ? 'weekly' : 'monthly'}>
-        <legend className="text-sm font-medium">
-          {weekly ? t('slotsWeekly') : t('slotMonthly')}
-          <span aria-hidden="true" className="text-destructive">
-            *
-          </span>
-        </legend>
-        <p className="-mt-1 text-xs text-muted-foreground">
-          {weekly ? t('slotsWeeklyHint') : t('slotMonthlyHint')}
-        </p>
-        {slots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('noSlots')}</p>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {slots.map((slot) => (
-              <label key={slot.id} className={choice}>
-                {weekly ? (
-                  <Checkbox
-                    name="slotIds"
-                    value={slot.id}
-                    defaultChecked={defaults.slotIds.includes(slot.id)}
-                    className="mt-0.5"
-                  />
-                ) : (
-                  <input
-                    type="radio"
-                    name="slotIds"
-                    value={slot.id}
-                    defaultChecked={defaults.slotIds.includes(slot.id)}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                )}
-                <span className="font-medium">{slot.label}</span>
-              </label>
-            ))}
-          </div>
-        )}
-        {err('slotIds') ? (
-          <p id={`${idPrefix}-slots-error`} className="text-sm text-destructive">
-            {err('slotIds')}
+      {frequency === 'CUSTOM' ? (
+        customPanel
+      ) : (
+        <fieldset className="grid gap-2" key={weekly ? 'weekly' : 'monthly'}>
+          <legend className="text-sm font-medium">
+            {weekly ? t('slotsWeekly') : t('slotMonthly')}
+            <span aria-hidden="true" className="text-destructive">
+              *
+            </span>
+          </legend>
+          <p className="-mt-1 text-xs text-muted-foreground">
+            {weekly ? t('slotsWeeklyHint') : t('slotMonthlyHint')}
           </p>
-        ) : null}
-      </fieldset>
+          {slots.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('noSlots')}</p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {slots.map((slot) => (
+                <label key={slot.id} className={choice}>
+                  {weekly ? (
+                    <Checkbox
+                      name="slotIds"
+                      value={slot.id}
+                      defaultChecked={defaults.slotIds.includes(slot.id)}
+                      className="mt-0.5"
+                    />
+                  ) : (
+                    <input
+                      type="radio"
+                      name="slotIds"
+                      value={slot.id}
+                      defaultChecked={defaults.slotIds.includes(slot.id)}
+                      className="mt-0.5 size-4 accent-primary"
+                    />
+                  )}
+                  <span className="font-medium">{slot.label}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          {err('slotIds') ? (
+            <p id={`${idPrefix}-slots-error`} className="text-sm text-destructive">
+              {err('slotIds')}
+            </p>
+          ) : null}
+        </fieldset>
+      )}
     </>
   );
 }
@@ -169,6 +201,8 @@ export interface CareContractFormDefaults {
   readonly customerAddressId: string;
   readonly frequency: CareFrequency;
   readonly slotIds: readonly string[];
+  /** M6-2b: le date scelte a mano della bozza. */
+  readonly customDates: readonly CareChosenDate[];
   readonly startDate: string;
   readonly seats: string;
   readonly serviceIds: readonly string[];
@@ -179,6 +213,14 @@ export interface CareContractFormDefaults {
   readonly accessNotes: string;
   readonly notes: string;
   readonly outOfRangeConfirmed: boolean;
+  /** M6-3: l'Asistente de plantas scelto. */
+  readonly assistant: boolean;
+}
+
+/** M6-3: l'offerta dell'assistente della fioreria, da mostrare accanto alla casella. */
+export interface CareAssistantOfferOption {
+  readonly monthlyCredits: number;
+  readonly monthlyFeeMinor: number;
 }
 
 /** Persona e telefono della sede presi dal cliente, già pronti da mostrare nei campi. */
@@ -285,6 +327,8 @@ export function CareContractForm({
   slots,
   services,
   start,
+  dates,
+  assistantOffer,
   defaults,
   submitLabel,
 }: {
@@ -301,12 +345,18 @@ export function CareContractForm({
   readonly slots: readonly CareSlotOption[];
   readonly services: readonly CareServiceOption[];
   readonly start: { readonly min: string; readonly max: string };
+  readonly dates: CareDatesConfig;
+  /** M6-3: l'offerta dell'assistente di oggi; null = non la offre (o l'assistente è spento). */
+  readonly assistantOffer: CareAssistantOfferOption | null;
   readonly defaults: CareContractFormDefaults;
   readonly submitLabel: string;
 }) {
   const t = useTranslations('care.contractForm');
   const [state, formAction] = useToastActionState(action);
   const [addressId, setAddressId] = useState(defaults.customerAddressId);
+  const [frequency, setFrequency] = useState<CareFrequency>(defaults.frequency);
+  const [seats, setSeats] = useState(defaults.seats);
+  const custom = frequency === 'CUSTOM';
   const err = (field: string) => fieldError(state, field);
   const outOfRange = defaults.outOfRangeConfirmed || Boolean(err('outOfRangeConfirmed'));
   const contact = addresses.find((address) => address.id === addressId)?.contact ?? {
@@ -391,25 +441,52 @@ export function CareContractForm({
           slots={slots}
           defaults={defaults}
           state={state}
+          frequency={frequency}
+          onFrequency={setFrequency}
+          customPanel={
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">
+                {t('datesTitle')}
+                <span aria-hidden="true" className="text-destructive">
+                  *
+                </span>
+              </legend>
+              <p className="-mt-1 text-xs text-muted-foreground">
+                {t('datesHint', { count: dates.limit })}
+              </p>
+              <CareDatesField
+                idPrefix="contract-custom"
+                namespace="care.dates"
+                initial={defaults.customDates}
+                min={dates.min}
+                max={dates.max}
+                limit={dates.limit}
+                lookup={careDayLookup(dates, seats)}
+                error={err('customDates')}
+              />
+            </fieldset>
+          }
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            id="contract-start"
-            label={t('startDate')}
-            error={err('startDate')}
-            hint={t('startDateHint')}
-            required
-          >
-            <Input
-              {...controlProps('contract-start', err('startDate'), true)}
-              type="date"
-              name="startDate"
-              min={start.min}
-              max={start.max}
-              defaultValue={defaults.startDate}
+          {custom ? null : (
+            <Field
+              id="contract-start"
+              label={t('startDate')}
+              error={err('startDate')}
+              hint={t('startDateHint')}
               required
-            />
-          </Field>
+            >
+              <Input
+                {...controlProps('contract-start', err('startDate'), true)}
+                type="date"
+                name="startDate"
+                min={start.min}
+                max={start.max}
+                defaultValue={defaults.startDate}
+                required
+              />
+            </Field>
+          )}
           <Field id="contract-seats" label={t('seats')} hint={t('seatsHint')} error={err('seats')}>
             <Input
               {...controlProps('contract-seats', err('seats'), true)}
@@ -418,7 +495,8 @@ export function CareContractForm({
               inputMode="numeric"
               min={1}
               max={CARE_LIMITS.visitSeats}
-              defaultValue={defaults.seats}
+              value={seats}
+              onChange={(event) => setSeats(event.target.value)}
               placeholder="1"
             />
           </Field>
@@ -447,6 +525,26 @@ export function CareContractForm({
           ))}
         </div>
         {err('serviceIds') ? <p className="text-sm text-destructive">{err('serviceIds')}</p> : null}
+        {/* M6-3: l'Asistente de plantas con l'offerta della fioreria (copiata alla conferma). */}
+        {assistantOffer ? (
+          <label className={choice} data-testid="contract-assistant">
+            <Checkbox name="assistant" defaultChecked={defaults.assistant} className="mt-0.5" />
+            <span>
+              <span className="block font-medium">{t('assistant')}</span>
+              <span className="block text-muted-foreground">
+                {t('assistantHint', {
+                  count: assistantOffer.monthlyCredits,
+                  amount: money(assistantOffer.monthlyFeeMinor, currency),
+                })}
+              </span>
+            </span>
+          </label>
+        ) : defaults.assistant ? (
+          <p className="text-sm text-warning" role="alert">
+            {t('assistantGone')}
+          </p>
+        ) : null}
+        {err('assistant') ? <p className="text-sm text-destructive">{err('assistant')}</p> : null}
         <Field id="contract-notes" label={t('notes')} hint={t('notesHint')} error={err('notes')}>
           <Textarea
             {...controlProps('contract-notes', err('notes'), true)}
@@ -683,6 +781,8 @@ export function CareScheduleDialog({
   const tc = useTranslations('common');
   const [open, setOpen] = useState(false);
   const [state, formAction] = useToastActionState(action, () => setOpen(false));
+  const [frequency, setFrequency] = useState<CareFrequency>(defaults.frequency);
+  const custom = frequency === 'CUSTOM';
   const err = (field: string) => fieldError(state, field);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -704,19 +804,31 @@ export function CareScheduleDialog({
             slots={slots}
             defaults={defaults}
             state={state}
+            frequency={frequency}
+            onFrequency={setFrequency}
+            customPanel={
+              <p
+                className="rounded-xl border bg-muted/40 p-3 text-sm"
+                data-testid="schedule-to-dates"
+              >
+                {t('toDates')}
+              </p>
+            }
           />
           <div className="grid grid-cols-2 gap-3">
-            <Field id="schedule-from" label={t('from')} error={err('startDate')} required>
-              <Input
-                {...controlProps('schedule-from', err('startDate'))}
-                type="date"
-                name="startDate"
-                min={start.min}
-                max={start.max}
-                defaultValue={defaults.startDate}
-                required
-              />
-            </Field>
+            {custom ? null : (
+              <Field id="schedule-from" label={t('from')} error={err('startDate')} required>
+                <Input
+                  {...controlProps('schedule-from', err('startDate'))}
+                  type="date"
+                  name="startDate"
+                  min={start.min}
+                  max={start.max}
+                  defaultValue={defaults.startDate}
+                  required
+                />
+              </Field>
+            )}
             <Field id="schedule-seats" label={tf('seats')} error={err('seats')}>
               <Input
                 {...controlProps('schedule-seats', err('seats'))}
@@ -729,7 +841,7 @@ export function CareScheduleDialog({
               />
             </Field>
           </div>
-          {upcomingVisits > 0 ? (
+          {upcomingVisits > 0 && !custom ? (
             <CustomerNoticeCheckbox
               id="schedule-notice"
               error={err('customerNotified')}
@@ -743,6 +855,71 @@ export function CareScheduleDialog({
               </Button>
             </DialogClose>
             <SubmitButton className="w-full sm:w-auto">{t('submit')}</SubmitButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * M6-2b «Aggiungi date» a un contratto a date: lo stesso calendario del modulo, con i posti di
+ * adesso (le visite nascono subito) e «Sì, ho avvisato il cliente».
+ */
+export function CareAddDatesDialog({
+  action,
+  dates,
+  subscriptionId,
+  seats,
+}: {
+  readonly action: Action;
+  readonly dates: CareDatesConfig;
+  readonly subscriptionId: string;
+  readonly seats: number;
+}) {
+  const t = useTranslations('care.dates');
+  const tc = useTranslations('common');
+  const [open, setOpen] = useState(false);
+  const [state, formAction] = useToastActionState(action, () => setOpen(false));
+  const err = (field: string) => fieldError(state, field);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="w-full sm:w-auto" data-testid="care-add-dates">
+          <CalendarPlus />
+          {t('addDates')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent closeLabel={tc('close')}>
+        <DialogHeader>
+          <DialogTitle>{t('addDatesTitle')}</DialogTitle>
+          <DialogDescription>{t('addDatesBody')}</DialogDescription>
+        </DialogHeader>
+        <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-4">
+          {open ? (
+            <CareDatesField
+              idPrefix="add-dates"
+              namespace="care.dates"
+              initial={[]}
+              min={dates.min}
+              max={dates.max}
+              limit={dates.limit}
+              lookup={careDayLookup(dates, String(seats), subscriptionId)}
+              error={err('customDates')}
+            />
+          ) : null}
+          <CustomerNoticeCheckbox
+            id="add-dates-notice"
+            error={err('customerNotified')}
+            hint={t('addDatesNotice')}
+          />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {tc('cancel')}
+              </Button>
+            </DialogClose>
+            <SubmitButton className="w-full sm:w-auto">{t('addDatesSubmit')}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>

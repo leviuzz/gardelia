@@ -109,4 +109,29 @@ describe('convenzioni del web', () => {
       .map((file) => relative(src, file));
     expect(offenders).toEqual([]);
   });
+
+  it('nessun pezzo «…Tx» di @floral/core nel web: lavorano in una transazione già aperta, senza permessi', () => {
+    // CLAUDE.md §4.5: il web chiama solo i servizi, che controllano permessi e piano per primi. I
+    // pezzi `…Tx` (es. `createCareDraftTx`) escono dall'indice con `export *` ma sono di core
+    // (revisione di M6).
+    const offenders: string[] = [];
+    for (const file of sourceFiles(src)) {
+      const text = read(file);
+      for (const match of text.matchAll(
+        /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'@floral\/core(?:\/[^']*)?'/g,
+      )) {
+        const names = (match[1] ?? '')
+          .split(',')
+          .map((part) =>
+            part
+              .replace(/^\s*type\s+/, '')
+              .split(/\s+as\s+/)[0]!
+              .trim(),
+          )
+          .filter((name) => /Tx$/.test(name));
+        offenders.push(...names.map((name) => `${relative(src, file)}: ${name}`));
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });

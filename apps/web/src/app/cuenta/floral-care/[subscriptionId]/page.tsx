@@ -16,6 +16,7 @@ import { careMessagePages, careServiceName, resolveLocale } from '@floral/domain
 import { ChargeStatusBadge } from '@/components/care/charge-ui';
 import { MyAssistantCard } from '@/components/care/my-assistant-card';
 import { MyCareMessagesCard } from '@/components/care/my-care-messages-card';
+import { MyCarePriceChangeCard } from '@/components/care/my-care-price-change-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,7 @@ import { orNotFound } from '@/lib/care-portal';
 import { money } from '@/lib/format';
 import { calendarDate } from '@/lib/quote-ui';
 import { accountRoutes } from '@/lib/routes';
+import { answerMyCarePriceChangeAction } from '../actions';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('account.care');
@@ -132,6 +134,33 @@ export default async function MyCareContractPage({
             })}
           </AlertDescription>
         </Alert>
+      ) : null}
+      {/* M6-2a: il prezzo nuovo proposto dalla fioreria (solo con i soldi visibili). */}
+      {contract.priceChange ? (
+        <MyCarePriceChangeCard
+          change={contract.priceChange}
+          shop={contract.shop.name}
+          accept={
+            contract.priceChange.canAnswer
+              ? answerMyCarePriceChangeAction.bind(
+                  null,
+                  contract.subscriptionId,
+                  contract.priceChange.id,
+                  true,
+                )
+              : null
+          }
+          decline={
+            contract.priceChange.canAnswer
+              ? answerMyCarePriceChangeAction.bind(
+                  null,
+                  contract.subscriptionId,
+                  contract.priceChange.id,
+                  false,
+                )
+              : null
+          }
+        />
       ) : null}
 
       <Card>

@@ -60,6 +60,19 @@ export async function ChargeLines({
         return line.label
           ? t('lines.ADJUSTMENT_WITH', { reason: line.label })
           : t('lines.ADJUSTMENT');
+      case 'ASSISTANT':
+        // M6-3: il canone di un mese (la riga porta il mese) o un pacchetto di domande.
+        return line.visitDate
+          ? t('lines.ASSISTANT_MONTH', {
+              month: format.dateTime(new Date(`${line.visitDate}T12:00:00Z`), {
+                month: 'long',
+                year: 'numeric',
+                timeZone: 'UTC',
+              }),
+            })
+          : line.assistantPackCredits !== null
+            ? t('lines.ASSISTANT_PACK_COUNT', { count: line.assistantPackCredits })
+            : t('lines.ASSISTANT_PACK');
     }
   };
   const inFavor = charge.balanceMinor < 0;

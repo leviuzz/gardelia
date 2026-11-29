@@ -47,12 +47,14 @@ import { CareMessagesCard } from '@/components/care/care-messages-card';
 import { ContractChargesCard } from '@/components/care/contract-charges-card';
 import { CareUpsell } from '@/components/care/care-upsell';
 import { PortalAccessCard } from '@/components/care/portal-access-card';
+import { CarePriceChangePanel } from '@/components/care/price-change-panel';
 import {
   CareDetailsDialog,
   CareEndDialog,
   CarePlantDialog,
   CareRepriceDialog,
   CareScheduleDialog,
+  CareAddDatesDialog,
 } from '@/components/care/contract-forms';
 import { ExtraVisitDialog } from '@/components/care/extra-forms';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
@@ -70,16 +72,20 @@ import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import {
   addCarePlantAction,
+  addCareContractDatesAction,
   changeCareScheduleAction,
   confirmCareContractAction,
   createCareExtraVisitAction,
   createCareQuoteAction,
   discardCareContractAction,
   endCareContractAction,
+  keepCarePriceAction,
   removeCarePlantAction,
   repriceCareContractAction,
+  sendCarePriceChangeAction,
   updateCareContractDetailsAction,
   updateCarePlantAction,
+  withdrawCarePriceChangeAction,
 } from '../actions';
 import { contractFormOptions, siteContactFor, weekdayNamer } from '../care-form-data';
 
@@ -194,13 +200,16 @@ export default async function CareContractPage({
     .filter((plant) => plant.seasonal)
     .reduce((total, plant) => total + plant.quantity, 0);
   const priceLabel = (minor: number) => money(minor, currency);
-  const monthLabel = (monthly: { minMinor: number; maxMinor: number }) =>
-    monthly.minMinor === monthly.maxMinor
-      ? priceLabel(monthly.minMinor)
-      : t('care.simulator.range', {
-          min: priceLabel(monthly.minMinor),
-          max: priceLabel(monthly.maxMinor),
-        });
+  // Con le date scelte a mano (M6-2b) non c'è una stima al mese: contano le visite del mese.
+  const monthLabel = (monthly: { minMinor: number; maxMinor: number } | null) =>
+    monthly === null
+      ? t('care.contract.monthByDates')
+      : monthly.minMinor === monthly.maxMinor
+        ? priceLabel(monthly.minMinor)
+        : t('care.simulator.range', {
+            min: priceLabel(monthly.minMinor),
+            max: priceLabel(monthly.maxMinor),
+          });
 
   const extraDialog = (
     kind: CareExtraKind,
@@ -348,25 +357,94 @@ export default async function CareContractPage({
           </AlertDescription>
         </Alert>
       ) : null}
-      {contract.priceOutdated && contract.saved && contract.current ? (
-        <Alert variant="info">
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span>
-              {t('care.contract.priceOutdated', {
-                saved: priceLabel(contract.saved.perVisitMinor),
-                current: priceLabel(contract.current.perVisitMinor),
-              })}
-            </span>
-            {canWrite ? (
-              <CareRepriceDialog
-                action={repriceCareContractAction.bind(null, slug, contract.id)}
-                from={priceLabel(contract.saved.perVisitMinor)}
-                to={priceLabel(contract.current.perVisitMinor)}
-              />
-            ) : null}
-          </AlertDescription>
-        </Alert>
+      {/* M6-2b: le date scelte a mano (la bozza) e le visite per mese del contratto a date. */}
+      {contract.frequency === 'CUSTOM' ? (
+        <section
+          className="grid gap-3 rounded-2xl border bg-card p-4"
+          data-testid="care-contract-dates"
+        >
+          <h2 className="font-semibold">{t('care.dates.cardTitle')}</h2>
+          {isDraft ? (
+            contract.customDates.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('care.dates.empty')}</p>
+            ) : (
+              <ul className="grid gap-1.5 text-sm">
+                {contract.customDates.map((item) => (
+                  <li key={item.date} className="flex flex-wrap justify-between gap-2">
+                    <span className="first-letter:uppercase">{longDay(item.date)}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {dayName(item.weekday)} · {item.start}–{item.end}
+                      {item.active ? null : ` · ${t('care.dates.slotArchived')}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : contract.canAddDates && contract.upcomingCount === 0 ? (
+            <Alert variant="warning" data-testid="care-dates-none-left">
+              <AlertDescription>{t('care.dates.noneLeft')}</AlertDescription>
+            </Alert>
+          ) : null}
+          {contract.dateMonths.length > 0 ? (
+            <dl className="grid gap-1 text-sm" data-testid="care-dates-months">
+              {contract.dateMonths.map((month) => (
+                <div
+                  key={`${month.year}-${month.month}`}
+                  className="flex flex-wrap justify-between gap-2"
+                >
+                  <dt className="first-letter:uppercase">
+                    {format.dateTime(
+                      new Date(
+                        `${month.year}-${String(month.month).padStart(2, '0')}-01T12:00:00Z`,
+                      ),
+                      { month: 'long', year: 'numeric', timeZone: 'UTC' },
+                    )}
+                  </dt>
+                  <dd className="text-muted-foreground tabular-nums">
+                    {month.totalMinor > 0
+                      ? t('care.dates.monthTotal', {
+                          count: month.visits,
+                          amount: priceLabel(month.totalMinor),
+                        })
+                      : t('care.dates.monthVisits', { count: month.visits })}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </section>
       ) : null}
+      {/* M6-2a: il prezzo nuovo da mandare al cliente, o quello già mandato. */}
+      <CarePriceChangePanel
+        contract={contract}
+        timeZone={ctx.timezone}
+        send={
+          contract.canSendPrice ? sendCarePriceChangeAction.bind(null, slug, contract.id) : null
+        }
+        withdraw={
+          canWrite && contract.priceChange?.status === 'PENDING'
+            ? withdrawCarePriceChangeAction.bind(null, slug, contract.id, contract.priceChange.id)
+            : null
+        }
+        keep={
+          canWrite && contract.priceChange?.status === 'DECLINED'
+            ? keepCarePriceAction.bind(null, slug, contract.id, contract.priceChange.id)
+            : null
+        }
+        reprice={
+          canWrite &&
+          contract.priceOutdated &&
+          contract.saved &&
+          contract.current &&
+          contract.priceChange?.status !== 'ACCEPTED' ? (
+            <CareRepriceDialog
+              action={repriceCareContractAction.bind(null, slug, contract.id)}
+              from={priceLabel(contract.saved.perVisitMinor)}
+              to={priceLabel(contract.current.perVisitMinor)}
+            />
+          ) : null
+        }
+      />
       {contract.status === 'ENDED' && contract.endDate ? (
         <Alert variant="info">
           <AlertDescription>
@@ -439,6 +517,19 @@ export default async function CareContractPage({
               startDate: toIsoDate(addDays(today, 1)),
             }}
           />
+          {contract.canAddDates ? (
+            <CareAddDatesDialog
+              action={addCareContractDatesAction.bind(null, slug, contract.id)}
+              subscriptionId={contract.id}
+              seats={contract.seats}
+              dates={{
+                min: contract.datesMin,
+                max: contract.datesMax,
+                limit: form.datesLimit,
+                lookupPath: routes.subscriptions.dateSlots(),
+              }}
+            />
+          ) : null}
           <CareDetailsDialog
             action={updateCareContractDetailsAction.bind(null, slug, contract.id)}
             currency={currency}
@@ -490,7 +581,7 @@ export default async function CareContractPage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-6">
-          <Card>
+          <Card id="piante" className="scroll-mt-20">
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <CardTitle>{t('care.plants.title', { count: contract.plantCount })}</CardTitle>
               {canWrite && contract.plants.length < CARE_LIMITS.plants ? (

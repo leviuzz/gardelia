@@ -189,6 +189,20 @@ export {
   postBuyerServiceRequestMessage,
   type BuyerRequestMessagePostResult,
 } from './buyer-service-request-thread';
+export {
+  answerCareBookingProposal,
+  previewCareBooking,
+  type BuyerCareBookingDto,
+  type CareBookingAssistantOfferDto,
+  type CareBookingFormDto,
+  type CareBookingPreviewDto,
+} from './buyer-care-bookings';
+export {
+  acceptCareBooking,
+  proposeCareBooking,
+  type ShopCareBookingDto,
+} from './services/care-bookings';
+export type { CareBookingSlotOption, CareBookingViewDto } from './services/care-booking-internals';
 export type {
   BuyerRequestThreadDto,
   BuyerServiceQuoteDto,
@@ -334,6 +348,14 @@ export * from './services/delivery-settings';
 // restano dentro il pacchetto.
 export * from './services/care-settings';
 export * from './services/care-contracts';
+export {
+  countDeclinedCarePriceChanges,
+  keepCarePriceAfterDecline,
+  sendCarePriceChange,
+  withdrawCarePriceChange,
+  type CarePriceMailDeps,
+} from './services/care-price-changes';
+export type { CarePriceChangeView } from './services/care-price-internals';
 export * from './services/care-visits';
 // La visita dal telefono, le foto, gli avvisi, il resoconto e la ruta del día (ADR-078).
 export {
@@ -470,14 +492,24 @@ export {
   type CareUnreadMessagesDto,
 } from './services/care-messages';
 export {
+  disableContractAssistant,
+  enableContractAssistant,
   getAssistantCreditsPanel,
   getContractAssistantCredits,
   giveAssistantCredits,
   isPlantAssistantAvailable,
+  updateCareAssistantOffer,
   type AssistantCreditsPanelDto,
   type AssistantSpeciesDto,
   type ContractAssistantCreditsDto,
 } from './services/plant-assistant';
+export {
+  approveAssistantPack,
+  countPendingAssistantPacks,
+  declineAssistantPack,
+  type AssistantPackMailDeps,
+  type PendingAssistantPackDto,
+} from './services/assistant-packs';
 export {
   answerMyAssistantCase,
   askMyShopForAssistantCredits,
@@ -485,6 +517,7 @@ export {
   getMyAssistantCase,
   getMyAssistantPanel,
   getMyAssistantPhoto,
+  requestMyAssistantPack,
   sendMyAssistantCaseToShop,
   startMyAssistantCase,
   type MyAssistantAnswerDto,
@@ -492,6 +525,7 @@ export {
   type MyAssistantCaseSummaryDto,
   type MyAssistantCreditsDto,
   type MyAssistantDto,
+  type MyAssistantPackRequestDto,
   type MyAssistantPanelDto,
   type StartMyAssistantCaseInput,
 } from './services/my-plant-assistant';
@@ -508,6 +542,7 @@ export {
 } from './ai/plant-assistant';
 export {
   acceptCarePortalInvite,
+  answerMyCarePriceChange,
   changeMyCareVisitDate,
   getCarePortalInvitePreview,
   getMyCareCharge,
@@ -521,6 +556,9 @@ export {
   postMyCareMessage,
   type MyCareMessageDto,
   type MyCareMessagePostResult,
+  type MyCarePriceChangeDto,
+  type MyCarePriceDeps,
+  type MyCarePriceViewDto,
   type MyCareThreadDto,
   type CarePortalInvitePreviewDto,
   type MyCareChangeDeps,

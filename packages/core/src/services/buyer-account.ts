@@ -433,6 +433,28 @@ export interface BuyerDataExport {
       readonly question: string;
       readonly answer: string;
     }[];
+    /** M6-2a: le risposte della persona ai prezzi nuovi delle fiorerie. */
+    readonly priceAnswers: readonly {
+      readonly shop: string;
+      readonly contract: string;
+      readonly answeredAt: string;
+      /** ACCEPTED o DECLINED. */
+      readonly answer: string;
+      readonly reason: string | null;
+    }[];
+    /** M6-3b: i pacchetti di consultas chiesti dalla persona, con la risposta della fioreria. */
+    readonly assistantPacks: readonly {
+      readonly shop: string;
+      readonly contract: string;
+      readonly requestedAt: string;
+      readonly credits: number;
+      readonly priceMinor: number;
+      readonly currency: string;
+      /** PENDING, APPROVED, DECLINED o CANCELLED. */
+      readonly status: string;
+      readonly decidedAt: string | null;
+      readonly reason: string | null;
+    }[];
   };
 }
 
@@ -452,6 +474,8 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       orderPaymentProofs,
       serviceRequests,
       serviceRequestMessages,
+      carePriceAnswers,
+      assistantPacks,
     ] = await Promise.all([
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
@@ -572,6 +596,30 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           has_photo: boolean;
         }[]
       >`SELECT * FROM app_buyer_service_request_messages()`,
+      // M6-2a: le risposte ai prezzi nuovi di Floral Care.
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          contract_number: number;
+          answered_at: Date;
+          answer: string;
+          decline_reason: string | null;
+        }[]
+      >`SELECT * FROM app_buyer_care_price_answers()`,
+      // M6-3b: i pacchetti dell'Asistente de plantas chiesti dalla persona.
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          contract_number: number;
+          created_at: Date;
+          credits: number;
+          price_minor: number;
+          currency: string;
+          status: string;
+          decided_at: Date | null;
+          decline_reason: string | null;
+        }[]
+      >`SELECT * FROM app_buyer_assistant_requests()`,
     ]);
     return {
       exportedAt: new Date().toISOString(),
@@ -672,6 +720,24 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           kind: row.kind,
           question: row.question,
           answer: row.answer,
+        })),
+        priceAnswers: carePriceAnswers.map((row) => ({
+          shop: row.shop_name,
+          contract: formatSubscriptionNumber(row.contract_number),
+          answeredAt: row.answered_at.toISOString(),
+          answer: row.answer,
+          reason: row.decline_reason,
+        })),
+        assistantPacks: assistantPacks.map((row) => ({
+          shop: row.shop_name,
+          contract: formatSubscriptionNumber(row.contract_number),
+          requestedAt: row.created_at.toISOString(),
+          credits: row.credits,
+          priceMinor: row.price_minor,
+          currency: row.currency.trim(),
+          status: row.status,
+          decidedAt: row.decided_at ? row.decided_at.toISOString() : null,
+          reason: row.decline_reason,
         })),
       },
     };

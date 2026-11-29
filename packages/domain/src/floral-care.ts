@@ -8,7 +8,14 @@
  * Prezzi, distanze e date li calcola SOLO il server: dal browser arrivano scelte, mai importi.
  */
 import { z } from 'zod';
-import { addDays, compareDates, dayOfWeek, daysInMonth, type CalendarDate } from './calendar';
+import {
+  addDays,
+  compareDates,
+  dayOfWeek,
+  daysInMonth,
+  toIsoDate,
+  type CalendarDate,
+} from './calendar';
 import { optionalPhoneField } from './customer';
 import {
   isWeekday,
@@ -92,8 +99,29 @@ export type PlantLight = (typeof PLANT_LIGHT_LEVELS)[number];
  * così il canone è sempre uguale; settimanali in 1–3 giorni (gli hotel lo chiedono), con 4 o 5
  * visite al mese secondo il calendario.
  */
-export const CARE_FREQUENCIES = ['MONTHLY_1', 'MONTHLY_2', 'WEEKLY'] as const;
+export const CARE_FREQUENCIES = ['MONTHLY_1', 'MONTHLY_2', 'WEEKLY', 'CUSTOM'] as const;
 export type CareFrequency = (typeof CARE_FREQUENCIES)[number];
+/**
+ * Le frequenze che si ripetono: le visite le calcola il calendario (e il lavoro di ogni giorno le
+ * crea per 60 giorni). «Date scelte a mano» (`CUSTOM`, M6-2b) no: le visite sono le date scelte.
+ */
+export type CareRepeatingFrequency = Exclude<CareFrequency, 'CUSTOM'>;
+
+export function isRepeatingCareFrequency(
+  frequency: CareFrequency,
+): frequency is CareRepeatingFrequency {
+  return frequency !== 'CUSTOM';
+}
+
+/** «Date scelte a mano» (M6-2b, ADR-090): quante date per volta e quanto avanti. */
+export const CARE_CUSTOM_LIMITS = {
+  /** Date in un contratto nuovo o in un «Aggiungi date». */
+  datesMax: 24,
+  /** Date di una prenotazione dalla vetrina. */
+  bookingDatesMax: 12,
+  /** Fino a quanti mesi da oggi. */
+  monthsAhead: 12,
+} as const;
 
 /** Le occorrenze del giorno nel mese per le frequenze mensili. */
 export const MONTHLY_OCCURRENCES: Readonly<Record<'MONTHLY_1' | 'MONTHLY_2', readonly number[]>> = {
@@ -406,6 +434,15 @@ export const careDateField = z.preprocess(
   }),
 );
 
+/**
+ * Un giorno facoltativo (M6-2b: il primo giorno con le date scelte a mano): vuoto o assente = non
+ * scelto, se no le regole di `careDateField`.
+ */
+export const optionalCareDateField = z.preprocess(
+  (value) => (value === null || toTrimmedString(value) === '' ? undefined : value),
+  careDateField.optional(),
+);
+
 /** Impostazioni di Floral Care della fioreria (Ajustes → Floral Care). */
 export function careSettingsSchema(currency: CurrencyCode) {
   return z.object({
@@ -518,31 +555,92 @@ export const carePlantSchema = z.object({
 });
 export type CarePlantInput = z.infer<typeof carePlantSchema>;
 
+/**
+ * Una data scelta a mano con la sua fascia (M6-2b). Il modulo la manda come «AAAA-MM-GG|fascia»;
+ * il server ricontrolla fascia, giorno della settimana e posto.
+ */
+export const careCustomDateItem = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') return value;
+    const [date = '', slotId = ''] = value.split('|');
+    return { date, slotId };
+  },
+  z.object({ date: careDateField, slotId: z.uuid({ error: 'invalid_option' }) }),
+);
+export type CareCustomDate = z.infer<typeof careCustomDateItem>;
+
+/** Le date scelte a mano, fino a `max`, senza giorni ripetuti (in ordine di data). */
+export function careCustomDatesField(max: number) {
+  return multiValueField(careCustomDateItem, max).transform((dates, ctx) => {
+    const days = new Set(dates.map((item) => toIsoDate(item.date)));
+    if (days.size !== dates.length) {
+      ctx.addIssue({ code: 'custom', message: 'care_date_repeated' });
+      return z.NEVER;
+    }
+    return [...dates].sort((a, b) => compareDates(a.date, b.date));
+  });
+}
+
 const careScheduleShape = {
   frequency: enumField(CARE_FREQUENCIES),
   /** Le fasce scelte: una per le frequenze mensili, una per giorno per quella settimanale. */
-  slotIds: multiValueField(z.uuid({ error: 'invalid_option' }), CARE_LIMITS.weeklyDaysMax).refine(
-    (list) => list.length > 0,
-    { error: 'required' },
-  ),
-  startDate: careDateField,
+  slotIds: multiValueField(z.uuid({ error: 'invalid_option' }), CARE_LIMITS.weeklyDaysMax),
+  /** M6-2b: con «Date scelte a mano», le date con la loro fascia (al posto di fasce e primo giorno). */
+  customDates: careCustomDatesField(CARE_CUSTOM_LIMITS.datesMax),
+  /** Il primo giorno; con le date scelte a mano non serve (vale la prima data). */
+  startDate: optionalCareDateField,
   seats: optionalInteger({ min: 1, max: CARE_LIMITS.visitSeats }).transform((value) => value ?? 1),
 };
 
+/**
+ * Le regole del calendario che dipendono dalla frequenza (contratto, calendario e prenotazione): le
+ * date scelte a mano vogliono almeno una data (non nel cambio di calendario: le visite già in
+ * agenda restano e le date si aggiungono dopo); le altre almeno una fascia e il primo giorno. Gira
+ * anche quando un altro campo ha già un errore: le liste si contano solo se sono liste.
+ */
+export function refineCareSchedule(
+  value: {
+    readonly frequency: CareFrequency;
+    readonly slotIds: readonly string[];
+    readonly customDates: readonly CareCustomDate[];
+    readonly startDate?: CalendarDate | undefined;
+  },
+  ctx: z.RefinementCtx,
+  options: { readonly datesRequired: boolean } = { datesRequired: true },
+): void {
+  const count = (list: unknown) => (Array.isArray(list) ? list.length : null);
+  if (value.frequency === 'CUSTOM') {
+    if (options.datesRequired && count(value.customDates) === 0) {
+      ctx.addIssue({ code: 'custom', path: ['customDates'], message: 'care_dates_required' });
+    }
+    return;
+  }
+  if (count(value.slotIds) === 0) {
+    ctx.addIssue({ code: 'custom', path: ['slotIds'], message: 'required' });
+  }
+  if (value.startDate === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['startDate'], message: 'required' });
+  }
+}
+
 /** Nuovo contratto (borrador): sede, frequenza e fasce, primo giorno, servizi, dati della sede. */
 export function careContractSchema(country: MarketCountry) {
-  return z.object({
-    customerAddressId: z.preprocess(toTrimmedString, z.uuid({ error: 'required' })),
-    ...careScheduleShape,
-    serviceIds: multiValueField(z.uuid({ error: 'invalid_option' }), CARE_LIMITS.services),
-    contactName: optionalText(CARE_LIMITS.contactName),
-    contactPhone: optionalPhoneField(country),
-    /** Gafete, estacionamiento, horario de acceso, días que el lugar cierra. */
-    accessNotes: optionalText(CARE_LIMITS.siteNotes),
-    notes: optionalText(CARE_LIMITS.notes),
-    /** Fuori dal raggio: il fiorista conferma che va lo stesso. */
-    outOfRangeConfirmed: checkboxField(),
-  });
+  return z
+    .object({
+      customerAddressId: z.preprocess(toTrimmedString, z.uuid({ error: 'required' })),
+      ...careScheduleShape,
+      serviceIds: multiValueField(z.uuid({ error: 'invalid_option' }), CARE_LIMITS.services),
+      contactName: optionalText(CARE_LIMITS.contactName),
+      contactPhone: optionalPhoneField(country),
+      /** Gafete, estacionamiento, horario de acceso, días que el lugar cierra. */
+      accessNotes: optionalText(CARE_LIMITS.siteNotes),
+      notes: optionalText(CARE_LIMITS.notes),
+      /** Fuori dal raggio: il fiorista conferma che va lo stesso. */
+      outOfRangeConfirmed: checkboxField(),
+      /** M6-3: l'Asistente de plantas con l'offerta della fioreria (copiata nel contratto). */
+      assistant: checkboxField(),
+    })
+    .superRefine(refineCareSchedule);
 }
 export type CareContractInput = z.infer<ReturnType<typeof careContractSchema>>;
 
@@ -562,7 +660,7 @@ export function careContractDetailsSchema(country: MarketCountry) {
 export type CareContractDetailsInput = z.infer<ReturnType<typeof careContractDetailsSchema>>;
 
 /** Cambio di frequenza, fasce o primo giorno di un contratto (vale per le visite future). */
-export const careScheduleSchema = z.object(careScheduleShape);
+export const careScheduleSchema = z.object(careScheduleShape).superRefine(refineCareSchedule);
 export type CareScheduleInput = z.infer<typeof careScheduleSchema>;
 
 /**
@@ -571,12 +669,33 @@ export type CareScheduleInput = z.infer<typeof careScheduleSchema>;
  */
 export const careNoticeSchema = z.object({ customerNotified: checkboxField() });
 
-/** Nuovo calendario di un contratto attivo, con la casella dell'avviso. */
-export const careScheduleChangeSchema = z.object({
-  ...careScheduleShape,
-  ...careNoticeSchema.shape,
-});
+/**
+ * Nuovo calendario di un contratto attivo, con la casella dell'avviso. Verso le date scelte a mano
+ * non servono date: le visite già in agenda restano e le date si aggiungono con «Aggiungi date».
+ */
+export const careScheduleChangeSchema = z
+  .object({
+    ...careScheduleShape,
+    ...careNoticeSchema.shape,
+  })
+  .superRefine((value, ctx) => refineCareSchedule(value, ctx, { datesRequired: false }));
 export type CareScheduleChangeInput = z.infer<typeof careScheduleChangeSchema>;
+
+/**
+ * M6-2b «Aggiungi date» di un contratto a date: da 1 a 24 date, con «Sì, ho avvisato il cliente»
+ * (le visite nuove cambiano quanto paga).
+ */
+export const careAddDatesSchema = z
+  .object({
+    customDates: careCustomDatesField(CARE_CUSTOM_LIMITS.datesMax),
+    ...careNoticeSchema.shape,
+  })
+  .superRefine((value, ctx) => {
+    if (Array.isArray(value.customDates) && value.customDates.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['customDates'], message: 'care_dates_required' });
+    }
+  });
+export type CareAddDatesInput = z.infer<typeof careAddDatesSchema>;
 
 /** "Hecha" o "No se pudo": una nota facoltativa per il registro della visita. */
 export const careVisitOutcomeSchema = z.object({ note: optionalText(CARE_LIMITS.notes) });
@@ -685,9 +804,21 @@ export type CareEndInput = z.infer<typeof careEndSchema>;
 export const CARE_CONTRACT_VIEWS = ['active', 'draft', 'closed'] as const;
 export type CareContractView = (typeof CARE_CONTRACT_VIEWS)[number];
 export const CARE_PAGE_SIZE = 20;
+/** M6-2a: «No al prezzo nuovo» (`declined`), i contratti con un «no» ancora da gestire. */
+export const CARE_CONTRACT_PRICE_FILTERS = ['declined'] as const;
+export type CareContractPriceFilter = (typeof CARE_CONTRACT_PRICE_FILTERS)[number];
+/** M6-3b: «Domande da approvare» (`requested`), i contratti con un pacchetto chiesto in attesa. */
+export const CARE_CONTRACT_ASSISTANT_FILTERS = ['requested'] as const;
+export type CareContractAssistantFilter = (typeof CARE_CONTRACT_ASSISTANT_FILTERS)[number];
 
 export const careContractListFiltersSchema = z.object({
   view: z.preprocess(toTrimmedString, z.enum(CARE_CONTRACT_VIEWS).catch('active')),
+  /** Qualsiasi altro valore = nessun filtro. */
+  price: z.preprocess(toTrimmedString, z.enum(CARE_CONTRACT_PRICE_FILTERS).nullable().catch(null)),
+  assistant: z.preprocess(
+    toTrimmedString,
+    z.enum(CARE_CONTRACT_ASSISTANT_FILTERS).nullable().catch(null),
+  ),
   q: z.preprocess(toTrimmedString, z.string().max(80).catch('')),
   page: z.preprocess(
     (value) => (typeof value === 'string' ? Number(value) : value),
@@ -712,7 +843,15 @@ export interface CareSlotLike {
 export function careScheduleProblem(
   frequency: CareFrequency,
   slots: readonly CareSlotLike[],
-): 'required' | 'care_one_slot' | 'care_repeated_weekday' | 'too_many_items' | null {
+):
+  | 'required'
+  | 'care_one_slot'
+  | 'care_repeated_weekday'
+  | 'too_many_items'
+  | 'care_custom_no_slots'
+  | null {
+  // Date scelte a mano: nessuna fascia del contratto (ogni data ha la sua).
+  if (frequency === 'CUSTOM') return slots.length === 0 ? null : 'care_custom_no_slots';
   if (slots.length === 0) return 'required';
   if (frequency !== 'WEEKLY') return slots.length === 1 ? null : 'care_one_slot';
   if (slots.length > CARE_LIMITS.weeklyDaysMax) return 'too_many_items';
@@ -743,6 +882,8 @@ export function careVisitDates(input: {
   readonly until: CalendarDate;
 }): CalendarDate[] {
   const { from, until } = input;
+  // Date scelte a mano (M6-2b): niente calendario, le visite sono le date del contratto.
+  if (input.frequency === 'CUSTOM') return [];
   if (compareDates(from, until) > 0 || input.weekdays.length === 0) return [];
   const dates: CalendarDate[] = [];
   if (input.frequency === 'WEEKLY') {
@@ -772,7 +913,7 @@ export function careVisitDates(input: {
 
 /** Quante visite ci sono in un mese con questa frequenza: da–a (le settimanali variano). */
 export function careVisitsPerMonth(
-  frequency: CareFrequency,
+  frequency: CareRepeatingFrequency,
   weekdayCount: number,
 ): { readonly min: number; readonly max: number } {
   if (frequency === 'MONTHLY_1') return { min: 1, max: 1 };
@@ -955,9 +1096,92 @@ export function priceCareVisit(
 /** Canone stimato di un mese: da–a, secondo quante visite cadono nel mese. */
 export function estimateCareMonth(
   perVisitMinor: number,
-  frequency: CareFrequency,
+  frequency: CareRepeatingFrequency,
   weekdayCount: number,
 ): { readonly minMinor: number; readonly maxMinor: number } {
   const visits = careVisitsPerMonth(frequency, weekdayCount);
   return { minMinor: perVisitMinor * visits.min, maxMinor: perVisitMinor * visits.max };
+}
+
+// -----------------------------------------------------------------------------
+// Date scelte a mano (M6-2b, ADR-090)
+// -----------------------------------------------------------------------------
+
+export type CareCustomDateProblem =
+  | 'care_dates_required'
+  | 'care_date_past'
+  | 'care_date_too_soon'
+  | 'care_date_too_far'
+  | 'care_date_slot'
+  | 'care_slot_weekday';
+
+/**
+ * Le date scelte vanno bene? Fra `min` e `max` (inclusi), ognuna in una fascia attiva del suo
+ * giorno della settimana. Prima di `min`: passata (prima di oggi) o troppo presto (il preavviso
+ * della prenotazione). Restituisce il primo problema con la sua data, o null.
+ */
+export function careCustomDatesProblem(input: {
+  readonly dates: readonly CareCustomDate[];
+  readonly today: CalendarDate;
+  readonly min: CalendarDate;
+  readonly max: CalendarDate;
+  readonly slots: ReadonlyMap<string, { readonly weekday: number; readonly active: boolean }>;
+}): { readonly problem: CareCustomDateProblem; readonly date: CalendarDate | null } | null {
+  if (input.dates.length === 0) return { problem: 'care_dates_required', date: null };
+  for (const item of input.dates) {
+    if (compareDates(item.date, input.min) < 0) {
+      const past = compareDates(item.date, input.today) < 0;
+      return { problem: past ? 'care_date_past' : 'care_date_too_soon', date: item.date };
+    }
+    if (compareDates(item.date, input.max) > 0) {
+      return { problem: 'care_date_too_far', date: item.date };
+    }
+    const slot = input.slots.get(item.slotId);
+    if (!slot?.active) return { problem: 'care_date_slot', date: item.date };
+    if (slot.weekday !== dayOfWeek(item.date)) {
+      return { problem: 'care_slot_weekday', date: item.date };
+    }
+  }
+  return null;
+}
+
+/** L'ultimo giorno per le date scelte a mano: `monthsAhead` mesi da `from` (stesso giorno, o l'ultimo del mese). */
+export function careCustomDatesMax(from: CalendarDate, monthsAhead: number): CalendarDate {
+  const total = from.year * 12 + (from.month - 1) + monthsAhead;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  return { year, month, day: Math.min(from.day, daysInMonth(year, month)) };
+}
+
+/** Le date per mese, con il totale al prezzo per visita (per il modulo e la scheda del contratto). */
+export function careCustomMonths(
+  dates: readonly CalendarDate[],
+  perVisitMinor: number,
+): readonly {
+  readonly year: number;
+  readonly month: number;
+  readonly visits: number;
+  readonly totalMinor: number;
+}[] {
+  const byMonth = new Map<string, { year: number; month: number; visits: number }>();
+  for (const date of dates) {
+    const key = `${date.year}-${date.month}`;
+    const entry = byMonth.get(key) ?? { year: date.year, month: date.month, visits: 0 };
+    entry.visits += 1;
+    byMonth.set(key, entry);
+  }
+  return [...byMonth.values()]
+    .sort((a, b) => a.year - b.year || a.month - b.month)
+    .map((entry) => ({ ...entry, totalMinor: entry.visits * perVisitMinor }));
+}
+
+/** Al mese da–a con le date scelte: il mese con meno visite e quello con più. */
+export function careCustomMonthRange(
+  dates: readonly CalendarDate[],
+  perVisitMinor: number,
+): { readonly minMinor: number; readonly maxMinor: number } | null {
+  const months = careCustomMonths(dates, perVisitMinor);
+  if (months.length === 0) return null;
+  const totals = months.map((month) => month.totalMinor);
+  return { minMinor: Math.min(...totals), maxMinor: Math.max(...totals) };
 }

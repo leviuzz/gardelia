@@ -17,6 +17,7 @@ import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { ActionButton } from '@/components/form/action-button';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
+import { CareBookingCard } from '@/components/requests/care-booking-card';
 import { ServiceRequestDetails } from '@/components/requests/service-request-details';
 import { ServiceRequestMessagesCard } from '@/components/requests/service-request-messages-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -29,10 +30,12 @@ import { tenantRoutes } from '@/lib/routes';
 import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
 import { getTenantContext } from '@/lib/tenant';
 import {
+  acceptCareBookingAction,
   closeServiceRequestAction,
   declineServiceRequestAction,
   prepareCareContractAction,
   prepareServiceQuoteAction,
+  proposeCareBookingAction,
 } from '../actions';
 import { DeclineRequestForm } from './decline-form';
 
@@ -68,6 +71,7 @@ export default async function ServiceRequestPage({
     canCreateOrder,
     canCreateContract,
     canClose,
+    booking,
   } = await orNotFound(getServiceRequest(ctx, requestId));
   const t = await getTranslations();
   const format = await getFormatter();
@@ -174,68 +178,81 @@ export default async function ServiceRequestPage({
       ) : request.status === 'NEW' && !hasPermission(ctx, 'requests:write') ? (
         <p className="text-sm text-muted-foreground">{t('requests.staffHint')}</p>
       ) : null}
-      <Card data-testid="request-quote-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
-            {t('requests.quote.title')}
-          </CardTitle>
-          <CardDescription>{t('requests.quote.subtitle')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {quoteDeclined ? (
-            <Alert variant="warning" data-testid="request-quote-declined">
-              <AlertDescription className="space-y-1">
-                <p className="font-medium">{t('requests.quote.declinedTitle')}</p>
-                <p className="whitespace-pre-line">
-                  {quoteDeclined.reason ?? t('requests.quote.declinedNoReason')}
-                </p>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {quote ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="min-w-0 space-y-1">
-                <p className="flex flex-wrap items-center gap-2 font-medium">
-                  <span className="tabular-nums">{quote.numberLabel}</span>
-                  <Badge variant="secondary" data-testid="request-quote-status">
-                    {t(`quotes.statuses.${quote.status}`)}
-                  </Badge>
-                </p>
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {money(quote.totalMinor, quote.currency)}
-                  {quote.validUntil
-                    ? ` · ${t('requests.quote.validUntil', {
-                        date: format.dateTime(new Date(`${quote.validUntil}T12:00:00Z`), {
-                          day: 'numeric',
-                          month: 'long',
-                          timeZone: 'UTC',
-                        }),
-                      })}`
-                    : null}
-                </p>
+      {booking ? (
+        <CareBookingCard
+          booking={booking}
+          accept={acceptCareBookingAction.bind(null, ctx.tenantSlug, request.id)}
+          propose={proposeCareBookingAction.bind(null, ctx.tenantSlug, request.id)}
+          contractHref={
+            booking.subscription ? routes.subscriptions.detail(booking.subscription.id) : null
+          }
+          datesLookupPath={routes.subscriptions.dateSlots()}
+        />
+      ) : null}
+      {booking ? null : (
+        <Card data-testid="request-quote-card">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
+              {t('requests.quote.title')}
+            </CardTitle>
+            <CardDescription>{t('requests.quote.subtitle')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {quoteDeclined ? (
+              <Alert variant="warning" data-testid="request-quote-declined">
+                <AlertDescription className="space-y-1">
+                  <p className="font-medium">{t('requests.quote.declinedTitle')}</p>
+                  <p className="whitespace-pre-line">
+                    {quoteDeclined.reason ?? t('requests.quote.declinedNoReason')}
+                  </p>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {quote ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    <span className="tabular-nums">{quote.numberLabel}</span>
+                    <Badge variant="secondary" data-testid="request-quote-status">
+                      {t(`quotes.statuses.${quote.status}`)}
+                    </Badge>
+                  </p>
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    {money(quote.totalMinor, quote.currency)}
+                    {quote.validUntil
+                      ? ` · ${t('requests.quote.validUntil', {
+                          date: format.dateTime(new Date(`${quote.validUntil}T12:00:00Z`), {
+                            day: 'numeric',
+                            month: 'long',
+                            timeZone: 'UTC',
+                          }),
+                        })}`
+                      : null}
+                  </p>
+                </div>
+                <Button asChild variant="outline" size="sm">
+                  <Link href={routes.quotes.detail(quote.id)}>{t('requests.quote.open')}</Link>
+                </Button>
               </div>
-              <Button asChild variant="outline" size="sm">
-                <Link href={routes.quotes.detail(quote.id)}>{t('requests.quote.open')}</Link>
-              </Button>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('requests.quote.none')}</p>
-          )}
-          {canPrepareQuote ? (
-            <ActionButton
-              action={prepareServiceQuoteAction.bind(null, ctx.tenantSlug, request.id)}
-              icon={<FileText />}
-              data-testid="request-prepare-quote"
-            >
-              {quote ? t('requests.quote.prepareAnother') : t('requests.quote.prepare')}
-            </ActionButton>
-          ) : null}
-          {!customer && request.status === 'NEW' ? (
-            <p className="text-sm text-muted-foreground">{t('requests.quote.noCustomer')}</p>
-          ) : null}
-        </CardContent>
-      </Card>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('requests.quote.none')}</p>
+            )}
+            {canPrepareQuote ? (
+              <ActionButton
+                action={prepareServiceQuoteAction.bind(null, ctx.tenantSlug, request.id)}
+                icon={<FileText />}
+                data-testid="request-prepare-quote"
+              >
+                {quote ? t('requests.quote.prepareAnother') : t('requests.quote.prepare')}
+              </ActionButton>
+            ) : null}
+            {!customer && request.status === 'NEW' ? (
+              <p className="text-sm text-muted-foreground">{t('requests.quote.noCustomer')}</p>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
 
       {canCreateOrder && quote ? (
         <Card data-testid="request-create-order">

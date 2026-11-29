@@ -411,7 +411,7 @@ Piano di dettaglio approvato il 26/11 (ADR-088), in tre rilasci: M3-1 «Messaggi
   - Le foto delle prove si cancellano 30 giorni dopo la chiusura; prove e contanti sono nello ZIP
     della fioreria, le prove in «Descargar mis datos».
 
-## 7. M5, servizi in vetrina e richieste con preventivo (piano di dettaglio del 28/11)
+## 7. M5, servizi in vetrina e richieste con preventivo (su staging il 28/11, con la revisione)
 
 Il piano del giro (C7, F9) in due rilasci, con la revisione di tutto il blocco alla fine (il modo
 di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 quando parte.
@@ -476,6 +476,125 @@ di lavorare «tutto di fila» del 28/11). Il dettaglio tecnico è in ADR-089 qua
   - PROPOSTO: l'ordine nel conto di chi compra; «No, gracias» torna fra le nuove; messaggi per
     tutta la squadra; «Chiudi» senza email; Floral Care chiusa a mano dopo il contratto; le note
     del preventivo con il riassunto della richiesta.
+
+## 8. M6, Floral Care prenotabile dal cliente (piano di dettaglio del 28/11)
+
+Il piano del giro (C8, F10) in tre rilasci, con la revisione di tutto il blocco alla fine. Il
+dettaglio tecnico va in ADR-090 quando parte.
+
+- **M6-1 «Prenota Floral Care»:**
+  - vetrina: «Desde $X por visita» calcolato dalle tariffe; il modulo «Reserva Floral Care» a
+    passi: dirección con Google, piante chicas, medianas e grandes, frequenza, fasce «Disponible»
+    o «Sin lugar» (mai i posti) e primo giorno, il prezzo subito dal server (per visita, al mese,
+    traslado; fuori raggio non si prenota), i termini della fioreria da accettare;
+  - chi compra: la prenotazione in «Mis solicitudes» con il prezzo visto, la proposta di un'altra
+    fascia con «Aceptar» e «No, gracias», «Ver en Mi Floral Care» quando è accettata;
+  - il fiorista: in Richieste la scheda «Prenotazione» con «Accetta la prenotazione» (indirizzo in
+    rubrica, contratto con le piante dichiarate, visite, addebito e Mi Floral Care aperto, in una
+    sola transazione) o «Proponi un'altra fascia» (obbligata se la fascia è piena o il prezzo è
+    cambiato), «Rifiuta»; in Floral Care il rimando alle prenotazioni da gestire;
+  - database: `CareBookingRequest` e le sue fasce, con RLS e la guardia delle richieste; le
+    coordinate dell'indirizzo sulla richiesta, cancellate dopo 30 giorni.
+  - **fatto sul ramo di lavoro (28/11, ADR-090)**, con due scostamenti dal piano: le fasce scelte
+    stanno sulla prenotazione come elenco (ricontrollate all'accettazione) e, quando chi compra
+    accetta la proposta, la prenotazione torna alla fioreria che la accetta con un tocco (il
+    contratto lo fa partire sempre la fioreria, PROPOSTO).
+- **M6-2 «Correggi le piante e date scelte a mano»:** alla prima visita il fiorista corregge le
+  piante e il cliente accetta il prezzo nuovo in Mi Floral Care, dal mese dopo; la frequenza «Date
+  scelte a mano» per i contratti e per le prenotazioni.
+  - **M6-2a, il prezzo nuovo (fatto sul ramo di lavoro il 29/11):**
+    - il fiorista corregge le piante nel contratto (dalla visita, «Correggi le piante») e, con il
+      prezzo di adesso diverso, «Manda il prezzo nuovo al cliente» a chi vede i prezzi in Mi Floral
+      Care (o «Aggiorna prezzo» se l'ha concordato a voce);
+    - il cliente vede prima e dopo, le piante contate, e risponde «Aceptar precio nuevo» o «No,
+      gracias» con un motivo facoltativo;
+    - accettato, lo applica il lavoro di ogni giorno: il mese della risposta resta al prezzo
+      vecchio, dal mese dopo vale il nuovo; il «no» va in «Da gestire», con l'elenco dei contratti
+      filtrato, e il fiorista tiene il prezzo di prima o ne manda un altro;
+    - un prezzo mandato si ritira da solo se cambiano piante, servizi o calendario, con «Aggiorna
+      prezzo» e alla fine del contratto.
+  - **M6-2b, le date scelte a mano (fatto sul ramo di lavoro il 29/11):**
+    - nel contratto il fiorista sceglie le date una per una (fino a 24, fino a 12 mesi) su un
+      calendario con le fasce del giorno, «C'è posto» o «Piena»; la bozza non tiene posti;
+    - «Conferma contratto» crea una visita per data: con la fascia piena un'altra dello stesso
+      giorno o «Da riprogrammare», con un giorno bloccato come per le altre visite;
+    - dopo, «Aggiungi date» con i controlli stretti e «Sì, ho avvisato il cliente»; al mese contano
+      le visite del mese; il lavoro di ogni giorno non crea visite per i contratti a date;
+    - dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale;
+      la fioreria accetta solo se c'è posto in tutte, se no «Proponi altre date».
+- **M6-3 «Assistente col prezzo del fiorista» (piano di dettaglio del 29/11, in due parti):**
+  - **M6-3a, l'offerta, il contratto e il canone** (fatto sul ramo di lavoro il 29/11; il primo
+    canone va nell'addebito del mese dopo, perché quello del mese della conferma nasce prima delle
+    domande):
+    - Impostazioni → Floral Care, nella scheda dell'assistente, «La tua offerta»: domande comprese
+      ogni mese (da 1 a 100), prezzo al mese (anche 0), pacchetto facoltativo (quante domande e
+      prezzo); vale per i contratti nuovi;
+    - il contratto la sceglie nel modulo (la casella fra i servizi) e la copia alla conferma; su un
+      contratto confermato «Attiva l'assistente» e «Togli l'assistente», con «Sì, ho avvisato il
+      cliente»;
+    - dalla vetrina chi compra la sceglie prenotando e vede il canone nel riepilogo; la fioreria
+      accetta solo con l'offerta ancora uguale;
+    - le domande del mese arrivano il primo del mese (lavoro di ogni giorno, prima degli addebiti)
+      e subito all'attivazione, dal saldo della fioreria, una volta per mese (`MONTHLY`); senza
+      saldo non arrivano e la fioreria lo vede; un mese conta solo dentro le date del contratto
+      (un contratto che parte il mese dopo le riceve il primo del suo mese, revisione di M6);
+    - il canone è una riga «Asistente de plantas» (`ASSISTANT`) nel primo addebito del mese delle
+      domande o dopo: niente domande, niente canone.
+  - **M6-3b, i pacchetti chiesti dal cliente** (fatto sul ramo di lavoro il 29/11; in più: «Togli
+    l'assistente» annulla la richiesta in attesa, la risposta resta in Mi Floral Care 30 giorni):
+    - in Mi Floral Care chi vede i prezzi chiede il pacchetto del contratto, dopo aver letto che le
+      domande comprate non si rimborsano a fine contratto; una richiesta in attesa per contratto,
+      scritta solo da `app_portal_assistant_request` (il pacchetto lo legge dal contratto);
+    - la fioreria approva (crediti dal suo saldo, la riga nel prossimo addebito) o rifiuta con un
+      motivo facoltativo; «Da gestire» conta le richieste; a fine contratto quelle in attesa si
+      annullano;
+    - email ai gestori per la richiesta, a chi l'ha chiesta per la risposta.
+  - **PROPOSTO:** domande del mese e canone solo insieme; niente frazioni di mese; canone e
+    pacchetti come righe, mai come ajustes; le domande non usate restano fino alla fine e tornano
+    alla fioreria; avviso al cliente per attivare o togliere; l'offerta cambiata solo per i
+    contratti nuovi; pacchetti solo con l'assistente e da chi vede i prezzi; «Dar créditos» resta
+    per i regali.
+  - **DA VALIDARE:** termini per chi compra (canone, domande comprate non rimborsabili) e IVA della
+    rivendita (contador della fioreria).
+- **PROPOSTO (M6-1):** la prenotazione è una richiesta di Floral Care (con un rimando in Floral
+  Care); «desde $X» dalle tariffe; «Disponible» = posto in tutte le visite del primo mese; le
+  piante dichiarate in tre righe da completare alla prima visita; un posto per visita; fascia piena
+  o prezzo cambiato → proposta; Mi Floral Care aperto subito con i soldi visibili; distanza
+  sconosciuta con il traslado da confermare; si salva il testo dei termini accettato; nessuna
+  scadenza automatica.
+- **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
+  dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
+
+## 9. M2, opzioni ed extra (piano di dettaglio del 29/11)
+
+- **Due rilasci:** M2-1 «Tamaños e colori», M2-2 «Complementi, armado e upsell».
+- **M2-1, i tamaños e i colori:**
+  - **il fiorista** aggiunge a un prodotto i suoi tamaños («Chico», «Mediano», «Grande»), ognuno un
+    prodotto con prezzo, ricetta e costo suoi, collegato al principale (fino a 5); i tamaños seguono
+    il negozio, il nome e l'archivio del principale; nella ricetta segna le righe in cui il cliente
+    sceglie il colore (carta, nastro: al massimo 3, fra i colori dell'ingrediente) e quelle da
+    mostrare in «Incluye»;
+  - **chi compra** vede il prodotto una volta, con «Desde $X»; nella pagina sceglie il tamaño (prezzo,
+    «Incluye» e foto cambiano) e i colori («Que elija la florería» di default); carrello, ordine,
+    conto ed email dicono tamaño e colori;
+  - **nell'app** la riga dice il tamaño e la ricetta i colori scelti, nella pagina dell'ordine, nella
+    comanda e nei biglietti; la produzione del giorno li conta per colore;
+  - **tecnica:** `sizeOfItemId` e `sizeLabel` su `CatalogItem`, due caselle sulle righe della
+    ricetta; le scelte nella fotografia della riga (come il Diseñador); carrello `v2` con i colori;
+    ricerca e sitemap contano solo i principali.
+- **M2-2, complementi, armado e upsell:**
+  - **complementi:** fino a 6 accessori o floreros per prodotto, nella pagina del prodotto e in
+    «Agrega a tu pedido» del modulo d'ordine; i floreros (`CONTAINER`) possono andare online;
+  - **«Ármalo en ramo»** per i fiori a stelo: prezzo e carta nelle Impostazioni del negozio, il colore
+    della carta a scelta, una riga «Armado en ramo» nell'ordine;
+  - **upsell di Floral Care** («¿Tienes plantas? Te las cuidamos: Floral Care desde $X») sulle piante,
+    su «¡Listo!» e nell'email di accettazione, solo se la fioreria lo offre in vetrina.
+- **PROPOSTO:** tamaños come prodotti collegati; colori a scelta senza cambio di prezzo; uno stesso
+  prodotto una volta per ordine; «Incluye» con le righe accese; complementi fino a 6; armado per
+  ramo, almeno 3 steli, la carta non scaricata dall'inventario; upsell solo con Floral Care in
+  vetrina.
+- **DA VALIDARE:** aviso de privacidad (il cookie del carrello con tamaño, colori e armado); termini
+  per chi compra (un colore scelto che finisce segue la politica di sostituzione).
 
 ## PROPOSTO (da confermare)
 

@@ -49,6 +49,7 @@ import {
   lockServiceRequestTx,
 } from '../service-request-thread-internals';
 import { getEntitlements } from './billing';
+import { readShopCareBookingTx, type ShopCareBookingDto } from './care-bookings';
 import { dateToParts } from './quote-internals';
 
 export interface ServiceRequestListItemDto {
@@ -196,6 +197,8 @@ export interface ShopServiceRequestDto {
   readonly canCreateContract: boolean;
   /** «Chiudi la richiesta». */
   readonly canClose: boolean;
+  /** M6-1: la prenotazione di Floral Care (al posto di preventivo e «Crea il contratto»). */
+  readonly booking: ShopCareBookingDto | null;
 }
 
 /** La pagina della richiesta. Un ID di un'altra fioreria è un 404 con l'evento di sicurezza. */
@@ -233,10 +236,18 @@ export async function getServiceRequest(
     });
     // «Crea il contratto» solo se Floral Care è nel piano (il servizio lo richiede comunque).
     const careIncluded = row.kind === 'CARE' && (await getEntitlements(ctx, tx)).floralCare;
-    return { row, quotes, careIncluded };
+    const booking =
+      row.kind === 'CARE'
+        ? await readShopCareBookingTx(tx, ctx, {
+            id: row.id,
+            status: row.status,
+            customerId: row.customerId,
+          })
+        : null;
+    return { row, quotes, careIncluded, booking };
   });
   if (!found) return notFound(ctx, 'ServiceRequest', requestId);
-  const { row, quotes, careIncluded } = found;
+  const { row, quotes, careIncluded, booking } = found;
   const request = toServiceRequestDto(row);
   const today = todayInTimeZone(ctx.timezone);
   const shown =
@@ -270,7 +281,8 @@ export async function getServiceRequest(
       hasPermission(ctx, 'quotes:write') &&
       canPrepareServiceQuote(request.status) &&
       !openQuote &&
-      row.customer !== null,
+      row.customer !== null &&
+      booking === null,
     canCreateOrder:
       hasPermission(ctx, 'orders:write') &&
       request.status === 'ACCEPTED' &&
@@ -280,9 +292,11 @@ export async function getServiceRequest(
       canWrite &&
       hasPermission(ctx, 'subscriptions:write') &&
       careIncluded &&
+      booking === null &&
       canShopCloseServiceRequest(request.status) &&
       row.customer !== null,
     canClose: canWrite && canShopCloseServiceRequest(request.status),
+    booking,
   };
 }
 

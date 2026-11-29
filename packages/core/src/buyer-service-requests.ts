@@ -41,6 +41,7 @@ import {
   toFieldErrors,
   toIsoDate,
   todayInTimeZone,
+  type CalendarDate,
   type CareFrequency,
   type CurrencyCode,
   type ServiceRequestAddressInput,
@@ -48,6 +49,14 @@ import {
   type StorefrontServiceKind,
   type SupportedLocale,
 } from '@floral/domain';
+import {
+  bookingDestination,
+  bookingPlaceTx,
+  getCareBookingFormTx,
+  readBuyerCareBookingTx,
+  type BuyerCareBookingDto,
+  type CareBookingFormDto,
+} from './buyer-care-bookings';
 import { linkBuyerCustomerTx } from './buyer-customer';
 import type { RequestMeta } from './context';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
@@ -79,7 +88,11 @@ import {
   type LockedServiceRequest,
 } from './service-request-thread-internals';
 import type { BuyerAddressDto, BuyerContext } from './services/buyer-account';
-import { loadCareSettings } from './services/care-internals';
+import {
+  bookingAssistantData,
+  bookingPriceData,
+  evaluateCareBookingTx,
+} from './services/care-booking-internals';
 import { careOfferReadyTx } from './services/storefront-services';
 import { nextTenantCounter, partsToDate } from './services/quote-internals';
 
@@ -185,6 +198,8 @@ export interface ServiceRequestFormDto {
   readonly closedWeekdays: readonly number[];
   /** Floral Care: le frequenze che la fioreria offre. */
   readonly careFrequencies: readonly CareFrequency[];
+  /** M6-1: la prenotazione di Floral Care (fasce, primo giorno, termini, «desde»). */
+  readonly care: CareBookingFormDto | null;
   readonly buyer: {
     readonly name: string;
     readonly phone: string | null;
@@ -207,7 +222,7 @@ export async function getServiceRequestForm(
   return withTenantContext(getDb(), { tenantId, userId: buyer.userId }, async (tx) => {
     const service = await readPublishedServiceTx(tx, tenantId, serviceId);
     if (!service) return null;
-    const [tenant, windows, care, user, profile, addresses, openCount] = await Promise.all([
+    const [tenant, windows, , user, profile, addresses, openCount] = await Promise.all([
       tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
         select: {
@@ -224,7 +239,7 @@ export async function getServiceRequestForm(
         orderBy: [{ startMinutes: 'asc' }, { endMinutes: 'asc' }],
         select: { startMinutes: true, endMinutes: true },
       }),
-      service.kind === 'CARE' ? loadCareSettings(tx, tenantId) : Promise.resolve(null),
+      Promise.resolve(null),
       tx.user.findUniqueOrThrow({ where: { id: buyer.userId }, select: { name: true } }),
       tx.buyerProfile.findUnique({ where: { userId: buyer.userId }, select: { phone: true } }),
       tx.buyerAddress.findMany({
@@ -251,6 +266,7 @@ export async function getServiceRequestForm(
       }),
     ]);
     const today = todayInTimeZone(tenant.timezone);
+    const care = service.kind === 'CARE' ? await getCareBookingFormTx(tx, tenantId, tenant) : null;
     return {
       store: {
         slug: tenant.slug,
@@ -273,7 +289,8 @@ export async function getServiceRequestForm(
         end: formatTimeOfDay(window.endMinutes),
       })),
       closedWeekdays: tenant.deliveryClosedWeekdays,
-      careFrequencies: (care?.frequencies ?? []) as CareFrequency[],
+      careFrequencies: care?.frequencies ?? [],
+      care,
       buyer: { name: user.name, phone: profile?.phone ?? null, addresses },
       openCount,
     };
@@ -332,6 +349,45 @@ async function preparePhotos(tenantId: string, requestId: string, photos: readon
     });
   }
   return { files, rows };
+}
+
+/** Il problema della prenotazione come errore del modulo (sul campo giusto) o della richiesta. */
+function throwCareBookingProblem(problem: string | null): void {
+  switch (problem) {
+    case null:
+      return;
+    case 'care_frequency_not_offered':
+      throw new ValidationError({ frequency: 'invalid_option' });
+    case 'care_booking_no_plants':
+    case 'amount_too_large':
+      throw new ValidationError({ plantsSmall: problem });
+    case 'required':
+    case 'care_one_slot':
+    case 'care_repeated_weekday':
+    case 'too_many_items':
+      throw new ValidationError({ slotIds: problem });
+    case 'care_booking_start_too_soon':
+    case 'care_booking_start_too_far':
+      throw new ValidationError({ startDate: problem });
+    // M6-2b: le date scelte a mano.
+    case 'care_dates_required':
+    case 'care_date_past':
+    case 'care_date_too_soon':
+    case 'care_date_too_far':
+    case 'care_date_slot':
+    case 'care_slot_weekday':
+    case 'care_booking_date_unavailable':
+      throw new ValidationError({ customDates: problem });
+    case 'care_booking_terms_required':
+      throw new ValidationError({ termsAccepted: problem });
+    // M6-3: l'assistente scelto che la fioreria non offre più (o è spento).
+    case 'care_booking_assistant_unavailable':
+      throw new ValidationError({ assistant: problem });
+    case 'care_out_of_range':
+      throw new ConflictError('care_out_of_range');
+    default:
+      throw new ConflictError('care_booking_slot_unavailable');
+  }
 }
 
 /**
@@ -437,12 +493,6 @@ export async function submitServiceRequest(
       const dateProblem = serviceRequestDateProblem(date, todayInTimeZone(tenant.timezone));
       if (dateProblem) throw new ValidationError({ date: dateProblem });
 
-      if (input.kind === 'CARE') {
-        const care = await loadCareSettings(tx, tenantId);
-        if (!care?.frequencies.includes(input.frequency)) {
-          throw new ValidationError({ frequency: 'invalid_option' });
-        }
-      }
       if (input.kind === 'WEEKLY') {
         if (tenant.deliveryClosedWeekdays.includes(input.weekday)) {
           throw new ValidationError({ weekday: 'invalid_option' });
@@ -479,6 +529,37 @@ export async function submitServiceRequest(
         }
       }
 
+      // M6-1: la prenotazione di Floral Care, con il prezzo e le fasce calcolati qui (mai dal
+      // browser). Le fasce non si tengono: «Disponible» si ricontrolla quando la fioreria accetta.
+      let booking: {
+        readonly place: Awaited<ReturnType<typeof bookingPlaceTx>>;
+        readonly evaluation: NonNullable<Awaited<ReturnType<typeof evaluateCareBookingTx>>>;
+        readonly startDate: CalendarDate;
+      } | null = null;
+      if (input.kind === 'CARE') {
+        const place = await bookingPlaceTx(tx, buyer, raw, buyerAddressId);
+        const evaluation = await evaluateCareBookingTx(tx, tenantId, {
+          timezone: tenant.timezone,
+          choice: {
+            plants: input,
+            frequency: input.frequency,
+            slotIds: input.slotIds,
+            customDates: input.frequency === 'CUSTOM' ? input.customDates : [],
+            startDate: input.startDate ?? null,
+            termsAccepted: input.termsAccepted,
+            assistant: input.assistant,
+          },
+          destination: bookingDestination(place),
+        });
+        if (!evaluation) throw new ConflictError('service_care_not_ready');
+        throwCareBookingProblem(evaluation.problem);
+        // Con le date scelte a mano il primo giorno è la prima data (le date arrivano in ordine).
+        const startDate =
+          input.frequency === 'CUSTOM' ? input.customDates[0]?.date : input.startDate;
+        if (!startDate) throw new ValidationError({ startDate: 'required' });
+        booking = { place, evaluation, startDate };
+      }
+
       // Cliente del CRM della fioreria: quello con la stessa email, o uno nuovo (il telefono si
       // scrive su chi non ne aveva uno, come per gli ordini online).
       const crm = await linkBuyerCustomerTx(tx, {
@@ -498,7 +579,7 @@ export async function submitServiceRequest(
           status: 'NEW',
           buyerUserId: buyer.userId,
           customerId: crm.customerId,
-          preferredDate: date ? partsToDate(date) : null,
+          preferredDate: date ? partsToDate(date) : booking ? partsToDate(booking.startDate) : null,
           addressLine1: address?.addressLine1 ?? null,
           addressLine2: address?.addressLine2 ?? null,
           neighborhood: address?.neighborhood ?? null,
@@ -511,9 +592,38 @@ export async function submitServiceRequest(
           contactPhone: input.contactPhone,
           message: input.message,
           answers: serviceRequestAnswers(input),
+          ...(booking ? booking.place : {}),
           submitKey: input.submitKey,
         },
       });
+      if (booking && input.kind === 'CARE') {
+        const quote = booking.evaluation.quote!;
+        const terms = (booking.evaluation.settings.termsText ?? '').trim();
+        await tx.careBookingRequest.create({
+          data: {
+            tenantId,
+            requestId,
+            plantsSmall: input.plantsSmall,
+            plantsMedium: input.plantsMedium,
+            plantsLarge: input.plantsLarge,
+            frequency: input.frequency,
+            // M6-2b: con le date scelte a mano la fascia di ogni data, nella stessa posizione.
+            ...(input.frequency === 'CUSTOM'
+              ? {
+                  slotIds: input.customDates.map((item) => item.slotId),
+                  customDates: input.customDates.map((item) => partsToDate(item.date)),
+                }
+              : { slotIds: [...new Set(input.slotIds)], customDates: [] }),
+            startDate: partsToDate(booking.startDate),
+            currency: tenant.currency,
+            ...bookingPriceData(quote),
+            // M6-3: l'assistente scelto con l'offerta vista (domande al mese e canone).
+            ...bookingAssistantData(input.assistant, booking.evaluation.assistantOffer),
+            termsText: terms === '' ? null : terms,
+            termsAcceptedAt: terms === '' ? null : new Date(),
+          },
+        });
+      }
       if (prepared.rows.length > 0) {
         await tx.serviceRequestPhoto.createMany({
           data: prepared.rows.map((row) => ({ ...row, tenantId, requestId })),
@@ -638,6 +748,8 @@ export interface BuyerServiceRequestDetailDto {
   readonly thread: BuyerRequestThreadDto;
   /** Il fuso della fioreria, per le ore dei messaggi. */
   readonly timeZone: string;
+  /** M6-1: la prenotazione di Floral Care (piante, fasce, prezzo visto, proposta). */
+  readonly booking: BuyerCareBookingDto | null;
 }
 
 /** La pagina della richiesta nel conto di chi l'ha fatta. */
@@ -655,7 +767,7 @@ export async function getBuyerServiceRequest(
       tx.tenant.findUniqueOrThrow({ where: { id: shop.tenantId }, select: { timezone: true } }),
     ]);
     const dto = toServiceRequestDto(row);
-    const [quote, order, thread] = await Promise.all([
+    const [quote, order, thread, booking] = await Promise.all([
       readBuyerServiceQuoteTx(tx, shop.tenantId, request, tenant.timezone),
       tx.order.findFirst({
         where: {
@@ -667,6 +779,7 @@ export async function getBuyerServiceRequest(
         select: { id: true, number: true },
       }),
       readBuyerRequestThreadTx(tx, shop.tenantId, request, buyer.userId, options.messagePages ?? 1),
+      dtoIsCare(row.kind) ? readBuyerCareBookingTx(tx, shop.tenantId, request) : null,
     ]);
     return {
       shop,
@@ -680,8 +793,13 @@ export async function getBuyerServiceRequest(
       order: order ? { id: order.id, numberLabel: formatOrderNumber(order.number) } : null,
       thread,
       timeZone: tenant.timezone,
+      booking,
     };
   });
+}
+
+function dtoIsCare(kind: string): boolean {
+  return kind === 'CARE';
 }
 
 /** «Cancelar solicitud» finché è aperta; la fioreria riceve un'email dopo il commit. */

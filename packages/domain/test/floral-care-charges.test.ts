@@ -733,3 +733,67 @@ describe('cargos: cancelación del cliente', () => {
     expect(careLateCancelHoursField.safeParse('-1').success).toBe(false);
   });
 });
+
+describe("cargos: l'Asistente de plantas (M6-3)", () => {
+  const at = new Date('2026-12-01T15:00:00Z');
+  const monthly = (id: string, period: string, priceMinor = 9_900) => ({
+    id,
+    kind: 'MONTHLY' as const,
+    period: d(period),
+    priceMinor,
+    createdAt: at,
+  });
+
+  it('il canone del mese entra nel cargo del suo mese, una riga con il mese', () => {
+    const result = plan({ assistant: [monthly('m-dec', '2026-12-01')] });
+    expect(result.lines).toEqual([
+      expect.objectContaining({
+        kind: 'ASSISTANT',
+        assistantAllocationId: 'm-dec',
+        visitDate: d('2026-12-01'),
+        quantity: 1,
+        unitPriceMinor: 9_900,
+        amountMinor: 9_900,
+      }),
+    ]);
+    expect(result.totalMinor).toBe(9_900);
+    expect(result.visitCount).toBe(0);
+  });
+
+  it('un canone di un mese dopo non entra; uno di un mese prima sì', () => {
+    const later = plan({ assistant: [monthly('m-jan', '2027-01-01')] });
+    expect(later.lines).toEqual([]);
+    const earlier = plan({ assistant: [monthly('m-nov', '2026-11-01')] });
+    expect(earlier.lines.map((line) => line.assistantAllocationId)).toEqual(['m-nov']);
+    // Nel cargo finale entra tutto.
+    const final = plan({ final: true, assistant: [monthly('m-jan', '2027-01-01')] });
+    expect(final.lines.map((line) => line.assistantAllocationId)).toEqual(['m-jan']);
+  });
+
+  it('un pacchetto entra nel primo cargo; un canone a 0 non fa righe', () => {
+    const result = plan({
+      unitPriceMinor: 49_000,
+      visits: [visit({ id: 'v1', date: '2026-12-08' })],
+      assistant: [
+        monthly('m-free', '2026-12-01', 0),
+        { id: 'pack', kind: 'PACK', period: null, priceMinor: 29_900, createdAt: at },
+      ],
+    });
+    expect(result.lines.map((line) => line.kind)).toEqual(['VISITS', 'ASSISTANT']);
+    expect(result.lines[1]).toMatchObject({
+      assistantAllocationId: 'pack',
+      visitDate: null,
+      amountMinor: 29_900,
+    });
+    expect(result.totalMinor).toBe(49_000 + 29_900);
+  });
+
+  it("con un saldo a favore l'assistente si scala come le altre righe", () => {
+    const result = plan({
+      carriedIn: [{ chargeId: 'old', amountMinor: 5_000 }],
+      assistant: [monthly('m-dec', '2026-12-01')],
+    });
+    expect(result.lines.map((line) => line.kind)).toEqual(['ASSISTANT', 'CREDIT_CARRIED_IN']);
+    expect(result.totalMinor).toBe(4_900);
+  });
+});

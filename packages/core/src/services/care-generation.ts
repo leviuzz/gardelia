@@ -1,6 +1,7 @@
 /**
  * Visite dei contratti di Floral Care (ADR-075):
  *  - si creano per i prossimi 60 giorni alla conferma, e la manutenzione le allunga;
+ *  - con «Date scelte a mano» (M6-2b) si creano tutte subito, una per data (`createCareDateVisitsTx`);
  *  - si cancellano (restando come righe) quando cambia il calendario o finisce il contratto;
  *  - si spostano quando una fascia cambia capienza, orario o si archivia.
  * Ogni posto passa da `SlotBook` (care-booking.ts). Funzioni interne, non esportate da
@@ -15,14 +16,17 @@ import {
   careVisitDates,
   compareDates,
   dayOfWeek,
+  daysInMonth,
   formatSubscriptionNumber,
   isWeekday,
   todayInTimeZone,
   toIsoDate,
   type CalendarDate,
+  type CareCustomDate,
   type CareVisitCancelReason,
   type Weekday,
 } from '@floral/domain';
+import { ValidationError } from '../errors';
 import {
   recordScopeAudit,
   scopeTenantId,
@@ -30,10 +34,14 @@ import {
   scopeUserId,
   type WriteScope,
 } from '../scope';
-import { lockCareSlots, openSlotBook, type SlotBook } from './care-booking';
+import { lockCareSlots, openSlotBook, type CarePlacement, type SlotBook } from './care-booking';
 import { dbDate, laterDate, lockSubscription, requiredParts } from './care-internals';
-import { returnAssistantCreditsTx } from './assistant-credits-internals';
+import {
+  cancelPendingAssistantPacksTx,
+  returnAssistantCreditsTx,
+} from './assistant-credits-internals';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
+import { withdrawOpenPriceChangesTx } from './care-price-internals';
 import { dateToParts } from './quote-internals';
 
 export interface CareGenerationResult {
@@ -113,7 +121,9 @@ export async function extendCareVisitsTx(
     !subscription ||
     subscription.kind !== 'CARE' ||
     subscription.status !== 'ACTIVE' ||
-    !subscription.frequency
+    !subscription.frequency ||
+    // Date scelte a mano (M6-2b): le visite ci sono già tutte, una per data.
+    subscription.frequency === 'CUSTOM'
   ) {
     return NOTHING;
   }
@@ -246,6 +256,129 @@ export async function extendCareVisitsTx(
       },
     });
   }
+  return { scheduled, toReschedule, cancelledByBlock };
+}
+
+/**
+ * M6-2b «Date scelte a mano»: una visita per data, nella sua fascia, tutte subito. Alla conferma
+ * (`strict` falso) una fascia piena prova un'altra fascia dello stesso giorno, se no la visita nasce
+ * «Da riprogrammare»; un giorno bloccato segue il blocco come la generazione (ADR-083: cancellata
+ * dalla fioreria con «Cancelar», il giorno libero più vicino del mese con «Mover»). Con «Aggiungi
+ * date» (`strict`) ogni data vuole un posto nella sua fascia: un giorno bloccato o pieno è un errore
+ * del modulo. Chi chiama ha già bloccato il contratto e controllato le date (da oggi a 12 mesi, in
+ * una fascia attiva del giorno giusto, non ancora usate). Prende i posti (blocca le fasce).
+ */
+export async function createCareDateVisitsTx(
+  tx: TransactionClient,
+  scope: WriteScope,
+  subscription: {
+    readonly id: string;
+    readonly seats: number;
+    readonly scheduleVersion: number;
+    readonly endDate: CalendarDate | null;
+  },
+  dates: readonly CareCustomDate[],
+  options: { readonly strict: boolean },
+): Promise<CareGenerationResult> {
+  if (dates.length === 0) return NOTHING;
+  const tenantId = scopeTenantId(scope);
+  const today = todayInTimeZone(scopeTimezone(scope));
+  const sorted = [...dates].sort((a, b) => compareDates(a.date, b.date));
+  const last = sorted[sorted.length - 1]!.date;
+  // Il libro copre fino alla fine del mese dell'ultima data: «Mover» cerca nel mese.
+  const until = { year: last.year, month: last.month, day: daysInMonth(last.year, last.month) };
+  const book = await openSlotBook(tx, tenantId, { from: today, until });
+  const busy =
+    (await busyDays(tx, tenantId, [subscription.id], { from: today, until })).get(
+      subscription.id,
+    ) ?? new Set<string>();
+  // Una visita spostata da un blocco non va sul giorno di un'altra data scelta.
+  const avoid = new Set([...busy, ...sorted.map((item) => toIsoDate(item.date))]);
+  const existing = await tx.careVisit.findMany({
+    where: {
+      tenantId,
+      subscriptionId: subscription.id,
+      scheduleVersion: subscription.scheduleVersion,
+      isExtra: false,
+      originalDate: { in: sorted.map((item) => dbDate(item.date)) },
+    },
+    select: { originalDate: true },
+  });
+  const done = new Set(existing.map((row) => toIsoDate(requiredParts(row.originalDate))));
+
+  let scheduled = 0;
+  let toReschedule = 0;
+  let cancelledByBlock = 0;
+  const rows: Prisma.CareVisitCreateManyInput[] = [];
+  for (const item of sorted) {
+    if (done.has(toIsoDate(item.date))) continue;
+    const base = {
+      tenantId,
+      subscriptionId: subscription.id,
+      scheduleVersion: subscription.scheduleVersion,
+      originalDate: dbDate(item.date),
+      seats: subscription.seats,
+      createdById: scopeUserId(scope),
+    };
+    const slot = book.slot(item.slotId);
+    const block = book.blockFor(item.slotId, item.date);
+    if (block && options.strict) throw new ValidationError({ customDates: 'care_date_blocked' });
+    if (block?.action === 'CANCEL') {
+      cancelledByBlock += 1;
+      rows.push({
+        ...base,
+        status: 'CANCELLED',
+        cancelReason: 'SHOP',
+        outcomeNote: block.label,
+        scheduledDate: dbDate(item.date),
+        slotId: slot?.id ?? null,
+        startMinutes: slot?.startMinutes ?? null,
+        endMinutes: slot?.endMinutes ?? null,
+        closedById: scopeUserId(scope),
+      });
+      continue;
+    }
+    let placement: CarePlacement | null = null;
+    if (!block && slot && book.free(slot.id, item.date) >= subscription.seats) {
+      placement = { slot, date: item.date };
+    } else if (options.strict) {
+      throw new ValidationError({ customDates: 'care_date_slot_full' });
+    } else if (block) {
+      // «Mover»: il giorno con posto più vicino del mese (come la generazione).
+      placement = book.placeInMonth({
+        date: item.date,
+        preferredSlotId: item.slotId,
+        seats: subscription.seats,
+        bounds: { from: today, until: subscription.endDate, avoid },
+      });
+    } else {
+      // Fascia piena: un'altra fascia dello stesso giorno, o «Da riprogrammare».
+      placement = book.place({
+        date: item.date,
+        preferredSlotId: item.slotId,
+        seats: subscription.seats,
+        bounds: { from: item.date, until: item.date, avoid: busy },
+      });
+    }
+    if (placement) {
+      book.take(placement.slot.id, placement.date, subscription.seats);
+      avoid.add(toIsoDate(placement.date));
+      busy.add(toIsoDate(placement.date));
+      scheduled += 1;
+      rows.push({
+        ...base,
+        status: 'SCHEDULED',
+        scheduledDate: dbDate(placement.date),
+        slotId: placement.slot.id,
+        startMinutes: placement.slot.startMinutes,
+        endMinutes: placement.slot.endMinutes,
+      });
+    } else {
+      toReschedule += 1;
+      rows.push({ ...base, status: 'TO_RESCHEDULE' });
+    }
+  }
+  if (rows.length > 0) await tx.careVisit.createMany({ data: rows });
   return { scheduled, toReschedule, cancelledByBlock };
 }
 
@@ -501,8 +634,17 @@ export async function closeEndedCareContractTx(
   });
   // Un contratto finito non si apre più con un invito (la pagina del cliente, ADR-084).
   await revokeContractPortalInvitesTx(tx, tenantId, subscriptionId);
-  // I crediti dell'assistente non usati tornano alla fioreria (ADR-085).
+  // Un prezzo nuovo in attesa, o accettato e non ancora applicato, non vale più (M6-2a).
+  await withdrawOpenPriceChangesTx(tx, scope, subscription);
+  // I crediti dell'assistente non usati tornano alla fioreria (ADR-085), e i pacchetti chiesti in
+  // attesa si annullano (M6-3b).
   const returned = await returnAssistantCreditsTx(tx, tenantId, subscriptionId, scopeUserId(scope));
+  await cancelPendingAssistantPacksTx(
+    tx,
+    scope,
+    subscriptionId,
+    formatSubscriptionNumber(subscription.number),
+  );
   await recordScopeAudit(tx, scope, {
     action: AUDIT_ACTIONS.subscriptionEnded,
     entityType: 'CustomerSubscription',

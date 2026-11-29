@@ -6,11 +6,11 @@
  * diventano una fioreria e un servizio solo se sono pubblicati (lo verifica il servizio).
  */
 import { cookies } from 'next/headers';
-import { submitServiceRequest } from '@floral/core';
+import { previewCareBooking, submitServiceRequest, type CareBookingPreviewDto } from '@floral/core';
 import { SERVICE_REQUEST_LIMITS } from '@floral/domain';
 import type { ActionState } from '@/lib/action-state';
 import { FOUND_COOKIE, foundSlugs } from '@/lib/attribution';
-import { runBuyerAction } from '@/lib/buyer';
+import { getBuyerContext, runBuyerAction } from '@/lib/buyer';
 import { formDataToObject } from '@/lib/form-data';
 import { orderMailDeps } from '@/lib/order-mail';
 import { getRequestMeta } from '@/lib/request-meta';
@@ -32,7 +32,8 @@ export async function submitServiceRequestAction(
         ctx,
         slug,
         serviceId,
-        formDataToObject(formData),
+        // Le fasce di Floral Care (settimanale) sono più valori con lo stesso nome.
+        formDataToObject(formData, ['slotIds', 'customDates']),
         photos,
         { fromSearch, request: await getRequestMeta() },
         orderMailDeps(),
@@ -43,5 +44,23 @@ export async function submitServiceRequestAction(
       };
     },
     { next: publicStoreRoutes(slug).service(serviceId) },
+  );
+}
+
+/**
+ * M6-1: l'anteprima della prenotazione di Floral Care (fasce, prezzo, prima visita) mentre chi
+ * compra compila il modulo. Non scrive niente; chi compra arriva dalla sessione.
+ */
+export async function previewCareBookingAction(
+  slug: string,
+  serviceId: string,
+  formData: FormData,
+): Promise<CareBookingPreviewDto | null> {
+  const ctx = await getBuyerContext(publicStoreRoutes(slug).service(serviceId));
+  return previewCareBooking(
+    ctx,
+    slug,
+    serviceId,
+    formDataToObject(formData, ['slotIds', 'customDates']),
   );
 }

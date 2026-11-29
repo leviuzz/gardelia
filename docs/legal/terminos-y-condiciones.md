@@ -84,6 +84,17 @@ Podemos suspender una cuenta que incumpla estas reglas, avisando cuando sea posi
      las que ellos le envían.
      [Borrador del 25/11/2026 — validar con el abogado y con el contador (IVA y comprobantes de los
      créditos).]
+   - La florería puede ofrecer el asistente con sus servicios: un número de consultas cada mes y un
+     precio al mes que ella decide, que Gardelia agrega al cargo del servicio como una línea aparte.
+     Las consultas de cada mes salen de los créditos de la florería; si no le alcanzan, ese mes no
+     se entregan ni se cobran. La florería avisa a su cliente antes de activar o quitar el
+     asistente en un servicio confirmado, y decide y comunica sus condiciones (precio, consultas no
+     usadas que no se reembolsan). [Borrador del 29/11/2026 — validar con el abogado y con el
+     contador.]
+   - La florería puede ofrecer un paquete de consultas que sus clientes piden en "Mi Floral Care";
+     si lo aprueba, las consultas salen de sus créditos y el precio, que ella decide, va en el
+     siguiente cargo del servicio. Las consultas no usadas de un servicio que termina vuelven a la
+     florería. [Borrador del 29/11/2026 — validar con el abogado y con el contador.]
 
 ## 7. Datos de los clientes de la florería
 

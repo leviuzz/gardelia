@@ -6,6 +6,7 @@
  */
 import type {
   AcquisitionSource,
+  AssistantCreditKind,
   Availability,
   CareBlockAction,
   CareChargeLineKind,
@@ -48,6 +49,7 @@ import {
   type VenueRecurrence,
   type VenueType,
   type WeeklyDuration,
+  type AssistantPackRequestStatus,
 } from '@floral/domain';
 
 export const YES = 'sí';
@@ -165,6 +167,7 @@ export const LABELS = {
     MONTHLY_1: 'Una vez al mes',
     MONTHLY_2: 'Dos veces al mes',
     WEEKLY: 'Cada semana',
+    CUSTOM: 'Fechas elegidas',
   } satisfies Record<CareFrequency, string>,
   visitStatus: {
     SCHEDULED: 'Programada',
@@ -197,7 +200,21 @@ export const LABELS = {
     CREDIT_CARRIED_IN: 'Saldo a favor de un cargo anterior',
     CREDIT_CARRIED_OUT: 'Saldo a favor que pasa al próximo cargo',
     ADJUSTMENT: 'Ajuste',
+    ASSISTANT: 'Asistente de plantas',
   } satisfies Record<CareChargeLineKind, string>,
+  /** M6-3: i tipi di crediti dell'assistente nell'esportazione. */
+  assistantCreditKind: {
+    GIVE: 'Regalo de la florería',
+    RETURN_ENDED: 'Devueltos al terminar el contrato',
+    MONTHLY: 'Consultas del mes',
+    PACK: 'Paquete pedido por el cliente',
+  } satisfies Record<AssistantCreditKind, string>,
+  assistantPackStatus: {
+    PENDING: 'Por aprobar',
+    APPROVED: 'Aprobado',
+    DECLINED: 'No aprobado',
+    CANCELLED: 'Cancelado',
+  } satisfies Record<AssistantPackRequestStatus, string>,
   creditReason: {
     TO_RESCHEDULE: 'Por reprogramar',
     SHOP: 'La quitó la florería',
@@ -238,6 +255,14 @@ export const LABELS = {
     ASKED: 'Esperando al cliente',
     CONFIRMED: 'Confirmados',
     DECLINED: 'No aceptados',
+  },
+  /** M6-2a: il prezzo nuovo di un contratto di Floral Care. */
+  carePriceChangeStatus: {
+    PENDING: 'Esperando al cliente',
+    ACCEPTED: 'Aceptado',
+    DECLINED: 'No aceptado',
+    WITHDRAWN: 'Retirado',
+    APPLIED: 'Aplicado',
   },
   careMessagePhotoGone: 'quitada',
   /** M3-3: prove di pagamento e contanti di chi consegna. */

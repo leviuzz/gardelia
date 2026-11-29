@@ -1160,6 +1160,110 @@ export function serviceQuoteAnsweredShopEmail(input: {
   };
 }
 
+/**
+ * M6-1: a chi ha prenotato Floral Care, quando la fioreria accetta. Il contratto è già in corso:
+ * prima visita e prezzo per visita; tutto il resto in Mi Floral Care.
+ */
+export function careBookingAcceptedEmail(input: {
+  to: string;
+  name: string;
+  facts: ServiceRequestEmailFacts;
+  /** «martes 8 de diciembre, 9:00–11:00», o null se la prima visita è da fissare. */
+  firstVisitLabel: string | null;
+  /** «$610.00 por visita». */
+  priceLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} aceptó tu reserva de Floral Care ${facts.numberLabel}.`,
+      ...(input.firstVisitLabel ? [`Primera visita: ${input.firstVisitLabel}.`] : []),
+      `Precio: ${input.priceLabel}. Lo pagas directo a la florería.`,
+      'En la primera visita la florería revisa tus plantas: si son distintas, te propone el precio nuevo y tú decides.',
+      'Tus visitas, cobros y mensajes están en Mi Floral Care, en tu cuenta.',
+    ],
+    { label: 'Ver mi Floral Care', url: input.url },
+    `Recibiste este correo porque reservaste Floral Care en ${BRAND.productName}.`,
+    'Tu Floral Care empieza',
+  );
+  return {
+    to: input.to,
+    category: 'care_booking_accepted',
+    subject: `${facts.shopName} aceptó tu reserva de Floral Care ${facts.numberLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** M6-1: a chi ha prenotato, quando la fioreria propone un altro orario (mai il messaggio). */
+export function careBookingProposalEmail(input: {
+  to: string;
+  name: string;
+  facts: ServiceRequestEmailFacts;
+  priceLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} te propone otro horario para tu reserva de Floral Care ${facts.numberLabel}.`,
+      `Precio con el horario nuevo: ${input.priceLabel}.`,
+      'Revísalo en tu cuenta: ahí lo aceptas o le dices a la florería que no.',
+    ],
+    { label: 'Ver la propuesta', url: input.url },
+    `Recibiste este correo porque reservaste Floral Care en ${BRAND.productName}.`,
+    'Otro horario para tu reserva',
+  );
+  return {
+    to: input.to,
+    category: 'care_booking_proposal',
+    subject: `${facts.shopName} te propone otro horario para tu reserva ${facts.numberLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** M6-1: a proprietari e gerenti, la risposta di chi compra alla proposta (mai il motivo). */
+export function careBookingProposalAnsweredShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: ServiceRequestEmailFacts;
+  accepted: boolean;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    'Hola:',
+    input.accepted
+      ? [
+          `${input.buyerName} aceptó el horario que propusiste para la reserva de Floral Care ${facts.numberLabel}.`,
+          'Acepta la reserva en la app: el contrato empieza solo, con sus visitas.',
+        ]
+      : [
+          `${input.buyerName} no aceptó el horario que propusiste para la reserva de Floral Care ${facts.numberLabel}.`,
+          'Mira su respuesta en la app: puedes proponer otro o rechazar la reserva.',
+        ],
+    { label: 'Ver la reserva', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    input.accepted ? 'Horario aceptado' : 'Horario no aceptado',
+  );
+  return {
+    to: input.to,
+    category: input.accepted ? 'care_booking_proposal_accepted' : 'care_booking_proposal_declined',
+    subject: input.accepted
+      ? `El cliente aceptó el horario propuesto (${facts.numberLabel})`
+      : `El cliente no aceptó el horario propuesto (${facts.numberLabel})`,
+    ...body,
+  };
+}
+
 /** A chi compra: la fioreria ha scritto sulla richiesta. Mai il testo del messaggio. */
 export function serviceRequestMessageForBuyerEmail(input: {
   to: string;

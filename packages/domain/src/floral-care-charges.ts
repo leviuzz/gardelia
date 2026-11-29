@@ -98,7 +98,8 @@ export function formatCareChargeNumber(value: number): string {
  *  - EXTRA_VISIT: una visita extra fatta con la tariffa per visita;
  *  - ONE_TIME_SERVICE: un servizio "una sola vez" fatto;
  *  - CREDIT_CARRIED_OUT / CREDIT_CARRIED_IN: il saldo a favore che passa al cargo dopo;
- *  - ADJUSTMENT: un ajuste di chi gestisce (blocco 3b).
+ *  - ADJUSTMENT: un ajuste di chi gestisce (blocco 3b);
+ *  - ASSISTANT: l'Asistente de plantas (M6-3): il canone di un mese o un pacchetto di domande.
  */
 export const CARE_CHARGE_LINE_KINDS = [
   'VISITS',
@@ -109,6 +110,7 @@ export const CARE_CHARGE_LINE_KINDS = [
   'CREDIT_CARRIED_IN',
   'CREDIT_CARRIED_OUT',
   'ADJUSTMENT',
+  'ASSISTANT',
 ] as const;
 export type CareChargeLineKind = (typeof CARE_CHARGE_LINE_KINDS)[number];
 
@@ -403,6 +405,20 @@ export interface CarePendingAdjustment {
   readonly reason: string;
 }
 
+/**
+ * M6-3: domande dell'assistente con un prezzo per il cliente non ancora in un cargo: il canone di un
+ * mese (`MONTHLY`, con il suo mese) o un pacchetto approvato (`PACK`).
+ */
+export interface CareAssistantBillable {
+  /** L'allocazione dei crediti che la riga porta nel cargo (una volta sola). */
+  readonly id: string;
+  readonly kind: 'MONTHLY' | 'PACK';
+  /** Il mese delle domande (solo `MONTHLY`). */
+  readonly period: CalendarDate | null;
+  readonly priceMinor: number;
+  readonly createdAt: Date;
+}
+
 /** Un saldo a favore di un cargo precedente da portare in questo. */
 export interface CareCarriedCredit {
   readonly chargeId: string;
@@ -424,6 +440,11 @@ export interface CareChargePlanInput {
   /** Gli ajustes in attesa: entrano tutti, senza guardare il mese. */
   readonly adjustments?: readonly CarePendingAdjustment[];
   /**
+   * M6-3: canoni e pacchetti dell'assistente non ancora cobrati. Un canone entra nel cargo del suo
+   * mese o dopo (mai in uno di un mese prima); un pacchetto nel primo cargo che nasce.
+   */
+  readonly assistant?: readonly CareAssistantBillable[];
+  /**
    * Il contratto è finito: si guardano tutte le visite (non c'è un mese dopo) e il cargo può
    * restare a favore del cliente, da chiudere con una devolución.
    */
@@ -440,6 +461,8 @@ export interface PlannedCareChargeLine {
   readonly sourceChargeId: string | null;
   /** ADJUSTMENT: l'ajuste che la riga porta nel cargo. */
   readonly adjustmentId: string | null;
+  /** ASSISTANT: l'allocazione dei crediti (canone o pacchetto) che la riga porta nel cargo. */
+  readonly assistantAllocationId: string | null;
   readonly creditReason: CareCreditReason | null;
   /** Nome copiato (servizio "una sola vez") o motivo dell'ajuste. */
   readonly label: string | null;
@@ -482,6 +505,7 @@ function line(
     serviceId: null,
     sourceChargeId: null,
     adjustmentId: null,
+    assistantAllocationId: null,
     creditReason: null,
     label: null,
     quantity: 1,
@@ -599,6 +623,28 @@ export function planCareChargeLines(input: CareChargePlanInput): CareChargePlan 
       }),
     );
 
+  // M6-3: l'assistente, una riga per canone o pacchetto (il mese del canone come giorno della riga).
+  const assistant = (input.assistant ?? [])
+    .filter(
+      (item) =>
+        item.priceMinor > 0 &&
+        (input.final ||
+          item.period === null ||
+          compareDates(carePeriodOf(item.period), input.period) <= 0),
+    )
+    .sort(
+      (a, b) =>
+        a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    .map((item) =>
+      line('ASSISTANT', {
+        assistantAllocationId: item.id,
+        visitDate: item.period ? carePeriodOf(item.period) : null,
+        unitPriceMinor: item.priceMinor,
+        amountMinor: item.priceMinor,
+      }),
+    );
+
   const carried = input.carriedIn
     .filter((credit) => credit.amountMinor > 0)
     .map((credit) =>
@@ -625,7 +671,15 @@ export function planCareChargeLines(input: CareChargePlanInput): CareChargePlan 
       }),
     );
   }
-  lines.push(...debits, ...extras, ...services, ...adjustments, ...credits, ...carried);
+  lines.push(
+    ...debits,
+    ...extras,
+    ...services,
+    ...assistant,
+    ...adjustments,
+    ...credits,
+    ...carried,
+  );
 
   let total = 0;
   for (const item of lines) {

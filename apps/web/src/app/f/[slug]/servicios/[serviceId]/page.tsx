@@ -17,7 +17,7 @@ import { money, phoneForInput } from '@/lib/format';
 import { readCartCookie, storeShellProps } from '@/lib/public-store';
 import { accountRoutes, publicStoreLinks, publicStoreRoutes, withQuery } from '@/lib/routes';
 import { getSession } from '@/lib/session';
-import { submitServiceRequestAction } from './actions';
+import { previewCareBookingAction, submitServiceRequestAction } from './actions';
 
 const REGIONS = MX_REGIONS.map(({ code, name }) => ({ code, name }));
 
@@ -141,6 +141,8 @@ export default async function PublicServicePage({
                   windows={form.windows}
                   closedWeekdays={form.closedWeekdays}
                   careFrequencies={form.careFrequencies}
+                  care={form.care}
+                  carePreview={previewCareBookingAction.bind(null, store.slug, service.id)}
                   regions={REGIONS}
                   buyer={{
                     phone: phoneForInput(form.buyer.phone),

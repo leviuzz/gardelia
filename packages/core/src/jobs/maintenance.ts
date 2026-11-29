@@ -41,6 +41,11 @@ export interface MaintenanceResult {
   /** Ordini online annullati perché nessuno li ha accettati in tempo. */
   readonly onlineOrdersExpired: number;
   /** Floral Care (ADR-082): cargos nati e contratti con mesi ancora da emettere. */
+  /** Prezzi nuovi di Floral Care accettati dal cliente e applicati (M6-2a). */
+  readonly carePriceChangesApplied: number;
+  /** M6-3: contratti con le domande del mese date, e quelli senza per il saldo della fioreria. */
+  readonly careAssistantMonthlyGiven: number;
+  readonly careAssistantMonthlyShort: number;
   readonly careChargesIssued: number;
   readonly careChargesPending: number;
   /** Floral Care (ADR-075): visite nuove (con posto o da riprogrammare) e contratti chiusi. */
@@ -82,8 +87,10 @@ export async function runDailyMaintenance(
       locations_purged: number;
       orders_purged: number;
       buyer_addresses_purged: number;
+      requests_purged: number;
     }[]
-  >`SELECT addresses_purged, locations_purged, orders_purged, buyer_addresses_purged
+  >`SELECT addresses_purged, locations_purged, orders_purged, buyer_addresses_purged,
+      requests_purged
     FROM app_purge_place_coordinates()`;
   const purge = purged[0];
   const customerImportsClosed = await closeStaleCustomerImports();
@@ -102,10 +109,14 @@ export async function runDailyMaintenance(
       (purge?.addresses_purged ?? 0) +
       (purge?.locations_purged ?? 0) +
       (purge?.orders_purged ?? 0) +
-      (purge?.buyer_addresses_purged ?? 0),
+      (purge?.buyer_addresses_purged ?? 0) +
+      (purge?.requests_purged ?? 0),
     storePlacesRefreshed,
     customerImportsClosed,
     onlineOrdersExpired,
+    carePriceChangesApplied: care.priceChangesApplied,
+    careAssistantMonthlyGiven: care.assistantMonthlyGiven,
+    careAssistantMonthlyShort: care.assistantMonthlyShort,
     careChargesIssued: care.chargesIssued,
     careChargesPending: care.chargesPending,
     careVisitsCreated: care.visitsScheduled + care.visitsToReschedule,

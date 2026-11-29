@@ -2,11 +2,15 @@ import 'server-only';
 import { Leaf, MessageCircle } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { getAssistantCreditsPanel, type TenantContext } from '@floral/core';
+import { minorToDecimalString, type CurrencyCode } from '@floral/domain';
+import { updateCareAssistantOfferAction } from '@/app/app/[tenantSlug]/settings/floral-care/actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { money } from '@/lib/format';
 import { aiCreditsWhatsappLink } from '@/lib/platform-contact';
+import { AssistantOfferForm } from './assistant-offer-form';
 
 /**
  * Ajustes → Floral Care, «Asistente de plantas para tus clientes» (ADR-085, blocco 6b): i crediti
@@ -59,6 +63,14 @@ export async function AssistantCreditsSettingsCard({ ctx }: { readonly ctx: Tena
             </div>
           ))}
         </dl>
+        {/* M6-3: le domande del mese non arrivate per il saldo finito. */}
+        {panel.monthlyMissing > 0 ? (
+          <Alert variant="warning" data-testid="assistant-monthly-missing">
+            <AlertDescription>
+              {t('care.assistant.offer.monthlyMissing', { count: panel.monthlyMissing })}
+            </AlertDescription>
+          </Alert>
+        ) : null}
         <p className="text-muted-foreground">{t('care.assistant.settings.howTo')}</p>
         {panel.canGive ? (
           buyLink ? (
@@ -71,6 +83,30 @@ export async function AssistantCreditsSettingsCard({ ctx }: { readonly ctx: Tena
           ) : (
             <p className="text-muted-foreground">{t('care.assistant.settings.noContact')}</p>
           )
+        ) : null}
+        {panel.canEditOffer ? (
+          <AssistantOfferForm
+            action={updateCareAssistantOfferAction.bind(null, ctx.tenantSlug)}
+            currency={ctx.currency}
+            defaults={{
+              offered: panel.offer !== null,
+              monthlyCredits: panel.offer ? String(panel.offer.monthlyCredits) : '',
+              monthlyFee: panel.offer
+                ? minorToDecimalString(panel.offer.monthlyFeeMinor, ctx.currency as CurrencyCode)
+                : '',
+              packCredits: panel.offer?.pack ? String(panel.offer.pack.credits) : '',
+              packPrice: panel.offer?.pack
+                ? minorToDecimalString(panel.offer.pack.priceMinor, ctx.currency as CurrencyCode)
+                : '',
+            }}
+          />
+        ) : panel.offer ? (
+          <p data-testid="assistant-offer-summary">
+            {t('care.assistant.offer.summary', {
+              count: panel.offer.monthlyCredits,
+              amount: money(panel.offer.monthlyFeeMinor, ctx.currency),
+            })}
+          </p>
         ) : null}
       </CardContent>
     </Card>

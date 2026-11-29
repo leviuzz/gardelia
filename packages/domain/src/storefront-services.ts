@@ -10,7 +10,12 @@ import { addDays, addMonths, compareDates, type CalendarDate } from './calendar'
 import { customerAddressSchema, optionalPhoneField } from './customer';
 import type { MarketCountry } from './markets';
 import type { CurrencyCode } from './money';
-import { CARE_FREQUENCIES } from './floral-care';
+import { CARE_FREQUENCIES, refineCareSchedule } from './floral-care';
+import {
+  CARE_BOOKING_LIMITS,
+  careBookingPlantCount,
+  careBookingShape,
+} from './floral-care-booking';
 import { orderDateField, optionalUuidField, parseTimeInput, paymentDateField } from './order';
 import {
   checkboxField,
@@ -147,7 +152,11 @@ export const SERVICE_REQUEST_LIMITS = {
   /** Richieste aperte (`SERVICE_REQUEST_OPEN_STATUSES`) per persona e fioreria. */
   openPerBuyer: 5,
   guestsMax: 5000,
-  plantsMax: 500,
+  /**
+   * Le piante del riassunto di Floral Care: la somma delle tre misure della prenotazione, fino a 500
+   * ciascuna (M6-1; revisione di M6: con 500 il JSON di una prenotazione grande non si leggeva).
+   */
+  plantsMax: 3 * CARE_BOOKING_LIMITS.plantsPerSize,
   /** Da domani fino a 12 mesi. */
   monthsAhead: 12,
   declineDetail: 300,
@@ -333,13 +342,16 @@ export function serviceRequestSchema(
         budget,
       });
     case 'CARE':
-      return z.object({
-        ...commonFields(country, false),
-        kind: z.literal('CARE').default('CARE'),
-        buyerAddressId: optionalUuidField,
-        plants: requiredInteger({ min: 1, max: SERVICE_REQUEST_LIMITS.plantsMax }),
-        frequency: enumField(CARE_FREQUENCIES),
-      });
+      return z
+        .object({
+          ...commonFields(country, false),
+          kind: z.literal('CARE').default('CARE'),
+          buyerAddressId: optionalUuidField,
+          // M6-1: la prenotazione (piante per misura, frequenza, fasce, primo giorno, termini);
+          // M6-2b: con «Fechas que tú eliges» le date al posto di fasce e primo giorno.
+          ...careBookingShape,
+        })
+        .superRefine(refineCareSchedule);
     case 'CUSTOM':
       return z.object({
         ...commonFields(country, true),
@@ -408,7 +420,8 @@ export function serviceRequestAnswers(input: ServiceRequestInput): ServiceReques
         duration: input.duration,
       };
     case 'CARE':
-      return { plants: input.plants, frequency: input.frequency };
+      // Il riassunto (elenco, email, esportazione); il dettaglio è nella prenotazione (M6-1).
+      return { plants: careBookingPlantCount(input), frequency: input.frequency };
     case 'CUSTOM':
       return {};
   }

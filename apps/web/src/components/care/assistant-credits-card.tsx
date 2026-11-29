@@ -3,12 +3,21 @@ import { Leaf } from 'lucide-react';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getContractAssistantCredits, type TenantContext } from '@floral/core';
-import { giveAssistantCreditsAction } from '@/app/app/[tenantSlug]/subscriptions/[subscriptionId]/assistant-actions';
+import {
+  approveAssistantPackAction,
+  declineAssistantPackAction,
+  disableContractAssistantAction,
+  enableContractAssistantAction,
+  giveAssistantCreditsAction,
+} from '@/app/app/[tenantSlug]/subscriptions/[subscriptionId]/assistant-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { money } from '@/lib/format';
 import { tenantRoutes } from '@/lib/routes';
 import { AssistantCreditsForm } from './assistant-credits-form';
+import { AssistantPackDecision } from './assistant-pack-decision';
+import { AssistantToggleDialog } from './assistant-toggle-dialog';
 
 /**
  * «Asistente de plantas» nella pagina del contratto (ADR-085, blocco 6b): crediti dati, usati e
@@ -46,6 +55,75 @@ export async function AssistantCreditsCard({
         <CardDescription>{t('care.assistant.card.description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* M6-3: l'offerta copiata nel contratto, o quella di oggi da attivare. */}
+        {credits.offer ? (
+          <div className="rounded-xl border p-3 text-sm" data-testid="assistant-contract-offer">
+            <p className="font-medium">
+              {t('care.assistant.card.offer', {
+                count: credits.offer.monthlyCredits,
+                amount: money(credits.offer.monthlyFeeMinor, ctx.currency),
+              })}
+            </p>
+            {credits.offer.pack ? (
+              <p className="text-muted-foreground">
+                {t('care.assistant.card.pack', {
+                  count: credits.offer.pack.credits,
+                  amount: money(credits.offer.pack.priceMinor, ctx.currency),
+                })}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {/* M6-3b: il pacchetto chiesto dal cliente, da approvare o rifiutare. */}
+        {credits.pendingPack ? (
+          <div
+            className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm"
+            data-testid="assistant-pack-pending"
+          >
+            <p className="font-medium">
+              {t('care.assistant.pack.pending', {
+                summary: t('care.assistant.pack.summary', {
+                  count: credits.pendingPack.credits,
+                  amount: money(credits.pendingPack.priceMinor, ctx.currency),
+                }),
+                name: credits.pendingPack.requestedByName ?? t('care.assistant.pack.someone'),
+                date: format.dateTime(credits.pendingPack.createdAt, {
+                  dateStyle: 'medium',
+                  timeZone: ctx.timezone,
+                }),
+              })}
+            </p>
+            {credits.canDecidePacks ? (
+              <AssistantPackDecision
+                approve={approveAssistantPackAction.bind(
+                  null,
+                  ctx.tenantSlug,
+                  subscriptionId,
+                  credits.pendingPack.id,
+                )}
+                decline={declineAssistantPackAction.bind(
+                  null,
+                  ctx.tenantSlug,
+                  subscriptionId,
+                  credits.pendingPack.id,
+                )}
+                summary={t('care.assistant.pack.summary', {
+                  count: credits.pendingPack.credits,
+                  amount: money(credits.pendingPack.priceMinor, ctx.currency),
+                })}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t('care.assistant.pack.onlyManagers')}
+              </p>
+            )}
+          </div>
+        ) : null}
+        {credits.monthlyMissing ? (
+          <Alert variant="warning" data-testid="assistant-monthly-missing-contract">
+            <AlertDescription>{t('care.assistant.card.monthlyMissing')}</AlertDescription>
+          </Alert>
+        ) : null}
         <dl className="grid grid-cols-3 gap-2 text-center">
           {stats.map((stat) => (
             <div key={stat.key} className="rounded-xl bg-muted/50 p-2">
@@ -69,6 +147,15 @@ export async function AssistantCreditsCard({
                 timeStyle: 'short',
                 timeZone: ctx.timezone,
               }),
+            })}
+          </p>
+        ) : null}
+        {credits.monthly > 0 || credits.packs > 0 ? (
+          <p className="text-xs text-muted-foreground" data-testid="assistant-credits-kinds">
+            {t('care.assistant.card.kinds', {
+              monthly: credits.monthly,
+              packs: credits.packs,
+              gifts: credits.gifts,
             })}
           </p>
         ) : null}
@@ -104,6 +191,25 @@ export async function AssistantCreditsCard({
         ) : (
           <p className="text-xs text-muted-foreground">{t('care.assistant.card.onlyManagers')}</p>
         )}
+        {/* Una `key` per modo: passando da «Quitar» a «Activar» il dialogo riparte da chiuso. */}
+        {credits.canToggle && credits.enabled ? (
+          <AssistantToggleDialog
+            key="assistant-disable"
+            mode="disable"
+            action={disableContractAssistantAction.bind(null, ctx.tenantSlug, subscriptionId)}
+            description={t('care.assistant.toggle.disableBody')}
+          />
+        ) : credits.canToggle && credits.shopOffer ? (
+          <AssistantToggleDialog
+            key="assistant-enable"
+            mode="enable"
+            action={enableContractAssistantAction.bind(null, ctx.tenantSlug, subscriptionId)}
+            description={t('care.assistant.toggle.enableBody', {
+              count: credits.shopOffer.monthlyCredits,
+              amount: money(credits.shopOffer.monthlyFeeMinor, ctx.currency),
+            })}
+          />
+        ) : null}
       </CardContent>
     </Card>
   );

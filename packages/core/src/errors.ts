@@ -143,6 +143,9 @@ export type ConflictReason =
   | 'care_travel_tier_limit'
   /** Il contratto non è nello stato giusto per questo passo (bozza, attivo, finito). */
   | 'care_contract_not_editable'
+  | 'care_contract_not_custom'
+  | 'care_draft_date_past'
+  | 'care_no_dates'
   /** Cliente archiviato: niente contratti nuovi. */
   | 'care_customer_archived'
   /** Conferma: servono piante, e fasce e frequenza ancora offerte. */
@@ -150,6 +153,24 @@ export type ConflictReason =
   | 'care_schedule_outdated'
   /** Sede oltre il raggio: il fiorista deve dire che va lo stesso. */
   | 'care_out_of_range'
+  // M6-1: la prenotazione di Floral Care dalla vetrina (ADR-090).
+  | 'care_booking_slot_unavailable'
+  | 'care_booking_date_unavailable'
+  | 'care_booking_price_changed'
+  | 'care_booking_assistant_unavailable'
+  | 'care_booking_proposal_declined'
+  | 'care_booking_proposal_changed'
+  | 'care_booking_not_open'
+  | 'care_booking_use_accept'
+  // M6-2a: il prezzo nuovo dopo aver corretto le piante (ADR-090).
+  | 'care_price_unchanged'
+  | 'care_price_change_pending'
+  | 'care_price_change_no_portal'
+  | 'care_price_change_not_pending'
+  | 'care_price_change_not_declined'
+  | 'care_price_change_accepted'
+  | 'care_booking_start_passed'
+  | 'care_booking_no_address'
   | 'care_plant_limit'
   /** Visite: fascia senza posto, visita già chiusa, visita di un giorno che non è arrivato. */
   | 'care_slot_full'
@@ -225,6 +246,11 @@ export type ConflictReason =
   | 'assistant_no_credits'
   | 'assistant_shop_credits'
   | 'assistant_contract_closed'
+  /** M6-3: la fioreria non offre (più) l'assistente ai clienti, o l'assistente è spento. */
+  | 'assistant_not_offered'
+  | 'assistant_pack_unavailable'
+  | 'assistant_pack_pending'
+  | 'assistant_pack_not_pending'
   | 'assistant_nothing_to_send'
   /**
    * Messaggi degli ordini online (M3, ADR-088): il filo è chiuso (7 giorni dopo la chiusura

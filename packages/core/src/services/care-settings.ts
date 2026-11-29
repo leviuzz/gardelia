@@ -163,7 +163,7 @@ async function readSettings(tx: TransactionClient, ctx: TenantContext): Promise<
     }),
   ]);
   const today = todayInTimeZone(ctx.timezone);
-  const [links, upcoming] = await Promise.all([
+  const [links, draftDates, upcoming] = await Promise.all([
     tx.customerSubscriptionSlot.groupBy({
       by: ['slotId'],
       where: {
@@ -171,6 +171,11 @@ async function readSettings(tx: TransactionClient, ctx: TenantContext): Promise<
         subscription: { status: { in: [...LIVE_CONTRACT] } },
       },
       _count: { _all: true },
+    }),
+    // M6-2b: le bozze a date che usano la fascia (una per contratto).
+    tx.careContractDate.groupBy({
+      by: ['slotId', 'subscriptionId'],
+      where: { tenantId: ctx.tenantId, subscription: { status: 'DRAFT' } },
     }),
     tx.careVisit.groupBy({
       by: ['slotId'],
@@ -183,6 +188,9 @@ async function readSettings(tx: TransactionClient, ctx: TenantContext): Promise<
     }),
   ]);
   const contractsBySlot = new Map(links.map((row) => [row.slotId, row._count._all]));
+  for (const row of draftDates) {
+    contractsBySlot.set(row.slotId, (contractsBySlot.get(row.slotId) ?? 0) + 1);
+  }
   const upcomingBySlot = new Map(upcoming.map((row) => [row.slotId, row._count._all]));
   const used = new Set(services.map((service) => service.presetKey).filter(Boolean));
   const marketLocale = shopMarketLocale(ctx);
@@ -709,14 +717,22 @@ export async function updateCareSlot(
     const today = todayInTimeZone(ctx.timezone);
     const visits = await loadSlotVisits(tx, ctx.tenantId, slot.id, today);
     if (input.weekday !== slot.weekday) {
-      const contracts = await tx.customerSubscriptionSlot.count({
-        where: {
-          tenantId: ctx.tenantId,
-          slotId: slot.id,
-          subscription: { status: { in: [...LIVE_CONTRACT] } },
-        },
-      });
-      if (contracts > 0 || visits.length > 0) throw new ConflictError('care_slot_in_use');
+      const [contracts, draftDates] = await Promise.all([
+        tx.customerSubscriptionSlot.count({
+          where: {
+            tenantId: ctx.tenantId,
+            slotId: slot.id,
+            subscription: { status: { in: [...LIVE_CONTRACT] } },
+          },
+        }),
+        // M6-2b: le date di una bozza sono del giorno della fascia: il giorno non cambia.
+        tx.careContractDate.count({
+          where: { tenantId: ctx.tenantId, slotId: slot.id, subscription: { status: 'DRAFT' } },
+        }),
+      ]);
+      if (contracts > 0 || draftDates > 0 || visits.length > 0) {
+        throw new ConflictError('care_slot_in_use');
+      }
     }
     const retime = input.start !== slot.startMinutes || input.end !== slot.endMinutes;
     const plan = planSlotChange(visits, input.capacity);

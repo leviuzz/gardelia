@@ -538,6 +538,11 @@ const PORTAL_READ_TABLES = [
   'CareMessage',
   'CarePhoto',
   'CarePlant',
+  // M6-2 (ADR-090): il prezzo nuovo del proprio contratto, solo con i soldi visibili.
+  'CarePriceChange',
+  // M6-3b (ADR-085): le richieste di pacchetti e le allocazioni con un prezzo, solo con i soldi.
+  'AssistantCreditAllocation',
+  'AssistantCreditRequest',
   'CarePortalRead',
   'CareSlot',
   'CareVisit',
@@ -1784,6 +1789,7 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
         ORDER BY tablename`,
     );
     expect(policies.map((policy) => policy.tablename)).toEqual([
+      'CareBookingRequest',
       'Quote',
       'QuoteLine',
       'ServiceRequest',
@@ -2166,5 +2172,903 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
       );
       expect(purge.map((row) => row.message_id)).toContain(removed.id);
     });
+  });
+
+  describe('M6-1: la prenotazione di Floral Care della richiesta (ADR-090)', () => {
+    const SLOT = '01936f3e-0000-7000-8000-0000000000a1';
+
+    /** Una prenotazione valida della richiesta, con le modifiche di `extra`. */
+    function booking(requestId: string, extra: Record<string, unknown> = {}) {
+      return {
+        tenantId: tenantA.tenantId,
+        requestId,
+        plantsSmall: 6,
+        plantsLarge: 1,
+        frequency: 'MONTHLY_1' as const,
+        slotIds: [SLOT],
+        startDate: new Date('2027-01-04'),
+        currency: 'MXN',
+        visitFeeMinor: 45000,
+        careMinor: 10000,
+        travelSurchargeMinor: 5000,
+        perVisitMinor: 60000,
+        monthMinMinor: 60000,
+        monthMaxMinor: 60000,
+        ...extra,
+      };
+    }
+
+    function create(data: ReturnType<typeof booking>) {
+      return withSystemContext(db, { reason: 'test: prenotazione' }, (tx) =>
+        tx.careBookingRequest.create({ data, select: { id: true } }),
+      );
+    }
+
+    it('i CHECK: almeno una pianta, fasce giuste, prezzo coerente, termini e proposta', async () => {
+      const ownRequest = await request(tenantA.tenantId, serviceA, buyer);
+      const bad = [
+        { plantsSmall: 0, plantsLarge: 0 },
+        { plantsSmall: 501 },
+        { slotIds: [] },
+        { slotIds: [SLOT, '01936f3e-0000-7000-8000-0000000000a2'] },
+        { perVisitMinor: 59999 },
+        { monthMinMinor: 70000 },
+        { termsText: 'Términos' },
+        { termsAcceptedAt: new Date() },
+        { proposalRound: 1 },
+        { proposalMessage: 'Otro día' },
+        { proposalAnswer: 'ACCEPTED', proposalAnsweredAt: new Date() },
+        {
+          proposalRound: 1,
+          proposedAt: new Date(),
+          proposalAnswer: 'ACCEPTED',
+          proposalAnsweredAt: new Date(),
+          proposalDeclineReason: 'No me queda',
+        },
+      ];
+      for (const extra of bad) {
+        await expect(create(booking(ownRequest, extra))).rejects.toThrow(
+          /CareBookingRequest_(values|proposal|schedule)_check/,
+        );
+      }
+      // Settimanale con tre giorni, termini accettati e una proposta rifiutata con il motivo: va.
+      const ok = await create(
+        booking(ownRequest, {
+          frequency: 'WEEKLY',
+          slotIds: [
+            SLOT,
+            '01936f3e-0000-7000-8000-0000000000a2',
+            '01936f3e-0000-7000-8000-0000000000a3',
+          ],
+          monthMinMinor: 240000,
+          monthMaxMinor: 300000,
+          termsText: 'Términos de la florería',
+          termsAcceptedAt: new Date(),
+          proposalRound: 1,
+          proposedAt: new Date(),
+          proposalAnswer: 'DECLINED',
+          proposalAnsweredAt: new Date(),
+          proposalDeclineReason: 'Ese día trabajo',
+        }),
+      );
+      expect(ok.id).toBeTruthy();
+      // Una per richiesta.
+      await expect(create(booking(ownRequest))).rejects.toThrow();
+    });
+
+    it('M6-2b: con le date scelte a mano da 1 a 12 date in ordine, ognuna con la sua fascia', async () => {
+      const ownRequest = await request(tenantA.tenantId, serviceA, buyer);
+      const SLOT2 = '01936f3e-0000-7000-8000-0000000000a2';
+      const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+      const custom = (extra: Record<string, unknown> = {}) =>
+        booking(ownRequest, {
+          frequency: 'CUSTOM',
+          slotIds: [SLOT, SLOT2],
+          customDates: [day('2027-01-04'), day('2027-01-07')],
+          startDate: day('2027-01-04'),
+          monthMinMinor: null,
+          monthMaxMinor: null,
+          ...extra,
+        });
+      const thirteen = Array.from({ length: 13 }, (_, index) =>
+        day(`2027-02-${String(index + 1).padStart(2, '0')}`),
+      );
+      const bad = [
+        { customDates: [], slotIds: [] },
+        // Una data senza la sua fascia.
+        { slotIds: [SLOT] },
+        // Non in ordine, o un giorno ripetuto.
+        { customDates: [day('2027-01-07'), day('2027-01-04')], startDate: day('2027-01-07') },
+        { customDates: [day('2027-01-04'), day('2027-01-04')] },
+        // Il primo giorno è la prima data.
+        { startDate: day('2027-01-05') },
+        // Niente prezzo al mese: conta il totale delle date.
+        { monthMinMinor: 120000, monthMaxMinor: 120000 },
+        {
+          customDates: thirteen,
+          slotIds: thirteen.map(() => SLOT),
+          startDate: thirteen[0],
+        },
+      ];
+      for (const extra of bad) {
+        await expect(create(custom(extra))).rejects.toThrow(/CareBookingRequest_schedule_check/);
+      }
+      // Le altre frequenze non hanno date e vogliono il prezzo al mese.
+      await expect(
+        create(booking(ownRequest, { customDates: [day('2027-01-04')] })),
+      ).rejects.toThrow(/CareBookingRequest_schedule_check/);
+      await expect(
+        create(booking(ownRequest, { monthMinMinor: null, monthMaxMinor: null })),
+      ).rejects.toThrow(/CareBookingRequest_schedule_check/);
+      const ok = await create(custom());
+      expect(ok.id).toBeTruthy();
+    });
+
+    it('con la guardia, chi compra vede e cambia solo la prenotazione della sua richiesta', async () => {
+      const ours = await request(tenantA.tenantId, serviceA, buyer);
+      const theirs = await request(tenantA.tenantId, serviceA, stranger);
+      const oursId = (await create(booking(ours))).id;
+      const theirsId = (await create(booking(theirs))).id;
+      const scope = { tenantId: tenantA.tenantId, userId: buyer.id, requestId: ours };
+      const seen = await withBuyerRequestContext(db, scope, async (tx) => {
+        const rows = await tx.careBookingRequest.findMany({
+          where: { tenantId: tenantA.tenantId, id: { in: [oursId, theirsId] } },
+          select: { id: true },
+        });
+        const touched = await tx.careBookingRequest.updateMany({
+          where: { tenantId: tenantA.tenantId, id: theirsId },
+          data: { proposalRound: 0 },
+        });
+        return { rows: rows.map((row) => row.id), touched: touched.count };
+      });
+      expect(seen).toEqual({ rows: [oursId], touched: 0 });
+      // La fioreria B non vede quelle di A.
+      const fromB = await withTenantContext(
+        db,
+        { tenantId: tenantB.tenantId, userId: null },
+        (tx) => tx.careBookingRequest.count({ where: { id: { in: [oursId, theirsId] } } }),
+      );
+      expect(fromB).toBe(0);
+    });
+
+    it('le coordinate della richiesta si cancellano dopo 30 giorni, il luogo resta', async () => {
+      const old = await request(tenantA.tenantId, serviceA, buyer);
+      await withSystemContext(db, { reason: 'test: coordinate vecchie' }, (tx) =>
+        tx.serviceRequest.update({
+          where: { id: old },
+          data: {
+            placeId: 'place-old',
+            latitude: 21.88,
+            longitude: -102.29,
+            coordinatesAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+          },
+        }),
+      );
+      await expect(
+        withSystemContext(db, { reason: 'test: coordinate a metà' }, (tx) =>
+          tx.serviceRequest.update({ where: { id: old }, data: { latitude: null } }),
+        ),
+      ).rejects.toThrow(/ServiceRequest_coordinates_check/);
+      const [purged] = await withSystemContext(
+        db,
+        { reason: 'test: cancellazione' },
+        (tx) =>
+          tx.$queryRaw<{ requests_purged: number }[]>`
+          SELECT requests_purged FROM app_purge_place_coordinates()`,
+      );
+      expect(purged!.requests_purged).toBeGreaterThanOrEqual(1);
+      const row = await withSystemContext(db, { reason: 'test: dopo' }, (tx) =>
+        tx.serviceRequest.findUniqueOrThrow({
+          where: { id: old },
+          select: { placeId: true, latitude: true, coordinatesAt: true },
+        }),
+      );
+      expect(row).toEqual({ placeId: 'place-old', latitude: null, coordinatesAt: null });
+    });
+
+    it("M6-3: l'assistente scelto prenotando porta con sé l'offerta vista", async () => {
+      const ownRequest = await request(tenantA.tenantId, serviceA, buyer);
+      const bad = [
+        { assistant: true },
+        { assistant: true, assistantMonthlyCredits: 20 },
+        { assistant: true, assistantMonthlyCredits: 0, assistantMonthlyFeeMinor: 0 },
+        { assistant: true, assistantMonthlyCredits: 101, assistantMonthlyFeeMinor: 0 },
+        { assistant: false, assistantMonthlyCredits: 20, assistantMonthlyFeeMinor: 9900 },
+      ];
+      for (const extra of bad) {
+        await expect(create(booking(ownRequest, extra))).rejects.toThrow(
+          /CareBookingRequest_assistant_check/,
+        );
+      }
+      const ok = await create(
+        booking(ownRequest, {
+          assistant: true,
+          assistantMonthlyCredits: 20,
+          assistantMonthlyFeeMinor: 9900,
+        }),
+      );
+      expect(ok.id).toBeTruthy();
+    });
+  });
+});
+
+describe('M6-2: il prezzo nuovo del contratto in Mi Floral Care (ADR-090)', () => {
+  const snapshot = {
+    perVisitMinor: 61000,
+    monthMinMinor: 61000,
+    monthMaxMinor: 61000,
+    plants: { SMALL: 8, MEDIUM: 0, LARGE: 2 },
+    parts: {
+      visitFeeMinor: 25000,
+      careFees: { SMALL: 3000, MEDIUM: 5000, LARGE: 6000 },
+      travelSurchargeMinor: 0,
+      oneTimeMinor: 0,
+      distanceMeters: null,
+      outOfRange: false,
+    },
+  };
+
+  function change(contract: { tenantId: string; subscriptionId: string }, extra = {}) {
+    return withSystemContext(db, { reason: 'test fixture: price change' }, (tx) =>
+      tx.carePriceChange.create({
+        data: {
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+          fromPriceVersion: 1,
+          before: snapshot,
+          after: { ...snapshot, perVisitMinor: 69000 },
+          ...extra,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  function answer(person: TestUser, subscriptionId: string, changeId: string, accept: boolean) {
+    return withPortalContext(db, { userId: person.id, subscriptionId }, async (tx) => {
+      const rows = await tx.$queryRaw<{ status: string | null }[]>`
+        SELECT app_portal_answer_price_change(${changeId}::uuid, ${accept}, ${'Son menos'}) AS status`;
+      return rows[0]?.status ?? null;
+    });
+  }
+
+  it('CHECK, una aperta per contratto; risponde solo chi vede i soldi, una volta', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente prezzo nuovo');
+    const other = await careContract(tenantA.tenantId, 'Cliente altro prezzo');
+    const withMoney = await createTestUser(db);
+    const noMoney = await createTestUser(db);
+    await grantPortal(contract, withMoney, { onlyContract: true, canSeeMoney: true });
+    await grantPortal(contract, noMoney, { onlyContract: true, canSeeMoney: false });
+
+    await expect(change(contract, { declineReason: 'No' })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    await expect(change(contract, { status: 'APPLIED' })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    const pending = await change(contract);
+    await expect(change(contract)).rejects.toThrow();
+    const foreign = await change(other);
+
+    // Senza i soldi visibili non si legge e non si risponde.
+    const hidden = await withPortalContext(
+      db,
+      { userId: noMoney.id, subscriptionId: contract.subscriptionId },
+      (tx) => tx.carePriceChange.count(),
+    );
+    expect(hidden).toBe(0);
+    expect(await answer(noMoney, contract.subscriptionId, pending.id, true)).toBeNull();
+
+    // Con i soldi: si legge solo quella del proprio contratto.
+    const seen = await withPortalContext(
+      db,
+      { userId: withMoney.id, subscriptionId: contract.subscriptionId },
+      (tx) => tx.carePriceChange.findMany({ select: { id: true } }),
+    );
+    expect(seen).toEqual([{ id: pending.id }]);
+    // Quella di un altro contratto non si tocca dal portale di questo.
+    expect(await answer(withMoney, contract.subscriptionId, foreign.id, true)).toBeNull();
+    expect(await answer(withMoney, contract.subscriptionId, pending.id, true)).toBe('ACCEPTED');
+    expect(await answer(withMoney, contract.subscriptionId, pending.id, false)).toBeNull();
+    const row = await withSystemContext(db, { reason: 'test: risposta' }, (tx) =>
+      tx.carePriceChange.findUniqueOrThrow({
+        where: { id: pending.id },
+        select: { status: true, answeredByUserId: true, declineReason: true },
+      }),
+    );
+    expect(row).toEqual({
+      status: 'ACCEPTED',
+      answeredByUserId: withMoney.id,
+      declineReason: null,
+    });
+  });
+
+  it('il «no» gestito e il ritiro dopo la risposta; il lavoro, i dati della persona e il segno', async () => {
+    const answered = { answeredAt: new Date() };
+    const contract = await careContract(tenantA.tenantId, 'Cliente prezzo gestito');
+    // Gestito solo un «no»; chi l'ha gestito solo con la data; mai una risposta in attesa.
+    await expect(change(contract, { handledAt: new Date() })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    await expect(
+      change(contract, { status: 'DECLINED', ...answered, handledById: tenantA.owner.id }),
+    ).rejects.toThrow(/CarePriceChange_values_check/);
+    await expect(change(contract, answered)).rejects.toThrow(/CarePriceChange_values_check/);
+    await expect(change(contract, { status: 'ACCEPTED' })).rejects.toThrow(
+      /CarePriceChange_values_check/,
+    );
+    // Accettato e ritirato a fine contratto: la risposta resta.
+    await change(contract, { status: 'WITHDRAWN', ...answered });
+    await change(contract, {
+      status: 'DECLINED',
+      ...answered,
+      declineReason: 'Son menos',
+      handledAt: new Date(),
+      handledById: tenantA.owner.id,
+    });
+
+    // Il lavoro di ogni giorno: solo gli accettati di contratti aperti.
+    const toApply = await careContract(tenantA.tenantId, 'Cliente da applicare');
+    const ended = await careContract(tenantA.tenantId, 'Cliente finito');
+    const waiting = await careContract(tenantA.tenantId, 'Cliente in attesa');
+    const accepted = await change(toApply, { status: 'ACCEPTED', ...answered });
+    await change(ended, { status: 'ACCEPTED', ...answered });
+    await change(waiting);
+    await withSystemContext(db, { reason: 'test: contratto finito' }, (tx) =>
+      tx.customerSubscription.update({
+        where: { id: ended.subscriptionId },
+        data: { status: 'ENDED', endedAt: new Date(), endDate: new Date() },
+      }),
+    );
+    const candidates = await db.$queryRaw<{ change_id: string; tenant_id: string }[]>`
+      SELECT change_id, tenant_id FROM app_care_price_changes_to_apply(500)`;
+    expect(candidates).toContainEqual({ change_id: accepted.id, tenant_id: tenantA.tenantId });
+    const ids = candidates.map((row) => row.change_id);
+    expect(ids).toHaveLength(new Set(ids).size);
+    const others = await withSystemContext(db, { reason: 'test: candidati' }, (tx) =>
+      tx.carePriceChange.findMany({
+        where: { id: { in: ids } },
+        select: { status: true, subscription: { select: { status: true } } },
+      }),
+    );
+    expect(
+      others.every(
+        (row) =>
+          row.status === 'ACCEPTED' &&
+          (row.subscription.status === 'ACTIVE' || row.subscription.status === 'PAUSED'),
+      ),
+    ).toBe(true);
+
+    // «Descargar mis datos» e il segno nel conto: solo la persona, solo con i prezzi visibili.
+    const person = await createTestUser(db);
+    const noMoney = await createTestUser(db);
+    await grantPortal(waiting, person, { onlyContract: true, canSeeMoney: true });
+    await grantPortal(waiting, noMoney, { onlyContract: true, canSeeMoney: false });
+    const pending = await withSystemContext(db, { reason: 'test: in attesa' }, (tx) =>
+      tx.carePriceChange.findFirstOrThrow({
+        where: { subscriptionId: waiting.subscriptionId, status: 'PENDING' },
+        select: { id: true },
+      }),
+    );
+    const flag = (user: TestUser) =>
+      withUserContext(db, user.id, async (tx) => {
+        const rows = await tx.$queryRaw<
+          { subscription_id: string; price_change_pending: boolean }[]
+        >`
+          SELECT subscription_id, price_change_pending FROM app_buyer_care_contracts()`;
+        return rows.find((row) => row.subscription_id === waiting.subscriptionId);
+      });
+    expect((await flag(person))?.price_change_pending).toBe(true);
+    expect((await flag(noMoney))?.price_change_pending).toBe(false);
+    expect(await answer(person, waiting.subscriptionId, pending.id, false)).toBe('DECLINED');
+    expect((await flag(person))?.price_change_pending).toBe(false);
+    const answers = (user: TestUser) =>
+      withUserContext(
+        db,
+        user.id,
+        (tx) =>
+          tx.$queryRaw<
+            { contract_number: number; answer: string; decline_reason: string | null }[]
+          >`
+          SELECT contract_number, answer, decline_reason FROM app_buyer_care_price_answers()`,
+      );
+    const mine = await answers(person);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ answer: 'DECLINED', decline_reason: 'Son menos' });
+    expect(await answers(noMoney)).toEqual([]);
+  });
+});
+
+describe('M6-2b: le date scelte a mano dei contratti (ADR-090)', () => {
+  function slot(tenantId: string, weekday: number) {
+    return withSystemContext(db, { reason: 'test fixture: fascia' }, (tx) =>
+      tx.careSlot.create({
+        data: { tenantId, weekday, startMinutes: 540, endMinutes: 660, capacity: 2 },
+        select: { id: true },
+      }),
+    );
+  }
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+  it('le date della bozza: una per giorno, con una fascia della stessa fioreria, isolate', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente date bozza');
+    const monday = await slot(tenantA.tenantId, 1);
+    const foreign = await slot(tenantB.tenantId, 1);
+    const asA = { tenantId: tenantA.tenantId, userId: tenantA.owner.id };
+    const asB = { tenantId: tenantB.tenantId, userId: tenantB.owner.id };
+    const data = {
+      tenantId: tenantA.tenantId,
+      subscriptionId: contract.subscriptionId,
+      date: day('2027-01-04'),
+      slotId: monday.id,
+    };
+    await withTenantContext(db, asA, (tx) => tx.careContractDate.create({ data }));
+    // Lo stesso giorno due volte no.
+    await expect(
+      withTenantContext(db, asA, (tx) => tx.careContractDate.create({ data })),
+    ).rejects.toThrow();
+    // La fascia di un'altra fioreria no (FK composita).
+    await expect(
+      withSystemContext(db, { reason: 'test: fascia di un altro' }, (tx) =>
+        tx.careContractDate.create({
+          data: { ...data, date: day('2027-01-11'), slotId: foreign.id },
+        }),
+      ),
+    ).rejects.toThrow();
+    // L'altra fioreria non le vede e non scrive con l'ID della prima.
+    expect(
+      await withTenantContext(db, asB, (tx) =>
+        tx.careContractDate.count({ where: { subscriptionId: contract.subscriptionId } }),
+      ),
+    ).toBe(0);
+    await expect(
+      withTenantContext(db, asB, (tx) =>
+        tx.careContractDate.create({ data: { ...data, date: day('2027-01-18') } }),
+      ),
+    ).rejects.toThrow();
+    expect(
+      await withTenantContext(db, asA, (tx) =>
+        tx.careContractDate.count({ where: { subscriptionId: contract.subscriptionId } }),
+      ),
+    ).toBe(1);
+  });
+
+  it('fino a 4 frequenze offerte; il lavoro di ogni giorno non estende i contratti a date', async () => {
+    const settings = (frequencies: ('MONTHLY_1' | 'MONTHLY_2' | 'WEEKLY' | 'CUSTOM')[]) =>
+      withSystemContext(db, { reason: 'test: frequenze offerte' }, (tx) =>
+        tx.careSettings.upsert({
+          where: { tenantId: tenantB.tenantId },
+          create: { tenantId: tenantB.tenantId, visitFeeMinor: 25000, frequencies },
+          update: { frequencies },
+          select: { tenantId: true },
+        }),
+      );
+    await settings(['MONTHLY_1', 'MONTHLY_2', 'WEEKLY', 'CUSTOM']);
+    await expect(
+      settings(['MONTHLY_1', 'MONTHLY_2', 'WEEKLY', 'CUSTOM', 'CUSTOM']),
+    ).rejects.toThrow(/CareSettings_rules_check/);
+
+    const dated = await careContract(tenantA.tenantId, 'Cliente a date');
+    const monthly = await careContract(tenantA.tenantId, 'Cliente mensile');
+    await withSystemContext(db, { reason: 'test: contratto a date' }, (tx) =>
+      tx.customerSubscription.update({
+        where: { id: dated.subscriptionId },
+        data: { frequency: 'CUSTOM' },
+      }),
+    );
+    const rows = await db.$queryRaw<{ subscription_id: string }[]>`
+      SELECT subscription_id FROM app_care_contracts_to_extend(60, 100000)`;
+    const ids = rows.map((row) => row.subscription_id);
+    expect(ids).toContain(monthly.subscriptionId);
+    expect(ids).not.toContain(dated.subscriptionId);
+  });
+});
+
+describe("M6-3: l'offerta dell'assistente e le domande del mese (ADR-085)", () => {
+  const OFFER = {
+    assistantMonthlyCredits: 20,
+    assistantMonthlyFeeMinor: 9900,
+    assistantPackCredits: 100,
+    assistantPackPriceMinor: 29900,
+  };
+
+  it("i CHECK dell'offerta nelle Impostazioni e nel contratto", async () => {
+    const settings = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: "test: offerta dell'assistente" }, (tx) =>
+        tx.careSettings.upsert({
+          where: { tenantId: tenantB.tenantId },
+          create: { tenantId: tenantB.tenantId, visitFeeMinor: 25000, ...data },
+          update: data,
+          select: { tenantId: true },
+        }),
+      );
+    for (const data of [
+      { ...OFFER, assistantMonthlyCredits: 0 },
+      { ...OFFER, assistantMonthlyCredits: 101 },
+      { ...OFFER, assistantPackPriceMinor: null },
+      { ...OFFER, assistantPackPriceMinor: 0 },
+      { ...OFFER, assistantPackCredits: 501 },
+      { ...OFFER, assistantMonthlyFeeMinor: -1 },
+    ]) {
+      await expect(settings(data)).rejects.toThrow(/CareSettings_assistant_check/);
+    }
+    await settings(OFFER);
+    await settings({ ...OFFER, assistantPackCredits: null, assistantPackPriceMinor: null });
+    await settings({
+      assistantMonthlyCredits: 0,
+      assistantMonthlyFeeMinor: 0,
+      assistantPackCredits: null,
+      assistantPackPriceMinor: null,
+    });
+
+    const contract = await careContract(tenantA.tenantId, 'Cliente con asistente');
+    const update = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: "test: l'assistente nel contratto" }, (tx) =>
+        tx.customerSubscription.update({
+          where: { id: contract.subscriptionId },
+          data,
+          select: { id: true },
+        }),
+      );
+    for (const data of [
+      { assistantEnabled: true },
+      { assistantEnabled: false, ...OFFER },
+      { assistantEnabled: true, ...OFFER, assistantPackPriceMinor: null },
+    ]) {
+      await expect(update(data)).rejects.toThrow(/CustomerSubscription_assistant_check/);
+    }
+    await update({ assistantEnabled: true, ...OFFER });
+  });
+
+  it('le domande del mese: una per contratto e mese, dal primo del mese; i regali senza prezzo', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente domande del mese');
+    const allocate = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: 'test: crediti' }, (tx) =>
+        tx.assistantCreditAllocation.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            subscriptionId: contract.subscriptionId,
+            kind: 'MONTHLY',
+            credits: 20,
+            priceMinor: 9900,
+            period: new Date('2026-12-01T00:00:00Z'),
+            ...data,
+          },
+          select: { id: true },
+        }),
+      );
+    for (const data of [
+      { period: null },
+      { period: new Date('2026-12-02T00:00:00Z') },
+      { credits: 0 },
+      { credits: 101 },
+      { priceMinor: -1 },
+      { kind: 'GIVE', credits: 5 },
+      { kind: 'GIVE', credits: 5, period: null, priceMinor: 100 },
+      // M6-3b: un pacchetto vuole un prezzo e niente mese.
+      { kind: 'PACK', credits: 100, period: null, priceMinor: 0 },
+      { kind: 'PACK', credits: 100, priceMinor: 29900 },
+    ]) {
+      await expect(allocate(data)).rejects.toThrow(/AssistantCreditAllocation_credits_check/);
+    }
+    await allocate({});
+    // Lo stesso mese due volte no; il mese dopo sì; un regalo senza prezzo né mese sì.
+    await expect(allocate({})).rejects.toThrow();
+    await allocate({ period: new Date('2027-01-01T00:00:00Z') });
+    await allocate({ kind: 'GIVE', credits: 5, period: null, priceMinor: 0 });
+  });
+
+  it("il lavoro di ogni giorno: solo i contratti attivi con l'assistente senza le domande del mese", async () => {
+    // Una fioreria sua: il saldo dei crediti conta (revisione di M6).
+    const shop = await createTestTenant(db, { displayName: 'Florería Domande del Mese' });
+    const operator = await createTestUser(db);
+    const enabled = await careContract(shop.tenantId, 'Cliente asistente activo');
+    const without = await careContract(shop.tenantId, 'Cliente sin asistente');
+    const ended = await careContract(shop.tenantId, 'Cliente asistente terminado');
+    const future = await careContract(shop.tenantId, 'Cliente empieza el mes que viene');
+    const over = await careContract(shop.tenantId, 'Cliente terminó antes del mes');
+    const big = await careContract(shop.tenantId, 'Cliente con 100 consultas');
+    const day = 86_400_000;
+    await withSystemContext(db, { reason: "test: contratti con l'assistente" }, async (tx) => {
+      for (const id of [enabled, ended, future, over, big].map((row) => row.subscriptionId)) {
+        await tx.customerSubscription.update({
+          where: { id },
+          data: { assistantEnabled: true, ...OFFER },
+        });
+      }
+      await tx.customerSubscription.update({
+        where: { id: ended.subscriptionId },
+        data: { status: 'ENDED', endedAt: new Date() },
+      });
+      // Confermato in anticipo: parte almeno dal mese dopo.
+      await tx.customerSubscription.update({
+        where: { id: future.subscriptionId },
+        data: { startDate: new Date(Date.now() + 40 * day) },
+      });
+      // Ancora attivo (il giro lo chiude dopo), ma l'ultimo giorno è prima del primo del mese.
+      await tx.customerSubscription.update({
+        where: { id: over.subscriptionId },
+        data: {
+          startDate: new Date('2026-01-01T00:00:00Z'),
+          endDate: new Date(Date.now() - 40 * day),
+        },
+      });
+      await tx.customerSubscription.update({
+        where: { id: big.subscriptionId },
+        data: { assistantMonthlyCredits: 100 },
+      });
+    });
+    const watched = [enabled, without, ended, future, over, big].map((row) => row.subscriptionId);
+    const due = async () =>
+      (
+        await db.$queryRaw<{ subscription_id: string; period: Date }[]>`
+          SELECT subscription_id, period FROM app_care_assistant_monthly_due(100000)`
+      ).filter((row) => watched.includes(row.subscription_id));
+    const dueIds = async () => (await due()).map((row) => row.subscription_id).sort();
+    // Senza saldo nessuno entra nella scelta: non resta in testa ogni giorno.
+    expect(await due()).toEqual([]);
+    await withSystemContext(db, { reason: 'test: crediti della fioreria' }, (tx) =>
+      tx.aiCreditGrant.create({
+        data: {
+          tenantId: shop.tenantId,
+          feature: 'PLANT_ASSISTANT',
+          units: 100,
+          grantedById: operator.id,
+        },
+        select: { id: true },
+      }),
+    );
+    expect(await dueIds()).toEqual([enabled.subscriptionId, big.subscriptionId].sort());
+    const before = await due();
+    const period = before[0]!.period;
+    expect(period.getUTCDate()).toBe(1);
+    await withSystemContext(db, { reason: 'test: domande del mese' }, (tx) =>
+      tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: shop.tenantId,
+          subscriptionId: enabled.subscriptionId,
+          kind: 'MONTHLY',
+          credits: 20,
+          priceMinor: 9900,
+          period,
+        },
+        select: { id: true },
+      }),
+    );
+    // Il mese di `enabled` è dato; per `big` (100) restano 80 crediti: non entra.
+    expect(await due()).toEqual([]);
+  });
+});
+
+describe('M6-3b: i pacchetti chiesti dal cliente (ADR-085)', () => {
+  const OFFER = {
+    assistantEnabled: true,
+    assistantMonthlyCredits: 20,
+    assistantMonthlyFeeMinor: 9900,
+    assistantPackCredits: 100,
+    assistantPackPriceMinor: 29900,
+  };
+  const UUID = /^[0-9a-f-]{36}$/;
+
+  function updateContract(subscriptionId: string, data: Record<string, unknown>) {
+    return withSystemContext(db, { reason: "test: l'assistente nel contratto" }, (tx) =>
+      tx.customerSubscription.update({ where: { id: subscriptionId }, data, select: { id: true } }),
+    );
+  }
+
+  function ask(person: TestUser, subscriptionId: string, key: string) {
+    return withPortalContext(db, { userId: person.id, subscriptionId }, async (tx) => {
+      const rows = await tx.$queryRaw<{ result: string | null }[]>`
+        SELECT app_portal_assistant_request(${key}::uuid) AS result`;
+      return rows[0]?.result ?? null;
+    });
+  }
+
+  it('i CHECK della richiesta e del pacchetto; una sola in attesa per contratto', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente paquete check');
+    const request = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: 'test: richiesta di pacchetto' }, (tx) =>
+        tx.assistantCreditRequest.create({
+          data: {
+            tenantId: contract.tenantId,
+            subscriptionId: contract.subscriptionId,
+            credits: 100,
+            priceMinor: 29900,
+            submitKey: randomUUID(),
+            ...data,
+          },
+          select: { id: true },
+        }),
+      );
+    const decided = new Date();
+    for (const data of [
+      { credits: 0 },
+      { credits: 501 },
+      { priceMinor: 0 },
+      { status: 'OTHER', decidedAt: decided },
+      // In attesa senza decisione; deciso con la data.
+      { decidedAt: decided },
+      { status: 'DECLINED' },
+      // Approvata solo con i crediti dati; il motivo solo sui rifiutati, al massimo 300.
+      { status: 'APPROVED', decidedAt: decided },
+      { status: 'CANCELLED', decidedAt: decided, declineReason: 'No' },
+      { status: 'DECLINED', decidedAt: decided, declineReason: 'x'.repeat(301) },
+      { status: 'DECLINED', decidedAt: decided, declineReason: '' },
+    ]) {
+      await expect(request(data)).rejects.toThrow(/AssistantCreditRequest_values_check/);
+    }
+    await request({});
+    await expect(request({})).rejects.toThrow();
+    await request({ status: 'DECLINED', decidedAt: decided, declineReason: 'Ya tienes muchas' });
+    await request({ status: 'CANCELLED', decidedAt: decided });
+
+    // Il pacchetto approvato: crediti con un prezzo e senza mese, legati una volta sola.
+    const allocate = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: 'test: pacchetto' }, (tx) =>
+        tx.assistantCreditAllocation.create({
+          data: {
+            tenantId: contract.tenantId,
+            subscriptionId: contract.subscriptionId,
+            kind: 'PACK',
+            credits: 100,
+            priceMinor: 29900,
+            ...data,
+          },
+          select: { id: true },
+        }),
+      );
+    for (const data of [
+      { priceMinor: 0 },
+      { credits: 501 },
+      { period: new Date('2026-12-01T00:00:00Z') },
+    ]) {
+      await expect(allocate(data)).rejects.toThrow(/AssistantCreditAllocation_credits_check/);
+    }
+    const pack = await allocate({});
+    await request({ status: 'APPROVED', decidedAt: decided, allocationId: pack.id });
+    await expect(
+      request({ status: 'APPROVED', decidedAt: decided, allocationId: pack.id }),
+    ).rejects.toThrow();
+    // I crediti di un altro contratto non si legano (FK composita).
+    const other = await careContract(tenantA.tenantId, 'Cliente paquete ajeno');
+    const foreignPack = await withSystemContext(db, { reason: 'test: pacchetto' }, (tx) =>
+      tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: other.tenantId,
+          subscriptionId: other.subscriptionId,
+          kind: 'PACK',
+          credits: 100,
+          priceMinor: 29900,
+        },
+        select: { id: true },
+      }),
+    );
+    await expect(
+      request({ status: 'APPROVED', decidedAt: decided, allocationId: foreignPack.id }),
+    ).rejects.toThrow();
+  });
+
+  it('dal portale: solo con i soldi e solo con la funzione; il pacchetto dal contratto', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente paquete portal');
+    const withMoney = await createTestUser(db);
+    const noMoney = await createTestUser(db);
+    await grantPortal(contract, withMoney, { onlyContract: true, canSeeMoney: true });
+    await grantPortal(contract, noMoney, { onlyContract: true, canSeeMoney: false });
+    const key = randomUUID();
+
+    // Senza l'assistente (o senza pacchetto) non c'è niente da chiedere.
+    expect(await ask(withMoney, contract.subscriptionId, key)).toBe('assistant_pack_unavailable');
+    await updateContract(contract.subscriptionId, {
+      ...OFFER,
+      assistantPackCredits: null,
+      assistantPackPriceMinor: null,
+    });
+    expect(await ask(withMoney, contract.subscriptionId, key)).toBe('assistant_pack_unavailable');
+    await updateContract(contract.subscriptionId, OFFER);
+
+    // Senza i soldi visibili niente; con i soldi la richiesta, una volta con la stessa chiave.
+    expect(await ask(noMoney, contract.subscriptionId, key)).toBeNull();
+    const id = await ask(withMoney, contract.subscriptionId, key);
+    expect(id).toMatch(UUID);
+    expect(await ask(withMoney, contract.subscriptionId, key)).toBe(id);
+    expect(await ask(withMoney, contract.subscriptionId, randomUUID())).toBe(
+      'assistant_pack_pending',
+    );
+    const row = await withSystemContext(db, { reason: 'test: richiesta' }, (tx) =>
+      tx.assistantCreditRequest.findUniqueOrThrow({
+        where: { id: id! },
+        select: { credits: true, priceMinor: true, status: true, requestedByUserId: true },
+      }),
+    );
+    expect(row).toEqual({
+      credits: 100,
+      priceMinor: 29900,
+      status: 'PENDING',
+      requestedByUserId: withMoney.id,
+    });
+
+    // Il portale la legge solo con i soldi; non la scrive senza la funzione.
+    const read = (person: TestUser) =>
+      withPortalContext(db, { userId: person.id, subscriptionId: contract.subscriptionId }, (tx) =>
+        tx.assistantCreditRequest.findMany({ select: { id: true } }),
+      );
+    expect(await read(withMoney)).toEqual([{ id }]);
+    expect(await read(noMoney)).toEqual([]);
+    await expect(
+      withPortalWriteContext(
+        db,
+        {
+          userId: withMoney.id,
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+        },
+        (tx) =>
+          tx.assistantCreditRequest.create({
+            data: {
+              tenantId: contract.tenantId,
+              subscriptionId: contract.subscriptionId,
+              requestedByUserId: withMoney.id,
+              credits: 500,
+              priceMinor: 1,
+              submitKey: randomUUID(),
+            },
+          }),
+      ),
+    ).rejects.toThrow();
+
+    // Le allocazioni con un prezzo si leggono con i soldi; i regali no.
+    await withSystemContext(db, { reason: 'test: crediti' }, async (tx) => {
+      await tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+          kind: 'GIVE',
+          credits: 5,
+        },
+      });
+      await tx.assistantCreditAllocation.create({
+        data: {
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+          kind: 'PACK',
+          credits: 100,
+          priceMinor: 29900,
+        },
+      });
+    });
+    const kinds = (person: TestUser) =>
+      withPortalContext(db, { userId: person.id, subscriptionId: contract.subscriptionId }, (tx) =>
+        tx.assistantCreditAllocation.findMany({ select: { kind: true } }),
+      );
+    expect(await kinds(withMoney)).toEqual([{ kind: 'PACK' }]);
+    expect(await kinds(noMoney)).toEqual([]);
+
+    // «Descargar mis datos»: solo le richieste della persona.
+    const mine = (person: TestUser) =>
+      withUserContext(
+        db,
+        person.id,
+        (tx) =>
+          tx.$queryRaw<{ credits: number; status: string }[]>`
+          SELECT credits, status FROM app_buyer_assistant_requests()`,
+      );
+    expect(await mine(withMoney)).toEqual([{ credits: 100, status: 'PENDING' }]);
+    expect(await mine(noMoney)).toEqual([]);
+
+    // Contratto chiuso (in sola lettura per 30 giorni): niente richieste nuove.
+    await withSystemContext(db, { reason: 'test: chiusura' }, (tx) =>
+      tx.assistantCreditRequest.update({
+        where: { id: id! },
+        data: { status: 'CANCELLED', decidedAt: new Date() },
+      }),
+    );
+    await updateContract(contract.subscriptionId, {
+      status: 'ENDED',
+      endedAt: new Date(),
+      endDate: new Date(),
+    });
+    expect(await ask(withMoney, contract.subscriptionId, randomUUID())).toBe(
+      'assistant_contract_closed',
+    );
   });
 });

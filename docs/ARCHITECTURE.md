@@ -153,6 +153,61 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   entra nel conto di chi compra con tutto quello di M3. I messaggi delle richieste
   (`ServiceRequestMessage`, segni di lettura e avvisi) ricalcano quelli degli ordini e usano lo
   stesso filo dell'interfaccia.
+- **La prenotazione di Floral Care** (M6-1, ADR-090): la richiesta di Floral Care porta una
+  `CareBookingRequest` (dentro la guardia della richiesta). Prezzo, fasce «Disponible» e prima
+  visita li calcola un solo pezzo, `evaluateCareBookingTx` (`services/care-booking-internals.ts`),
+  con le tariffe, le fasce di distanza e `openSlotBook` della fioreria: lo usano l'anteprima del
+  modulo (`buyer-care-bookings.ts`, senza scrivere), l'invio, la scheda della fioreria e «Accetta»
+  (`services/care-bookings.ts`), che blocca la richiesta e poi le fasce e fa nascere il contratto
+  con gli stessi passi di «Nuovo contratto» (`createCareDraftTx`, `confirmCareDraftTx`), più
+  l'accesso a Mi Floral Care con un invito già accettato. Il traslado della scheda, della proposta
+  e del contratto viene dalla stessa posizione (`bookingDestinationTx`: lo stesso indirizzo già
+  nella rubrica con la sua posizione, poi quella della richiesta, poi la distanza misurata
+  all'invio, passata anche alla bozza), così il contratto nasce al prezzo visto; se non torna,
+  «Accetta» si annulla (revisione di M6).
+- **Il prezzo nuovo di un contratto** (M6-2a, ADR-090): `CarePriceChange` tiene il prima e il dopo
+  con le parti del prezzo (visita, cura per misura, traslado, una tantum, distanza). I pezzi comuni
+  stanno in `services/care-price-internals.ts`: le due fotografie, `writeContractPriceTx` (la
+  scrittura del prezzo con una versione nuova, usata da «Aggiorna prezzo» e dal prezzo accettato) e
+  i ritiri automatici chiamati da piante, servizi, calendario e fine del contratto. La fioreria
+  manda, ritira e tiene il prezzo di prima con `services/care-price-changes.ts`; il cliente risponde
+  da Mi Floral Care solo con `app_portal_answer_price_change` (nel contesto di scrittura del portale,
+  per il registro). Il lavoro di ogni giorno applica i prezzi accettati prima di emettere gli
+  addebiti (`applyCarePriceChanges` in `jobs/care.ts`), così il mese della risposta resta al prezzo
+  vecchio e quello dopo nasce già al nuovo.
+- **Le date scelte a mano** (M6-2b, ADR-090): la frequenza `CUSTOM` non ha un calendario che si
+  ripete. Nella bozza le date stanno in `CareContractDate` (una per giorno, con la fascia, senza
+  posti); alla conferma e con «Aggiungi date» le visite nascono subito da `createCareDateVisitsTx`
+  (`services/care-generation.ts`), che apre `openSlotBook` fino alla fine del mese dell'ultima data:
+  alla conferma ripiega su un'altra fascia dello stesso giorno o «Da riprogrammare», con «Aggiungi
+  date» è stretto (fascia piena o giorno bloccato sono errori del modulo). Il lavoro di ogni giorno
+  non tocca questi contratti (`app_care_contracts_to_extend` li esclude). Il calendario dei moduli
+  chiede le fasce di un giorno a `previewCareDateSlots` dal percorso JSON
+  `/app/[slug]/subscriptions/date-slots` (solo lettura, 404 per chi non scrive i contratti); dalla
+  vetrina le chiede all'anteprima della prenotazione (`pickDate`). Sulla prenotazione le date sono
+  `customDates`, parallele a `slotIds`, con un CHECK per frequenza.
+- **L'assistente col prezzo della fioreria** (M6-3a, ADR-085): l'offerta sta su `CareSettings` e il
+  contratto ne copia le quattro colonne alla conferma (il portale non legge le Impostazioni);
+  `careAssistantOfferTx` la dà solo con l'assistente configurato. Le domande del mese sono righe
+  `MONTHLY` di `AssistantCreditAllocation` (periodo e canone, una per contratto e mese): le scrive
+  solo `grantMonthlyAssistantCreditsTx` (`services/assistant-credits-internals.ts`), con il lock
+  della fioreria e poi del contratto, chiamata dopo il commit di conferma, accettazione e «Attiva»
+  (`grantAssistantMonthNow`) e dal lavoro di ogni giorno prima degli addebiti
+  (`grantCareAssistantMonthly`, candidati da `app_care_assistant_monthly_due`). Un mese conta solo
+  dentro le date del contratto (`careAssistantMonthDue`, nel dominio, nel servizio e nella funzione)
+  e la funzione sceglie solo i contratti delle fiorerie con il saldo che basta, così chi non ha
+  crediti non ferma gli altri (revisione di M6, `care_assistant_month_rules`). `planCareChargeLines`
+  mette le allocazioni con un prezzo e senza riga nel primo addebito del loro mese o dopo, come righe
+  `ASSISTANT` legate una volta sola (`CareChargeLine.assistantAllocationId`). La prenotazione salva
+  l'offerta vista e `sameBookingAssistant` la confronta all'accettazione, come il prezzo.
+- **I pacchetti chiesti dal cliente** (M6-3b, ADR-085): `AssistantCreditRequest`, scritta dal portale
+  solo con `app_portal_assistant_request` (domande e prezzo dal contratto, sotto il suo lock; la
+  stessa chiave d'invio dà la stessa richiesta). La fioreria decide in `services/assistant-packs.ts`:
+  «Approva» prende il lock della fioreria e poi del contratto (lo stesso ordine di «Dar créditos» e
+  delle domande del mese) e scrive i crediti `PACK` con il prezzo, che `planCareChargeLines` mette
+  nel prossimo addebito. `cancelPendingAssistantPacksTx` chiude le richieste in attesa quando il
+  contratto perde l'assistente o finisce. Il portale legge le richieste e le allocazioni con un
+  prezzo solo con i prezzi visibili (`app_portal_money()`).
 - **L'ordine online di chi compra** (M3, ADR-088): un solo ingresso, `withBuyerOrder` di
   `core/src/buyer-orders.ts`. `app_buyer_order_shop(ordine)` (SECURITY DEFINER, persona da
   `app.user_id`) dà la fioreria solo per un ordine della persona; poi `withBuyerOrderContext` apre il

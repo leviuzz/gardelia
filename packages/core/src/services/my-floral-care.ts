@@ -34,6 +34,8 @@ import {
   careCustomerChangeUntil,
   careCustomerEarliestStart,
   careCustomerTargetProblem,
+  carePriceChangeAnswerSchema,
+  parseCarePriceSnapshot,
   careMessageDayStart,
   careMessagePages,
   careMessageProblem,
@@ -47,6 +49,7 @@ import {
   careVisitStartAt,
   compareDates,
   dayOfWeek,
+  formatMoney,
   formatSubscriptionNumber,
   formatTimeOfDay,
   getMarket,
@@ -68,6 +71,7 @@ import {
   type CareServiceTranslations,
   type CareServiceUnit,
   type CareVisitStatus,
+  type CurrencyCode,
   type CustomerSubscriptionStatus,
   type DeadPlantPolicy,
   type MarketCountry,
@@ -75,7 +79,7 @@ import {
   type PlantLight,
   type PlantSize,
 } from '@floral/domain';
-import { careVisitMovedByCustomerEmail } from '../care-email';
+import { carePriceChangeAnsweredEmail, careVisitMovedByCustomerEmail } from '../care-email';
 import type { RequestMeta } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { logger } from '../logger';
@@ -107,6 +111,7 @@ import { readCarePortalInviteToken } from './care-portal';
 import { shopManagerEmailsTx } from './care-message-internals';
 import { careMessageSelect, prepareCareMessagePhoto, toCareMessageDto } from './care-messages';
 import { loadCareVisitReportTx, type CareVisitReportDto } from './care-report';
+import { latestPriceChangeTx } from './care-price-internals';
 import { lockCareVisitTx } from './care-visit-internals';
 import { dateToParts } from './quote-internals';
 
@@ -137,6 +142,8 @@ export interface MyCareContractListItemDto {
   readonly currency: string;
   /** Messaggi della fioreria dopo l'ultima lettura della persona (ADR-084, blocco 5b). */
   readonly unreadMessages: number;
+  /** Un prezzo nuovo aspetta la sua risposta (M6-2a): solo per chi vede i soldi e risponde. */
+  readonly priceChangePending: boolean;
 }
 
 interface ContractRow {
@@ -158,6 +165,7 @@ interface ContractRow {
   due_minor: number | null;
   currency: string;
   unread_count: number;
+  price_change_pending: boolean;
 }
 
 async function contractRows(buyer: BuyerContext): Promise<ContractRow[]> {
@@ -195,11 +203,13 @@ export async function listMyCareContracts(
     dueMinor: row.can_see_money ? (row.due_minor ?? 0) : null,
     currency: row.currency.trim(),
     unreadMessages: row.unread_count,
+    priceChangePending: row.price_change_pending,
   }));
 }
 
 /** La fioreria del contratto, per il contesto di scrittura: solo dalle righe della persona. */
-async function contractTenant(buyer: BuyerContext, subscriptionId: string): Promise<string> {
+/** La fioreria di un contratto della persona (404 se non è suo). */
+export async function contractTenant(buyer: BuyerContext, subscriptionId: string): Promise<string> {
   const row = (await contractRows(buyer)).find((item) => item.subscription_id === subscriptionId);
   if (!row) throw new NotFoundError('CustomerSubscription');
   return row.tenant_id;
@@ -300,6 +310,31 @@ export interface MyCareContractDto {
   readonly termsText: string | null;
   /** Contratto finito: il giorno in cui si cancellano le foto (e si chiude la pagina). */
   readonly photosDeleteOn: string | null;
+  /** M6-2a: il prezzo nuovo proposto dalla fioreria (solo con i soldi). */
+  readonly priceChange: MyCarePriceChangeDto | null;
+}
+
+/** Un prezzo del prima o del dopo, come lo legge il cliente. */
+export interface MyCarePriceViewDto {
+  readonly perVisitMinor: number;
+  /** Al mese da–a; null quando non si stima. */
+  readonly monthMinMinor: number | null;
+  readonly monthMaxMinor: number | null;
+  /** Le piante per misura (null = non si sanno). */
+  readonly plants: Readonly<Record<PlantSize, number>> | null;
+}
+
+export interface MyCarePriceChangeDto {
+  readonly id: string;
+  readonly status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'APPLIED';
+  readonly sentAt: Date;
+  /** Il mese da cui vale («AAAA-MM»), per gli accettati. */
+  readonly effectiveMonth: string | null;
+  readonly before: MyCarePriceViewDto | null;
+  readonly after: MyCarePriceViewDto | null;
+  readonly currency: string;
+  /** Si risponde adesso: in attesa, e il contratto non è in sola lettura. */
+  readonly canAnswer: boolean;
 }
 
 const UPCOMING_LIMIT = 12;
@@ -471,7 +506,11 @@ export async function getMyCareContract(
           })
         : Promise.resolve(null),
     ]);
-    return { entry, contract, plants, upcoming, toReschedule, past, charges, today };
+    // Il prezzo nuovo lo legge solo chi vede i soldi (la RLS del portale lo dice anche lei).
+    const priceChange = entry.canSeeMoney
+      ? await latestPriceChangeTx(tx, tenantId, subscriptionId, entry.shop.timezone)
+      : null;
+    return { entry, contract, plants, upcoming, toReschedule, past, charges, today, priceChange };
   });
   if (!found) throw new NotFoundError('CustomerSubscription');
   const { entry, contract, today } = found;
@@ -543,6 +582,43 @@ export async function getMyCareContract(
       : null,
     termsText: entry.termsText,
     photosDeleteOn: entry.readOnly && endDate ? toIsoDate(carePhotoPurgeDate(endDate)) : null,
+    priceChange: toMyPriceChange(found.priceChange, contract.currency, entry.readOnly),
+  };
+}
+
+function toMyPriceView(
+  snapshot: {
+    readonly perVisitMinor: number;
+    readonly monthMinMinor: number | null;
+    readonly monthMaxMinor: number | null;
+    readonly plants: Readonly<Record<PlantSize, number>> | null;
+  } | null,
+): MyCarePriceViewDto | null {
+  return snapshot
+    ? {
+        perVisitMinor: snapshot.perVisitMinor,
+        monthMinMinor: snapshot.monthMinMinor,
+        monthMaxMinor: snapshot.monthMaxMinor,
+        plants: snapshot.plants,
+      }
+    : null;
+}
+
+function toMyPriceChange(
+  change: Awaited<ReturnType<typeof latestPriceChangeTx>>,
+  currency: string,
+  readOnly: boolean,
+): MyCarePriceChangeDto | null {
+  if (!change || change.status === 'WITHDRAWN') return null;
+  return {
+    id: change.id,
+    status: change.status,
+    sentAt: change.sentAt,
+    effectiveMonth: change.effectiveMonth,
+    before: toMyPriceView(change.before),
+    after: toMyPriceView(change.after),
+    currency,
+    canAnswer: change.status === 'PENDING' && !readOnly,
   };
 }
 
@@ -587,6 +663,8 @@ export async function getMyCareCharge(
                 creditReason: true,
                 label: true,
                 sourceCharge: { select: { id: true, number: true } },
+                // M6-3b: le domande del pacchetto (`portal_read` con i prezzi visibili).
+                assistantAllocation: { select: { kind: true, credits: true } },
               },
             },
           },
@@ -620,6 +698,8 @@ export async function getMyCareCharge(
             numberLabel: `CAR-${String(line.sourceCharge.number).padStart(4, '0')}`,
           }
         : null,
+      assistantPackCredits:
+        line.assistantAllocation?.kind === 'PACK' ? line.assistantAllocation.credits : null,
     })),
   };
 }
@@ -1227,6 +1307,148 @@ async function notifyShopOfChange(
     }
   } catch (error) {
     logger.error({ err: error, visitId }, 'avviso alla fioreria del cambio di data non riuscito');
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Prezzo nuovo (M6-2a, ADR-090)
+// -----------------------------------------------------------------------------
+
+export interface MyCarePriceDeps {
+  readonly mailer: Mailer;
+  /** L'indirizzo completo del contratto nel gestionale della fioreria (lo costruisce il web). */
+  readonly contractUrl: (tenantSlug: string, subscriptionId: string) => string;
+}
+
+interface PriceAnswer {
+  readonly status: 'ACCEPTED' | 'DECLINED';
+  readonly numberLabel: string;
+  readonly customerId: string;
+  readonly perVisitMinor: number | null;
+  readonly currency: string;
+}
+
+/**
+ * «Aceptar precio nuevo» o «No, gracias» (con un motivo facoltativo): solo chi vede i soldi, solo
+ * sul prezzo in attesa del suo contratto aperto. Lo stato cambia SOLO con
+ * `app_portal_answer_price_change` (CLAUDE.md §4.3); il contesto di scrittura del portale serve al
+ * registro. Dopo il commit l'avviso ai gestori, mai con il motivo. Accettato, lo applica il lavoro
+ * di ogni giorno dal mese dopo.
+ */
+export async function answerMyCarePriceChange(
+  buyer: BuyerContext,
+  subscriptionId: string,
+  changeId: string,
+  accepted: boolean,
+  rawInput: unknown,
+  deps: MyCarePriceDeps | null,
+  request?: RequestMeta,
+): Promise<{ readonly status: 'ACCEPTED' | 'DECLINED' }> {
+  assertBuyer(buyer);
+  if (!isUuid(subscriptionId) || !isUuid(changeId)) throw new NotFoundError('CarePriceChange');
+  const parsed = carePriceChangeAnswerSchema.safeParse(rawInput ?? {});
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const reason = accepted ? null : parsed.data.reason;
+  const tenantId = await contractTenant(buyer, subscriptionId);
+  const result = await withPortalWriteContext(
+    getDb(),
+    { userId: buyer.userId, tenantId, subscriptionId },
+    async (tx, entry): Promise<PriceAnswer | null> => {
+      // Senza i soldi il prezzo nuovo non esiste per questa persona.
+      if (!entry.canSeeMoney) return null;
+      const change = await tx.carePriceChange.findFirst({
+        where: { tenantId, id: changeId, subscriptionId },
+        select: { id: true, after: true },
+      });
+      if (!change) return null;
+      if (entry.readOnly) throw new ConflictError('care_price_change_not_pending');
+      const rows = await tx.$queryRaw<{ status: string | null }[]>`
+        SELECT app_portal_answer_price_change(${changeId}::uuid, ${accepted}::boolean, ${reason}::text) AS status`;
+      const status = rows[0]?.status;
+      if (status !== 'ACCEPTED' && status !== 'DECLINED') {
+        throw new ConflictError('care_price_change_not_pending');
+      }
+      const contract = await tx.customerSubscription.findFirst({
+        where: { tenantId, id: subscriptionId },
+        select: { number: true, customerId: true, currency: true },
+      });
+      if (!contract) return null;
+      const numberLabel = formatSubscriptionNumber(contract.number);
+      await recordPortalAudit(
+        tx,
+        { tenantId, userId: buyer.userId },
+        {
+          action: accepted
+            ? AUDIT_ACTIONS.carePriceChangeAccepted
+            : AUDIT_ACTIONS.carePriceChangeDeclined,
+          entityType: 'CarePriceChange',
+          entityId: change.id,
+          metadata: { number: numberLabel, ...(accepted ? {} : { withReason: reason !== null }) },
+        },
+        request,
+      );
+      const after = parseCarePriceSnapshot(change.after);
+      return {
+        status,
+        numberLabel,
+        customerId: contract.customerId,
+        perVisitMinor: after?.perVisitMinor ?? null,
+        currency: contract.currency,
+      };
+    },
+  );
+  if (!result) throw new NotFoundError('CarePriceChange');
+  await notifyShopOfPriceAnswer(tenantId, subscriptionId, result, deps);
+  return { status: result.status };
+}
+
+/** Dopo il commit: l'email a proprietari e gerenti (fioreria LIVE). Non fa mai fallire la risposta. */
+async function notifyShopOfPriceAnswer(
+  tenantId: string,
+  subscriptionId: string,
+  answer: PriceAnswer,
+  deps: MyCarePriceDeps | null,
+): Promise<void> {
+  if (!deps || answer.perVisitMinor === null) return;
+  try {
+    const facts = await withTenantContext(getDb(), { tenantId, userId: null }, async (tx) => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { slug: true, displayName: true, mode: true, status: true, marketCountry: true },
+      });
+      if (!tenant || !careEmailsAllowed(tenant)) return null;
+      const [customer, emails] = await Promise.all([
+        tx.customer.findFirst({
+          where: { tenantId, id: answer.customerId },
+          select: { displayName: true },
+        }),
+        shopManagerEmailsTx(tx, tenantId),
+      ]);
+      return { tenant, customerName: customer?.displayName ?? '', emails };
+    });
+    if (!facts) return;
+    const locale = resolveLocale(getMarket(facts.tenant.marketCountry).defaultLocale);
+    const url = deps.contractUrl(facts.tenant.slug, subscriptionId);
+    const price = formatMoney(answer.perVisitMinor, answer.currency as CurrencyCode, locale);
+    for (const to of facts.emails) {
+      await deps.mailer.send(
+        carePriceChangeAnsweredEmail({
+          locale,
+          to,
+          shopName: facts.tenant.displayName,
+          customerName: facts.customerName,
+          numberLabel: answer.numberLabel,
+          accepted: answer.status === 'ACCEPTED',
+          price,
+          url,
+        }),
+      );
+    }
+  } catch (error) {
+    logger.error(
+      { err: error, subscriptionId },
+      'avviso alla fioreria della risposta al prezzo non riuscito',
+    );
   }
 }
 

@@ -109,6 +109,33 @@ los pedidos. [Borrador del 28/11/2026 — validar con el abogado: naturaleza no 
 solicitud y de la cotización aceptada como acuerdo con la florería, Ley Federal de Protección al
 Consumidor.]
 
+**Reservar Floral Care.** En Floral Care la solicitud es una reserva: dices cuántas plantas tienes
+de cada tamaño, la frecuencia, el horario y desde cuándo, y ves al momento el precio por visita que
+calcula la florería con sus tarifas (visita, cuidado por tamaño y traslado según la distancia).
+Antes de enviar aceptas los términos de Floral Care de la florería, si los tiene. La reserva **no
+aparta el lugar** hasta que la florería la acepta; entonces empieza el servicio con tus visitas y
+cobros, que ves en Mi Floral Care, y pagas directo a la florería. La florería puede proponerte otro
+horario o un precio actualizado: tú lo aceptas o le dices que no. En la primera visita la florería
+revisa tus plantas; si son distintas de las que indicaste, te propone el precio nuevo y tú decides.
+[Borrador del 28/11/2026 — validar con el abogado: reserva no vinculante, precio que puede cambiar
+después de la primera visita con tu aceptación, Ley Federal de Protección al Consumidor.]
+
+**Fechas que tú eliges.** Si la florería lo ofrece, en lugar de una frecuencia eliges tus fechas una
+por una (hasta 12, dentro de los próximos 12 meses), cada una con un horario que tiene lugar ese día,
+y ves el precio por visita y el total de tus fechas. Las fechas **no se apartan** hasta que la
+florería acepta la reserva; si alguna ya no tiene lugar, la florería te propone otras fechas y tú
+las aceptas o le dices que no. Aceptada, cada fecha es una visita de tu servicio y se cobra con las
+demás del mes. [Borrador del 29/11/2026 — validar con el abogado: fechas no vinculantes hasta la
+aceptación, Ley Federal de Protección al Consumidor.]
+
+**Precio nuevo en Mi Floral Care.** Si la florería revisa tus plantas (o su servicio) y el precio
+cambia, te propone el precio nuevo en Mi Floral Care: ves el precio de antes y el nuevo y lo
+aceptas o le dices que no, con un motivo si quieres. Si lo aceptas, vale desde el mes siguiente a
+tu respuesta; el mes en curso se cobra con el precio de antes. Si dices que no, tu servicio sigue
+con el precio de antes y la florería se pondrá en contacto contigo. Responden solo las personas
+que ven los precios en Mi Floral Care. [Borrador del 29/11/2026 — validar con el abogado:
+aceptación del precio nuevo dentro de la app, Ley Federal de Protección al Consumidor.]
+
 ## 7. Uso permitido
 
 No está permitido hacer pedidos o solicitudes falsos, usar datos de otras personas sin su permiso ni intentar
@@ -123,6 +150,24 @@ florería, a la que puedes enviar cada consulta. Los datos de cuidado y el aviso
 vienen de la lista de Gardelia, con su fuente. El asistente no indica dosis de productos químicos.
 Las consultas te las da tu florería, con sus condiciones. [Borrador del 25/11/2026 — validar con el
 abogado.]
+
+**El asistente con precio al mes.** Tu florería puede ofrecer el Asistente de plantas con tu servicio
+de Floral Care: un número de consultas cada mes, por el precio que ella decide (puede ser 0). Lo ves
+antes de reservar o de que tu florería confirme el servicio. El precio de cada mes va como una línea
+"Asistente de plantas" en el cargo de ese mes o en el siguiente, y un mes en que tu florería no te
+entrega las consultas no se cobra. Solo cuentan los meses en que tu servicio está activo, desde el mes
+en que empieza hasta el mes en que termina, cada uno completo. Las consultas que no uses se quedan
+mientras tu servicio siga activo; cuando termina, vuelven a tu florería y **no se reembolsan**. Si tu
+florería activa o quita el asistente en tu servicio, te avisa antes. [Borrador del 29/11/2026 — validar con el abogado
+(PROFECO: precio decidido por la florería, consultas no usadas sin reembolso) y con el contador de la
+florería (IVA).]
+
+**Paquetes de consultas.** Si tu florería ofrece un paquete (cuántas consultas y su precio, que ella
+decide), puedes pedirlo en Mi Floral Care. Tu florería lo aprueba o no: si lo aprueba, las consultas
+llegan a Mi Floral Care y el precio va en tu próximo cargo de Floral Care; si no, te dice por qué.
+Las consultas compradas **no se reembolsan** al terminar el contrato: las que no uses vuelven a tu
+florería. Lo lees antes de pedirlas. [Borrador del 29/11/2026 — validar con el abogado (PROFECO) y con
+el contador de la florería (IVA).]
 
 ## 8. Responsabilidad
 

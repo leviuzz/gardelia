@@ -144,6 +144,14 @@ export default async function CareVisitPage({
   // Blocco 3b: gli incassi segnati in questa visita e, per una visita da recuperare, il modulo
   // della visita di recupero.
   const canCollect = hasPermission(ctx, 'care:visit');
+  // M6-2a: alla visita il fiorista conta le piante e le corregge nel contratto (prezzo nuovo).
+  const fixPlants = hasPermission(ctx, 'subscriptions:write') ? (
+    <Button asChild size="sm" variant="outline">
+      <Link href={routes.subscriptions.plants(visit.subscriptionId)} data-testid="visit-fix-plants">
+        {t('care.visitWork.fixPlants')}
+      </Link>
+    </Button>
+  ) : null;
   const scheduleRecovery = visit.recovery?.canSchedule ?? false;
   const [moveOptions, assignees, materialOptions, link, collections, recoveryOptions] =
     await Promise.all([
@@ -468,9 +476,14 @@ export default async function CareVisitPage({
                   total: sheet.progress.plants,
                 })}
               </CardTitle>
-              {sheet.progress.plantsMarked < sheet.progress.plants ? (
-                <AllPlantsOkButton action={markAllCarePlantsOkAction.bind(null, slug, visit.id)} />
-              ) : null}
+              <span className="flex flex-wrap gap-2">
+                {sheet.progress.plantsMarked < sheet.progress.plants ? (
+                  <AllPlantsOkButton
+                    action={markAllCarePlantsOkAction.bind(null, slug, visit.id)}
+                  />
+                ) : null}
+                {fixPlants}
+              </span>
             </CardHeader>
             <CardContent>
               <ul className="divide-y rounded-xl border text-sm">
@@ -802,8 +815,9 @@ export default async function CareVisitPage({
 
       {!working && !closed ? (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle>{t('care.plants.title', { count: visit.plantCount })}</CardTitle>
+            {fixPlants}
           </CardHeader>
           <CardContent>
             {activePlants.length === 0 ? (

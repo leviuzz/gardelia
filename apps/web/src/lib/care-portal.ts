@@ -1,6 +1,13 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { NotFoundError, getMailer, type CarePortalDeps, type MyCareChangeDeps } from '@floral/core';
+import {
+  NotFoundError,
+  getMailer,
+  type CarePortalDeps,
+  type CarePriceMailDeps,
+  type MyCareChangeDeps,
+  type MyCarePriceDeps,
+} from '@floral/core';
 import { serverEnv } from './env';
 import { tenantRoutes } from './routes';
 
@@ -20,6 +27,21 @@ export function careChangeDeps(): MyCareChangeDeps {
   return {
     mailer: getMailer(),
     visitUrl: (tenantSlug, visitId) => `${base}${tenantRoutes(tenantSlug).agenda.visit(visitId)}`,
+  };
+}
+
+/** Il prezzo nuovo (M6-2a): l'email al cliente porta al suo contratto in Mi Floral Care. */
+export function carePriceMailDeps(): CarePriceMailDeps {
+  return { mailer: getMailer(), appUrl: serverEnv().APP_URL };
+}
+
+/** La risposta del cliente al prezzo nuovo: l'email ai gestori porta al contratto. */
+export function carePriceAnswerDeps(): MyCarePriceDeps {
+  const base = serverEnv().APP_URL.replace(/\/+$/, '');
+  return {
+    mailer: getMailer(),
+    contractUrl: (tenantSlug, subscriptionId) =>
+      `${base}${tenantRoutes(tenantSlug).subscriptions.detail(subscriptionId)}`,
   };
 }
 

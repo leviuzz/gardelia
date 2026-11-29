@@ -98,6 +98,7 @@ const PRIVATE_REASON = 'Es más de lo que puedo pagar';
 
 let shop: TestShop;
 let other: TestShop;
+let careSlot = '';
 let eventService = '';
 let careService = '';
 
@@ -239,7 +240,9 @@ beforeAll(async () => {
     paymentDueDays: '10',
     termsText: '',
   });
-  await createCareSlot(shop.owner, { weekday: '2', start: '09:00', end: '11:00', capacity: '2' });
+  careSlot = (
+    await createCareSlot(shop.owner, { weekday: '2', start: '09:00', end: '11:00', capacity: '2' })
+  ).id;
   eventService = (await saveStorefrontService(shop.owner, { kind: 'EVENT' }, {})).id;
   await setStorefrontServicePublished(shop.owner, { kind: 'EVENT' }, true);
   careService = (await saveStorefrontService(shop.owner, { kind: 'CARE' }, {})).id;
@@ -578,7 +581,10 @@ describe('Floral Care: dalla richiesta al contratto', () => {
         region: 'AGU',
         postalCode: '20239',
         deliveryNotes: 'Casa azul',
-        plants: '9',
+        plantsSmall: '9',
+        slotIds: careSlot,
+        startDate: toIsoDate(openDay(2)),
+        termsAccepted: 'on',
         frequency: 'WEEKLY',
         contactPhone: '449 555 0177',
         submitKey: key(),
@@ -588,7 +594,19 @@ describe('Floral Care: dalla richiesta al contratto', () => {
       null,
     );
     const view = await getServiceRequest(shop.owner, sent.requestId);
-    expect(view.canCreateContract).toBe(true);
+    // M6-1: è una prenotazione (si accetta dalla sua scheda); la scorciatoia resta per le vecchie.
+    expect(view.booking).not.toBeNull();
+    expect(view.canCreateContract).toBe(false);
+    expect(view.canPrepareQuote).toBe(false);
+    // Revisione di M6: anche il servizio la rimanda ad «Accetta la prenotazione».
+    expect(await conflictOf(prepareCareContractFromRequest(shop.owner, sent.requestId))).toBe(
+      'care_booking_use_accept',
+    );
+    // Una richiesta di Floral Care di prima di M6-1 (senza prenotazione): la scorciatoia c'è.
+    await withSystemContext(db, { reason: 'test: richiesta di prima di M6-1' }, (tx) =>
+      tx.careBookingRequest.deleteMany({ where: { requestId: sent.requestId } }),
+    );
+    expect((await getServiceRequest(shop.owner, sent.requestId)).canCreateContract).toBe(true);
     const first = await prepareCareContractFromRequest(shop.owner, sent.requestId);
     expect(first).toMatchObject({ frequency: 'WEEKLY' });
     expect(first.customerAddressId).not.toBeNull();

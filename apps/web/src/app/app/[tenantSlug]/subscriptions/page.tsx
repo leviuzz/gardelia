@@ -20,6 +20,7 @@ import { ListPagination } from '@/components/common/list/list-pagination';
 import { ListResults } from '@/components/common/list/list-results';
 import { Forbidden } from '@/components/forbidden';
 import { EmptyState, PageHeader } from '@/components/page-header';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/format';
@@ -64,7 +65,13 @@ export default async function CareContractsPage({
   const format = await getFormatter();
   const routes = tenantRoutes(ctx.tenantSlug);
   const raw = await searchParams;
-  const query = { view: single(raw.view), q: single(raw.q), page: single(raw.page) };
+  const query = {
+    view: single(raw.view),
+    q: single(raw.q),
+    page: single(raw.page),
+    price: single(raw.price),
+    assistant: single(raw.assistant),
+  };
   const result = await load(ctx, query);
   if (!result) {
     return (
@@ -132,20 +139,51 @@ export default async function CareContractsPage({
         ))}
       </nav>
 
+      {/* M6-2a: dal link di «Da gestire», i contratti con un «no» al prezzo nuovo da gestire. */}
+      {filters.price === 'declined' ? (
+        <Alert variant="warning" data-testid="care-contracts-price-filter">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t('care.contracts.priceDeclinedFilter')}</span>
+            <Button asChild size="sm" variant="outline">
+              <Link href={routes.subscriptions.list()}>
+                {t('care.contracts.priceDeclinedClear')}
+              </Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {/* M6-3b: dal link di «Da gestire», i contratti con un pacchetto dell'assistente da approvare. */}
+      {filters.assistant === 'requested' ? (
+        <Alert variant="info" data-testid="care-contracts-pack-filter">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t('care.contracts.packRequestedFilter')}</span>
+            <Button asChild size="sm" variant="outline">
+              <Link href={routes.subscriptions.list()}>
+                {t('care.contracts.priceDeclinedClear')}
+              </Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <FilterBar
         action={routes.subscriptions.list()}
         search={{ defaultValue: filters.q, placeholder: t('care.contracts.searchPlaceholder') }}
-        hasFilters={Boolean(filters.q)}
+        hasFilters={Boolean(filters.q || filters.price || filters.assistant)}
         className="sm:grid-cols-[minmax(0,1fr)_auto]"
       >
         {filters.view === 'active' ? null : (
           <input type="hidden" name="view" value={filters.view} />
         )}
+        {filters.price ? <input type="hidden" name="price" value={filters.price} /> : null}
+        {filters.assistant ? (
+          <input type="hidden" name="assistant" value={filters.assistant} />
+        ) : null}
       </FilterBar>
 
       <ListResults
         isEmpty={result.items.length === 0}
-        hasFilters={Boolean(filters.q)}
+        hasFilters={Boolean(filters.q || filters.price || filters.assistant)}
         noResults={{
           title: t('care.contracts.noResultsTitle'),
           body: t('care.contracts.noResultsBody'),
@@ -196,6 +234,16 @@ export default async function CareContractsPage({
                   {contract.overdue ? (
                     <Badge variant="danger">{t('care.contracts.overdue')}</Badge>
                   ) : null}
+                  {contract.priceDeclined ? (
+                    <Badge variant="warning" data-testid="care-contract-price-declined">
+                      {t('care.contracts.priceDeclined')}
+                    </Badge>
+                  ) : null}
+                  {contract.packRequested ? (
+                    <Badge variant="info" data-testid="care-contract-pack-requested">
+                      {t('care.contracts.packRequested')}
+                    </Badge>
+                  ) : null}
                   {contract.toReschedule > 0 ? (
                     <Badge variant="danger">
                       {t('care.contracts.toReschedule', { count: contract.toReschedule })}
@@ -218,6 +266,8 @@ export default async function CareContractsPage({
             routes.subscriptions.list({
               view: filters.view === 'active' ? undefined : filters.view,
               q: filters.q,
+              price: filters.price ?? undefined,
+              assistant: filters.assistant ?? undefined,
               page: page > 1 ? page : undefined,
             })
           }

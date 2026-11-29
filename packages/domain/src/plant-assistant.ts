@@ -15,10 +15,19 @@
  */
 import { z } from 'zod';
 import { zonedDateTime } from './ai';
+import { compareDates, type CalendarDate } from './calendar';
 import { todayInTimeZone } from './customer';
 import type { SupportedLocale } from './i18n';
+import type { CurrencyCode } from './money';
 import type { PlantCare } from './plant-care';
-import { requiredInteger, toTrimmedString } from './validation';
+import {
+  checkboxField,
+  optionalInteger,
+  optionalMoneyField,
+  optionalText,
+  requiredInteger,
+  toTrimmedString,
+} from './validation';
 
 export const ASSISTANT_LIMITS = {
   /** Caratteri della domanda. */
@@ -73,6 +82,205 @@ export const assistantCreditGiveSchema = z.object({
   credits: requiredInteger({ min: 1, max: ASSISTANT_CREDITS.maxGive }),
 });
 export type AssistantCreditGiveInput = z.infer<typeof assistantCreditGiveSchema>;
+
+// -----------------------------------------------------------------------------
+// M6-3 «Assistente col prezzo del fiorista» (founder, 25/11, DECISO)
+// -----------------------------------------------------------------------------
+
+/**
+ * L'offerta della fioreria ai suoi clienti di Floral Care: le domande comprese ogni mese (dal saldo
+ * della fioreria), il prezzo al mese e il pacchetto che il cliente può chiedere. I prezzi li decide
+ * la fioreria: nel codice non c'è nessun prezzo di Gardelia (D-16/17).
+ */
+export const ASSISTANT_OFFER_LIMITS = {
+  /** Domande comprese ogni mese. */
+  monthlyCredits: 100,
+  /** Domande di un pacchetto. */
+  packCredits: ASSISTANT_CREDITS.maxGive,
+} as const;
+
+export interface CareAssistantPack {
+  readonly credits: number;
+  /** Quanto paga il cliente per il pacchetto (sopra 0). */
+  readonly priceMinor: number;
+}
+
+export interface CareAssistantOffer {
+  /** Da 1 a `ASSISTANT_OFFER_LIMITS.monthlyCredits`. */
+  readonly monthlyCredits: number;
+  /** Il canone del mese (0 = compreso nel servizio). */
+  readonly monthlyFeeMinor: number;
+  readonly pack: CareAssistantPack | null;
+}
+
+/** Le colonne con cui un'offerta si salva (Impostazioni, contratto): 0 domande = nessuna. */
+export interface CareAssistantOfferColumns {
+  readonly assistantMonthlyCredits: number;
+  readonly assistantMonthlyFeeMinor: number;
+  readonly assistantPackCredits: number | null;
+  readonly assistantPackPriceMinor: number | null;
+}
+
+/** L'offerta salvata, o null se non c'è (0 domande al mese). */
+export function careAssistantOfferOf(row: CareAssistantOfferColumns): CareAssistantOffer | null {
+  if (row.assistantMonthlyCredits <= 0) return null;
+  return {
+    monthlyCredits: row.assistantMonthlyCredits,
+    monthlyFeeMinor: row.assistantMonthlyFeeMinor,
+    pack:
+      row.assistantPackCredits !== null && row.assistantPackPriceMinor !== null
+        ? { credits: row.assistantPackCredits, priceMinor: row.assistantPackPriceMinor }
+        : null,
+  };
+}
+
+/** Le colonne da scrivere per un'offerta (o per nessuna). */
+export function careAssistantOfferColumns(
+  offer: CareAssistantOffer | null,
+): CareAssistantOfferColumns {
+  return {
+    assistantMonthlyCredits: offer?.monthlyCredits ?? 0,
+    assistantMonthlyFeeMinor: offer?.monthlyFeeMinor ?? 0,
+    assistantPackCredits: offer?.pack?.credits ?? null,
+    assistantPackPriceMinor: offer?.pack?.priceMinor ?? null,
+  };
+}
+
+/** Due offerte uguali (domande, canone e pacchetto): una prenotazione si accetta solo così. */
+export function sameCareAssistantOffer(
+  a: CareAssistantOffer | null,
+  b: CareAssistantOffer | null,
+): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.monthlyCredits === b.monthlyCredits &&
+    a.monthlyFeeMinor === b.monthlyFeeMinor &&
+    (a.pack?.credits ?? null) === (b.pack?.credits ?? null) &&
+    (a.pack?.priceMinor ?? null) === (b.pack?.priceMinor ?? null)
+  );
+}
+
+/**
+ * M6-3 (revisione di M6): le domande comprese e il canone di un mese spettano al contratto solo se
+ * è in corso almeno un giorno di quel mese: dal mese del primo giorno (un contratto confermato oggi
+ * che parte il mese dopo non paga questo mese) al mese dell'ultimo (finito il 30, il mese dopo non
+ * arriva, anche se il lavoro di ogni giorno chiude il contratto più tardi). Niente frazioni di mese
+ * (PROPOSTO): il primo e l'ultimo mese contano interi.
+ */
+export function careAssistantMonthDue(
+  contract: { readonly startDate: CalendarDate; readonly endDate: CalendarDate | null },
+  period: CalendarDate,
+): boolean {
+  const month = { year: period.year, month: period.month, day: 1 };
+  const startMonth = { year: contract.startDate.year, month: contract.startDate.month, day: 1 };
+  if (compareDates(startMonth, month) > 0) return false;
+  return contract.endDate === null || compareDates(contract.endDate, month) >= 0;
+}
+
+/**
+ * «La tua offerta» (Impostazioni → Floral Care): con «Lo offro» spento non si salva niente (anche
+ * se i campi sono pieni); acceso servono le domande al mese, il canone vuoto vale 0 e il pacchetto
+ * va scritto tutto (domande e prezzo sopra 0) o lasciato vuoto.
+ */
+export function careAssistantOfferSchema(currency: CurrencyCode) {
+  return z
+    .object({
+      offered: checkboxField(),
+      monthlyCredits: optionalInteger({ min: 1, max: ASSISTANT_OFFER_LIMITS.monthlyCredits }),
+      monthlyFee: optionalMoneyField(currency),
+      packCredits: optionalInteger({ min: 1, max: ASSISTANT_OFFER_LIMITS.packCredits }),
+      packPrice: optionalMoneyField(currency),
+    })
+    .superRefine((value, ctx) => {
+      // Zod 4 guarda anche un oggetto con campi già sbagliati: qui solo i valori letti.
+      if (value.offered !== true) return;
+      if (value.monthlyCredits === null) {
+        ctx.addIssue({ code: 'custom', path: ['monthlyCredits'], message: 'required' });
+      }
+      const credits = value.packCredits;
+      const price = value.packPrice;
+      if (credits === null && typeof price === 'number') {
+        ctx.addIssue({ code: 'custom', path: ['packCredits'], message: 'required' });
+      }
+      if (typeof credits === 'number' && price === null) {
+        ctx.addIssue({ code: 'custom', path: ['packPrice'], message: 'required' });
+      }
+      if (price === 0) {
+        ctx.addIssue({ code: 'custom', path: ['packPrice'], message: 'assistant_pack_price' });
+      }
+    })
+    .transform((value): CareAssistantOffer | null =>
+      value.offered && value.monthlyCredits !== null
+        ? {
+            monthlyCredits: value.monthlyCredits,
+            monthlyFeeMinor: value.monthlyFee ?? 0,
+            pack:
+              value.packCredits !== null && value.packPrice !== null && value.packPrice > 0
+                ? { credits: value.packCredits, priceMinor: value.packPrice }
+                : null,
+          }
+        : null,
+    );
+}
+
+// -----------------------------------------------------------------------------
+// M6-3b «Pacchetti chiesti dal cliente» (founder, 25/11, DECISO)
+// -----------------------------------------------------------------------------
+
+/**
+ * Una richiesta di pacchetto: il cliente (chi vede i prezzi in Mi Floral Care) chiede il pacchetto
+ * del suo contratto, la fioreria lo approva (le domande escono dal suo saldo e il prezzo va nel
+ * prossimo addebito) o lo rifiuta. Annullata se il contratto finisce o perde l'assistente prima.
+ */
+export const ASSISTANT_PACK_REQUEST_STATUSES = [
+  'PENDING',
+  'APPROVED',
+  'DECLINED',
+  'CANCELLED',
+] as const;
+export type AssistantPackRequestStatus = (typeof ASSISTANT_PACK_REQUEST_STATUSES)[number];
+
+export const ASSISTANT_PACK_LIMITS = {
+  /** Caratteri del motivo di un rifiuto (lo legge il cliente in Mi Floral Care). */
+  declineReason: 300,
+  /** Per quanti giorni Mi Floral Care mostra la risposta della fioreria a un pacchetto. */
+  answerShownDays: 30,
+} as const;
+
+/**
+ * «Pedir consultas»: solo la chiave d'invio (doppio clic = la stessa richiesta). Domande e prezzo
+ * li legge il database dal contratto, mai dal browser.
+ */
+export const assistantPackRequestSchema = z.object({
+  submitKey: z.preprocess(toTrimmedString, z.uuid({ error: 'required' })),
+});
+export type AssistantPackRequestInput = z.infer<typeof assistantPackRequestSchema>;
+
+/** «Rifiuta» della fioreria, con un motivo facoltativo per il cliente. */
+export const assistantPackDeclineSchema = z.object({
+  reason: optionalText(ASSISTANT_PACK_LIMITS.declineReason),
+});
+export type AssistantPackDeclineInput = z.infer<typeof assistantPackDeclineSchema>;
+
+/**
+ * I codici che `app_portal_assistant_request` restituisce quando non crea la richiesta (altrimenti
+ * restituisce l'id): contratto chiuso, nessun pacchetto da chiedere, una richiesta già in attesa.
+ */
+export const ASSISTANT_PACK_REQUEST_PROBLEMS = [
+  'assistant_contract_closed',
+  'assistant_pack_unavailable',
+  'assistant_pack_pending',
+] as const;
+export type AssistantPackRequestProblem = (typeof ASSISTANT_PACK_REQUEST_PROBLEMS)[number];
+
+export function isAssistantPackRequestProblem(
+  value: unknown,
+): value is AssistantPackRequestProblem {
+  return (
+    typeof value === 'string' &&
+    (ASSISTANT_PACK_REQUEST_PROBLEMS as readonly string[]).includes(value)
+  );
+}
 
 export const ASSISTANT_MODELS = [
   'claude-opus-5-5',

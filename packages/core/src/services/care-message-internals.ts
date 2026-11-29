@@ -69,3 +69,45 @@ export async function shopManagerEmailsTx(
   });
   return [...new Set(members.map((member) => member.user.email))];
 }
+
+/**
+ * Chi vede i prezzi del contratto in Mi Floral Care (accessi attivi con i soldi visibili): riceve il
+ * prezzo nuovo e può rispondere (M6-2a). Un indirizzo ciascuno.
+ */
+export async function portalMoneyEmailsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  customerId: string,
+): Promise<readonly string[]> {
+  const accesses = await tx.carePortalAccess.findMany({
+    where: {
+      tenantId,
+      customerId,
+      revokedAt: null,
+      canSeeMoney: true,
+      OR: [{ subscriptionId }, { subscriptionId: null }],
+    },
+    select: { user: { select: { email: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  return [...new Set(accesses.map((access) => access.user.email.trim().toLowerCase()))];
+}
+
+/** Quante persone vedono i prezzi del contratto in Mi Floral Care (il prezzo nuovo, M6-2a). */
+export async function portalMoneyCountTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  customerId: string,
+): Promise<number> {
+  return tx.carePortalAccess.count({
+    where: {
+      tenantId,
+      customerId,
+      revokedAt: null,
+      canSeeMoney: true,
+      OR: [{ subscriptionId }, { subscriptionId: null }],
+    },
+  });
+}

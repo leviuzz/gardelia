@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_OFFER_LIMITS,
+  ASSISTANT_PACK_LIMITS,
+  CARE_CONTRACT_ASSISTANT_FILTERS,
+  assistantPackDeclineSchema,
+  assistantPackRequestSchema,
+  careContractListFiltersSchema,
+  isAssistantPackRequestProblem,
+  careAssistantMonthDue,
+  careAssistantOfferColumns,
+  careAssistantOfferOf,
+  careAssistantOfferSchema,
+  sameCareAssistantOffer,
+  toFieldErrors,
   ASSISTANT_CREDITS,
   ASSISTANT_LIMITS,
   ASSISTANT_MODELS,
@@ -313,5 +326,143 @@ describe('dati di cura delle piante', () => {
         extra: 1,
       }),
     ).toBeNull();
+  });
+});
+
+describe("l'offerta dell'assistente ai clienti (M6-3)", () => {
+  const schema = careAssistantOfferSchema('MXN');
+  const fieldErrors = (input: Record<string, unknown>) => {
+    const result = schema.safeParse(input);
+    return result.success ? {} : toFieldErrors(result.error);
+  };
+
+  it('spenta non salva niente, anche con i campi pieni', () => {
+    expect(schema.parse({ monthlyCredits: '20', monthlyFee: '99', packCredits: '100' })).toBeNull();
+  });
+
+  it('accesa vuole le domande al mese; il canone vuoto vale 0', () => {
+    expect(fieldErrors({ offered: 'on' })).toEqual({ monthlyCredits: 'required' });
+    expect(schema.parse({ offered: 'on', monthlyCredits: '20', monthlyFee: '' })).toEqual({
+      monthlyCredits: 20,
+      monthlyFeeMinor: 0,
+      pack: null,
+    });
+    expect(
+      fieldErrors({
+        offered: 'on',
+        monthlyCredits: String(ASSISTANT_OFFER_LIMITS.monthlyCredits + 1),
+      }),
+    ).toEqual({ monthlyCredits: 'out_of_range' });
+  });
+
+  it('il pacchetto si scrive tutto, con un prezzo sopra 0', () => {
+    expect(fieldErrors({ offered: 'on', monthlyCredits: '20', packCredits: '100' })).toEqual({
+      packPrice: 'required',
+    });
+    expect(fieldErrors({ offered: 'on', monthlyCredits: '20', packPrice: '299' })).toEqual({
+      packCredits: 'required',
+    });
+    expect(
+      fieldErrors({ offered: 'on', monthlyCredits: '20', packCredits: '100', packPrice: '0' }),
+    ).toEqual({ packPrice: 'assistant_pack_price' });
+    expect(
+      schema.parse({
+        offered: 'on',
+        monthlyCredits: '20',
+        monthlyFee: '99',
+        packCredits: '100',
+        packPrice: '299',
+      }),
+    ).toEqual({
+      monthlyCredits: 20,
+      monthlyFeeMinor: 9_900,
+      pack: { credits: 100, priceMinor: 29_900 },
+    });
+  });
+
+  it('colonne e offerta vanno e tornano; 0 domande = nessuna offerta', () => {
+    const offer = {
+      monthlyCredits: 20,
+      monthlyFeeMinor: 9_900,
+      pack: { credits: 100, priceMinor: 29_900 },
+    };
+    expect(careAssistantOfferOf(careAssistantOfferColumns(offer))).toEqual(offer);
+    expect(careAssistantOfferColumns(null)).toEqual({
+      assistantMonthlyCredits: 0,
+      assistantMonthlyFeeMinor: 0,
+      assistantPackCredits: null,
+      assistantPackPriceMinor: null,
+    });
+    expect(careAssistantOfferOf(careAssistantOfferColumns(null))).toBeNull();
+    expect(sameCareAssistantOffer(offer, { ...offer })).toBe(true);
+    expect(sameCareAssistantOffer(offer, { ...offer, monthlyFeeMinor: 0 })).toBe(false);
+    expect(sameCareAssistantOffer(offer, { ...offer, pack: null })).toBe(false);
+    expect(sameCareAssistantOffer(null, null)).toBe(true);
+    expect(sameCareAssistantOffer(offer, null)).toBe(false);
+  });
+
+  it('le domande del mese solo nei mesi in cui il contratto è in corso (revisione di M6)', () => {
+    const d = (year: number, month: number, day: number) => ({ year, month, day });
+    const nov = d(2026, 11, 1);
+    const dec = d(2026, 12, 1);
+    // Parte a metà mese: il mese conta intero; parte il mese dopo: questo no.
+    expect(careAssistantMonthDue({ startDate: d(2026, 11, 20), endDate: null }, nov)).toBe(true);
+    expect(careAssistantMonthDue({ startDate: d(2026, 12, 15), endDate: null }, nov)).toBe(false);
+    expect(careAssistantMonthDue({ startDate: d(2026, 12, 15), endDate: null }, dec)).toBe(true);
+    // Finito il 30 novembre: dicembre no (anche se il lavoro lo chiude il 1° dicembre).
+    const ended = { startDate: d(2026, 1, 10), endDate: d(2026, 11, 30) };
+    expect(careAssistantMonthDue(ended, nov)).toBe(true);
+    expect(careAssistantMonthDue(ended, dec)).toBe(false);
+    // L'ultimo giorno è il 1° dicembre: dicembre conta intero (niente frazioni).
+    expect(careAssistantMonthDue({ ...ended, endDate: d(2026, 12, 1) }, dec)).toBe(true);
+    // Il periodo può arrivare con un giorno qualunque: conta il suo mese.
+    expect(
+      careAssistantMonthDue({ startDate: d(2026, 12, 15), endDate: null }, d(2026, 12, 9)),
+    ).toBe(true);
+  });
+});
+
+describe('i pacchetti chiesti dal cliente (M6-3b)', () => {
+  it('la richiesta porta solo la chiave d’invio: domande e prezzo li legge il database', () => {
+    const key = '0b6f3c56-2c1e-4c55-9a3e-0a3f6f1d2c11';
+    expect(assistantPackRequestSchema.parse({ submitKey: ` ${key} ` })).toEqual({ submitKey: key });
+    // Il browser non può mandare quantità o prezzo: lo schema li ignora.
+    expect(
+      assistantPackRequestSchema.parse({ submitKey: key, credits: '999', priceMinor: '1' }),
+    ).toEqual({ submitKey: key });
+    const missing = assistantPackRequestSchema.safeParse({});
+    expect(missing.success).toBe(false);
+    if (!missing.success) expect(toFieldErrors(missing.error)).toEqual({ submitKey: 'required' });
+  });
+
+  it('il rifiuto ha un motivo facoltativo, al massimo 300 caratteri', () => {
+    expect(assistantPackDeclineSchema.parse({ reason: '  ' })).toEqual({ reason: null });
+    expect(assistantPackDeclineSchema.parse({})).toEqual({ reason: null });
+    expect(assistantPackDeclineSchema.parse({ reason: ' Ya tienes muchas ' })).toEqual({
+      reason: 'Ya tienes muchas',
+    });
+    const long = assistantPackDeclineSchema.safeParse({
+      reason: 'x'.repeat(ASSISTANT_PACK_LIMITS.declineReason + 1),
+    });
+    expect(long.success).toBe(false);
+    if (!long.success) expect(toFieldErrors(long.error)).toEqual({ reason: 'too_long' });
+  });
+
+  it('i codici del database che non creano la richiesta', () => {
+    expect(isAssistantPackRequestProblem('assistant_pack_pending')).toBe(true);
+    expect(isAssistantPackRequestProblem('assistant_pack_unavailable')).toBe(true);
+    expect(isAssistantPackRequestProblem('assistant_contract_closed')).toBe(true);
+    // Un id (la richiesta creata) o altro testo non sono codici.
+    expect(isAssistantPackRequestProblem('0b6f3c56-2c1e-4c55-9a3e-0a3f6f1d2c11')).toBe(false);
+    expect(isAssistantPackRequestProblem(null)).toBe(false);
+  });
+
+  it("il filtro «Domande da approvare» dell'elenco dei contratti", () => {
+    expect(CARE_CONTRACT_ASSISTANT_FILTERS).toEqual(['requested']);
+    expect(careContractListFiltersSchema.parse({ assistant: 'requested' }).assistant).toBe(
+      'requested',
+    );
+    expect(careContractListFiltersSchema.parse({ assistant: 'other' }).assistant).toBeNull();
+    expect(careContractListFiltersSchema.parse({}).assistant).toBeNull();
   });
 });

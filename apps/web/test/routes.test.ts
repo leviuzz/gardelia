@@ -77,6 +77,7 @@ describe('percorsi della fioreria (routes.ts)', () => {
   });
 
   it('Floral Care: i messaggi della fioreria e del cliente (ADR-084)', () => {
+    expect(routes.subscriptions.plants('s1')).toBe('/app/las-camelias/subscriptions/s1#piante');
     expect(routes.subscriptions.messages()).toBe('/app/las-camelias/subscriptions/messages');
     expect(routes.subscriptions.messages({ page: 2 })).toBe(
       '/app/las-camelias/subscriptions/messages?page=2',

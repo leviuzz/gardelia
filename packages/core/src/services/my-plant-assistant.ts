@@ -18,10 +18,28 @@
  *    contratto (blocco 5b), con le stesse regole (contratto aperto, tetto del giorno). Il testo lo
  *    compone il servizio nella lingua di chi chiede, come la risposta.
  */
-import { isRlsViolation, type PortalEntry, type TransactionClient } from '@floral/db';
 import {
+  getDb,
+  isRlsViolation,
+  withPortalWriteContext,
+  withTenantContext,
+  type PortalEntry,
+  type TransactionClient,
+} from '@floral/db';
+import {
+  AUDIT_ACTIONS,
   ASSISTANT_CREDITS,
   ASSISTANT_LIMITS,
+  ASSISTANT_PACK_LIMITS,
+  assistantPackRequestSchema,
+  careEmailsAllowed,
+  formatMoney,
+  formatSubscriptionNumber,
+  getMarket,
+  isAssistantPackRequestProblem,
+  resolveLocale,
+  type AssistantPackRequestStatus,
+  type CurrencyCode,
   CARE_MESSAGE_LIMITS,
   assistantAnswerModel,
   assistantContractAvailable,
@@ -49,7 +67,18 @@ import { logger } from '../logger';
 import { downscaleForModel, normalizeUploadedPhoto } from '../media/images';
 import { readStoredImage, storeFilesThenCommit, type StoredImage } from '../media/stored-files';
 import type { BuyerContext } from './buyer-account';
-import { openPortal, postMyCareMessage, type MyCareMessagePostResult } from './my-floral-care';
+import { careAssistantPackRequestedEmail } from '../care-email';
+import type { RequestMeta } from '../context';
+import type { EmailMessage } from '../mailer';
+import { recordPortalAudit } from '../scope';
+import { shopManagerEmailsTx } from './care-message-internals';
+import {
+  contractTenant,
+  openPortal,
+  postMyCareMessage,
+  type MyCareMessagePostResult,
+  type MyCarePriceDeps,
+} from './my-floral-care';
 import {
   FLOWER_SELECT,
   assertBudgetTx,
@@ -145,6 +174,30 @@ export interface MyAssistantDto {
   readonly photosLimitReached: boolean;
   /** Le ultime consultas della persona. */
   readonly cases: readonly MyAssistantCaseSummaryDto[];
+  /**
+   * M6-3: l'assistente nel contratto: le domande che arrivano ogni mese e, solo per chi vede i
+   * prezzi, il canone; null senza l'assistente.
+   */
+  readonly monthly: { readonly credits: number; readonly feeMinor: number | null } | null;
+  readonly currency: string;
+  /**
+   * M6-3b, solo per chi vede i prezzi: il pacchetto del contratto da chiedere (con l'assistente e
+   * il contratto aperto) e la richiesta da mostrare (in attesa, o la risposta degli ultimi 30
+   * giorni).
+   */
+  readonly pack: { readonly credits: number; readonly priceMinor: number } | null;
+  readonly packRequest: MyAssistantPackRequestDto | null;
+}
+
+export interface MyAssistantPackRequestDto {
+  readonly id: string;
+  readonly status: AssistantPackRequestStatus;
+  readonly credits: number;
+  readonly priceMinor: number;
+  readonly createdAt: Date;
+  readonly decidedAt: Date | null;
+  /** Il motivo scritto dalla fioreria, solo sui rifiutati. */
+  readonly declineReason: string | null;
 }
 
 /** La pagina dell'assistente: in più le piante del contratto e tutte le piante della lista. */
@@ -193,12 +246,60 @@ async function contractStatusTx(
   entry: PortalEntry,
   subscriptionId: string,
 ): Promise<CustomerSubscriptionStatus> {
+  return (await contractAssistantTx(tx, entry, subscriptionId)).status;
+}
+
+/** Stato del contratto e assistente con l'offerta copiata (M6-3). */
+async function contractAssistantTx(
+  tx: TransactionClient,
+  entry: PortalEntry,
+  subscriptionId: string,
+) {
   const contract = await tx.customerSubscription.findFirst({
     where: { tenantId: entry.tenantId, id: subscriptionId },
-    select: { status: true },
+    select: {
+      status: true,
+      assistantEnabled: true,
+      assistantMonthlyCredits: true,
+      assistantMonthlyFeeMinor: true,
+      assistantPackCredits: true,
+      assistantPackPriceMinor: true,
+    },
   });
   if (!contract) throw new NotFoundError('CustomerSubscription');
-  return contract.status;
+  return contract;
+}
+
+/**
+ * M6-3b: l'ultima richiesta di pacchetto del contratto da mostrare (il portale la legge solo con i
+ * prezzi): in attesa, o la risposta della fioreria degli ultimi 30 giorni; le annullate no.
+ */
+async function lastPackRequestTx(
+  tx: TransactionClient,
+  entry: PortalEntry,
+  subscriptionId: string,
+  now: Date = new Date(),
+): Promise<MyAssistantPackRequestDto | null> {
+  if (!entry.canSeeMoney) return null;
+  const row = await tx.assistantCreditRequest.findFirst({
+    where: { tenantId: entry.tenantId, subscriptionId },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: {
+      id: true,
+      status: true,
+      credits: true,
+      priceMinor: true,
+      createdAt: true,
+      decidedAt: true,
+      declineReason: true,
+    },
+  });
+  if (!row || row.status === 'CANCELLED') return null;
+  const shownUntil = row.decidedAt
+    ? row.decidedAt.getTime() + ASSISTANT_PACK_LIMITS.answerShownDays * 86_400_000
+    : null;
+  if (row.status !== 'PENDING' && (shownUntil === null || shownUntil < now.getTime())) return null;
+  return { ...row, status: row.status as AssistantPackRequestStatus };
 }
 
 /** I casi della persona su questo contratto (difesa in profondità: la RLS fa già lo stesso). */
@@ -405,7 +506,8 @@ async function loadMyAssistant(
 ) {
   const assistants = getPlantAssistants();
   const found = await openPortal(buyer, subscriptionId, async (tx, entry) => {
-    const status = await contractStatusTx(tx, entry, subscriptionId);
+    const contract = await contractAssistantTx(tx, entry, subscriptionId);
+    const status = contract.status;
     const credits = await portalCreditsTx(tx, entry.shop.timezone);
     const cases = await recentCasesTx(tx, entry, buyer, subscriptionId, locale);
     const plants = full
@@ -416,7 +518,8 @@ async function loadMyAssistant(
         })
       : [];
     const species = full ? await plantSpeciesTx(tx) : [];
-    return { entry, status, credits, cases, plants, species };
+    const packRequest = await lastPackRequestTx(tx, entry, subscriptionId);
+    return { entry, status, contract, credits, cases, plants, species, packRequest };
   });
   if (!found) throw new NotFoundError('CustomerSubscription');
   const summary: MyAssistantDto = {
@@ -429,6 +532,25 @@ async function loadMyAssistant(
     answersLimitReached: found.credits.answers_since >= ASSISTANT_LIMITS.contractAnswersPerDay,
     photosLimitReached: found.credits.cases_since >= ASSISTANT_LIMITS.contractCasesPerDay,
     cases: found.cases,
+    monthly: found.contract.assistantEnabled
+      ? {
+          credits: found.contract.assistantMonthlyCredits,
+          feeMinor: found.entry.canSeeMoney ? found.contract.assistantMonthlyFeeMinor : null,
+        }
+      : null,
+    currency: found.entry.shop.currency,
+    pack:
+      found.entry.canSeeMoney &&
+      isOpen(found.entry, found.status) &&
+      found.contract.assistantEnabled &&
+      found.contract.assistantPackCredits !== null &&
+      found.contract.assistantPackPriceMinor !== null
+        ? {
+            credits: found.contract.assistantPackCredits,
+            priceMinor: found.contract.assistantPackPriceMinor,
+          }
+        : null,
+    packRequest: found.packRequest,
   };
   return { summary, plants: found.plants, species: found.species };
 }
@@ -975,4 +1097,143 @@ export async function askMyShopForAssistantCredits(
     },
     null,
   );
+}
+
+/**
+ * M6-3b «Pedir consultas»: chi vede i prezzi chiede il pacchetto del contratto, dopo aver letto che
+ * le domande comprate non si rimborsano a fine contratto. La richiesta la scrive solo
+ * `app_portal_assistant_request` (CLAUDE.md §4.3), con domande e prezzo letti dal contratto; la
+ * stessa chiave d'invio dà la stessa richiesta (doppio clic). Registro della persona; email ai
+ * gestori dopo il commit (fiorerie LIVE). Restituisce la richiesta e se è nata adesso.
+ */
+export async function requestMyAssistantPack(
+  buyer: BuyerContext,
+  subscriptionId: string,
+  rawInput: unknown,
+  deps: MyCarePriceDeps | null,
+  request?: RequestMeta,
+): Promise<{ readonly requestId: string; readonly created: boolean }> {
+  if (!isUuid(subscriptionId)) throw new NotFoundError('CustomerSubscription');
+  const parsed = assistantPackRequestSchema.safeParse(rawInput ?? {});
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const { submitKey } = parsed.data;
+  const tenantId = await contractTenant(buyer, subscriptionId);
+  const result = await withPortalWriteContext(
+    getDb(),
+    { userId: buyer.userId, tenantId, subscriptionId },
+    async (tx, entry) => {
+      // Senza i prezzi il pacchetto non esiste per questa persona; in sola lettura non si chiede.
+      if (!entry.canSeeMoney) throw new ConflictError('assistant_pack_unavailable');
+      if (entry.readOnly) throw new ConflictError('assistant_contract_closed');
+      const rows = await tx.$queryRaw<{ result: string | null }[]>`
+        SELECT app_portal_assistant_request(${submitKey}::uuid) AS result`;
+      const answer = rows[0]?.result ?? null;
+      if (answer === null) return null;
+      if (isAssistantPackRequestProblem(answer)) throw new ConflictError(answer);
+      // Nata in questa transazione (la funzione scrive l'ora della transazione), o già esistente
+      // con la stessa chiave: in quel caso niente registro né email una seconda volta.
+      const fresh = await tx.$queryRaw<{ fresh: boolean }[]>`
+        SELECT (r."createdAt" = (now() AT TIME ZONE 'UTC')::timestamp(3)) AS fresh
+        FROM "AssistantCreditRequest" r WHERE r.id = ${answer}::uuid`;
+      const created = fresh[0]?.fresh === true;
+      const row = await tx.assistantCreditRequest.findFirstOrThrow({
+        where: { tenantId, id: answer, subscriptionId },
+        select: {
+          id: true,
+          credits: true,
+          priceMinor: true,
+          subscription: { select: { number: true, customerId: true, currency: true } },
+        },
+      });
+      const numberLabel = formatSubscriptionNumber(row.subscription.number);
+      if (created) {
+        await recordPortalAudit(
+          tx,
+          { tenantId, userId: buyer.userId },
+          {
+            action: AUDIT_ACTIONS.careAssistantPackRequested,
+            entityType: 'AssistantCreditRequest',
+            entityId: row.id,
+            metadata: { number: numberLabel, count: row.credits, priceMinor: row.priceMinor },
+          },
+          request,
+        );
+      }
+      return {
+        requestId: row.id,
+        created,
+        numberLabel,
+        credits: row.credits,
+        priceMinor: row.priceMinor,
+        currency: row.subscription.currency,
+        customerId: row.subscription.customerId,
+      };
+    },
+  );
+  if (!result) throw new NotFoundError('CustomerSubscription');
+  if (result.created) await notifyShopOfPackRequest(tenantId, subscriptionId, result, deps);
+  logger.info(
+    { tenantId, subscriptionId, requestId: result.requestId, created: result.created },
+    'pacchetto dell’Asistente de plantas chiesto dal portale',
+  );
+  return { requestId: result.requestId, created: result.created };
+}
+
+/** Dopo il commit: l'email a proprietari e gerenti (fioreria LIVE). Non fa mai fallire la richiesta. */
+async function notifyShopOfPackRequest(
+  tenantId: string,
+  subscriptionId: string,
+  pack: {
+    readonly numberLabel: string;
+    readonly credits: number;
+    readonly priceMinor: number;
+    readonly currency: string;
+    readonly customerId: string;
+  },
+  deps: MyCarePriceDeps | null,
+): Promise<void> {
+  if (!deps) return;
+  try {
+    const mails = await withTenantContext(
+      getDb(),
+      { tenantId, userId: null },
+      async (tx): Promise<EmailMessage[]> => {
+        const tenant = await tx.tenant.findUnique({
+          where: { id: tenantId },
+          select: { slug: true, displayName: true, mode: true, status: true, marketCountry: true },
+        });
+        if (!tenant || !careEmailsAllowed(tenant)) return [];
+        const [customer, emails] = await Promise.all([
+          tx.customer.findFirst({
+            where: { tenantId, id: pack.customerId },
+            select: { displayName: true },
+          }),
+          shopManagerEmailsTx(tx, tenantId),
+        ]);
+        const locale = resolveLocale(getMarket(tenant.marketCountry).defaultLocale);
+        const price = formatMoney(pack.priceMinor, pack.currency as CurrencyCode, locale);
+        return emails.map((to) =>
+          careAssistantPackRequestedEmail({
+            locale,
+            to,
+            shopName: tenant.displayName,
+            customerName: customer?.displayName ?? '',
+            numberLabel: pack.numberLabel,
+            credits: pack.credits,
+            price,
+            url: deps.contractUrl(tenant.slug, subscriptionId),
+          }),
+        );
+      },
+    );
+    for (const mail of mails) {
+      try {
+        await deps.mailer.send(mail);
+      } catch (error) {
+        logger.error({ err: error, category: mail.category }, 'email del pacchetto non inviata');
+      }
+    }
+  } catch (error) {
+    logger.error({ err: error, tenantId, subscriptionId }, 'avviso del pacchetto non preparato');
+  }
 }
