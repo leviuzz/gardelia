@@ -513,6 +513,15 @@ dettaglio tecnico va in ADR-090 quando parte.
       filtrato, e il fiorista tiene il prezzo di prima o ne manda un altro;
     - un prezzo mandato si ritira da solo se cambiano piante, servizi o calendario, con «Aggiorna
       prezzo» e alla fine del contratto.
+  - **M6-2b, le date scelte a mano (fatto sul ramo di lavoro il 29/11):**
+    - nel contratto il fiorista sceglie le date una per una (fino a 24, fino a 12 mesi) su un
+      calendario con le fasce del giorno, «C'è posto» o «Piena»; la bozza non tiene posti;
+    - «Conferma contratto» crea una visita per data: con la fascia piena un'altra dello stesso
+      giorno o «Da riprogrammare», con un giorno bloccato come per le altre visite;
+    - dopo, «Aggiungi date» con i controlli stretti e «Sì, ho avvisato il cliente»; al mese contano
+      le visite del mese; il lavoro di ogni giorno non crea visite per i contratti a date;
+    - dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale;
+      la fioreria accetta solo se c'è posto in tutte, se no «Proponi altre date».
 - **M6-3 «Assistente col prezzo del fiorista»:** prezzo al mese e domande comprese nelle
   Impostazioni → Floral Care; scelto prenotando o nel contratto; domande ogni mese, il canone
   nell'addebito, pacchetti chiesti dal cliente e approvati dalla fioreria.

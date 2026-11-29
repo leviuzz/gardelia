@@ -1770,6 +1770,30 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M6-2b «Date scelte a mano» (29/11, ADR-090, ADR-075) — sul ramo di lavoro
+
+- **Fatto:** «Date scelte a mano» è una frequenza in più (Impostazioni → Floral Care, «Frequenze che
+  offri»). Nel contratto il fiorista sceglie le date una per una su un calendario che mostra le
+  fasce del giorno con «C'è posto» o «Piena» (fino a 24, da oggi a 12 mesi); la bozza le tiene
+  senza posti, «Conferma contratto» crea una visita per data (fascia piena: un'altra dello stesso
+  giorno o «Da riprogrammare»; giorno bloccato: come la generazione). Dopo, «Aggiungi date» crea
+  subito le visite con i controlli stretti e «Sì, ho avvisato il cliente»; al mese contano le visite
+  del mese; il lavoro di ogni giorno non le estende; «Cambia calendario» funziona nei due versi.
+  Dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale; la
+  fioreria accetta solo con posto in tutte, se no «Proponi altre date».
+- **Commit:** `f2bbf9e` dominio, migrazioni (`care_custom_frequency_enum`, `care_custom_dates`) e
+  servizi; poi pagine, testi ed E2E; poi documenti.
+- **Test:** unit (schemi, date, mesi, prenotazione con le date), RLS (CHECK della prenotazione per
+  frequenza, date della bozza isolate, frequenze offerte, lavoro di ogni giorno), integrazione
+  `care-custom-dates.test.ts` (8 casi: bozza e conferma, controlli, fascia piena e giorno chiuso,
+  data passata, «Aggiungi date», calendario del giorno, cambio di calendario, isolamento A↔B) e
+  `care-bookings.test.ts` (2 casi nuovi con le date), E2E `floral-care-custom-dates.spec.ts` a 320 px
+  (il test archivia le fasce che crea: la fioreria demo ne ha al massimo 40 attive).
+- **Controlli in locale:** lint, formato, tipi, build; 618 + 74 + 758 + 116 test; E2E di Floral
+  Care, prenotazione, servizi ed errori 29/29.
+- **Prossimo:** CI verde di M6-2, poi il piano di dettaglio di M6-3 «Assistente col prezzo del
+  fiorista».
+
 ### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — sul ramo di lavoro
 
 - **Fatto:** il fiorista corregge le piante del contratto (anche dalla visita, «Correggi le piante»)
@@ -1790,7 +1814,7 @@ founder il 26/11, in cinque passi come M3-1.
   `care-price-changes.test.ts` (8 casi: invio, ritiri, risposta solo con i soldi, applicazione una
   volta e dal mese dopo, accettato il mese prima, «Da gestire» e prezzo di prima, fine del
   contratto, isolamento A↔B); E2E `floral-care-price-change.spec.ts`.
-- **Prossimo:** M6-2b «Date scelte a mano», poi il piano di dettaglio di M6-3.
+- **Prossimo:** fatto M6-2b (sopra).
 
 ### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — sul ramo di lavoro
 

@@ -120,6 +120,14 @@ revisa tus plantas; si son distintas de las que indicaste, te propone el precio 
 [Borrador del 28/11/2026 — validar con el abogado: reserva no vinculante, precio que puede cambiar
 después de la primera visita con tu aceptación, Ley Federal de Protección al Consumidor.]
 
+**Fechas que tú eliges.** Si la florería lo ofrece, en lugar de una frecuencia eliges tus fechas una
+por una (hasta 12, dentro de los próximos 12 meses), cada una con un horario que tiene lugar ese día,
+y ves el precio por visita y el total de tus fechas. Las fechas **no se apartan** hasta que la
+florería acepta la reserva; si alguna ya no tiene lugar, la florería te propone otras fechas y tú
+las aceptas o le dices que no. Aceptada, cada fecha es una visita de tu servicio y se cobra con las
+demás del mes. [Borrador del 29/11/2026 — validar con el abogado: fechas no vinculantes hasta la
+aceptación, Ley Federal de Protección al Consumidor.]
+
 **Precio nuevo en Mi Floral Care.** Si la florería revisa tus plantas (o su servicio) y el precio
 cambia, te propone el precio nuevo en Mi Floral Care: ves el precio de antes y el nuevo y lo
 aceptas o le dices que no, con un motivo si quieres. Si lo aceptas, vale desde el mes siguiente a

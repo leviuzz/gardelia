@@ -171,6 +171,17 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   per il registro). Il lavoro di ogni giorno applica i prezzi accettati prima di emettere gli
   addebiti (`applyCarePriceChanges` in `jobs/care.ts`), così il mese della risposta resta al prezzo
   vecchio e quello dopo nasce già al nuovo.
+- **Le date scelte a mano** (M6-2b, ADR-090): la frequenza `CUSTOM` non ha un calendario che si
+  ripete. Nella bozza le date stanno in `CareContractDate` (una per giorno, con la fascia, senza
+  posti); alla conferma e con «Aggiungi date» le visite nascono subito da `createCareDateVisitsTx`
+  (`services/care-generation.ts`), che apre `openSlotBook` fino alla fine del mese dell'ultima data:
+  alla conferma ripiega su un'altra fascia dello stesso giorno o «Da riprogrammare», con «Aggiungi
+  date» è stretto (fascia piena o giorno bloccato sono errori del modulo). Il lavoro di ogni giorno
+  non tocca questi contratti (`app_care_contracts_to_extend` li esclude). Il calendario dei moduli
+  chiede le fasce di un giorno a `previewCareDateSlots` dal percorso JSON
+  `/app/[slug]/subscriptions/date-slots` (solo lettura, 404 per chi non scrive i contratti); dalla
+  vetrina le chiede all'anteprima della prenotazione (`pickDate`). Sulla prenotazione le date sono
+  `customDates`, parallele a `slotIds`, con un CHECK per frequenza.
 - **L'ordine online di chi compra** (M3, ADR-088): un solo ingresso, `withBuyerOrder` di
   `core/src/buyer-orders.ts`. `app_buyer_order_shop(ordine)` (SECURITY DEFINER, persona da
   `app.user_id`) dà la fioreria solo per un ordine della persona; poi `withBuyerOrderContext` apre il

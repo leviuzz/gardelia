@@ -3592,7 +3592,7 @@ niente codice nuovo»):**
 - **Fuori da M5:** le prenotazioni di Floral Care con prezzo subito (M6); gli abbonamenti di «Flores
   cada semana» (M7).
 
-### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1 e M6-2a sul ramo di lavoro, 29/11/2026)
+### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1 e M6-2 sul ramo di lavoro, 29/11/2026)
 
 - **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C8, F10 e §8) e le
   decisioni del founder del 25/11: prezzo subito dalle piante dichiarate, il cliente prenota fra le
@@ -3673,6 +3673,40 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   prezzo e ai gestori quando risponde, niente email quando si ritira o si applica.
 - **DA VALIDARE (M6-2a):** termini per chi compra (il prezzo nuovo dopo la prima visita, accettato o
   rifiutato nell'app, PROFECO) e aviso de privacidad (il motivo del «no»).
+- **M6-2b «Date scelte a mano» (29/11, sul ramo di lavoro; ADR-075, DECISO il 25/11):**
+  - **la frequenza `CUSTOM`** («Date scelte a mano», in vetrina «Fechas que tú eliges»): il valore
+    dell'enum in una migrazione sua (`care_custom_frequency_enum`), poi `care_custom_dates`; fino a
+    4 frequenze offerte; fuori dal simulatore (non ha una stima al mese);
+  - **nei contratti della fioreria:** al posto di fasce e primo giorno le date una per una con la
+    loro fascia (da 1 a 24, da oggi a 12 mesi), scelte su un calendario che mostra le fasce del
+    giorno con «C'è posto» o «Piena» (`previewCareDateSlots`, percorso JSON
+    `subscriptions/date-slots`); nella bozza in `CareContractDate` (una per giorno, FK composite,
+    RLS) senza tenere posti; «Conferma contratto» crea una visita per data
+    (`createCareDateVisitsTx`): fascia piena → un'altra fascia dello stesso giorno, se no «Da
+    riprogrammare»; giorno bloccato → come la generazione (annullata con «Cancelar», il giorno più
+    vicino del mese con «Mover»); una data della bozza ormai passata ferma la conferma; il contratto
+    parte dal giorno della conferma;
+  - **dopo la conferma:** «Aggiungi date» crea subito le visite con i controlli stretti (giorno
+    passato o oltre 12 mesi o dopo la fine, data già in programma, fascia piena, giorno chiuso) e
+    «Sì, ho avvisato il cliente» (registro `customer_subscription.dates_added`); una data si toglie
+    con «Cancella visita»; al mese contano le visite del mese (niente stima); il lavoro di ogni
+    giorno non estende i contratti a date (`app_care_contracts_to_extend` li esclude, e
+    `extendCareVisitsTx` si ferma); «Cambia calendario» verso le date lascia le visite in agenda e
+    non ne crea altre (versione nuova del calendario), dalle date a una frequenza come sempre dal
+    giorno scelto;
+  - **dalla vetrina:** chi compra sceglie da 1 a 12 date (dal primo giorno possibile a 12 mesi),
+    ognuna con la sua fascia «Disponible»; vede il prezzo a visita e il totale delle date (al mese
+    resta vuoto: `CareBookingRequest.customDates` parallele a `slotIds`, CHECK per frequenza); la
+    fioreria accetta solo se c'è ancora posto in tutte le date (una visita per data), se no
+    «Proponi altre date»; chi compra risponde come in M6-1.
+- **PROPOSTO di M6-2b (da confermare in staging):** da 1 a 24 date per volta nel contratto (12 dalla
+  vetrina), fino a 12 mesi; nella bozza senza tenere posti; alla conferma con la fascia piena
+  un'altra dello stesso giorno o «Da riprogrammare»; dopo la conferma controlli stretti; una data
+  già usata non si rimette; il contratto a date parte dalla conferma e il prezzo al mese è quello
+  delle visite del mese; passando alle date le visite già in agenda restano; dalla vetrina la
+  fioreria accetta solo con posto in tutte le date.
+- **DA VALIDARE (M6-2b):** termini per chi compra (le date scelte dalla vetrina non sono vincolanti
+  finché la fioreria non accetta, PROFECO).
 
 ## 3. Proposte da approvare
 

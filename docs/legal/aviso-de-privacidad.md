@@ -75,7 +75,7 @@ archiva al cliente y 30 días después del fin del contrato.
    fotos de ideas, con la respuesta de la florería; la cotización que te envía, si la aceptas o
    no (con tu motivo, si lo escribes) y los mensajes y fotos que intercambian sobre la solicitud.
    Si reservas Floral Care: cuántas plantas de cada tamaño, la frecuencia, el horario y el primer
-   día, el precio que viste, los términos de la florería que aceptaste y cuándo, y la ubicación de
+   día (o las fechas que eliges, cada una con su horario), el precio que viste, los términos de la florería que aceptaste y cuándo, y la ubicación de
    la dirección (para la distancia; se borra a los 30 días); si la florería acepta, esos datos
    pasan a tu servicio de Floral Care y entras a Mi Floral Care.
    [Borrador del 26/11/2026 y del 28/11/2026 — validar con el abogado.]
