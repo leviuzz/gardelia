@@ -14,13 +14,17 @@ import {
   createCareQuote,
   discardCareContract,
   endCareContract,
+  keepCarePriceAfterDecline,
   removeCarePlant,
   repriceCareContract,
+  sendCarePriceChange,
   updateCareContractDetails,
   updateCareContractDraft,
   updateCarePlant,
+  withdrawCarePriceChange,
 } from '@floral/core';
 import type { ActionState } from '@/lib/action-state';
+import { carePriceMailDeps } from '@/lib/care-portal';
 import { formDataToObject } from '@/lib/form-data';
 import type { TenantRoutes } from '@/lib/routes';
 import { runTenantAction, section, type Translate } from '@/lib/tenant-action';
@@ -154,6 +158,58 @@ export async function repriceCareContractAction(
     return {
       revalidate: careSections(routes),
       success: changed ? 'care.contracts.repriced' : 'care.contracts.priceSame',
+    };
+  });
+}
+
+/**
+ * M6-2a: il prezzo nuovo va al cliente in Mi Floral Care (e per email, dopo il commit); si ricarica
+ * anche la Home per «Da gestire».
+ */
+export async function sendCarePriceChangeAction(
+  slug: string,
+  subscriptionId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const { recipients } = await sendCarePriceChange(ctx, subscriptionId, carePriceMailDeps());
+    return {
+      revalidate: [...careSections(routes), routes.home],
+      success: (t) => t('care.priceChange.sent', { count: recipients }),
+    };
+  });
+}
+
+/** `changeId` arriva dal client: il servizio lo cerca solo nel contratto e nella fioreria. */
+export async function withdrawCarePriceChangeAction(
+  slug: string,
+  subscriptionId: string,
+  changeId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await withdrawCarePriceChange(ctx, subscriptionId, changeId);
+    return {
+      revalidate: [...careSections(routes), routes.home],
+      success: 'care.priceChange.withdrawn',
+    };
+  });
+}
+
+export async function keepCarePriceAction(
+  slug: string,
+  subscriptionId: string,
+  changeId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await keepCarePriceAfterDecline(ctx, subscriptionId, changeId);
+    return {
+      revalidate: [...careSections(routes), routes.home],
+      success: 'care.priceChange.kept',
     };
   });
 }

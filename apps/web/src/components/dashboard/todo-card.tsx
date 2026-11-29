@@ -14,6 +14,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import {
+  countDeclinedCarePriceChanges,
   countUnreadCareMessages,
   countUnreadServiceRequestMessages,
   getOrderInbox,
@@ -34,13 +35,15 @@ import { tenantRoutes } from '@/lib/routes';
  */
 export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
   const canSeeRequests = hasPermission(ctx, 'requests:read');
-  const [inbox, care, requests, requestMessages] = await Promise.all([
+  const [inbox, care, requests, requestMessages, priceDeclined] = await Promise.all([
     getOrderInbox(ctx),
     countUnreadCareMessages(ctx),
     // M5: le richieste nuove e (M5-2) quelle accettate da trasformare in ordine: gli stessi numeri
     // dei filtri «Nuove» e «Accettate»; il menu ne mostra la somma.
     canSeeRequests ? getServiceRequestInbox(ctx) : { newCount: 0, acceptedCount: 0 },
     canSeeRequests ? countUnreadServiceRequestMessages(ctx) : { messages: 0, requests: 0 },
+    // M6-2a: i «no» al prezzo nuovo di Floral Care, per chi gestisce i contratti.
+    hasPermission(ctx, 'subscriptions:write') ? countDeclinedCarePriceChanges(ctx) : null,
   ]);
   const newRequests = requests.newCount;
   const t = await getTranslations('dashboard.todo');
@@ -150,6 +153,16 @@ export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
       detail: null,
       href: routes.subscriptions.messages(),
       link: t('careMessagesLink'),
+    });
+  }
+  if (priceDeclined && priceDeclined > 0) {
+    rows.push({
+      testId: 'todo-care-price-declined',
+      icon: <X />,
+      text: t('carePriceDeclined', { count: priceDeclined }),
+      detail: null,
+      href: routes.subscriptions.list({ view: 'active', price: 'declined' }),
+      link: t('carePriceDeclinedLink'),
     });
   }
   if (rows.length === 0) return null;

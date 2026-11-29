@@ -555,7 +555,35 @@
         "subtitle": "Escribe a la florería sobre tus plantas; te responderá aquí.",
         "closed": "El servicio terminó: puedes leer los mensajes, pero ya no enviar nuevos."
       },
-      "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}"
+      "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",
+      "priceChangePending": "Revisa el precio nuevo",
+      "priceChange": {
+        "title": "Tu florería te propone un precio nuevo",
+        "body": "{shop} revisó tu servicio. Si lo aceptas, vale desde el mes siguiente a tu respuesta.",
+        "before": "Antes",
+        "now": "Ahora",
+        "perVisit": "{amount} por visita",
+        "perMonth": "{amount} al mes",
+        "perMonthRange": "De {min} a {max} al mes",
+        "plantsSmall": "{count, plural, one {# chica} other {# chicas}}",
+        "plantsMedium": "{count, plural, one {# mediana} other {# medianas}}",
+        "plantsLarge": "{count, plural, one {# grande} other {# grandes}}",
+        "counted": "La florería contó: {plants}",
+        "declared": "Declaraste: {plants}",
+        "accept": "Aceptar precio nuevo",
+        "acceptTitle": "¿Aceptar el precio nuevo?",
+        "acceptBody": "Pagarás {amount} por visita desde el mes siguiente.",
+        "acceptConfirm": "Aceptar",
+        "decline": "No, gracias",
+        "declineTitle": "¿No aceptas el precio nuevo?",
+        "declineBody": "{shop} sabrá que no lo aceptas y te contactará. Tu Floral Care sigue con el precio de antes.",
+        "declineReason": "Cuéntale por qué (opcional)",
+        "declineConfirm": "Enviar respuesta",
+        "accepted": "Aceptaste el precio nuevo: vale desde {month}.",
+        "declined": "Dijiste que no al precio nuevo. {shop} se pondrá en contacto contigo.",
+        "answeredAccepted": "¡Listo! El precio nuevo vale desde el mes siguiente",
+        "answeredDeclined": "Enviamos tu respuesta a la florería"
+      }
     },
     "orderPage": {
       "metaTitle": "Tu pedido",
@@ -1135,7 +1163,9 @@
       "acceptedRequests": "{count, plural, one {# cotización aceptada: crea el pedido} other {# cotizaciones aceptadas: crea los pedidos}}",
       "acceptedRequestsLink": "Ver las solicitudes",
       "requestMessages": "{unread, plural, one {# mensaje por leer} other {# mensajes por leer}} en {requests, plural, one {# solicitud} other {# solicitudes}}",
-      "requestMessagesLink": "Ver las solicitudes"
+      "requestMessagesLink": "Ver las solicitudes",
+      "carePriceDeclined": "{count, plural, one {# cliente dijo que no al precio nuevo} other {# clientes dijeron que no al precio nuevo}}",
+      "carePriceDeclinedLink": "Ver contratos"
     }
   },
   "activity": {
@@ -4198,7 +4228,13 @@
       "booking_not_open": "Esta reserva ya no está esperando a la florería.",
       "booking_use_accept": "Es una reserva de Floral Care: acéptala o propón otro horario, sin cotización.",
       "booking_start_passed": "El primer día de la reserva ya pasó o está muy cerca: propón otro día.",
-      "booking_no_address": "La libreta de direcciones de este cliente está llena: archiva una dirección para aceptar."
+      "booking_no_address": "La libreta de direcciones de este cliente está llena: archiva una dirección para aceptar.",
+      "price_unchanged": "El precio no cambió: no hay nada que enviar.",
+      "price_change_pending": "Ya hay un precio nuevo esperando al cliente o aceptado.",
+      "price_change_no_portal": "Nadie del cliente ve los precios en Mi Floral Care: invítalo con los precios visibles.",
+      "price_change_not_pending": "Este precio nuevo ya no espera respuesta: recarga la página.",
+      "price_change_not_declined": "Este precio no está rechazado.",
+      "price_change_accepted": "El cliente ya aceptó un precio nuevo: se aplica solo antes del próximo cargo."
     },
     "contracts": {
       "title": "Floral Care",
@@ -4239,7 +4275,10 @@
       "endedNow": "{count, plural, =0 {Contrato terminado.} one {Contrato terminado: se canceló # visita.} other {Contrato terminado: se cancelaron # visitas.}}",
       "endScheduled": "{count, plural, =0 {Fin del contrato guardado.} one {Fin del contrato guardado: se canceló # visita.} other {Fin del contrato guardado: se cancelaron # visitas.}}",
       "overdue": "Vencido",
-      "chargesLink": "Cobros"
+      "chargesLink": "Cobros",
+      "priceDeclined": "No al precio nuevo",
+      "priceDeclinedFilter": "Contratos cuyo cliente dijo que no al precio nuevo.",
+      "priceDeclinedClear": "Ver todos"
     },
     "contractStatus": {
       "DRAFT": "Borrador",
@@ -4595,7 +4634,8 @@
       "reportSend": "Enviar reporte por correo",
       "reportRetry": "Reintentar el correo",
       "seasonal": "Temporada",
-      "archiveSeasonal": "{count, plural, one {Archivar la planta de temporada: termina el cambio} other {Archivar las # plantas de temporada: termina el cambio}}"
+      "archiveSeasonal": "{count, plural, one {Archivar la planta de temporada: termina el cambio} other {Archivar las # plantas de temporada: termina el cambio}}",
+      "fixPlants": "Corregir las plantas"
     },
     "report": {
       "title": "Reporte de la visita",
@@ -5230,6 +5270,26 @@
       "todo": "Pendiente",
       "action": "Ir a Ajustes → Floral Care",
       "askManager": "Pídele al propietario o a un gerente que lo prepare."
+    },
+    "priceChange": {
+      "send": "Enviar el precio nuevo al cliente",
+      "sendAgain": "Enviar de nuevo",
+      "sendTitle": "¿Enviar el precio nuevo?",
+      "sendBody": "Antes {from} por visita, ahora {to}. {count, plural, one {Lo recibe # persona} other {Lo reciben # personas}} en Mi Floral Care y por correo. El contrato sigue con el precio de antes hasta que el cliente acepte; si acepta, vale desde el mes siguiente.",
+      "sendConfirm": "Enviar",
+      "sent": "{count, plural, one {Precio nuevo enviado a # persona} other {Precio nuevo enviado a # personas}}",
+      "noPortal": "Para enviarlo en la app, invita al cliente a Mi Floral Care con los precios visibles; si ya le avisaste, actualiza el precio.",
+      "pending": "Enviado al cliente el {date}: {from} → {to} por visita. Espera su respuesta en Mi Floral Care.",
+      "withdraw": "Retirar",
+      "withdrawTitle": "¿Retirar el precio nuevo?",
+      "withdrawBody": "El cliente ya no lo verá en Mi Floral Care. El contrato sigue con el precio de antes.",
+      "withdrawn": "Precio nuevo retirado",
+      "accepted": "El cliente aceptó el precio nuevo el {date}: {to} por visita desde {month}. Se aplica solo.",
+      "applied": "Precio nuevo aceptado por el cliente: {to} por visita desde {month}.",
+      "declined": "El cliente dijo que no al precio nuevo ({to} por visita) el {date}.",
+      "declinedReason": "Su motivo: «{reason}»",
+      "keep": "Mantener el precio de antes",
+      "kept": "Se mantiene el precio de antes"
     }
   },
   "letterhead": {

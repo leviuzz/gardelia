@@ -8,13 +8,15 @@
  */
 import {
   acceptCarePortalInvite,
+  answerMyCarePriceChange,
   changeMyCareVisitDate,
   markMyCareThreadRead,
   postMyCareMessage,
 } from '@floral/core';
 import type { ActionState } from '@/lib/action-state';
 import { runBuyerAction } from '@/lib/buyer';
-import { careChangeDeps, carePortalSecret } from '@/lib/care-portal';
+import { careChangeDeps, carePortalSecret, carePriceAnswerDeps } from '@/lib/care-portal';
+import { formDataToObject } from '@/lib/form-data';
 import { getRequestMeta } from '@/lib/request-meta';
 import { accountRoutes, withQuery } from '@/lib/routes';
 import { requireUser } from '@/lib/session';
@@ -106,5 +108,40 @@ export async function markMyCareThreadReadAction(subscriptionId: string): Promis
       return {};
     },
     { next: accountRoutes.care.thread(subscriptionId) },
+  );
+}
+
+/**
+ * M6-2a: «Aceptar precio nuevo» o «No, gracias» (motivo facoltativo). Solo chi vede i soldi, sul
+ * prezzo in attesa del suo contratto: lo ricontrolla il servizio (e il database). Contratto,
+ * prezzo e risposta arrivano dal browser.
+ */
+export async function answerMyCarePriceChangeAction(
+  subscriptionId: string,
+  changeId: string,
+  accepted: boolean,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      const result = await answerMyCarePriceChange(
+        ctx,
+        subscriptionId,
+        changeId,
+        accepted,
+        formDataToObject(formData),
+        carePriceAnswerDeps(),
+        await getRequestMeta(),
+      );
+      return {
+        revalidate: [accountRoutes.care.contract(subscriptionId), accountRoutes.care.home],
+        success:
+          result.status === 'ACCEPTED'
+            ? 'account.care.priceChange.answeredAccepted'
+            : 'account.care.priceChange.answeredDeclined',
+      };
+    },
+    { next: accountRoutes.care.contract(subscriptionId) },
   );
 }

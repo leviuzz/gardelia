@@ -555,7 +555,35 @@
         "subtitle": "Write to the shop about your plants; they’ll reply here.",
         "closed": "The service has ended: you can read the messages, but not send new ones."
       },
-      "unread": "{count, plural, one {# new message} other {# new messages}}"
+      "unread": "{count, plural, one {# new message} other {# new messages}}",
+      "priceChangePending": "Review the new price",
+      "priceChange": {
+        "title": "Your florist proposes a new price",
+        "body": "{shop} reviewed your service. If you accept it, it applies from the month after your answer.",
+        "before": "Before",
+        "now": "Now",
+        "perVisit": "{amount} per visit",
+        "perMonth": "{amount} a month",
+        "perMonthRange": "{min} to {max} a month",
+        "plantsSmall": "{count, plural, one {# small} other {# small}}",
+        "plantsMedium": "{count, plural, one {# medium} other {# medium}}",
+        "plantsLarge": "{count, plural, one {# large} other {# large}}",
+        "counted": "The florist counted: {plants}",
+        "declared": "You declared: {plants}",
+        "accept": "Accept the new price",
+        "acceptTitle": "Accept the new price?",
+        "acceptBody": "You will pay {amount} per visit from next month.",
+        "acceptConfirm": "Accept",
+        "decline": "No, thanks",
+        "declineTitle": "Not accepting the new price?",
+        "declineBody": "{shop} will know you do not accept it and will contact you. Your Floral Care keeps the previous price.",
+        "declineReason": "Tell them why (optional)",
+        "declineConfirm": "Send answer",
+        "accepted": "You accepted the new price: it applies from {month}.",
+        "declined": "You said no to the new price. {shop} will get in touch with you.",
+        "answeredAccepted": "Done! The new price applies from next month",
+        "answeredDeclined": "We sent your answer to the florist"
+      }
     },
     "orderPage": {
       "metaTitle": "Your order",
@@ -1135,7 +1163,9 @@
       "acceptedRequests": "{count, plural, one {# accepted quote: create the order} other {# accepted quotes: create the orders}}",
       "acceptedRequestsLink": "See the requests",
       "requestMessages": "{unread, plural, one {# unread message} other {# unread messages}} in {requests, plural, one {# request} other {# requests}}",
-      "requestMessagesLink": "See the requests"
+      "requestMessagesLink": "See the requests",
+      "carePriceDeclined": "{count, plural, one {# customer said no to the new price} other {# customers said no to the new price}}",
+      "carePriceDeclinedLink": "See contracts"
     }
   },
   "activity": {
@@ -4198,7 +4228,13 @@
       "booking_not_open": "This booking is no longer waiting for the shop.",
       "booking_use_accept": "This is a Floral Care booking: accept it or propose another slot, no quote needed.",
       "booking_start_passed": "The booking's first day has passed or is too close: propose another day.",
-      "booking_no_address": "This customer's address book is full: archive an address to accept."
+      "booking_no_address": "This customer's address book is full: archive an address to accept.",
+      "price_unchanged": "The price did not change: there is nothing to send.",
+      "price_change_pending": "A new price is already waiting for the customer or accepted.",
+      "price_change_no_portal": "Nobody at the customer sees prices in Mi Floral Care: invite them with prices visible.",
+      "price_change_not_pending": "This new price is no longer waiting for an answer: reload the page.",
+      "price_change_not_declined": "This price was not declined.",
+      "price_change_accepted": "The customer already accepted a new price: it applies on its own before the next charge."
     },
     "contracts": {
       "title": "Floral Care",
@@ -4239,7 +4275,10 @@
       "endedNow": "{count, plural, =0 {Contract ended.} one {Contract ended: # visit cancelled.} other {Contract ended: # visits cancelled.}}",
       "endScheduled": "{count, plural, =0 {Contract end saved.} one {Contract end saved: # visit cancelled.} other {Contract end saved: # visits cancelled.}}",
       "overdue": "Overdue",
-      "chargesLink": "Billing"
+      "chargesLink": "Billing",
+      "priceDeclined": "No to the new price",
+      "priceDeclinedFilter": "Contracts whose customer said no to the new price.",
+      "priceDeclinedClear": "See all"
     },
     "contractStatus": {
       "DRAFT": "Draft",
@@ -4595,7 +4634,8 @@
       "reportSend": "Email the report",
       "reportRetry": "Retry the email",
       "seasonal": "Seasonal",
-      "archiveSeasonal": "{count, plural, one {Archive the seasonal plant: the change ends} other {Archive the # seasonal plants: the change ends}}"
+      "archiveSeasonal": "{count, plural, one {Archive the seasonal plant: the change ends} other {Archive the # seasonal plants: the change ends}}",
+      "fixPlants": "Correct the plants"
     },
     "report": {
       "title": "Visit report",
@@ -5230,6 +5270,26 @@
       "todo": "To do",
       "action": "Go to Settings → Floral Care",
       "askManager": "Ask the owner or a manager to set it up."
+    },
+    "priceChange": {
+      "send": "Send the new price to the customer",
+      "sendAgain": "Send again",
+      "sendTitle": "Send the new price?",
+      "sendBody": "Before {from} per visit, now {to}. {count, plural, one {# person gets it} other {# people get it}} in Mi Floral Care and by email. The contract keeps the previous price until the customer accepts; if they accept, it applies from the next month.",
+      "sendConfirm": "Send",
+      "sent": "{count, plural, one {New price sent to # person} other {New price sent to # people}}",
+      "noPortal": "To send it in the app, invite the customer to Mi Floral Care with prices visible; if you already told them, update the price.",
+      "pending": "Sent to the customer on {date}: {from} → {to} per visit. Waiting for their answer in Mi Floral Care.",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw the new price?",
+      "withdrawBody": "The customer will no longer see it in Mi Floral Care. The contract keeps the previous price.",
+      "withdrawn": "New price withdrawn",
+      "accepted": "The customer accepted the new price on {date}: {to} per visit from {month}. It applies on its own.",
+      "applied": "New price accepted by the customer: {to} per visit from {month}.",
+      "declined": "The customer said no to the new price ({to} per visit) on {date}.",
+      "declinedReason": "Their reason: “{reason}”",
+      "keep": "Keep the previous price",
+      "kept": "The previous price stays"
     }
   },
   "letterhead": {

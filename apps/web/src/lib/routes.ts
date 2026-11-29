@@ -213,6 +213,8 @@ export function tenantRoutes(slug: string) {
         withQuery(`${subscriptions}/new`, { customer: customerId, address: query?.address }),
       detail: (subscriptionId: string, query?: QueryValues) =>
         withQuery(`${subscriptions}/${segment(subscriptionId)}`, query),
+      /** La scheda «Piante» del contratto (M6-2a: «Correggi le piante» dalla visita). */
+      plants: (subscriptionId: string) => `${subscriptions}/${segment(subscriptionId)}#piante`,
       /** Modifica della bozza (stesso modulo della creazione). */
       edit: (subscriptionId: string) => `${subscriptions}/${segment(subscriptionId)}/edit`,
       /** Cobros (ADR-082): `view` (open, overdue, paid, credit), `month` (AAAA-MM), `q`, `page`. */

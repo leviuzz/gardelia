@@ -70,6 +70,8 @@ export default async function AccountPage() {
   const t = await getTranslations();
   const format = await getFormatter();
   const careUnread = careContracts.reduce((total, contract) => total + contract.unreadMessages, 0);
+  // M6-2a: un prezzo nuovo da guardare in Mi Floral Care.
+  const carePricePending = careContracts.some((contract) => contract.priceChangePending);
 
   return (
     <div className="space-y-6">
@@ -235,6 +237,11 @@ export default async function AccountPage() {
               {careUnread > 0 ? (
                 <Badge variant="info" className="mt-1">
                   {t('account.care.unread', { count: careUnread })}
+                </Badge>
+              ) : null}
+              {carePricePending ? (
+                <Badge variant="warning" className="mt-1 ml-1">
+                  {t('account.care.priceChangePending')}
                 </Badge>
               ) : null}
             </p>

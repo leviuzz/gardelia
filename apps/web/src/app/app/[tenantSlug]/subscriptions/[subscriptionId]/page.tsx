@@ -47,6 +47,7 @@ import { CareMessagesCard } from '@/components/care/care-messages-card';
 import { ContractChargesCard } from '@/components/care/contract-charges-card';
 import { CareUpsell } from '@/components/care/care-upsell';
 import { PortalAccessCard } from '@/components/care/portal-access-card';
+import { CarePriceChangePanel } from '@/components/care/price-change-panel';
 import {
   CareDetailsDialog,
   CareEndDialog,
@@ -76,10 +77,13 @@ import {
   createCareQuoteAction,
   discardCareContractAction,
   endCareContractAction,
+  keepCarePriceAction,
   removeCarePlantAction,
   repriceCareContractAction,
+  sendCarePriceChangeAction,
   updateCareContractDetailsAction,
   updateCarePlantAction,
+  withdrawCarePriceChangeAction,
 } from '../actions';
 import { contractFormOptions, siteContactFor, weekdayNamer } from '../care-form-data';
 
@@ -348,25 +352,37 @@ export default async function CareContractPage({
           </AlertDescription>
         </Alert>
       ) : null}
-      {contract.priceOutdated && contract.saved && contract.current ? (
-        <Alert variant="info">
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span>
-              {t('care.contract.priceOutdated', {
-                saved: priceLabel(contract.saved.perVisitMinor),
-                current: priceLabel(contract.current.perVisitMinor),
-              })}
-            </span>
-            {canWrite ? (
-              <CareRepriceDialog
-                action={repriceCareContractAction.bind(null, slug, contract.id)}
-                from={priceLabel(contract.saved.perVisitMinor)}
-                to={priceLabel(contract.current.perVisitMinor)}
-              />
-            ) : null}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {/* M6-2a: il prezzo nuovo da mandare al cliente, o quello già mandato. */}
+      <CarePriceChangePanel
+        contract={contract}
+        timeZone={ctx.timezone}
+        send={
+          contract.canSendPrice ? sendCarePriceChangeAction.bind(null, slug, contract.id) : null
+        }
+        withdraw={
+          canWrite && contract.priceChange?.status === 'PENDING'
+            ? withdrawCarePriceChangeAction.bind(null, slug, contract.id, contract.priceChange.id)
+            : null
+        }
+        keep={
+          canWrite && contract.priceChange?.status === 'DECLINED'
+            ? keepCarePriceAction.bind(null, slug, contract.id, contract.priceChange.id)
+            : null
+        }
+        reprice={
+          canWrite &&
+          contract.priceOutdated &&
+          contract.saved &&
+          contract.current &&
+          contract.priceChange?.status !== 'ACCEPTED' ? (
+            <CareRepriceDialog
+              action={repriceCareContractAction.bind(null, slug, contract.id)}
+              from={priceLabel(contract.saved.perVisitMinor)}
+              to={priceLabel(contract.current.perVisitMinor)}
+            />
+          ) : null
+        }
+      />
       {contract.status === 'ENDED' && contract.endDate ? (
         <Alert variant="info">
           <AlertDescription>
@@ -490,7 +506,7 @@ export default async function CareContractPage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-6">
-          <Card>
+          <Card id="piante" className="scroll-mt-20">
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <CardTitle>{t('care.plants.title', { count: contract.plantCount })}</CardTitle>
               {canWrite && contract.plants.length < CARE_LIMITS.plants ? (
