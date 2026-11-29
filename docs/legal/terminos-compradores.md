@@ -120,6 +120,14 @@ revisa tus plantas; si son distintas de las que indicaste, te propone el precio 
 [Borrador del 28/11/2026 — validar con el abogado: reserva no vinculante, precio que puede cambiar
 después de la primera visita con tu aceptación, Ley Federal de Protección al Consumidor.]
 
+**Precio nuevo en Mi Floral Care.** Si la florería revisa tus plantas (o su servicio) y el precio
+cambia, te propone el precio nuevo en Mi Floral Care: ves el precio de antes y el nuevo y lo
+aceptas o le dices que no, con un motivo si quieres. Si lo aceptas, vale desde el mes siguiente a
+tu respuesta; el mes en curso se cobra con el precio de antes. Si dices que no, tu servicio sigue
+con el precio de antes y la florería se pondrá en contacto contigo. Responden solo las personas
+que ven los precios en Mi Floral Care. [Borrador del 29/11/2026 — validar con el abogado:
+aceptación del precio nuevo dentro de la app, Ley Federal de Protección al Consumidor.]
+
 ## 7. Uso permitido
 
 No está permitido hacer pedidos o solicitudes falsos, usar datos de otras personas sin su permiso ni intentar

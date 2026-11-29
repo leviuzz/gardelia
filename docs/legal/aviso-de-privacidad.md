@@ -85,7 +85,9 @@ archiva al cliente y 30 días después del fin del contrato.
    a qué cliente tienes acceso, si puedes ver precios, cuándo lo aceptaste o se cerró, los cambios
    de fecha de visita que haces, los mensajes y fotos que envías a la florería y cuándo leíste los
    suyos; si usas el Asistente de plantas, las fotos de tus plantas y tus preguntas, con sus
-   respuestas. [Borrador del 25/11/2026 — validar con el abogado.]
+   respuestas; si la florería te propone un precio nuevo, tu respuesta y el motivo que escribas si
+   le dices que no (lo lee la florería). [Borrador del 25/11/2026, el precio nuevo del 29/11/2026 —
+   validar con el abogado.]
 
 **No tratamos datos personales sensibles.** Te pedimos no subir fotos en las que aparezcan personas.
 

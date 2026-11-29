@@ -502,6 +502,17 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **M6-2 «Correggi le piante e date scelte a mano»:** alla prima visita il fiorista corregge le
   piante e il cliente accetta il prezzo nuovo in Mi Floral Care, dal mese dopo; la frequenza «Date
   scelte a mano» per i contratti e per le prenotazioni.
+  - **M6-2a, il prezzo nuovo (fatto sul ramo di lavoro il 29/11):**
+    - il fiorista corregge le piante nel contratto (dalla visita, «Correggi le piante») e, con il
+      prezzo di adesso diverso, «Manda il prezzo nuovo al cliente» a chi vede i prezzi in Mi Floral
+      Care (o «Aggiorna prezzo» se l'ha concordato a voce);
+    - il cliente vede prima e dopo, le piante contate, e risponde «Aceptar precio nuevo» o «No,
+      gracias» con un motivo facoltativo;
+    - accettato, lo applica il lavoro di ogni giorno: il mese della risposta resta al prezzo
+      vecchio, dal mese dopo vale il nuovo; il «no» va in «Da gestire», con l'elenco dei contratti
+      filtrato, e il fiorista tiene il prezzo di prima o ne manda un altro;
+    - un prezzo mandato si ritira da solo se cambiano piante, servizi o calendario, con «Aggiorna
+      prezzo» e alla fine del contratto.
 - **M6-3 «Assistente col prezzo del fiorista»:** prezzo al mese e domande comprese nelle
   Impostazioni → Floral Care; scelto prenotando o nel contratto; domande ogni mese, il canone
   nell'addebito, pacchetti chiesti dal cliente e approvati dalla fioreria.

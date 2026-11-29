@@ -3592,7 +3592,7 @@ niente codice nuovo»):**
 - **Fuori da M5:** le prenotazioni di Floral Care con prezzo subito (M6); gli abbonamenti di «Flores
   cada semana» (M7).
 
-### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1 sul ramo di lavoro, 28/11/2026)
+### ADR-090 — Marketplace M6: Floral Care prenotabile dal cliente — IN CORSO (M6-1 e M6-2a sul ramo di lavoro, 29/11/2026)
 
 - **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C8, F10 e §8) e le
   decisioni del founder del 25/11: prezzo subito dalle piante dichiarate, il cliente prenota fra le
@@ -3640,6 +3640,39 @@ niente codice nuovo»):**
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che può
   cambiare dopo la prima visita con l'accettazione del cliente, PROFECO) e aviso de privacidad
   (prenotazione, posizione dell'indirizzo per 30 giorni): bozze aggiornate il 28/11.
+- **M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, sul ramo di lavoro):**
+  - **`CarePriceChange`** (RLS, `portal_read` solo per chi vede i soldi del contratto): il prima e il
+    dopo con le parti del prezzo (visita, cura per misura, traslado, una tantum, distanza, fuori
+    raggio) e la versione del prezzo di partenza; stato `PENDING | ACCEPTED | DECLINED | WITHDRAWN |
+APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» gestito
+    (`handledAt`); le piante del prima solo se si sanno (un contratto nato da una prenotazione, alla
+    prima versione del prezzo);
+  - **la fioreria** (proprietario e gerente) manda il prezzo di adesso solo se è diverso da quello
+    salvato, senza un altro aperto e con almeno una persona che vede i prezzi in Mi Floral Care;
+    lo ritira, o dopo un «no» tiene il prezzo di prima; «Aggiorna prezzo» resta per i cambi
+    concordati a voce (ritira quello in attesa e si ferma su uno accettato);
+  - **il cliente** risponde solo con `app_portal_answer_price_change` (SECURITY DEFINER, persona e
+    contratto dal contesto del portale, contratto aperto, una volta), nel contesto di scrittura del
+    portale per il registro; avviso ai gestori dopo il commit, mai il motivo;
+  - **il lavoro di ogni giorno** applica i prezzi accettati prima di emettere gli addebiti
+    (`app_care_price_changes_to_apply`): l'addebito del mese della risposta resta al prezzo vecchio,
+    poi il prezzo esattamente come accettato con una versione nuova (`writeContractPriceTx`, lo
+    stesso pezzo di «Aggiorna prezzo»);
+  - **si ritira da solo** se cambiano le piante per misura, i servizi con un prezzo diverso o il
+    calendario, con «Aggiorna prezzo» e alla fine del contratto (anche uno accettato e non ancora
+    applicato, che tiene la risposta);
+  - «Da gestire» con i «no» da gestire e l'elenco dei contratti filtrato; le risposte in «Descargar
+    mis datos» (`app_buyer_care_price_answers`), `floral_care_precios.csv` nell'esportazione;
+    registro `care_price_change.sent`, `.withdrawn`, `.kept`, `.applied` (fioreria o lavoro) e
+    `.accepted`, `.declined` (la persona del portale), mai il motivo.
+- **PROPOSTO di M6-2a (da confermare in staging):** il prezzo accettato lo applica il lavoro di ogni
+  giorno, entro un giorno, dal mese dopo la risposta; si manda solo se qualcuno del cliente vede i
+  prezzi; uno aperto per contratto, ritirato da solo come sopra; le tariffe cambiate dopo l'invio
+  non lo toccano e si applica esattamente il prezzo accettato; il «no» resta in «Da gestire» finché
+  il fiorista tiene il prezzo di prima o ne manda un altro; email al cliente quando arriva il
+  prezzo e ai gestori quando risponde, niente email quando si ritira o si applica.
+- **DA VALIDARE (M6-2a):** termini per chi compra (il prezzo nuovo dopo la prima visita, accettato o
+  rifiutato nell'app, PROFECO) e aviso de privacidad (il motivo del «no»).
 
 ## 3. Proposte da approvare
 

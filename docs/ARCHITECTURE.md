@@ -161,6 +161,16 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   (`services/care-bookings.ts`), che blocca la richiesta e poi le fasce e fa nascere il contratto
   con gli stessi passi di «Nuovo contratto» (`createCareDraftTx`, `confirmCareDraftTx`), più
   l'accesso a Mi Floral Care con un invito già accettato.
+- **Il prezzo nuovo di un contratto** (M6-2a, ADR-090): `CarePriceChange` tiene il prima e il dopo
+  con le parti del prezzo (visita, cura per misura, traslado, una tantum, distanza). I pezzi comuni
+  stanno in `services/care-price-internals.ts`: le due fotografie, `writeContractPriceTx` (la
+  scrittura del prezzo con una versione nuova, usata da «Aggiorna prezzo» e dal prezzo accettato) e
+  i ritiri automatici chiamati da piante, servizi, calendario e fine del contratto. La fioreria
+  manda, ritira e tiene il prezzo di prima con `services/care-price-changes.ts`; il cliente risponde
+  da Mi Floral Care solo con `app_portal_answer_price_change` (nel contesto di scrittura del portale,
+  per il registro). Il lavoro di ogni giorno applica i prezzi accettati prima di emettere gli
+  addebiti (`applyCarePriceChanges` in `jobs/care.ts`), così il mese della risposta resta al prezzo
+  vecchio e quello dopo nasce già al nuovo.
 - **L'ordine online di chi compra** (M3, ADR-088): un solo ingresso, `withBuyerOrder` di
   `core/src/buyer-orders.ts`. `app_buyer_order_shop(ordine)` (SECURITY DEFINER, persona da
   `app.user_id`) dà la fioreria solo per un ordine della persona; poi `withBuyerOrderContext` apre il

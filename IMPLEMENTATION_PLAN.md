@@ -1770,6 +1770,28 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M6-2a «Prezzo nuovo dopo aver corretto le piante» (29/11, ADR-090) — sul ramo di lavoro
+
+- **Fatto:** il fiorista corregge le piante del contratto (anche dalla visita, «Correggi le piante»)
+  e, con il prezzo di adesso diverso da quello salvato, «Manda il prezzo nuovo al cliente» a chi vede
+  i prezzi in Mi Floral Care, con l'email (fiorerie LIVE); «Aggiorna prezzo» resta per i cambi
+  concordati a voce. Il cliente vede prima e dopo e le piante contate, e risponde «Aceptar precio
+  nuevo» o «No, gracias» con un motivo facoltativo. Accettato, lo applica il lavoro di ogni giorno
+  prima degli addebiti: il mese della risposta resta al prezzo vecchio, dal mese dopo vale il nuovo.
+  Il «no» va in «Da gestire» con l'elenco dei contratti filtrato; il fiorista tiene il prezzo di
+  prima o ne manda un altro. Un prezzo mandato si ritira da solo con piante, servizi o calendario
+  cambiati, con «Aggiorna prezzo» e alla fine del contratto.
+- **Commit:** `f8a69d6` dominio, `b5d3a94` migrazione `care_price_changes`, `6bd8a32` migrazione
+  `care_price_changes_followup` (il «no» gestito, candidati del lavoro, dati della persona, il
+  segno nel conto), `09703dd` servizi e lavoro, `35efd28` pagine ed E2E, poi documenti e bozze
+  legali.
+- **Test:** unit `floral-care-price-change.test.ts`; RLS (CHECK, lettura del portale solo con i
+  soldi, la risposta una volta, candidati del lavoro, dati della persona, il segno); integrazione
+  `care-price-changes.test.ts` (8 casi: invio, ritiri, risposta solo con i soldi, applicazione una
+  volta e dal mese dopo, accettato il mese prima, «Da gestire» e prezzo di prima, fine del
+  contratto, isolamento A↔B); E2E `floral-care-price-change.spec.ts`.
+- **Prossimo:** M6-2b «Date scelte a mano», poi il piano di dettaglio di M6-3.
+
 ### Marketplace M6-1 «Prenota Floral Care» (28/11, ADR-090) — sul ramo di lavoro
 
 - **Fatto:** dalla vetrina chi compra prenota Floral Care dichiarando le piante per misura, con la
@@ -1787,8 +1809,9 @@ founder il 26/11, in cinque passi come M3-1.
   `care-bookings.test.ts` (6 casi: anteprima e prezzo, invio col prezzo del server, accettazione
   una volta sola, fascia piena e tariffe cambiate → proposta, la risposta sul giro visto,
   isolamento A↔B e fra persone), E2E `marketplace-care-booking.spec.ts`.
-- **Prossimo:** controlli completi e CI; poi il piano di dettaglio di M6-2 «Correggi le piante e
-  date scelte a mano».
+- **CI:** run 312 verde su `da9934d`, E2E compreso.
+- **Prossimo:** M6-2 «Correggi le piante e date scelte a mano», con il piano di dettaglio del 29/11
+  (sopra).
 
 ### Marketplace M5-2 «Dal preventivo all'ordine» (28/11, ADR-089) — su staging
 

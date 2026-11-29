@@ -101,6 +101,12 @@ che si registra con ogni ordine online.
     la rivendita al cliente è della fioreria: basta dirlo nei termini? Le domande restano alla
     fioreria anche se la persona elimina il conto (senza il suo nome), come i messaggi.
 
+- **Prezzo nuovo in Mi Floral Care (M6-2a, ADR-090, bozze del 29/11/2026):** dopo la prima visita
+  la fioreria propone il prezzo nuovo e la persona che vede i prezzi lo accetta o dice no nell'app,
+  con un motivo facoltativo; accettato vale dal mese dopo. Basta l'accettazione nell'app per il
+  cambio di prezzo di un servizio continuativo (PROFECO)? Il motivo del «no» si conserva con la
+  risposta e va in «Descargar mis datos».
+
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
 - Revisione dell'avvocato e testi definitivi (senza riquadro "BORRADOR") sulle pagine già pronte.
