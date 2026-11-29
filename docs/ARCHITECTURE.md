@@ -147,7 +147,12 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   prezzo di adesso, con `snapshot.arrangement` (la usa «Pedir de nuevo»); le righe libere non toccano
   l'inventario. L'invito a Floral Care (`careUpsellTx`) riusa l'offerta della prenotazione (servizio
   `CARE` pubblicato, `careOfferReadyTx`, `careBookingPriceFrom`); il link di stato e l'email lo
-  chiedono con il negozio pubblicato (`publishedStore`).
+  chiedono con il negozio pubblicato (`publishedStore`), e il link di stato solo per «¡Listo!»
+  (`getPublicOrder` con `{ careUpsell: true }`): le altre letture dell'ordine non lo calcolano. Il
+  nome di tamaño di un principale vale solo finché il gruppo ha tamaños attivi
+  (`effectiveSizeLabel` del dominio, con il conteggio dei tamaños attivi nelle letture); un
+  prodotto collegato come tamaño perde i complementi suoi e quelli in cui compare
+  (`detachCatalogExtrasTx`).
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

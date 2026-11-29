@@ -10,6 +10,7 @@ import {
   BUILDER_PRICING_VERSION,
   PRICING_ENGINE_VERSION,
   catalogItemDisplayName,
+  effectiveSizeLabel,
   catalogLineDescription,
   colorChoiceLines,
   colorChoiceTag,
@@ -128,6 +129,8 @@ export async function catalogLineDraft(
   const item = await tx.catalogItem.findFirst({
     where: { id: catalogItemId, tenantId: scope.tenantId, status: 'ACTIVE' },
     include: {
+      // Il principale di un gruppo porta il suo nome di tamaño solo con tamaños attivi.
+      _count: { select: { sizes: { where: { status: 'ACTIVE' } } } },
       recipe: {
         include: {
           lines: {
@@ -182,7 +185,9 @@ export async function catalogLineDraft(
     });
     unitCostMinor = costing.totalCostMinor;
   }
-  const displayName = catalogItemDisplayName(item);
+  const sizing = { ...item, activeSizes: item._count.sizes };
+  const displayName = catalogItemDisplayName(sizing);
+  const sizeLabel = effectiveSizeLabel(sizing);
   const snapshot = {
     version: 1,
     engine: PRICING_ENGINE_VERSION,
@@ -194,7 +199,7 @@ export async function catalogLineDraft(
       saleUnit: item.saleUnit,
       availability: item.availability,
       // Il tamaño (M2-1): il nome del tamaño, per chi rilegge la riga.
-      ...(item.sizeLabel !== null ? { sizeLabel: item.sizeLabel } : {}),
+      ...(sizeLabel !== null ? { sizeLabel } : {}),
       // Servizi (ADR-081): durata e fin dove arriva, come concordati con il cliente.
       ...(item.serviceDurationMinutes !== null
         ? { serviceDurationMinutes: item.serviceDurationMinutes }

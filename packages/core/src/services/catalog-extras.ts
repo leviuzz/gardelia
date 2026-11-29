@@ -28,6 +28,7 @@ import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { gridItemsTx } from '../public-store';
 
 /** Un complemento come lo mostra la scheda «Complementi». */
 export interface CatalogExtraRowDto {
@@ -40,6 +41,11 @@ export interface CatalogExtraRowDto {
   /** Nel negozio: solo così chi compra lo vede. */
   readonly isOnline: boolean;
   readonly status: RecordStatus;
+  /**
+   * Chi compra lo vede fra i «Complementos»: nel negozio, attivo e non esaurito (un gruppo di
+   * tamaños è esaurito solo se lo sono tutti), con la stessa regola della vetrina.
+   */
+  readonly shownInStore: boolean;
 }
 
 export interface CatalogExtrasDto {
@@ -105,7 +111,20 @@ export async function getCatalogExtras(
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       select: { extra: { select: extraSelect } },
     });
-    const extras = links.map((link) => link.extra);
+    const rows = links.map((link) => link.extra);
+    // Gli stessi della pagina del prodotto in vetrina (`getPublicStoreItem`).
+    const shown = new Set(
+      (
+        await gridItemsTx(
+          tx,
+          ctx.tenantId,
+          rows.map((row) => row.id),
+        )
+      )
+        .filter((grid) => grid.availability !== 'OUT_OF_STOCK')
+        .map((grid) => grid.id),
+    );
+    const extras = rows.map((row) => ({ ...row, shownInStore: shown.has(row.id) }));
     const canAdd =
       canWrite && item.status === 'ACTIVE' && extras.length < CATALOG_EXTRA_LIMITS.perItem;
     const candidates = canAdd
@@ -181,6 +200,32 @@ async function writeOrderTx(
       data: { sortOrder: index },
     });
   }
+}
+
+/**
+ * Un prodotto che diventa un tamaño («Un producto que ya tienes», M2-1) esce dai complementi: un
+ * tamaño non è mai un complemento (lo è il principale del gruppo) e non ne ha di suoi (usa quelli
+ * del principale). Toglie i collegamenti nei due sensi e rinumera gli elenchi degli altri prodotti;
+ * restituisce quanti ne ha tolti. Da chiamare con il prodotto bloccato.
+ */
+export async function detachCatalogExtrasTx(
+  tx: TransactionClient,
+  tenantId: string,
+  itemId: string,
+): Promise<number> {
+  const links = await tx.catalogItemExtra.findMany({
+    where: { tenantId, OR: [{ itemId }, { extraItemId: itemId }] },
+    select: { id: true, itemId: true },
+  });
+  if (links.length === 0) return 0;
+  await tx.catalogItemExtra.deleteMany({
+    where: { tenantId, id: { in: links.map((link) => link.id) } },
+  });
+  const owners = [...new Set(links.map((link) => link.itemId).filter((id) => id !== itemId))];
+  for (const owner of owners) {
+    await writeOrderTx(tx, tenantId, owner, await extraIdsTx(tx, tenantId, owner));
+  }
+  return links.length;
 }
 
 type Missing = { readonly missing: string };

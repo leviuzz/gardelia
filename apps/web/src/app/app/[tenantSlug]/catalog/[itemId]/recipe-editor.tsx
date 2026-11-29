@@ -46,7 +46,8 @@ export interface RecipeLineView {
 
 /**
  * «Il cliente sceglie il colore» e «Mostra in "Incluye"» su una riga (M2-1): si salvano appena si
- * toccano. Se il server rifiuta (es. già 3 righe con il colore), le caselle tornano com'erano.
+ * toccano. Mentre si salva la casella resta come l'hai messa (`preserveOnSubmit`); se il server
+ * rifiuta (es. già 3 righe con il colore), le caselle tornano com'erano.
  */
 function RecipeLineOptions({ line }: { readonly line: RecipeLineView }) {
   const t = useTranslations('recipe');
@@ -63,6 +64,7 @@ function RecipeLineOptions({ line }: { readonly line: RecipeLineView }) {
     <form
       ref={formRef}
       action={formAction}
+      onSubmit={preserveOnSubmit(formAction)}
       className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
       data-testid="recipe-line-options"
     >

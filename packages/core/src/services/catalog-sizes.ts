@@ -29,6 +29,7 @@ import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { detachCatalogExtrasTx } from './catalog-extras';
 
 /** Un prodotto del gruppo come lo mostra la scheda «Tamaños». */
 export interface CatalogSizeRowDto {
@@ -261,7 +262,10 @@ export async function addCatalogSize(
         await tx.catalogItem.update({ where: { id: main.id }, data: { sizeLabel: mainLabel } });
       }
       let sizeId: string;
+      let extrasRemoved = 0;
       if (existing) {
+        // Un tamaño non è un complemento né ne ha di suoi (M2-2): esce dagli elenchi.
+        extrasRemoved = await detachCatalogExtrasTx(tx, ctx.tenantId, existing.id);
         await tx.catalogItem.update({
           where: { id: existing.id },
           // Un tamaño non decide il negozio: fuori da vetrina, evidenza e occasioni (CHECK).
@@ -289,6 +293,7 @@ export async function addCatalogSize(
           sizeId,
           mode: input.mode,
           ...(main.sizeLabel === null ? { mainLabelSet: true } : {}),
+          ...(extrasRemoved > 0 ? { extrasRemoved } : {}),
         },
       });
       return { sizeId };

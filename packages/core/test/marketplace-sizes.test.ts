@@ -27,6 +27,7 @@ import {
   getPublicStorefront,
   getRecipe,
   placeMarketplaceOrder,
+  setCatalogItemArchived,
   setCatalogItemAvailability,
   setCatalogItemOnline,
   setOnlineStorePublished,
@@ -389,6 +390,37 @@ describe('carrello e modulo d’ordine', () => {
     } finally {
       await setCatalogItemOnline(shop.owner, main.id, true);
     }
+  });
+
+  it('con i soli tamaños archiviati il principale torna un prodotto solo (revisione M2)', async () => {
+    const single = await createCatalogItem(shop.owner, bouquet('Ramo Solo'));
+    const { sizeId } = await addCatalogSize(shop.owner, single.id, {
+      mode: 'copy',
+      label: 'Grande',
+      mainLabel: 'Chico',
+      priceMinor: 99_000,
+    });
+    const nameOf = async () =>
+      (await getCheckoutForm(ana, shop.tenant.slug, { cart: [] }))!.items.find(
+        (item) => item.id === single.id,
+      );
+    expect(await nameOf()).toMatchObject({ name: 'Ramo Solo · Chico', inSizeGroup: true });
+    await setCatalogItemArchived(shop.owner, sizeId, true);
+    // Il principale tiene il suo nome di tamaño per quando «Grande» torna, ma chi compra vede un
+    // prodotto solo: niente «· Chico» né «Cambiar», e la riga dell'ordine lo dice uguale.
+    expect(await nameOf()).toMatchObject({ name: 'Ramo Solo', inSizeGroup: false });
+    const placed = await placeMarketplaceOrder(
+      ana,
+      shop.tenant.slug,
+      pickupForm({ [`qty.${single.id}`]: '1' }),
+      { fromSearch: false },
+      deps,
+    );
+    const line = (await getOrder(shop.owner, placed.orderId)).lines[0]!;
+    expect(line.description).toBe('Ramo Solo');
+    await cancelMarketplaceOrder(ana, placed.orderId, null);
+    await setCatalogItemArchived(shop.owner, sizeId, false);
+    expect(await nameOf()).toMatchObject({ name: 'Ramo Solo · Chico', inSizeGroup: true });
   });
 });
 

@@ -692,12 +692,14 @@ export async function ProductView({
     item.saleUnit === 'PIECE'
       ? fmt(item.priceMinor)
       : t('pricePerUnit', { price: fmt(item.priceMinor), unit: t(`units.${item.saleUnit}`) });
-  const url = `${serverEnv().APP_URL.replace(/\/+$/, '')}${links.item(item.id)}`;
+  const appUrl = serverEnv().APP_URL.replace(/\/+$/, '');
+  const url = `${appUrl}${links.item(item.id)}`;
   const chosenSize = item.sizes.find((option) => option.id === item.orderItemId);
   const orderText = t('whatsappItem', {
     name: chosenSize ? `${item.name} · ${chosenSize.label}` : item.name,
     price,
-    url,
+    // Il link apre lo stesso tamaño del testo (revisione M2), non quello di default.
+    url: chosenSize ? `${appUrl}${links.item(item.id, { tamano: chosenSize.id })}` : url,
   });
   const shell = await storeShellProps(store, t('whatsappHello'), links);
   const account = await accountLink(preview, links.item(item.id), {

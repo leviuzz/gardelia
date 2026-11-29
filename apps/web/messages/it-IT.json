@@ -1674,7 +1674,7 @@
     },
     "extras": {
       "title": "Complementi",
-      "subtitle": "Palloncini, cioccolatini o un vaso che i tuoi clienti possono aggiungere con questo prodotto (fino a {limit}). Nel negozio si vedono solo quelli online.",
+      "subtitle": "Palloncini, cioccolatini o un vaso che i tuoi clienti possono aggiungere con questo prodotto (fino a {limit}). Nel negozio si vedono solo quelli online e non esauriti.",
       "sizeOf": "I complementi sono quelli di «{main}»: li decide il prodotto principale.",
       "openMain": "Apri il principale",
       "empty": "Ancora nessun complemento. Aggiungi accessori o vasi da proporre con questo prodotto.",
@@ -1697,7 +1697,8 @@
       "removeTitle": "Togliere il complemento?",
       "removeBody": "«{name}» non si propone più con questo prodotto. Resta nel tuo catalogo.",
       "full": "Ha già {limit} complementi, il massimo.",
-      "noCandidates": "Crea nel Catalogo un accessorio o un vaso per proporlo qui."
+      "noCandidates": "Crea nel Catalogo un accessorio o un vaso per proporlo qui.",
+      "soldOutCount": "{count, plural, one {# complemento esaurito non si vede nel negozio finché non torna disponibile.} other {# complementi esauriti non si vedono nel negozio finché non tornano disponibili.}}"
     }
   },
   "recipe": {

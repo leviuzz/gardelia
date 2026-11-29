@@ -29,6 +29,7 @@ import {
   canBeExtra,
   catalogItemDisplayName,
   colorChoiceLines,
+  effectiveSizeLabel,
   deliveryAddressSchema,
   earliestMarketplaceDate,
   firstOrderableDate,
@@ -265,6 +266,8 @@ export async function getCheckoutForm(
             name: true,
             sizeLabel: true,
             sizeOfItemId: true,
+            // Un principale è «in un gruppo» solo con tamaños attivi (revisione M2).
+            _count: { select: { sizes: { where: { status: 'ACTIVE' } } } },
             priceMinor: true,
             saleUnit: true,
             availability: true,
@@ -400,15 +403,15 @@ export async function getCheckoutForm(
         return {
           id: item.id,
           type: item.type,
-          name: catalogItemDisplayName(item),
+          name: catalogItemDisplayName({ ...item, activeSizes: item._count.sizes }),
           priceMinor: item.priceMinor,
           saleUnit: item.saleUnit,
           availability: item.availability,
           photoId: own ?? mainPhoto,
           photoItemId: own === null && mainPhoto !== null && item.sizeOf ? item.sizeOf.id : item.id,
           productId: item.sizeOfItemId ?? item.id,
-          // Il principale ha il suo nome di tamaño solo dentro un gruppo.
-          inSizeGroup: item.sizeLabel !== null,
+          // Un tamaño, o un principale con tamaños attivi: «Cambiar» riapre la scelta.
+          inSizeGroup: effectiveSizeLabel({ ...item, activeSizes: item._count.sizes }) !== null,
           colorChoices: colorChoiceLines(item.recipe?.lines ?? []).map((line) => ({
             tag: line.tag,
             name: line.name,

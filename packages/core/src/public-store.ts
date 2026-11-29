@@ -11,6 +11,7 @@ import {
   ARRANGE_ITEM_TYPES,
   ARRANGE_LIMITS,
   MX_REGIONS,
+  arrangeProblem,
   ONLINE_ITEM_TYPES,
   arrangePaperColors,
   careBookingPriceFrom,
@@ -794,15 +795,27 @@ async function readCartSummaryTx(
       availability: { not: 'OUT_OF_STOCK' },
       id: { in: cart.map((line) => line.itemId) },
     },
-    select: { id: true, priceMinor: true },
+    select: { id: true, priceMinor: true, type: true, saleUnit: true },
   });
-  const prices = new Map(items.map((item) => [item.id, item.priceMinor]));
-  const valid = cart.filter((line) => prices.has(line.itemId));
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const valid = cart.filter((line) => byId.has(line.itemId));
   if (valid.length === 0) return null;
+  // «Ármalo en ramo» (M2-2): il prezzo per mazzo delle Impostazioni, una volta per riga di fiori
+  // che si può confezionare, come lo conterà l'invio (`draftLines`).
+  const arrange = valid.some((line) => line.arrange)
+    ? await readStoreArrangeTx(tx, tenantId)
+    : null;
+  const arranged = arrange
+    ? valid.filter(
+        (line) => line.arrange && arrangeProblem(byId.get(line.itemId)!, line.quantity) === null,
+      ).length
+    : 0;
   return {
     lines: valid.length,
     units: valid.reduce((sum, line) => sum + line.quantity, 0),
-    subtotalMinor: valid.reduce((sum, line) => sum + prices.get(line.itemId)! * line.quantity, 0),
+    subtotalMinor:
+      valid.reduce((sum, line) => sum + byId.get(line.itemId)!.priceMinor * line.quantity, 0) +
+      arranged * (arrange?.feeMinor ?? 0),
   };
 }
 

@@ -31,6 +31,7 @@ import {
   getPublicStorefront,
   getStorePreviewItem,
   placeMarketplaceOrder,
+  removeOrderLine,
   setCatalogItemArchived,
   setCatalogItemAvailability,
   setOnlineStorePublished,
@@ -276,6 +277,23 @@ describe('la pagina del prodotto', () => {
     expect((await getPublicStoreItem(other.tenant.slug, rosaB.id))!.item.arrange).toBeNull();
   });
 
+  it('la barra «Tu pedido» conta la confezione come l’invio (revisione M2)', async () => {
+    const cart = [
+      { itemId: rosa.id, quantity: 6, arrange: { color: 'pink' as const } },
+      { itemId: ramo.id, quantity: 1 },
+    ];
+    const page = await getPublicStorefront(shop.tenant.slug, {}, { cart });
+    expect(page!.cart).toEqual({ lines: 2, units: 7, subtotalMinor: 6 * 3500 + 59_000 + 8000 });
+    // Una confezione che non vale (2 tallos, o su un ramo dal cookie cambiato a mano) non si conta.
+    const invalid = await getPublicStoreItem(shop.tenant.slug, ramo.id, {
+      cart: [
+        { itemId: rosa.id, quantity: 2, arrange: { color: null } },
+        { itemId: ramo.id, quantity: 1, arrange: { color: null } },
+      ],
+    });
+    expect(invalid!.cart).toMatchObject({ subtotalMinor: 2 * 3500 + 59_000 });
+  });
+
   it('«¿Te la cuidamos?» solo per le piante, con Floral Care offerto in vetrina', async () => {
     expect((await getPublicStoreItem(shop.tenant.slug, monstera.id))!.item.careUpsell).toBeNull();
     await offerFloralCare(shop);
@@ -438,7 +456,17 @@ describe('la confezione nell’ordine', () => {
   });
 
   it('«¡Listo!» e l’email di accettazione invitano a Floral Care', async () => {
-    const tracking = await getPublicOrder(SECRET, trackingPath.split('/').pop());
+    // Si calcola solo dove si mostra (revisione M2): il link di stato senza «¡Listo!» e la pagina
+    // dell'ordine nel conto non lo hanno.
+    expect((await getPublicOrder(SECRET, trackingPath.split('/').pop()))?.online?.careUpsell).toBe(
+      null,
+    );
+    expect((await getBuyerOrder(ana, orderId, { secret: SECRET })).order.online?.careUpsell).toBe(
+      null,
+    );
+    const tracking = await getPublicOrder(SECRET, trackingPath.split('/').pop(), {
+      careUpsell: true,
+    });
     expect(tracking?.online?.careUpsell).toMatchObject({ priceFromMinor: 46_000 });
     const service = tracking!.online!.careUpsell!.serviceId;
 
@@ -463,18 +491,20 @@ describe('la confezione nell’ordine', () => {
     await acceptOnlineOrder(shop.owner, placed.orderId, depsWithoutService);
     expect(mailer.lastTo(anaEmail)!.text).not.toContain('¿Tienes plantas?');
 
+    // «¡Listo!» di questo ordine.
+    const listo = async () =>
+      (
+        await getPublicOrder(SECRET, placed.trackingPath.split('/').pop(), {
+          careUpsell: true,
+        })
+      )?.online?.careUpsell ?? null;
     await setStorefrontServicePublished(shop.owner, { kind: 'CARE' }, false);
-    const buyerView = await getBuyerOrder(ana, placed.orderId, { secret: SECRET });
-    expect(buyerView.order.online?.careUpsell).toBeNull();
+    expect(await listo()).toBeNull();
     await setStorefrontServicePublished(shop.owner, { kind: 'CARE' }, true);
-    expect(
-      (await getBuyerOrder(ana, placed.orderId, { secret: SECRET })).order.online?.careUpsell,
-    ).not.toBeNull();
+    expect(await listo()).not.toBeNull();
     // Con il negozio ritirato il link porterebbe a una pagina chiusa: niente invito.
     await setOnlineStorePublished(shop.owner, false);
-    expect(
-      (await getBuyerOrder(ana, placed.orderId, { secret: SECRET })).order.online?.careUpsell,
-    ).toBeNull();
+    expect(await listo()).toBeNull();
     await setOnlineStorePublished(shop.owner, true);
   });
 
@@ -489,6 +519,32 @@ describe('la confezione nell’ordine', () => {
         { itemId: rosa.id, quantity: 6, choices: [], arrange: { color: 'pink' } },
       ],
       skipped: 0,
+    });
+  });
+
+  it('una confezione rimasta senza i suoi fiori conta fra gli omessi (revisione M2)', async () => {
+    const placed = await placeMarketplaceOrder(
+      ana,
+      shop.tenant.slug,
+      pickupForm({
+        [`qty.${ramo.id}`]: '1',
+        [`qty.${rosa.id}`]: '4',
+        [`arrange.${rosa.id}`]: 'white',
+      }),
+      { fromSearch: false },
+      deps,
+    );
+    await acceptOnlineOrder(shop.owner, placed.orderId, deps);
+    // La fioreria toglie le rose (resta la riga della confezione), poi annulla l'ordine.
+    const roses = (await getOrder(shop.owner, placed.orderId)).lines.find(
+      (line) => line.catalogItemId === rosa.id,
+    )!;
+    await removeOrderLine(shop.owner, placed.orderId, roses.id);
+    await cancelOrder(shop.owner, placed.orderId, { reason: 'Prueba de omitidos' }, deps);
+    expect(await buyerReorderLines(ana, placed.orderId)).toEqual({
+      shopSlug: shop.tenant.slug,
+      lines: [{ itemId: ramo.id, quantity: 1, choices: [], arrange: null }],
+      skipped: 1,
     });
   });
 });

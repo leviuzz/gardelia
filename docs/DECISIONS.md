@@ -3976,8 +3976,30 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
 - **DA VALIDARE (M2-2):** aviso de privacidad §7 (il cookie del carrello tiene anche la
   confezione); termini per chi compra (il prezzo della confezione si vede prima di ordinare e la
   decide la fioreria).
-- **Stato:** M2-1 e M2-2 sul ramo di lavoro (dominio, migrazioni, servizi, pagine, E2E
-  `storefront-options.spec.ts` e `storefront-extras.spec.ts`); poi la revisione di tutto M2 e
+- **Revisione di fine M2 (29/11, `/code-review` xhigh e l'elenco fisso):** dieci segnalazioni,
+  tutte corrette, con un test dove si può provare. Nessuna migrazione nuova.
+  - **la barra «Tu pedido»** di vetrina e prodotto conta la confezione come l'invio
+    (`readCartSummaryTx` con `arrangeProblem`): prima il totale era più basso di quello del modulo
+    d'ordine;
+  - **un prodotto collegato come tamaño** esce dai complementi degli altri e perde i suoi
+    (`detachCatalogExtrasTx`, nella stessa transazione, con il conteggio nel registro): un tamaño
+    non va mai nel negozio da solo, quindi un complemento così non si vedeva e teneva un posto;
+  - **con i soli tamaños archiviati** il principale torna un prodotto solo anche nel nome
+    (`effectiveSizeLabel`: il nome di tamaño di un principale vale solo con tamaños attivi), nel
+    modulo d'ordine, nelle righe, nelle fotografie, nei preventivi e nei report;
+  - **il nome di un tamaño** si rilegge dopo aver bloccato il principale (un nome di tamaño
+    cambiato nel frattempo non resta col nome vecchio) e «Principale · Tamaño» sta nei 120
+    caratteri, accorciando il principale con «…»;
+  - **il link di «Pedir por WhatsApp»** porta al tamaño scelto (`?tamano=`);
+  - **«Pedir de nuevo»** conta fra gli «omitidos» una confezione rimasta senza i suoi fiori;
+  - **l'invito a Floral Care** si calcola solo per «¡Listo!» (`getPublicOrder` con
+    `{ careUpsell: true }`), non a ogni apertura del link di stato o della pagina dell'ordine;
+  - **la scheda «Complementi»** dice anche quanti esauriti non si vedono, con la stessa regola
+    della vetrina (`shownInStore`: un gruppo di tamaños è esaurito solo se lo sono tutti);
+  - **le due caselle della ricetta** restano come le hai messe mentre si salvano
+    (`preserveOnSubmit`) e tornano com'erano se il server rifiuta.
+- **Stato:** M2-1, M2-2 e la revisione sul ramo di lavoro (dominio, migrazioni, servizi, pagine,
+  E2E `storefront-options.spec.ts` e `storefront-extras.spec.ts`); poi i controlli completi e
   staging.
 
 ## 3. Proposte da approvare

@@ -372,6 +372,32 @@ describe('il tamaño nel catalogo', () => {
     });
   });
 
+  it('salvando la scheda di un tamaño mentre cambia nome vale il nome nuovo (revisione M2)', async () => {
+    const main = await createCatalogItem(shop.owner, bouquet('Ramo Gara'));
+    const { sizeId } = await addCatalogSize(shop.owner, main.id, {
+      mode: 'copy',
+      label: 'Mediano',
+      mainLabel: 'Chico',
+      priceMinor: 80_000,
+    });
+    let saving: Promise<CatalogItemDto> | null = null;
+    // Un «Cambia nome» che tiene il principale bloccato mentre arriva il salvataggio della scheda.
+    await withTenantContext(db, shop.owner, async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "CatalogItem" WHERE "id" = ${main.id}::uuid FOR UPDATE`;
+      saving = updateCatalogItem(shop.owner, sizeId, bouquet('Ramo Gara', { priceMinor: 82_000 }));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await tx.catalogItem.update({
+        where: { id: sizeId },
+        data: { sizeLabel: 'Grande', name: 'Ramo Gara · Grande' },
+      });
+    });
+    expect(await saving!).toMatchObject({
+      name: 'Ramo Gara · Grande',
+      sizeLabel: 'Grande',
+      priceMinor: 82_000,
+    });
+  });
+
   it('archiviando il principale si archiviano i tamaños, e tornano con lui', async () => {
     const main = await createCatalogItem(shop.owner, bouquet('Ramo Sol de tarde'));
     const add = (label: string) =>

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CATALOG_LIMITS,
   CATALOG_SIZE_LIMITS,
   SIZE_ITEM_TYPES,
   catalogItemDisplayName,
+  effectiveSizeLabel,
   catalogLineDescription,
   catalogSizeFormSchema,
   catalogSizeInputSchema,
@@ -49,14 +51,47 @@ describe('tamaños: nomi e regole del gruppo', () => {
         name: 'Ramo Clásico · Mediano',
         sizeLabel: 'Mediano',
         sizeOfItemId: id(1),
+        activeSizes: 0,
       }),
     ).toBe('Ramo Clásico · Mediano');
     expect(
-      catalogItemDisplayName({ name: 'Ramo Clásico', sizeLabel: 'Chico', sizeOfItemId: null }),
+      catalogItemDisplayName({
+        name: 'Ramo Clásico',
+        sizeLabel: 'Chico',
+        sizeOfItemId: null,
+        activeSizes: 1,
+      }),
     ).toBe('Ramo Clásico · Chico');
     expect(
-      catalogItemDisplayName({ name: 'Ramo Clásico', sizeLabel: null, sizeOfItemId: null }),
+      catalogItemDisplayName({
+        name: 'Ramo Clásico',
+        sizeLabel: null,
+        sizeOfItemId: null,
+        activeSizes: 0,
+      }),
     ).toBe('Ramo Clásico');
+  });
+
+  it('con i soli tamaños archiviati il principale torna un prodotto solo (revisione M2)', () => {
+    const main = { name: 'Ramo Clásico', sizeLabel: 'Chico', sizeOfItemId: null };
+    expect(effectiveSizeLabel({ ...main, activeSizes: 0 })).toBeNull();
+    expect(catalogItemDisplayName({ ...main, activeSizes: 0 })).toBe('Ramo Clásico');
+    expect(effectiveSizeLabel({ ...main, activeSizes: 2 })).toBe('Chico');
+    // Un tamaño tiene sempre il suo.
+    expect(effectiveSizeLabel({ sizeLabel: 'Mediano', sizeOfItemId: id(1), activeSizes: 0 })).toBe(
+      'Mediano',
+    );
+  });
+
+  it('il nome con il tamaño non supera i 120 caratteri del catalogo (revisione M2)', () => {
+    const long = 'R'.repeat(CATALOG_LIMITS.name);
+    const name = sizeItemName(long, 'Extra grande con base');
+    expect(name.length).toBe(CATALOG_LIMITS.name);
+    expect(name.endsWith('… · Extra grande con base')).toBe(true);
+    const label = 'L'.repeat(CATALOG_SIZE_LIMITS.label);
+    expect(sizeItemName(long, label).length).toBeLessThanOrEqual(CATALOG_LIMITS.name);
+    // Un nome corto resta com'è.
+    expect(sizeItemName('Ramo', 'Grande')).toBe('Ramo · Grande');
   });
 
   it('un nome per gruppo, senza badare alle maiuscole; al massimo 5 nel gruppo', () => {

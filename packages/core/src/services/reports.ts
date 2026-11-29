@@ -177,8 +177,15 @@ export async function getSalesReport(
     ];
     const items = await tx.catalogItem.findMany({
       where: { tenantId, id: { in: itemIds } },
-      // Con il tamaño (M2-1): il principale di un gruppo si chiama «Ramo Clásico · Chico».
-      select: { id: true, name: true, sizeLabel: true, sizeOfItemId: true },
+      // Con il tamaño (M2-1): il principale di un gruppo con tamaños attivi si chiama «Ramo
+      // Clásico · Chico».
+      select: {
+        id: true,
+        name: true,
+        sizeLabel: true,
+        sizeOfItemId: true,
+        _count: { select: { sizes: { where: { status: 'ACTIVE' } } } },
+      },
     });
 
     const fromIso = toIsoDate(period.from);
@@ -272,7 +279,12 @@ export async function getSalesReport(
     buckets.set(key, (buckets.get(key) ?? 0) + order.totalMinor);
   }
 
-  const names = new Map(data.items.map((item) => [item.id, catalogItemDisplayName(item)]));
+  const names = new Map(
+    data.items.map((item) => [
+      item.id,
+      catalogItemDisplayName({ ...item, activeSizes: item._count.sizes }),
+    ]),
+  );
   const reportLines = data.lines.map((line) => ({
     ...line,
     // Il nome attuale del prodotto; per i concetti liberi e i disegni, la descrizione della riga.

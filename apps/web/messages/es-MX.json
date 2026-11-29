@@ -1674,7 +1674,7 @@
     },
     "extras": {
       "title": "Complementos",
-      "subtitle": "Globos, chocolates o un florero que tus clientes pueden agregar con este producto (hasta {limit}). En la tienda solo se ven los que están en línea.",
+      "subtitle": "Globos, chocolates o un florero que tus clientes pueden agregar con este producto (hasta {limit}). En la tienda solo se ven los que están en línea y no agotados.",
       "sizeOf": "Los complementos son los de «{main}»: los decide el producto principal.",
       "openMain": "Abrir el principal",
       "empty": "Aún no hay complementos. Agrega accesorios o floreros para ofrecerlos con este producto.",
@@ -1697,7 +1697,8 @@
       "removeTitle": "¿Quitar el complemento?",
       "removeBody": "«{name}» deja de ofrecerse con este producto. Sigue en tu catálogo.",
       "full": "Ya tiene {limit} complementos, el máximo.",
-      "noCandidates": "Crea en el Catálogo un accesorio o un florero para ofrecerlo aquí."
+      "noCandidates": "Crea en el Catálogo un accesorio o un florero para ofrecerlo aquí.",
+      "soldOutCount": "{count, plural, one {# complemento agotado no se ve en la tienda hasta que vuelva a estar disponible.} other {# complementos agotados no se ven en la tienda hasta que vuelvan a estar disponibles.}}"
     }
   },
   "recipe": {

@@ -31,7 +31,10 @@ export default async function PublicOrderPage({
   const { token } = await params;
   // Appena inviato dalla tienda en línea (ADR-067).
   const justSent = (await searchParams).enviado === '1';
-  const order = await getPublicOrder(serverEnv().BETTER_AUTH_SECRET, token);
+  // L'invito a Floral Care (M2-2) solo in «¡Listo!», appena inviato l'ordine.
+  const order = await getPublicOrder(serverEnv().BETTER_AUTH_SECRET, token, {
+    careUpsell: justSent,
+  });
   const locale = order?.shop.locale ?? DEFAULT_LOCALE;
   const t = await getTranslations({ locale, namespace: 'publicLink' });
   const footer = t('poweredBy', { brand: BRAND.productName });

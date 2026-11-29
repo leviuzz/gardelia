@@ -128,6 +128,11 @@ test.describe('marketplace M2-1: tamaños e colori', () => {
     await expect(shopper.getByTestId('item-price')).toHaveText('$590.00');
     await sizeChips.getByRole('link', { name: /Mediano/ }).click();
     await expect(shopper.getByTestId('item-price')).toHaveText('$890.00');
+    // Il link su WhatsApp apre lo stesso tamaño del testo (revisione M2).
+    await expect(shopper.getByRole('link', { name: 'Pedir por WhatsApp' })).toHaveAttribute(
+      'href',
+      new RegExp(`tamano%3D${mediumId}`),
+    );
     await expectFitsAt320(shopper, 'product-sizes');
 
     // La carta rosa, poi «Pedir ahora»: si registra e arriva al modulo con le scelte.

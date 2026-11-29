@@ -39,7 +39,12 @@ export async function ExtrasSection({
   if (extras.role === 'owner' && extras.extras.length === 0 && !extras.canWrite) return null;
   const routes = tenantRoutes(ctx.tenantSlug);
   const slug = ctx.tenantSlug;
+  // Quelli che chi compra non vede: fuori dal negozio o archiviati, poi gli esauriti (la vetrina
+  // mostra solo i complementi ordinabili).
   const hidden = extras.extras.filter((extra) => !extra.isOnline || extra.status !== 'ACTIVE');
+  const soldOut = extras.extras.filter(
+    (extra) => extra.isOnline && extra.status === 'ACTIVE' && !extra.shownInStore,
+  );
 
   return (
     <Card data-testid="catalog-extras">
@@ -117,6 +122,11 @@ export async function ExtrasSection({
         {hidden.length > 0 ? (
           <p className="text-sm text-muted-foreground">
             {t('hiddenCount', { count: hidden.length })}
+          </p>
+        ) : null}
+        {soldOut.length > 0 ? (
+          <p className="text-sm text-muted-foreground" data-testid="catalog-extras-sold-out">
+            {t('soldOutCount', { count: soldOut.length })}
           </p>
         ) : null}
 

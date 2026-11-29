@@ -9,6 +9,7 @@
  * servizi quelle del gruppo (al massimo 5, niente tamaños di un tamaño) con il principale bloccato.
  */
 import { z } from 'zod';
+import { CATALOG_LIMITS } from './catalog';
 import { MAX_AMOUNT_MINOR, type CurrencyCode } from './money';
 import { optionalUuidField } from './order';
 import { optionalMoneyField, optionalText, requiredText, toTrimmedString } from './validation';
@@ -31,22 +32,48 @@ export const CATALOG_SIZE_LIMITS = {
 /** Fra il nome del principale e quello del tamaño, come fra nome e varietà nelle righe d'ordine. */
 export const SIZE_NAME_SEPARATOR = ' · ';
 
-/** Il nome di un tamaño nel catalogo: «Ramo Clásico · Mediano» (segue il principale). */
+/**
+ * Il nome di un tamaño nel catalogo: «Ramo Clásico · Mediano» (segue il principale). Non supera mai
+ * il limite dei nomi del catalogo: se serve, il nome del principale si accorcia con «…».
+ */
 export function sizeItemName(mainName: string, label: string): string {
-  return `${mainName.trim()}${SIZE_NAME_SEPARATOR}${label.trim()}`;
+  const main = mainName.trim();
+  const size = label.trim();
+  const room = CATALOG_LIMITS.name - SIZE_NAME_SEPARATOR.length - size.length;
+  const head = main.length <= room ? main : `${main.slice(0, Math.max(room - 1, 1)).trimEnd()}…`;
+  return `${head}${SIZE_NAME_SEPARATOR}${size}`;
 }
 
 /**
- * Il nome da mostrare dove conta quale tamaño (righe d'ordine, report, esportazioni): un tamaño ha
- * già il nome completo; il principale di un gruppo aggiunge il suo («Ramo Clásico · Chico»).
+ * Il nome di tamaño che vale per chi compra e nelle righe: quello di un tamaño, o quello del
+ * principale finché il gruppo ha tamaños attivi. Con i soli tamaños archiviati il principale torna
+ * un prodotto solo, anche se tiene il nome per quando tornano.
+ */
+export function effectiveSizeLabel(item: {
+  readonly sizeLabel: string | null;
+  readonly sizeOfItemId: string | null;
+  /** I tamaños attivi del gruppo, se il prodotto è un principale. */
+  readonly activeSizes: number;
+}): string | null {
+  if (item.sizeLabel === null) return null;
+  if (item.sizeOfItemId !== null) return item.sizeLabel;
+  return item.activeSizes > 0 ? item.sizeLabel : null;
+}
+
+/**
+ * Il nome da mostrare dove conta quale tamaño (righe d'ordine, report, modulo d'ordine): un tamaño
+ * ha già il nome completo; il principale di un gruppo con tamaños attivi aggiunge il suo
+ * («Ramo Clásico · Chico»).
  */
 export function catalogItemDisplayName(item: {
   readonly name: string;
   readonly sizeLabel: string | null;
   readonly sizeOfItemId: string | null;
+  readonly activeSizes: number;
 }): string {
-  if (item.sizeOfItemId !== null || item.sizeLabel === null) return item.name;
-  return sizeItemName(item.name, item.sizeLabel);
+  if (item.sizeOfItemId !== null) return item.name;
+  const label = effectiveSizeLabel(item);
+  return label === null ? item.name : sizeItemName(item.name, label);
 }
 
 /** Due nomi di tamaño uguali senza badare alle maiuscole (come l'indice unico del database). */

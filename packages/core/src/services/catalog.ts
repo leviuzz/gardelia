@@ -452,15 +452,26 @@ export async function updateCatalogItem(
         existing.sizeOfItemId !== null
           ? await lockedMainNameTx(tx, ctx.tenantId, existing.sizeOfItemId)
           : null;
+      // Il nome del tamaño si rilegge dopo il lock: un «Cambia nome» appena salvato vale, e un
+      // tamaño appena tolto dal gruppo tiene il suo nome (il modulo di un tamaño non lo manda).
+      const fresh =
+        mainName !== null
+          ? await tx.catalogItem.findFirst({
+              where: { id: existing.id, tenantId: ctx.tenantId },
+              select: { name: true, sizeOfItemId: true, sizeLabel: true },
+            })
+          : null;
       const data =
-        mainName !== null && existing.sizeLabel !== null
-          ? {
-              ...itemData(input),
-              name: sizeItemName(mainName, existing.sizeLabel),
-              isOnline: false,
-              occasions: [],
-            }
-          : itemData(input);
+        mainName === null || !fresh
+          ? itemData(input)
+          : fresh.sizeOfItemId === existing.sizeOfItemId && fresh.sizeLabel !== null
+            ? {
+                ...itemData(input),
+                name: sizeItemName(mainName, fresh.sizeLabel),
+                isOnline: false,
+                occasions: [],
+              }
+            : { ...itemData(input), name: fresh.name, isOnline: false, occasions: [] };
       if (data.isOnline && !existing.isOnline && existing.status === 'ACTIVE') {
         await assertOnlineRoomTx(tx, ctx.tenantId);
       }

@@ -13,6 +13,7 @@ import {
   moveCatalogItemExtra,
   removeCatalogExtra,
   setCatalogItemArchived,
+  setCatalogItemAvailability,
   updateStoreArrange,
   type CatalogItemDto,
 } from '../src/index';
@@ -264,6 +265,49 @@ describe('«Agregar complemento»', () => {
   });
 });
 
+describe('un prodotto che diventa un tamaño (revisione M2)', () => {
+  it('esce dai complementi degli altri e perde i suoi; gli elenchi si rinumerano', async () => {
+    const owner = await createCatalogItem(shop.owner, piece('BOUQUET', 'Ramo con Globo'));
+    const [first, balloon, last] = [
+      await accessory(shop, 'Tarjeta'),
+      await accessory(shop, 'Globo metálico'),
+      await accessory(shop, 'Moño'),
+    ];
+    for (const item of [first, balloon, last]) {
+      await addCatalogExtra(shop.owner, owner.id, { extraItemId: item.id });
+    }
+    // Un ramo con un suo complemento, che diventerà un tamaño di un altro ramo.
+    const loose = await createCatalogItem(shop.owner, piece('BOUQUET', 'Ramo Suelto'));
+    await addCatalogExtra(shop.owner, loose.id, { extraItemId: first.id });
+
+    const bigBalloons = await accessory(shop, 'Globos');
+    await addCatalogSize(shop.owner, bigBalloons.id, {
+      mode: 'link',
+      label: 'Grande',
+      mainLabel: 'Chico',
+      existingItemId: balloon.id,
+    });
+    expect(await storedOrder(owner.id)).toEqual([
+      [first.id, 0],
+      [last.id, 1],
+    ]);
+    const target = await createCatalogItem(shop.owner, piece('BOUQUET', 'Ramo Grande'));
+    await addCatalogSize(shop.owner, target.id, {
+      mode: 'link',
+      label: 'Grande',
+      mainLabel: 'Chico',
+      existingItemId: loose.id,
+    });
+    expect(await storedOrder(loose.id)).toEqual([]);
+    expect((await getCatalogExtras(shop.owner, loose.id)).role).toBe('size');
+    // Il registro dice quanti collegamenti sono andati via, senza testi.
+    const sizeAdded = (await auditOf(shop, bigBalloons.id)).find(
+      (row) => row.action === 'catalog_item.size_added',
+    );
+    expect(sizeAdded?.metadata).toMatchObject({ mode: 'link', extrasRemoved: 1 });
+  });
+});
+
 describe('ordine e «Quitar»', () => {
   it('le frecce spostano di un posto; ai bordi resta com’è; «Quitar» rinumera', async () => {
     const owner = await createCatalogItem(shop.owner, piece('BOUQUET', 'Ramo Ordenado'));
@@ -329,6 +373,38 @@ describe('ordine e «Quitar»', () => {
     await expect(
       addCatalogExtra(shop.owner, owner.id, { extraItemId: globo.id }),
     ).rejects.toMatchObject({ reason: 'catalog_extra_not_allowed' });
+  });
+});
+
+describe('cosa vede chi compra (revisione M2)', () => {
+  it('fuori dal negozio o esaurito non si vede; un gruppo di tamaños solo se sono tutti esauriti', async () => {
+    const owner = await createCatalogItem(shop.owner, piece('BOUQUET', 'Ramo Visibles'));
+    const online = (name: string) =>
+      createCatalogItem(shop.owner, piece('ACCESSORY', name, { priceMinor: 9000, isOnline: true }));
+    const shown = await online('Tarjeta grande');
+    const soldOut = await online('Oso agotado');
+    const offline = await accessory(shop, 'Caja sin tienda');
+    const group = await online('Globo número');
+    await addCatalogSize(shop.owner, group.id, {
+      mode: 'copy',
+      label: 'Grande',
+      mainLabel: 'Chico',
+      priceMinor: 15_000,
+    });
+    for (const extra of [shown, soldOut, offline, group]) {
+      await addCatalogExtra(shop.owner, owner.id, { extraItemId: extra.id });
+    }
+    await setCatalogItemAvailability(shop.owner, soldOut.id, 'OUT_OF_STOCK');
+    // Il principale esaurito, ma il tamaño «Grande» c'è: in vetrina il gruppo si vede.
+    await setCatalogItemAvailability(shop.owner, group.id, 'OUT_OF_STOCK');
+
+    const tab = await getCatalogExtras(shop.owner, owner.id);
+    expect(tab.extras.map((extra) => [extra.id, extra.shownInStore])).toEqual([
+      [shown.id, true],
+      [soldOut.id, false],
+      [offline.id, false],
+      [group.id, true],
+    ]);
   });
 });
 

@@ -579,13 +579,16 @@ export async function buyerReorderLines(
       (line): line is typeof line & { catalogItemId: string } =>
         line.kind === 'CATALOG_ITEM' && line.catalogItemId !== null,
     );
-    // Le confezioni (M2-2) sono righe libere legate ai loro fiori: tornano su quella riga.
+    // Le confezioni (M2-2) sono righe libere legate ai loro fiori: tornano su quella riga. Una
+    // confezione rimasta senza i suoi fiori (la fioreria li ha tolti) conta fra gli «omitidos».
+    const reordered = new Set(catalog.map((line) => line.catalogItemId));
     const arrangements = new Map<string, CartArrange>();
     let arrangementLines = 0;
     for (const line of lines) {
       if (line.kind !== 'CUSTOM') continue;
       const arrangement = readArrangementSnapshot(line.snapshot);
-      if (!arrangement) continue;
+      if (!arrangement || !reordered.has(arrangement.forItemId)) continue;
+      if (arrangements.has(arrangement.forItemId)) continue;
       arrangementLines += 1;
       arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
     }

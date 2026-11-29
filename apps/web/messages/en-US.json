@@ -1674,7 +1674,7 @@
     },
     "extras": {
       "title": "Add-ons",
-      "subtitle": "Balloons, chocolates or a vase your customers can add with this product (up to {limit}). The store shows only the ones that are online.",
+      "subtitle": "Balloons, chocolates or a vase your customers can add with this product (up to {limit}). The store shows only the ones that are online and not sold out.",
       "sizeOf": "The add-ons are those of «{main}»: the main product decides them.",
       "openMain": "Open the main product",
       "empty": "No add-ons yet. Add accessories or vases to offer with this product.",
@@ -1697,7 +1697,8 @@
       "removeTitle": "Remove the add-on?",
       "removeBody": "«{name}» is no longer offered with this product. It stays in your catalog.",
       "full": "It already has {limit} add-ons, the maximum.",
-      "noCandidates": "Create an accessory or a vase in the Catalog to offer it here."
+      "noCandidates": "Create an accessory or a vase in the Catalog to offer it here.",
+      "soldOutCount": "{count, plural, one {# sold-out add-on isn't shown in the store until it's available again.} other {# sold-out add-ons aren't shown in the store until they're available again.}}"
     }
   },
   "recipe": {

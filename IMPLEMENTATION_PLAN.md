@@ -1770,6 +1770,36 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — sul ramo di lavoro
+
+- **Revisione:** `/code-review` a livello xhigh su tutto il diff di M2 (M2-1 e M2-2, da
+  `f832053`), più la mia rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni
+  servizio e azione, guardia di chi compra, RLS e CHECK, denaro in interi e solo dal server, doppi
+  invii, conteggi, tre lingue e 320 px, email dopo il commit e senza testi privati, registro senza
+  PII, documenti).
+- **Dieci segnalazioni, tutte corrette** (nessuna migrazione nuova):
+  1. la barra «Tu pedido» non contava la confezione: ora è uguale al modulo d'ordine;
+  2. un prodotto collegato come misura restava fra i complementi degli altri, dove non si vedeva
+     più: ora ne esce e perde i suoi, con il conteggio nel registro;
+  3. con le sole misure archiviate il principale si chiamava ancora «Ramo · Chico» in ordini,
+     preventivi e report: ora torna un prodotto solo;
+  4. il nome di una misura si calcolava da un nome letto prima del blocco: ora si rilegge;
+  5. «Principale · Misura» poteva superare i 120 caratteri: ora il principale si accorcia con «…»;
+  6. «Pedir por WhatsApp» portava alla misura più economica: ora a quella scelta;
+  7. «Pedir de nuevo» non diceva che una confezione senza i suoi fiori restava fuori: ora la conta;
+  8. l'invito a Floral Care si calcolava a ogni apertura del link di stato e della pagina
+     dell'ordine: ora solo per «¡Listo!»;
+  9. la scheda «Complementi» non contava gli esauriti fra quelli che non si vedono: ora li dice, con
+     la regola della vetrina;
+  10. le due caselle della ricetta non usavano `preserveOnSubmit` (CLAUDE.md §5).
+- **Test nuovi:** la barra con la confezione, il prodotto che diventa misura (complementi tolti e
+  rinumerati), il principale con le sole misure archiviate, il nome della misura cambiato durante
+  il salvataggio (fallisce con il codice di prima), il nome lungo, «Pedir de nuevo» con la
+  confezione rimasta sola, l'invito solo per «¡Listo!», i complementi esauriti e il gruppo con una
+  misura disponibile; nell'E2E `storefront-options.spec.ts` il link di WhatsApp con la misura.
+- **Prossimo:** controlli completi, build ed E2E completo, CI, staging e il recap; poi il piano di
+  M9.
+
 ### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — sul ramo di lavoro
 
 - **Fatto (Catalogo → un prodotto):** la scheda «Complementi» per ramos, piante e fiori: «Aggiungi
@@ -1809,10 +1839,8 @@ founder il 26/11, in cinque passi come M3-1.
 - **PROPOSTO e DA VALIDARE:** in ADR-091; bozze legali aggiornate (aviso de privacidad §7 con la
   confezione nel cookie, termini per chi compra con il prezzo della confezione) e `legal:sync`.
 - **Commit:** `28680fc` dominio, `7bdf18e` migrazione, `894eadb` test del portale, `18c4488`
-  servizi, poi pagine ed E2E e documenti.
-- **Prossimo:** la revisione minuziosa di tutto M2 (`/code-review` xhigh e l'elenco fisso), le
-  correzioni con un test ciascuna, controlli completi ed E2E, CI, staging e il recap; poi il piano
-  di M9.
+  servizi, `0e25953` pagine ed E2E, `190b251` documenti.
+- **Prossimo:** la chiusura di M2 (sopra).
 
 ### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — sul ramo di lavoro
 
