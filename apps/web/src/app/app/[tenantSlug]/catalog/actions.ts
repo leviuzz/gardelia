@@ -8,9 +8,12 @@
  */
 import { z } from 'zod';
 import {
+  addCatalogExtra,
   addCatalogSize,
   addRecipeLine,
   createCatalogItem,
+  moveCatalogItemExtra,
+  removeCatalogExtra,
   removeCatalogSize,
   removeRecipeLine,
   renameCatalogSize,
@@ -25,6 +28,7 @@ import {
 } from '@floral/core';
 import {
   allowsPhotos,
+  catalogExtraFormSchema,
   catalogItemFormSchema,
   catalogSizeFormSchema,
   catalogSizeLabelFormSchema,
@@ -251,6 +255,48 @@ export async function removeCatalogSizeAction(
   return runTenantAction(slug, async ({ ctx, routes }) => {
     await removeCatalogSize(ctx, sizeId);
     return { revalidate: section(routes.catalog.list()), success: 'catalog.sizes.removed' };
+  });
+}
+
+/** «Agregar complemento» (M2-2): un accessorio o un florero da proporre con questo prodotto. */
+export async function addCatalogExtraAction(
+  slug: string,
+  itemId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await addCatalogExtra(ctx, itemId, parseForm(catalogExtraFormSchema, formData));
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.extras.added' };
+  });
+}
+
+/** «Togli» un complemento: il prodotto resta nel catalogo com'è. */
+export async function removeCatalogExtraAction(
+  slug: string,
+  itemId: string,
+  extraItemId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeCatalogExtra(ctx, itemId, extraItemId);
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.extras.removed' };
+  });
+}
+
+/** Le frecce dei complementi: prima o dopo (il servizio rifiuta ogni altro valore). */
+export async function moveCatalogExtraAction(
+  slug: string,
+  itemId: string,
+  extraItemId: string,
+  move: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await moveCatalogItemExtra(ctx, itemId, extraItemId, move);
+    return { revalidate: section(routes.catalog.list()), success: 'catalog.extras.moved' };
   });
 }
 

@@ -158,7 +158,22 @@ export default async function CheckoutPage({
                     label: tCatalog(`colors.${color}`),
                   })),
                 })),
+                arrangeable: item.arrangeable,
               }))}
+              // «Ármalo en ramo» e «Agrega a tu pedido» (M2-2): prezzo e regole dal server.
+              arrange={
+                form.arrange
+                  ? {
+                      feeMinor: form.arrange.feeMinor,
+                      minStems: form.arrange.minStems,
+                      paperColors: form.arrange.paperColors.map((color) => ({
+                        color,
+                        label: tCatalog(`colors.${color}`),
+                      })),
+                    }
+                  : null
+              }
+              suggestedIds={form.suggestedIds}
               delivery={form.delivery}
               buyer={{
                 phone: phoneForInput(form.buyer.phone),

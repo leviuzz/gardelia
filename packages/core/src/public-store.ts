@@ -283,6 +283,8 @@ export interface PublicArrangeDto {
 
 /** Floral Care in vetrina (M2-2): il servizio e il suo «desde» (visita + una pianta chica). */
 export interface CareUpsellDto {
+  /** La vetrina della fioreria: il link porta alla pagina del servizio. */
+  readonly shopSlug: string;
   readonly serviceId: string;
   readonly priceFromMinor: number;
 }
@@ -688,20 +690,29 @@ const publishedServiceWhere = (tenantId: string) => ({
 /**
  * Floral Care offerto in vetrina (M2-2): il servizio pubblicato con l'offerta pronta, e il suo
  * «desde» calcolato dalle tariffe come nella prenotazione (visita + una pianta chica). Null se la
- * fioreria non lo offre: l'invito non si mostra.
+ * fioreria non lo offre: l'invito non si mostra. Fuori dalla vetrina (link di stato, email) vale
+ * solo con il negozio pubblicato (`publishedStore`), se no il link porterebbe a una pagina chiusa.
  */
 export async function careUpsellTx(
   tx: TransactionClient,
   tenantId: string,
+  options: { readonly publishedStore?: boolean } = {},
 ): Promise<CareUpsellDto | null> {
-  const service = await tx.storefrontService.findFirst({
-    where: { ...publishedServiceWhere(tenantId), kind: 'CARE' },
-    select: { id: true },
-  });
-  if (!service || !(await careOfferReadyTx(tx, tenantId))) return null;
+  const [service, store] = await Promise.all([
+    tx.storefrontService.findFirst({
+      where: { ...publishedServiceWhere(tenantId), kind: 'CARE' },
+      select: { id: true, tenant: { select: { slug: true } } },
+    }),
+    options.publishedStore
+      ? tx.onlineStore.findUnique({ where: { tenantId }, select: { isPublished: true } })
+      : null,
+  ]);
+  if (!service || (options.publishedStore && !store?.isPublished)) return null;
+  if (!(await careOfferReadyTx(tx, tenantId))) return null;
   const settings = await loadCareSettings(tx, tenantId);
   if (!settings) return null;
   return {
+    shopSlug: service.tenant.slug,
     serviceId: service.id,
     priceFromMinor: careBookingPriceFrom({
       visitFeeMinor: settings.visitFeeMinor,

@@ -75,7 +75,10 @@
     "service_date_too_soon": "Elige una fecha a partir de mañana.",
     "service_date_too_far": "Elige una fecha dentro de los próximos 12 meses.",
     "service_request_message_empty": "Escribe un mensaje o agrega una foto.",
-    "size_label_taken": "Ya hay un tamaño con ese nombre."
+    "size_label_taken": "Ya hay un tamaño con ese nombre.",
+    "arrange_unavailable": "La florería ya no arma ramos: quita «Ármalo en ramo».",
+    "arrange_min_stems": "Para armarlo en ramo elige al menos 3 tallos.",
+    "arrange_not_flowers": "Este producto no se arma en ramo: quita «Ármalo en ramo»."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -947,7 +950,26 @@
     "qrHint": "Para tu aparador, tarjetas y bolsas: el enlace no cambia, así que un QR impreso sigue funcionando.",
     "qrDownload": "Descargar el QR",
     "qrAlt": "Código QR que abre {url}",
-    "qrFailed": "No se pudo crear la imagen del QR."
+    "qrFailed": "No se pudo crear la imagen del QR.",
+    "arrange": {
+      "title": "Ármalo en ramo",
+      "on": "Activo",
+      "off": "Desactivado",
+      "subtitle": "Quien compra flores sueltas puede pedirlas armadas en ramo, al precio que decides aquí.",
+      "enabled": "Ofrecer «Ármalo en ramo»",
+      "enabledHint": "Aparece en las flores por tallo (desde 3 tallos) y por manojo, en la página del producto y en el pedido.",
+      "fee": "Precio por ramo",
+      "feeHint": "Se suma una vez por cada ramo armado. Puede ser 0 si ya lo incluyes.",
+      "paper": "Papel",
+      "paperHint": "Un producto de tipo empaque de tu catálogo. No se descuenta del inventario.",
+      "paperNone": "Sin papel elegido: lo decide la florería",
+      "paperColors": "Tu cliente elige el color: {colors}.",
+      "paperOneColor": "Este papel tiene un solo color (o ninguno): el color lo decide la florería.",
+      "paperGone": "El papel elegido ya no está activo: elige otro o deja «Sin papel elegido».",
+      "noPapers": "Aún no tienes papeles en el catálogo: crea un producto de tipo empaque para elegirlo aquí.",
+      "save": "Guardar «Ármalo en ramo»",
+      "saved": "«Ármalo en ramo» guardado."
+    }
   },
   "publicStore": {
     "demoNotice": "Florería de demostración: los productos y precios son de prueba.",
@@ -1087,7 +1109,24 @@
     "colorShopChooses": "Que elija la florería",
     "colorChoiceHint": "El precio no cambia con el color que elijas: la florería lo ve en tu pedido.",
     "updated": "Actualizamos tu pedido.",
-    "updateOrder": "Actualizar mi pedido"
+    "updateOrder": "Actualizar mi pedido",
+    "arrange": {
+      "label": "Ármalo en ramo (+ {fee})",
+      "labelFree": "Ármalo en ramo (sin costo)",
+      "hint": "La florería arma tus flores en un ramo con papel.",
+      "hintStems": "La florería arma tus flores en un ramo con papel. Desde {count} tallos.",
+      "paperColor": "Color del papel",
+      "needStems": "Para armarlo en ramo elige al menos {count} tallos."
+    },
+    "extras": {
+      "title": "Complementos",
+      "subtitle": "La florería los recomienda con este producto."
+    },
+    "careUpsell": {
+      "title": "¿Te la cuidamos?",
+      "body": "{shop} cuida tus plantas en casa o en tu negocio con Floral Care, desde {price} por visita.",
+      "link": "Conocer Floral Care"
+    }
   },
   "timezones": {
     "America/Mexico_City": "Tiempo del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -1625,7 +1664,40 @@
       "size_main_archived": "El producto principal está archivado: restáuralo primero.",
       "size_group_full": "El producto ya tiene 5 tamaños, el máximo.",
       "size_not_linkable": "Ese producto no se puede usar como tamaño: debe ser del mismo tipo, activo y sin tamaños.",
-      "size_label_taken": "Ya hay un tamaño con ese nombre: cambia uno de los dos."
+      "size_label_taken": "Ya hay un tamaño con ese nombre: cambia uno de los dos.",
+      "extra_on_size": "Un tamaño usa los complementos del producto principal: agrégalos ahí.",
+      "extra_not_allowed": "Este producto no puede tener complementos.",
+      "extra_self": "Un producto no puede ser complemento de sí mismo.",
+      "extra_not_extra": "Ese producto no puede ser un complemento: debe ser un accesorio o un florero activo, y no un tamaño.",
+      "extra_already": "Ese complemento ya está en la lista.",
+      "extra_full": "Ya tiene 6 complementos, el máximo."
+    },
+    "extras": {
+      "title": "Complementos",
+      "subtitle": "Globos, chocolates o un florero que tus clientes pueden agregar con este producto (hasta {limit}). En la tienda solo se ven los que están en línea.",
+      "sizeOf": "Los complementos son los de «{main}»: los decide el producto principal.",
+      "openMain": "Abrir el principal",
+      "empty": "Aún no hay complementos. Agrega accesorios o floreros para ofrecerlos con este producto.",
+      "archived": "Archivado",
+      "notOnline": "No está en la tienda",
+      "hiddenCount": "{count, plural, one {# complemento no se ve en la tienda: ponlo en línea desde su ficha.} other {# complementos no se ven en la tienda: ponlos en línea desde su ficha.}}",
+      "moveEarlier": "Subir «{name}»",
+      "moveLater": "Bajar «{name}»",
+      "add": "Agregar complemento",
+      "addTitle": "Agregar complemento",
+      "addBody": "Un accesorio o un florero de tu catálogo. Tus clientes lo ven en la página de este producto y al hacer su pedido.",
+      "extra": "Complemento",
+      "extraPlaceholder": "Elige un accesorio o un florero",
+      "addSubmit": "Agregar",
+      "added": "Complemento agregado.",
+      "removed": "Complemento quitado.",
+      "moved": "Orden guardado.",
+      "remove": "Quitar",
+      "removeAria": "Quitar «{name}» de los complementos",
+      "removeTitle": "¿Quitar el complemento?",
+      "removeBody": "«{name}» deja de ofrecerse con este producto. Sigue en tu catálogo.",
+      "full": "Ya tiene {limit} complementos, el máximo.",
+      "noCandidates": "Crea en el Catálogo un accesorio o un florero para ofrecerlo aquí."
     }
   },
   "recipe": {
@@ -3387,7 +3459,10 @@
       "payDirect": "Le pagas directo a la florería: Gardelia no recibe tu dinero.",
       "writeFromAccount": "¿Hiciste este pedido? Escríbele a {shop} desde tu cuenta.",
       "openAccount": "Ir a Mis pedidos",
-      "changesToConfirm": "{shop} propuso cambios a este pedido: confírmalos en tu cuenta."
+      "changesToConfirm": "{shop} propuso cambios a este pedido: confírmalos en tu cuenta.",
+      "careUpsellTitle": "¿Tienes plantas? Te las cuidamos",
+      "careUpsellBody": "{shop} cuida tus plantas en casa o en tu negocio con Floral Care, desde {price} por visita.",
+      "careUpsellLink": "Conocer Floral Care"
     }
   },
   "shareLink": {
@@ -3965,7 +4040,8 @@
       "closed_day": "La florería no abre ese día: elige otro.",
       "out_of_zone": "La florería no entrega tan lejos: elige otra dirección o recoger en la tienda.",
       "item_unavailable": "Un producto que elegiste ya no está disponible: quítalo y vuelve a enviar el pedido.",
-      "item_gone": "Ya no está disponible: pon 0 para quitarlo."
+      "item_gone": "Ya no está disponible: pon 0 para quitarlo.",
+      "arrange_problem": "Revisa «Ármalo en ramo» en tus productos: la florería lo cambió."
     },
     "conflict": {
       "closed": "Esta florería no está recibiendo pedidos en línea por ahora.",
@@ -3989,7 +4065,14 @@
       "skipped": "{count, plural, one {# producto de ese pedido no se puede pedir en línea (un diseño o un concepto especial).} other {# productos de ese pedido no se pueden pedir en línea (diseños o conceptos especiales).}}",
       "full": "{count, plural, one {# producto no cupo en el pedido: el máximo es de 20 productos.} other {# productos no cupieron en el pedido: el máximo es de 20 productos.}}"
     },
-    "changeChoices": "Cambiar"
+    "changeChoices": "Cambiar",
+    "suggested": {
+      "title": "Agrega a tu pedido",
+      "hint": "La florería los recomienda con lo que elegiste."
+    },
+    "arrangeSummary": "Armado en ramo",
+    "arrangeSummaryPaper": "Armado en ramo · papel {paper}",
+    "arrangeFee": "+ {fee} del armado"
   },
   "legal": {
     "linksLabel": "Documentos legales",

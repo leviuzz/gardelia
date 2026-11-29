@@ -238,7 +238,7 @@ export async function buyerOrderMail(
     }),
     tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
-      select: { displayName: true, contactEmail: true, slug: true },
+      select: { displayName: true, contactEmail: true },
     }),
     tx.onlineStore.findUnique({
       where: { tenantId },
@@ -274,7 +274,9 @@ export async function buyerOrderMail(
       });
     case 'accepted': {
       // «¿Tienes plantas?» (M2-2): solo se la fioreria offre Floral Care in vetrina.
-      const upsell = deps.links.storeService ? await careUpsellTx(tx, tenantId) : null;
+      const upsell = deps.links.storeService
+        ? await careUpsellTx(tx, tenantId, { publishedStore: true })
+        : null;
       return onlineOrderAcceptedEmail({
         ...common,
         paymentMethods: ((store?.paymentMethods ?? []) as StorePaymentMethod[]).map(
@@ -289,7 +291,7 @@ export async function buyerOrderMail(
                   order.currency as CurrencyCode,
                   LOCALE,
                 ),
-                url: deps.links.storeService(tenant.slug, upsell.serviceId),
+                url: deps.links.storeService(upsell.shopSlug, upsell.serviceId),
               }
             : null,
       });

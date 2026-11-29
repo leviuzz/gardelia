@@ -281,6 +281,7 @@ describe('la pagina del prodotto', () => {
     await offerFloralCare(shop);
     const plant = await getPublicStoreItem(shop.tenant.slug, monstera.id);
     expect(plant!.item.careUpsell).toEqual({
+      shopSlug: shop.tenant.slug,
       serviceId: expect.any(String),
       // Visita + una pianta chica, come la prenotazione (M6-1).
       priceFromMinor: 45_000 + 1000,
@@ -466,6 +467,15 @@ describe('la confezione nell’ordine', () => {
     const buyerView = await getBuyerOrder(ana, placed.orderId, { secret: SECRET });
     expect(buyerView.order.online?.careUpsell).toBeNull();
     await setStorefrontServicePublished(shop.owner, { kind: 'CARE' }, true);
+    expect(
+      (await getBuyerOrder(ana, placed.orderId, { secret: SECRET })).order.online?.careUpsell,
+    ).not.toBeNull();
+    // Con il negozio ritirato il link porterebbe a una pagina chiusa: niente invito.
+    await setOnlineStorePublished(shop.owner, false);
+    expect(
+      (await getBuyerOrder(ana, placed.orderId, { secret: SECRET })).order.online?.careUpsell,
+    ).toBeNull();
+    await setOnlineStorePublished(shop.owner, true);
   });
 
   it('«Pedir de nuevo» rimette la confezione con il colore, e la sua riga non conta fra gli omessi', async () => {

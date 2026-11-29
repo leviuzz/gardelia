@@ -75,7 +75,10 @@
     "service_date_too_soon": "Pick a date from tomorrow on.",
     "service_date_too_far": "Pick a date within the next 12 months.",
     "service_request_message_empty": "Write a message or add a photo.",
-    "size_label_taken": "There is already a size with that name."
+    "size_label_taken": "There is already a size with that name.",
+    "arrange_unavailable": "The shop no longer arranges bouquets: remove the arrangement.",
+    "arrange_min_stems": "Choose at least 3 stems for the arrangement.",
+    "arrange_not_flowers": "This product can't be arranged: remove the arrangement."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -838,7 +841,7 @@
       "image_removed": "{actor} removed the online shop logo or cover",
       "orders_updated": "{actor} changed online orders",
       "policies_updated": "{actor} changed the online shop policies",
-      "arrange_updated": "{actor} changed «Arrange as a bouquet» in the online store"
+      "arrange_updated": "{actor} changed the bouquet arrangement of the online store"
     },
     "imagesTitle": "Logo and cover",
     "imagesSubtitle": "How people recognize your flower shop on the page and when you share the link.",
@@ -947,7 +950,26 @@
     "qrHint": "For your window, cards and bags: the link never changes, so a printed QR keeps working.",
     "qrDownload": "Download the QR",
     "qrAlt": "QR code that opens {url}",
-    "qrFailed": "Couldn’t create the QR image."
+    "qrFailed": "Couldn’t create the QR image.",
+    "arrange": {
+      "title": "Bouquet arrangement",
+      "on": "On",
+      "off": "Off",
+      "subtitle": "People buying loose flowers can ask for them arranged as a bouquet, at the price you set here.",
+      "enabled": "Offer bouquet arrangement",
+      "enabledHint": "It shows on flowers sold by the stem (from 3 stems) and by the bunch, on the product page and in the order.",
+      "fee": "Price per bouquet",
+      "feeHint": "Added once for each arranged bouquet. It can be 0 if it's already included.",
+      "paper": "Paper",
+      "paperHint": "A packaging product from your catalog. It isn't taken from the inventory.",
+      "paperNone": "No paper chosen: the shop decides",
+      "paperColors": "Your customer chooses the color: {colors}.",
+      "paperOneColor": "This paper has one color (or none): the shop decides the color.",
+      "paperGone": "The chosen paper is no longer active: choose another one or leave «No paper chosen».",
+      "noPapers": "You don't have any paper in your catalog yet: create a packaging product to choose it here.",
+      "save": "Save bouquet arrangement",
+      "saved": "Bouquet arrangement saved."
+    }
   },
   "publicStore": {
     "demoNotice": "Demo flower shop: products and prices are examples.",
@@ -1087,7 +1109,24 @@
     "colorShopChooses": "Let the florist choose",
     "colorChoiceHint": "The price does not change with the colour you choose: the florist sees it in your order.",
     "updated": "We updated your order.",
-    "updateOrder": "Update my order"
+    "updateOrder": "Update my order",
+    "arrange": {
+      "label": "Arrange as a bouquet (+ {fee})",
+      "labelFree": "Arrange as a bouquet (free)",
+      "hint": "The shop arranges your flowers into a wrapped bouquet.",
+      "hintStems": "The shop arranges your flowers into a wrapped bouquet. From {count} stems.",
+      "paperColor": "Paper color",
+      "needStems": "Choose at least {count} stems to have them arranged."
+    },
+    "extras": {
+      "title": "Add-ons",
+      "subtitle": "The shop recommends them with this product."
+    },
+    "careUpsell": {
+      "title": "Shall we look after it?",
+      "body": "{shop} looks after your plants at home or at work with Floral Care, from {price} per visit.",
+      "link": "About Floral Care"
+    }
   },
   "timezones": {
     "America/Mexico_City": "Central Time (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -1221,8 +1260,8 @@
       "photos_reordered": "{actor} changed the photo order of “{name}”",
       "size_added": "{actor} added a size to «{name}»",
       "size_removed": "{actor} removed a size from «{name}»",
-      "extra_added": "{actor} added a complement to «{name}»",
-      "extra_removed": "{actor} removed a complement from «{name}»"
+      "extra_added": "{actor} added an add-on to «{name}»",
+      "extra_removed": "{actor} removed an add-on from «{name}»"
     },
     "recipe": {
       "updated": "{actor} updated the recipe for “{name}”",
@@ -1625,7 +1664,40 @@
       "size_main_archived": "The main product is archived: restore it first.",
       "size_group_full": "The product already has 5 sizes, the maximum.",
       "size_not_linkable": "That product cannot be used as a size: it must be the same type, active and without sizes.",
-      "size_label_taken": "There is already a size with that name: change one of them."
+      "size_label_taken": "There is already a size with that name: change one of them.",
+      "extra_on_size": "A size uses the main product's add-ons: add them there.",
+      "extra_not_allowed": "This product can't have add-ons.",
+      "extra_self": "A product can't be its own add-on.",
+      "extra_not_extra": "That product can't be an add-on: it must be an active accessory or vase, not a size.",
+      "extra_already": "That add-on is already on the list.",
+      "extra_full": "It already has 6 add-ons, the maximum."
+    },
+    "extras": {
+      "title": "Add-ons",
+      "subtitle": "Balloons, chocolates or a vase your customers can add with this product (up to {limit}). The store shows only the ones that are online.",
+      "sizeOf": "The add-ons are those of «{main}»: the main product decides them.",
+      "openMain": "Open the main product",
+      "empty": "No add-ons yet. Add accessories or vases to offer with this product.",
+      "archived": "Archived",
+      "notOnline": "Not in the store",
+      "hiddenCount": "{count, plural, one {# add-on isn't shown in the store: put it online from its page.} other {# add-ons aren't shown in the store: put them online from their pages.}}",
+      "moveEarlier": "Move «{name}» up",
+      "moveLater": "Move «{name}» down",
+      "add": "Add an add-on",
+      "addTitle": "Add an add-on",
+      "addBody": "An accessory or a vase from your catalog. Your customers see it on this product's page and when they order.",
+      "extra": "Add-on",
+      "extraPlaceholder": "Choose an accessory or a vase",
+      "addSubmit": "Add",
+      "added": "Add-on added.",
+      "removed": "Add-on removed.",
+      "moved": "Order saved.",
+      "remove": "Remove",
+      "removeAria": "Remove «{name}» from the add-ons",
+      "removeTitle": "Remove the add-on?",
+      "removeBody": "«{name}» is no longer offered with this product. It stays in your catalog.",
+      "full": "It already has {limit} add-ons, the maximum.",
+      "noCandidates": "Create an accessory or a vase in the Catalog to offer it here."
     }
   },
   "recipe": {
@@ -3387,7 +3459,10 @@
       "payDirect": "You pay the shop directly: Gardelia doesn’t receive your money.",
       "writeFromAccount": "Did you place this order? Write to {shop} from your account.",
       "openAccount": "Go to My orders",
-      "changesToConfirm": "{shop} proposed changes to this order: confirm them in your account."
+      "changesToConfirm": "{shop} proposed changes to this order: confirm them in your account.",
+      "careUpsellTitle": "Got plants? We'll look after them",
+      "careUpsellBody": "{shop} looks after your plants at home or at work with Floral Care, from {price} per visit.",
+      "careUpsellLink": "About Floral Care"
     }
   },
   "shareLink": {
@@ -3965,7 +4040,8 @@
       "closed_day": "The shop is closed that day: choose another one.",
       "out_of_zone": "The shop doesn’t deliver that far: choose another address or pick up at the shop.",
       "item_unavailable": "A product you chose is no longer available: remove it and send your order again.",
-      "item_gone": "No longer available: set it to 0 to remove it."
+      "item_gone": "No longer available: set it to 0 to remove it.",
+      "arrange_problem": "Check the bouquet arrangement on your products: the shop changed it."
     },
     "conflict": {
       "closed": "This shop is not taking online orders right now.",
@@ -3989,7 +4065,14 @@
       "skipped": "{count, plural, one {# product from that order can't be ordered online (a design or a special item).} other {# products from that order can't be ordered online (designs or special items).}}",
       "full": "{count, plural, one {# product didn't fit in the order: the limit is 20 products.} other {# products didn't fit in the order: the limit is 20 products.}}"
     },
-    "changeChoices": "Change"
+    "changeChoices": "Change",
+    "suggested": {
+      "title": "Add to your order",
+      "hint": "The shop recommends them with what you chose."
+    },
+    "arrangeSummary": "Bouquet arrangement",
+    "arrangeSummaryPaper": "Bouquet arrangement · {paper} paper",
+    "arrangeFee": "+ {fee} for the arrangement"
   },
   "legal": {
     "linksLabel": "Legal documents",

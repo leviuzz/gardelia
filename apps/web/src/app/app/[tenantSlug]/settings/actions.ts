@@ -22,6 +22,7 @@ import {
   updateDeliverySettings,
   updateOnlineOrderSettings,
   updateOnlineStore,
+  updateStoreArrange,
   updateStorePolicies,
   updateOpeningHours,
   updatePrimaryLocation,
@@ -29,10 +30,10 @@ import {
   updateTenantLegal,
   updateTenantProfile,
 } from '@floral/core';
-import { OPENING_HOURS_FORM_KEYS } from '@floral/domain';
+import { OPENING_HOURS_FORM_KEYS, storeArrangeFormSchema } from '@floral/domain';
 import type { ActionState } from '@/lib/action-state';
 import { serverEnv } from '@/lib/env';
-import { formDataToObject } from '@/lib/form-data';
+import { formDataToObject, parseForm } from '@/lib/form-data';
 import { uploadedBytes } from '@/lib/uploads';
 import { runTenantAction, section } from '@/lib/tenant-action';
 
@@ -264,6 +265,18 @@ export async function updateStorePoliciesAction(
   return runTenantAction(slug, async ({ ctx, routes }) => {
     await updateStorePolicies(ctx, formDataToObject(formData));
     return { revalidate: routes.settings.store, success: 'store.policies.saved' };
+  });
+}
+
+/** «Confezione a mazzo» (M2-2): accesa o spenta, prezzo per mazzo e carta. */
+export async function updateStoreArrangeAction(
+  slug: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await updateStoreArrange(ctx, parseForm(storeArrangeFormSchema(ctx.currency), formData));
+    return { revalidate: routes.settings.store, success: 'store.arrange.saved' };
   });
 }
 

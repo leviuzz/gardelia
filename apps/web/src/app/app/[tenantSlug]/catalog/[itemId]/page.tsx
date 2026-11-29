@@ -37,6 +37,7 @@ import {
 } from '../actions';
 import { ItemForm, type ItemFormDefaults } from '../item-form';
 import { loadSupplierChoices } from '../supplier-choices';
+import { ExtrasSection } from './extras-section';
 import { PhotosSection } from './photos-section';
 import { SizesSection } from './sizes-section';
 import { AddIngredientForm, RecipeDetailsForm, RecipeLineRow } from './recipe-editor';
@@ -157,6 +158,9 @@ export default async function ItemPage({
       <SizesSection ctx={ctx} item={item} />
 
       <PhotosSection ctx={ctx} item={item} />
+
+      {/* Complementi (M2-2): accessori e floreros proposti con questo prodotto. */}
+      <ExtrasSection ctx={ctx} item={item} />
 
       {recipe ? (
         <RecipeSection

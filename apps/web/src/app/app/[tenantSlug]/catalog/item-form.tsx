@@ -509,8 +509,8 @@ export function ItemForm({
           </Field>
         </>
       ) : null}
-      {/* Pagina pubblica della fioreria (ADR-065): solo ramos, piante, fiori e accessori. Una
-          misura (M2-1) segue il principale. */}
+      {/* Pagina pubblica della fioreria (ADR-065): solo ramos, piante, fiori, accessori e floreros
+          (M2-2). Una misura (M2-1) segue il principale. */}
       {canShowOnline(type) && !sizeOf ? (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 sm:col-span-2">
           <Checkbox name="isOnline" defaultChecked={defaults.isOnline} className="mt-0.5" />

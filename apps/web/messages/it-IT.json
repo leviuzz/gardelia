@@ -75,7 +75,10 @@
     "service_date_too_soon": "Scegli una data da domani in poi.",
     "service_date_too_far": "Scegli una data entro i prossimi 12 mesi.",
     "service_request_message_empty": "Scrivi un messaggio o aggiungi una foto.",
-    "size_label_taken": "C'è già una misura con quel nome."
+    "size_label_taken": "C'è già una misura con quel nome.",
+    "arrange_unavailable": "La fioreria non confeziona più a mazzo: togli la confezione.",
+    "arrange_min_stems": "Per la confezione a mazzo scegli almeno 3 steli.",
+    "arrange_not_flowers": "Questo prodotto non si confeziona a mazzo: togli la confezione."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -947,7 +950,26 @@
     "qrHint": "Per la vetrina, i biglietti e i sacchetti: il link non cambia, quindi un QR stampato resta valido.",
     "qrDownload": "Scarica il QR",
     "qrAlt": "QR che apre {url}",
-    "qrFailed": "Non è stato possibile creare l’immagine del QR."
+    "qrFailed": "Non è stato possibile creare l’immagine del QR.",
+    "arrange": {
+      "title": "Confezione a mazzo",
+      "on": "Attiva",
+      "off": "Disattivata",
+      "subtitle": "Chi compra fiori sciolti può chiederli confezionati a mazzo, al prezzo che decidi qui.",
+      "enabled": "Offri la confezione a mazzo",
+      "enabledHint": "Compare sui fiori venduti a stelo (da 3 steli) e a mazzetto, nella pagina del prodotto e nell'ordine.",
+      "fee": "Prezzo per mazzo",
+      "feeHint": "Si aggiunge una volta per ogni mazzo confezionato. Può essere 0 se è già compreso.",
+      "paper": "Carta",
+      "paperHint": "Un prodotto di tipo incarto del tuo catalogo. Non si scarica dall'inventario.",
+      "paperNone": "Nessuna carta scelta: decide la fioreria",
+      "paperColors": "Il cliente sceglie il colore: {colors}.",
+      "paperOneColor": "Questa carta ha un colore solo (o nessuno): il colore lo decide la fioreria.",
+      "paperGone": "La carta scelta non è più attiva: scegline un'altra o lascia «Nessuna carta scelta».",
+      "noPapers": "Non hai ancora carte nel catalogo: crea un prodotto di tipo incarto per sceglierlo qui.",
+      "save": "Salva la confezione a mazzo",
+      "saved": "Confezione a mazzo salvata."
+    }
   },
   "publicStore": {
     "demoNotice": "Fioreria di prova: prodotti e prezzi sono di esempio.",
@@ -1087,7 +1109,24 @@
     "colorShopChooses": "Lo sceglie la fioreria",
     "colorChoiceHint": "Il prezzo non cambia con il colore che scegli: la fioreria lo vede nel tuo ordine.",
     "updated": "Abbiamo aggiornato il tuo ordine.",
-    "updateOrder": "Aggiorna il mio ordine"
+    "updateOrder": "Aggiorna il mio ordine",
+    "arrange": {
+      "label": "Confezionalo a mazzo (+ {fee})",
+      "labelFree": "Confezionalo a mazzo (senza costo)",
+      "hint": "La fioreria confeziona i tuoi fiori in un mazzo con la carta.",
+      "hintStems": "La fioreria confeziona i tuoi fiori in un mazzo con la carta. Da {count} steli.",
+      "paperColor": "Colore della carta",
+      "needStems": "Per confezionarlo a mazzo scegli almeno {count} steli."
+    },
+    "extras": {
+      "title": "Complementi",
+      "subtitle": "La fioreria li consiglia con questo prodotto."
+    },
+    "careUpsell": {
+      "title": "Te la curiamo noi?",
+      "body": "{shop} cura le tue piante a casa o nella tua attività con Floral Care, da {price} a visita.",
+      "link": "Scopri Floral Care"
+    }
   },
   "timezones": {
     "America/Mexico_City": "Ora del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -1625,7 +1664,40 @@
       "size_main_archived": "Il prodotto principale è archiviato: ripristinalo prima.",
       "size_group_full": "Il prodotto ha già 5 misure, il massimo.",
       "size_not_linkable": "Quel prodotto non si può usare come misura: deve essere dello stesso tipo, attivo e senza misure.",
-      "size_label_taken": "C'è già una misura con quel nome: cambiane una delle due."
+      "size_label_taken": "C'è già una misura con quel nome: cambiane una delle due.",
+      "extra_on_size": "Una misura usa i complementi del prodotto principale: aggiungili lì.",
+      "extra_not_allowed": "Questo prodotto non può avere complementi.",
+      "extra_self": "Un prodotto non può essere complemento di sé stesso.",
+      "extra_not_extra": "Quel prodotto non può essere un complemento: dev'essere un accessorio o un vaso attivo, e non una misura.",
+      "extra_already": "Quel complemento è già nell'elenco.",
+      "extra_full": "Ha già 6 complementi, il massimo."
+    },
+    "extras": {
+      "title": "Complementi",
+      "subtitle": "Palloncini, cioccolatini o un vaso che i tuoi clienti possono aggiungere con questo prodotto (fino a {limit}). Nel negozio si vedono solo quelli online.",
+      "sizeOf": "I complementi sono quelli di «{main}»: li decide il prodotto principale.",
+      "openMain": "Apri il principale",
+      "empty": "Ancora nessun complemento. Aggiungi accessori o vasi da proporre con questo prodotto.",
+      "archived": "Archiviato",
+      "notOnline": "Non è nel negozio",
+      "hiddenCount": "{count, plural, one {# complemento non si vede nel negozio: mettilo online dalla sua scheda.} other {# complementi non si vedono nel negozio: mettili online dalla loro scheda.}}",
+      "moveEarlier": "Sposta su «{name}»",
+      "moveLater": "Sposta giù «{name}»",
+      "add": "Aggiungi complemento",
+      "addTitle": "Aggiungi complemento",
+      "addBody": "Un accessorio o un vaso del tuo catalogo. I tuoi clienti lo vedono nella pagina di questo prodotto e quando ordinano.",
+      "extra": "Complemento",
+      "extraPlaceholder": "Scegli un accessorio o un vaso",
+      "addSubmit": "Aggiungi",
+      "added": "Complemento aggiunto.",
+      "removed": "Complemento tolto.",
+      "moved": "Ordine salvato.",
+      "remove": "Togli",
+      "removeAria": "Togli «{name}» dai complementi",
+      "removeTitle": "Togliere il complemento?",
+      "removeBody": "«{name}» non si propone più con questo prodotto. Resta nel tuo catalogo.",
+      "full": "Ha già {limit} complementi, il massimo.",
+      "noCandidates": "Crea nel Catalogo un accessorio o un vaso per proporlo qui."
     }
   },
   "recipe": {
@@ -3387,7 +3459,10 @@
       "payDirect": "Paghi direttamente la fioreria: Gardelia non riceve i tuoi soldi.",
       "writeFromAccount": "Hai fatto tu questo ordine? Scrivi a {shop} dal tuo conto.",
       "openAccount": "Vai a I miei ordini",
-      "changesToConfirm": "{shop} ha proposto dei cambi a questo ordine: confermali nel tuo account."
+      "changesToConfirm": "{shop} ha proposto dei cambi a questo ordine: confermali nel tuo account.",
+      "careUpsellTitle": "Hai delle piante? Te le curiamo noi",
+      "careUpsellBody": "{shop} cura le tue piante a casa o nella tua attività con Floral Care, da {price} a visita.",
+      "careUpsellLink": "Scopri Floral Care"
     }
   },
   "shareLink": {
@@ -3965,7 +4040,8 @@
       "closed_day": "La fioreria è chiusa quel giorno: scegline un altro.",
       "out_of_zone": "La fioreria non consegna così lontano: scegli un altro indirizzo o il ritiro in negozio.",
       "item_unavailable": "Un prodotto che hai scelto non è più disponibile: toglilo e invia di nuovo l’ordine.",
-      "item_gone": "Non è più disponibile: metti 0 per toglierlo."
+      "item_gone": "Non è più disponibile: metti 0 per toglierlo.",
+      "arrange_problem": "Controlla la confezione a mazzo nei tuoi prodotti: la fioreria l'ha cambiata."
     },
     "conflict": {
       "closed": "Questa fioreria per ora non riceve ordini online.",
@@ -3989,7 +4065,14 @@
       "skipped": "{count, plural, one {# prodotto di quell'ordine non si può ordinare online (una composizione o una voce speciale).} other {# prodotti di quell'ordine non si possono ordinare online (composizioni o voci speciali).}}",
       "full": "{count, plural, one {# prodotto non è entrato nell'ordine: il massimo è 20 prodotti.} other {# prodotti non sono entrati nell'ordine: il massimo è 20 prodotti.}}"
     },
-    "changeChoices": "Cambia"
+    "changeChoices": "Cambia",
+    "suggested": {
+      "title": "Aggiungi al tuo ordine",
+      "hint": "La fioreria li consiglia con quello che hai scelto."
+    },
+    "arrangeSummary": "Confezione a mazzo",
+    "arrangeSummaryPaper": "Confezione a mazzo · carta {paper}",
+    "arrangeFee": "+ {fee} della confezione"
   },
   "legal": {
     "linksLabel": "Documenti legali",

@@ -512,7 +512,10 @@ export async function readCustomerOrderTx(
             : null,
           cancelReason: order.status === 'CANCELLED' ? order.cancelReason : null,
           changesToConfirm: change?.status === 'ASKED',
-          careUpsell: order.status === 'CANCELLED' ? null : await careUpsellTx(tx, tenantId),
+          careUpsell:
+            order.status === 'CANCELLED'
+              ? null
+              : await careUpsellTx(tx, tenantId, { publishedStore: true }),
         }
       : null,
   };
