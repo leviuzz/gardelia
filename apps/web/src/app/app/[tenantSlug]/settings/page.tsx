@@ -340,7 +340,7 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
       </Card>
 
       {builder ? (
-        <Card>
+        <Card id="builder-settings" className="scroll-mt-20">
           <CardHeader>
             <CardTitle>{t('builder.settings.title')}</CardTitle>
             <CardDescription>{t('builder.settings.subtitle')}</CardDescription>

@@ -20,6 +20,7 @@ import {
   setCatalogItemArchived,
   setCatalogItemFeatured,
   setCatalogItemOnline,
+  setCatalogItemsInDesigner,
   setCatalogItemsOnline,
   updateCatalogItem,
   updateRecipeDetails,
@@ -212,6 +213,58 @@ export async function setItemsOnlineAction(
         ]
           .filter(Boolean)
           .join(' '),
+    };
+  });
+}
+
+/**
+ * «Offri in "Disegna il tuo ramo"» / «Togli» (M9-1, ADR-092), per i prodotti scelti nel Catalogo o
+ * per uno dalla sua pagina: gli ID e il pulsante premuto (`designer=on|off`) arrivano dal client; il
+ * servizio ricontrolla permessi, piano, tipi, foto e il limite dei 150, e dice quanti ne ha saltati.
+ */
+export async function setItemsInDesignerAction(
+  slug: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const offered = formData.get('designer') === 'on';
+    const ids = formData.getAll('itemId').map(String);
+    const { changed, skipped } = await setCatalogItemsInDesigner(ctx, ids, offered);
+    return {
+      // La sezione comprende le pagine dei prodotti; le Impostazioni contano gli offerti.
+      revalidate: [section(routes.catalog.list()), routes.settings.store],
+      success: (t) =>
+        [
+          t(offered ? 'catalog.designer.offeredCount' : 'catalog.designer.removedCount', {
+            count: changed,
+          }),
+          skipped > 0 ? t('catalog.designer.skipped', { count: skipped }) : null,
+        ]
+          .filter(Boolean)
+          .join(' '),
+    };
+  });
+}
+
+/** La stessa scelta dalla pagina di un prodotto (M9-1): `offered` legato dal client, ricontrollato. */
+export async function setItemInDesignerAction(
+  slug: string,
+  itemId: string,
+  offered: boolean,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const { changed } = await setCatalogItemsInDesigner(ctx, [itemId], offered === true);
+    return {
+      revalidate: [section(routes.catalog.list()), routes.settings.store],
+      success:
+        changed === 0 && offered
+          ? 'catalog.designer.cannotOffer'
+          : offered
+            ? 'catalog.designer.offered'
+            : 'catalog.designer.removed',
     };
   });
 }

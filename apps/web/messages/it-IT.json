@@ -974,6 +974,32 @@
       "noPapers": "Non hai ancora carte nel catalogo: crea un prodotto di tipo incarto per sceglierlo qui.",
       "save": "Salva la confezione a mazzo",
       "saved": "Confezione a mazzo salvata."
+    },
+    "designer": {
+      "title": "Disegna il tuo ramo",
+      "on": "Attiva",
+      "off": "Spenta",
+      "subtitle": "I tuoi clienti compongono il loro ramo nel negozio online con i fiori, il verde, la carta e i nastri che offri: vedono il prezzo e il bozzetto, e lo ordinano. L'ordine arriva «Da accettare», come gli altri.",
+      "enabled": "Attiva «Disegna il tuo ramo» nel negozio",
+      "enabledHint": "Compare in cima al negozio quando offri almeno un fiore con la foto.",
+      "needsOrders": "Si accende con gli ordini online: attivali qui sopra, in «Ordini online».",
+      "save": "Salva",
+      "saved": "«Disegna il tuo ramo» salvato.",
+      "labor": "Costo di realizzazione per ramo: {fee}, lo stesso del Designer di bouquet.",
+      "laborLink": "Cambialo nelle Impostazioni",
+      "offeredTitle": "Articoli che offri",
+      "steps": {
+        "FLOWER": "Fiori",
+        "FOLIAGE": "Verde",
+        "PACKAGING": "Carta e vasi",
+        "ACCESSORY": "Nastri e accessori"
+      },
+      "limit": "Fino a {limit} articoli; si scelgono nel Catalogo.",
+      "catalogLink": "Vedili nel Catalogo",
+      "noFlower": "Offri almeno un fiore: senza fiori la pagina non compare nel negozio.",
+      "offerFlowers": "Scegli i fiori nel Catalogo",
+      "withoutPhoto": "{count, plural, one {# articolo offerto è senza foto: i clienti non lo vedono.} other {# articoli offerti sono senza foto: i clienti non li vedono.}}",
+      "withoutCutout": "{count, plural, one {# fiore offerto non ha ancora una foto senza sfondo: con lui il bozzetto non si disegna (il cliente ordina con la ricetta).} other {# fiori offerti non hanno ancora una foto senza sfondo: con loro il bozzetto non si disegna (il cliente ordina con la ricetta).}}"
     }
   },
   "publicStore": {
@@ -1617,7 +1643,9 @@
       "cancel": "Annulla",
       "shown": "{count, plural, =0 {Nessun prodotto è cambiato.} one {# prodotto ora si vede nel negozio.} other {# prodotti ora si vedono nel negozio.}}",
       "hidden": "{count, plural, =0 {Nessun prodotto è cambiato.} one {# prodotto non compare più nel negozio.} other {# prodotti non compaiono più nel negozio.}}",
-      "skipped": "{count, plural, one {# non si può mostrare (archiviato o materiale).} other {# non si possono mostrare (archiviati o materiali).}}"
+      "skipped": "{count, plural, one {# non si può mostrare (archiviato o materiale).} other {# non si possono mostrare (archiviati o materiali).}}",
+      "offer": "Offri in «Disegna il tuo ramo»",
+      "withdraw": "Togli da «Disegna il tuo ramo»"
     },
     "validation": {
       "bulk_empty": "Scegli almeno un prodotto.",
@@ -1704,6 +1732,34 @@
       "full": "Ha già {limit} complementi, il massimo.",
       "noCandidates": "Crea nel Catalogo un accessorio o un vaso per proporlo qui.",
       "soldOutCount": "{count, plural, one {# complemento esaurito non si vede nel negozio finché non torna disponibile.} other {# complementi esauriti non si vedono nel negozio finché non tornano disponibili.}}"
+    },
+    "designer": {
+      "badge": "In «Disegna il tuo ramo»",
+      "filter": "Disegna il tuo ramo",
+      "filterAll": "Disegna il tuo ramo: tutti",
+      "filterYes": "Offerti in «Disegna il tuo ramo»",
+      "filterNo": "Non offerti in «Disegna il tuo ramo»",
+      "selectRow": "Per «Disegna il tuo ramo»",
+      "offeredCount": "{count, plural, =0 {Nessun articolo è cambiato.} one {# articolo ora si offre in «Disegna il tuo ramo».} other {# articoli ora si offrono in «Disegna il tuo ramo».}}",
+      "removedCount": "{count, plural, =0 {Nessun articolo è cambiato.} one {# articolo non si offre più in «Disegna il tuo ramo».} other {# articoli non si offrono più in «Disegna il tuo ramo».}}",
+      "skipped": "{count, plural, one {# non si può offrire: solo fiori, verde, carta, vasi e accessori con la foto, e non le misure.} other {# non si possono offrire: solo fiori, verde, carta, vasi e accessori con la foto, e non le misure.}}",
+      "cannotOffer": "Non si può offrire: serve almeno una foto, e non dev'essere una misura né archiviato.",
+      "offered": "Ora si offre in «Disegna il tuo ramo».",
+      "removed": "Non si offre più in «Disegna il tuo ramo».",
+      "title": "Disegna il tuo ramo",
+      "offeredBadge": "Offerto",
+      "notOfferedBadge": "Non offerto",
+      "subtitle": "I tuoi clienti possono sceglierlo quando compongono il loro ramo nel tuo negozio online.",
+      "problem": {
+        "designer_item_type": "Si offrono solo fiori, verde, carta, vasi e accessori.",
+        "designer_item_archived": "È archiviato: ripristinalo per offrirlo.",
+        "designer_item_size": "È una misura di un altro prodotto: non si offre da sola.",
+        "designer_item_no_photo": "Aggiungi almeno una foto: i clienti scelgono guardando le foto."
+      },
+      "offer": "Offri in «Disegna il tuo ramo»",
+      "withdraw": "Togli da «Disegna il tuo ramo»",
+      "priceVisible": "I clienti vedranno il prezzo per pezzo.",
+      "settingsLink": "Impostazioni di «Disegna il tuo ramo»"
     }
   },
   "recipe": {
@@ -2325,7 +2381,7 @@
       "orderDone": "Questo preventivo è già l’ordine {number}.",
       "serviceDuration": "Durata indicativa {duration}",
       "recipeReplaces": "al posto di {name}",
-      "imageNoteSketch": "Il boceto che ha visto il cliente disegnando il ramo: preparalo con la ricetta."
+      "imageNoteSketch": "Il bozzetto che ha visto il cliente disegnando il ramo: preparalo con la ricetta."
     },
     "whatsapp": {
       "greeting": "Ciao {name}, ti invio il preventivo {number} di {shop}:",

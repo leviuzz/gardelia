@@ -974,6 +974,32 @@
       "noPapers": "Aún no tienes papeles en el catálogo: crea un producto de tipo empaque para elegirlo aquí.",
       "save": "Guardar «Ármalo en ramo»",
       "saved": "«Ármalo en ramo» guardado."
+    },
+    "designer": {
+      "title": "Diseña tu ramo",
+      "on": "Activa",
+      "off": "Apagada",
+      "subtitle": "Tus clientes arman su propio ramo en tu tienda en línea con las flores, el follaje, el papel y los listones que ofreces: ven el precio y el boceto, y te lo piden. El pedido llega «Por aceptar», como los demás.",
+      "enabled": "Activar «Diseña tu ramo» en la tienda",
+      "enabledHint": "Aparece arriba en la tienda cuando ofreces al menos una flor con foto.",
+      "needsOrders": "Se activa con los pedidos en línea: actívalos arriba, en «Pedidos en línea».",
+      "save": "Guardar",
+      "saved": "«Diseña tu ramo» guardado.",
+      "labor": "Costo de armado por ramo: {fee}, el mismo del Diseñador de ramos.",
+      "laborLink": "Cámbialo en Ajustes",
+      "offeredTitle": "Artículos que ofreces",
+      "steps": {
+        "FLOWER": "Flores",
+        "FOLIAGE": "Follaje",
+        "PACKAGING": "Papel y floreros",
+        "ACCESSORY": "Listones y detalles"
+      },
+      "limit": "Hasta {limit} artículos; se eligen en el Catálogo.",
+      "catalogLink": "Verlos en el Catálogo",
+      "noFlower": "Ofrece al menos una flor: sin flores la página no aparece en la tienda.",
+      "offerFlowers": "Elegir flores en el Catálogo",
+      "withoutPhoto": "{count, plural, one {# artículo ofrecido no tiene foto: tus clientes no lo ven.} other {# artículos ofrecidos no tienen foto: tus clientes no los ven.}}",
+      "withoutCutout": "{count, plural, one {# flor ofrecida aún no tiene una foto sin fondo: con ella el boceto no se dibuja (el cliente pide con la receta).} other {# flores ofrecidas aún no tienen una foto sin fondo: con ellas el boceto no se dibuja (el cliente pide con la receta).}}"
     }
   },
   "publicStore": {
@@ -1617,7 +1643,9 @@
       "cancel": "Cancelar",
       "shown": "{count, plural, =0 {Ningún producto cambió.} one {# producto ahora se ve en tu tienda.} other {# productos ahora se ven en tu tienda.}}",
       "hidden": "{count, plural, =0 {Ningún producto cambió.} one {# producto ya no aparece en tu tienda.} other {# productos ya no aparecen en tu tienda.}}",
-      "skipped": "{count, plural, one {# no se puede mostrar (archivado o material).} other {# no se pueden mostrar (archivados o materiales).}}"
+      "skipped": "{count, plural, one {# no se puede mostrar (archivado o material).} other {# no se pueden mostrar (archivados o materiales).}}",
+      "offer": "Ofrecer en «Diseña tu ramo»",
+      "withdraw": "Quitar de «Diseña tu ramo»"
     },
     "validation": {
       "bulk_empty": "Elige al menos un producto.",
@@ -1704,6 +1732,34 @@
       "full": "Ya tiene {limit} complementos, el máximo.",
       "noCandidates": "Crea en el Catálogo un accesorio o un florero para ofrecerlo aquí.",
       "soldOutCount": "{count, plural, one {# complemento agotado no se ve en la tienda hasta que vuelva a estar disponible.} other {# complementos agotados no se ven en la tienda hasta que vuelvan a estar disponibles.}}"
+    },
+    "designer": {
+      "badge": "En «Diseña tu ramo»",
+      "filter": "Diseña tu ramo",
+      "filterAll": "Diseña tu ramo: todos",
+      "filterYes": "Ofrecidos en «Diseña tu ramo»",
+      "filterNo": "No ofrecidos en «Diseña tu ramo»",
+      "selectRow": "Para «Diseña tu ramo»",
+      "offeredCount": "{count, plural, =0 {Ningún artículo cambió.} one {# artículo ahora se ofrece en «Diseña tu ramo».} other {# artículos ahora se ofrecen en «Diseña tu ramo».}}",
+      "removedCount": "{count, plural, =0 {Ningún artículo cambió.} one {# artículo ya no se ofrece en «Diseña tu ramo».} other {# artículos ya no se ofrecen en «Diseña tu ramo».}}",
+      "skipped": "{count, plural, one {# no se puede ofrecer: solo flores, follaje, papel, floreros y accesorios con foto, y no tamaños.} other {# no se pueden ofrecer: solo flores, follaje, papel, floreros y accesorios con foto, y no tamaños.}}",
+      "cannotOffer": "No se puede ofrecer: necesita al menos una foto y no puede ser un tamaño ni estar archivado.",
+      "offered": "Ahora se ofrece en «Diseña tu ramo».",
+      "removed": "Ya no se ofrece en «Diseña tu ramo».",
+      "title": "Diseña tu ramo",
+      "offeredBadge": "Ofrecido",
+      "notOfferedBadge": "No ofrecido",
+      "subtitle": "Tus clientes pueden elegirlo al armar su propio ramo en tu tienda en línea.",
+      "problem": {
+        "designer_item_type": "Solo se ofrecen flores, follaje, papel, floreros y accesorios.",
+        "designer_item_archived": "Está archivado: restáuralo para ofrecerlo.",
+        "designer_item_size": "Es un tamaño de otro producto: no se ofrece por separado.",
+        "designer_item_no_photo": "Agrega al menos una foto: los clientes eligen viendo las fotos."
+      },
+      "offer": "Ofrecer en «Diseña tu ramo»",
+      "withdraw": "Quitar de «Diseña tu ramo»",
+      "priceVisible": "Tus clientes verán el precio por pieza.",
+      "settingsLink": "Ajustes de «Diseña tu ramo»"
     }
   },
   "recipe": {

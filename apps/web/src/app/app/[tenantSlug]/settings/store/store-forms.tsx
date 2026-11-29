@@ -251,6 +251,45 @@ export function StoreArrangeForm({
 }
 
 /**
+ * «Disegna il tuo ramo» (M9-1, ADR-092): accesa o spenta. Si accende solo con gli ordini online
+ * accesi (il servizio e il database lo ricontrollano); spenta, la casella resta per spegnerla.
+ */
+export function StoreDesignerForm({
+  action,
+  enabled,
+  ordersEnabled,
+}: {
+  readonly action: Action;
+  readonly enabled: boolean;
+  readonly ordersEnabled: boolean;
+}) {
+  const t = useTranslations('store.designer');
+  const [state, formAction] = useActionState(action, idleState);
+  useActionToast(state);
+  return (
+    <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-5">
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4">
+        <Checkbox
+          name="enabled"
+          defaultChecked={enabled}
+          disabled={!ordersEnabled && !enabled}
+          className="mt-0.5"
+        />
+        <span className="grid gap-1">
+          <span className="text-sm font-medium">{t('enabled')}</span>
+          <span className="text-sm text-muted-foreground">
+            {ordersEnabled ? t('enabledHint') : t('needsOrders')}
+          </span>
+        </span>
+      </label>
+      <SubmitButton className="w-fit" disabled={!ordersEnabled && !enabled}>
+        {t('save')}
+      </SubmitButton>
+    </form>
+  );
+}
+
+/**
  * "Pedidos en línea" (ADR-067): se chi compra può ordinare dalla pagina e con quanto anticipo.
  * Accenderli richiede un modo di pagare e il telefono (il servizio lo ricontrolla). M3-3: anche se lo
  * staff può accettare e rifiutare gli ordini online (spento di default).

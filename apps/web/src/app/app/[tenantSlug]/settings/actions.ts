@@ -23,6 +23,7 @@ import {
   updateOnlineOrderSettings,
   updateOnlineStore,
   updateStoreArrange,
+  updateStoreDesigner,
   updateStorePolicies,
   updateOpeningHours,
   updatePrimaryLocation,
@@ -30,7 +31,11 @@ import {
   updateTenantLegal,
   updateTenantProfile,
 } from '@floral/core';
-import { OPENING_HOURS_FORM_KEYS, storeArrangeFormSchema } from '@floral/domain';
+import {
+  OPENING_HOURS_FORM_KEYS,
+  storeArrangeFormSchema,
+  storeDesignerFormSchema,
+} from '@floral/domain';
 import type { ActionState } from '@/lib/action-state';
 import { serverEnv } from '@/lib/env';
 import { formDataToObject, parseForm } from '@/lib/form-data';
@@ -277,6 +282,18 @@ export async function updateStoreArrangeAction(
   return runTenantAction(slug, async ({ ctx, routes }) => {
     await updateStoreArrange(ctx, parseForm(storeArrangeFormSchema(ctx.currency), formData));
     return { revalidate: routes.settings.store, success: 'store.arrange.saved' };
+  });
+}
+
+/** «Disegna il tuo ramo» (M9-1): accesa o spenta; il servizio vuole gli ordini online accesi. */
+export async function updateStoreDesignerAction(
+  slug: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await updateStoreDesigner(ctx, parseForm(storeDesignerFormSchema, formData));
+    return { revalidate: routes.settings.store, success: 'store.designer.saved' };
   });
 }
 

@@ -42,6 +42,7 @@ import {
   getStoreDesignerItemPhoto,
   getStoreDesignerSettings,
   getStoreDesignerSketch,
+  listCatalogItems,
   setBackgroundRemover,
   setCatalogItemArchived,
   setCatalogItemAvailability,
@@ -316,6 +317,29 @@ describe('il consenso, articolo per articolo', () => {
     expect(await offeredFlag(lily.id)).toEqual({ isDesignerOnline: false });
     await setCatalogItemArchived(shop.owner, lily.id, false);
     expect(await offeredFlag(lily.id)).toEqual({ isDesignerOnline: false });
+  });
+});
+
+describe('il filtro del Catalogo', () => {
+  it('«offerti» e «non offerti» guardano solo i componenti del Diseñador della fioreria', async () => {
+    const offered = await listCatalogItems(shop.owner, { designer: 'yes' });
+    expect(offered.items.map((item) => item.name).sort()).toEqual(
+      ['Eucalipto', 'Florero de vidrio', 'Papel coreano', 'Rosa roja'].sort(),
+    );
+    expect(offered.items.every((item) => item.isDesignerOnline)).toBe(true);
+    const notOffered = await listCatalogItems(shop.owner, { designer: 'no' });
+    const names = notOffered.items.map((item) => item.name);
+    expect(names).toEqual(expect.arrayContaining(['Tulipán', 'Lilium']));
+    // Un ramo non è un componente; la rosa di un'altra fioreria non c'è.
+    expect(names).not.toContain('Ramo Clásico');
+    expect(names).not.toContain('Rosa ajena');
+    // Con il tipo: si sommano.
+    const flowers = await listCatalogItems(shop.owner, { designer: 'no', type: 'FOLIAGE' });
+    expect(flowers.items).toHaveLength(0);
+    // Un valore strano vale «tutti».
+    expect((await listCatalogItems(shop.owner, { designer: 'boh' })).total).toBeGreaterThan(
+      offered.total,
+    );
   });
 });
 

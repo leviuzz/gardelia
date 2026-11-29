@@ -316,6 +316,13 @@ export function catalogItemFormSchema(currency: CurrencyCode) {
 export const CATALOG_ONLINE_FILTERS = ['yes', 'no', 'no_photo'] as const;
 export type CatalogOnlineFilter = (typeof CATALOG_ONLINE_FILTERS)[number];
 
+/**
+ * Filtro «Disegna il tuo ramo» del Catalogo (M9-1, ADR-092): `yes` = offerti a chi compone il suo
+ * ramo nella vetrina, `no` = componenti del Diseñador attivi che si potrebbero offrire e non lo sono.
+ */
+export const CATALOG_DESIGNER_FILTERS = ['yes', 'no'] as const;
+export type CatalogDesignerFilter = (typeof CATALOG_DESIGNER_FILTERS)[number];
+
 /** Filtri dell'elenco catalogo (query string). */
 export const catalogListFiltersSchema = z.object({
   q: z.preprocess(toTrimmedString, z.string().max(80).catch('')),
@@ -323,6 +330,7 @@ export const catalogListFiltersSchema = z.object({
   status: z.preprocess(toTrimmedString, z.enum(RECORD_STATUSES).catch('ACTIVE')),
   availability: z.preprocess(toTrimmedString, z.enum(AVAILABILITY_STATES).nullable().catch(null)),
   online: z.preprocess(toTrimmedString, z.enum(CATALOG_ONLINE_FILTERS).nullable().catch(null)),
+  designer: z.preprocess(toTrimmedString, z.enum(CATALOG_DESIGNER_FILTERS).nullable().catch(null)),
   page: z.preprocess(
     (value) => (typeof value === 'string' ? Number(value) : value),
     z.int().min(1).max(10_000).catch(1),
