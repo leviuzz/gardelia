@@ -65,6 +65,50 @@ export async function saveOffer(page: Page, noticeHours: string) {
   await expect(page.getByText('Tarifas guardadas', { exact: true })).toBeVisible();
 }
 
+/**
+ * M6-3 «Tu oferta para tus clientes» (Ajustes → Floral Care, scheda dell'assistente): le domande
+ * al mese, il canone e il pacchetto; `null` toglie l'offerta. Idempotente.
+ */
+export async function saveAssistantOffer(
+  page: Page,
+  offer: {
+    readonly monthly: string;
+    readonly fee: string;
+    readonly packCredits?: string;
+    readonly packPrice?: string;
+  } | null,
+) {
+  await page.goto(`${SHOP}/settings/floral-care`);
+  const form = page.getByTestId('assistant-offer-form');
+  await form.getByTestId('assistant-offer-offered').setChecked(offer !== null);
+  if (offer) {
+    await form.getByLabel('Consultas incluidas cada mes').fill(offer.monthly);
+    await form.getByLabel(/Precio al mes/).fill(offer.fee);
+    await form.getByLabel('Paquete: cuántas consultas').fill(offer.packCredits ?? '');
+    await form.getByLabel(/Precio del paquete/).fill(offer.packPrice ?? '');
+  }
+  await form.getByRole('button', { name: 'Guardar oferta' }).click();
+  await expect(
+    page.getByText(
+      offer ? 'Oferta guardada.' : 'Ya no ofreces el asistente en los contratos nuevos.',
+    ),
+  ).toBeVisible();
+}
+
+/** Il servizio Floral Care della vetrina, acceso o spento (idempotente). */
+export async function setCareService(page: Page, on: boolean): Promise<void> {
+  await page.goto(`${SHOP}/settings/store/services`);
+  await page.getByTestId('service-row-care').getByRole('link', { name: 'Editar' }).click();
+  const toggle = page.getByTestId('service-publish');
+  const isOn = (await toggle.textContent())?.includes('Quitar de la tienda') ?? false;
+  if (isOn !== on) {
+    await toggle.click();
+    await expect(
+      page.getByText(on ? 'El servicio ya está en tu tienda' : 'Quitaste el servicio de tu tienda'),
+    ).toBeVisible();
+  }
+}
+
 export async function archiveSlot(page: Page, label: string) {
   await page.goto(`${SHOP}/settings/floral-care`);
   await page.getByRole('button', { name: `Archivar ${label}` }).click();
@@ -99,7 +143,13 @@ export async function expectFitsAt320(page: Page, name: string) {
  */
 export async function createConfirmedContract(
   page: Page,
-  options: { readonly customer: string; readonly slotLabel: string; readonly firstDay: string },
+  options: {
+    readonly customer: string;
+    readonly slotLabel: string;
+    readonly firstDay: string;
+    /** M6-3: il contratto con l'Asistente de plantas dell'offerta della fioreria. */
+    readonly assistant?: boolean;
+  },
 ) {
   await page.goto(`${SHOP}/customers/new`);
   await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill(options.customer);
@@ -115,6 +165,7 @@ export async function createConfirmedContract(
   await page.getByRole('radio', { name: /Cada semana/ }).check();
   await page.getByRole('checkbox', { name: options.slotLabel }).check();
   await page.getByRole('textbox', { name: 'Primer día' }).fill(options.firstDay);
+  if (options.assistant) await page.getByTestId('contract-assistant').getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Crear borrador' }).click();
   await expect(page).toHaveURL(/\/subscriptions\/[0-9a-f-]{36}\?created=1$/);
   const contractUrl = page.url().replace('?created=1', '');

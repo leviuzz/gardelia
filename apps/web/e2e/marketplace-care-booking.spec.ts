@@ -1,5 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
-import { addSlot, dayInShop, expectFitsAt320, saveOffer, SHOP } from './support/floral-care';
+import { expect, test } from '@playwright/test';
+import {
+  addSlot,
+  dayInShop,
+  expectFitsAt320,
+  saveOffer,
+  setCareService,
+  SHOP,
+} from './support/floral-care';
 import { waitForEmail } from './support/mailbox';
 import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store';
 
@@ -12,20 +19,6 @@ import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store
  *  - chi compra riceve l'email e apre «Mi Floral Care» dalla sua prenotazione.
  * Alla fine il servizio torna spento e la tienda chiusa, come per gli altri test.
  */
-
-/** Il servizio Floral Care dalle Impostazioni, acceso o spento (idempotente). */
-async function setCareService(page: Page, on: boolean): Promise<void> {
-  await page.goto(`${SHOP}/settings/store/services`);
-  await page.getByTestId('service-row-care').getByRole('link', { name: 'Editar' }).click();
-  const toggle = page.getByTestId('service-publish');
-  const isOn = (await toggle.textContent())?.includes('Quitar de la tienda') ?? false;
-  if (isOn !== on) {
-    await toggle.click();
-    await expect(
-      page.getByText(on ? 'El servicio ya está en tu tienda' : 'Quitaste el servicio de tu tienda'),
-    ).toBeVisible();
-  }
-}
 
 test.describe('reservar Floral Care desde la tienda (M6-1)', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });

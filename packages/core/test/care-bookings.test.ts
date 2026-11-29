@@ -723,4 +723,37 @@ describe("l'Asistente de plantas prenotando (M6-3)", () => {
       setPlantAssistant(undefined);
     }
   });
+
+  it("offerta tolta dopo la prenotazione: «Aceptar» dice perché, la proposta toglie l'assistente", async () => {
+    setPlantAssistant(new SimulatedPlantAssistant());
+    try {
+      await updateCareAssistantOffer(shop.owner, offer('79'));
+      const person = await buyer('Ines Asistente');
+      const sent = await book(person, { assistant: 'on' });
+      await updateCareAssistantOffer(shop.owner, { offered: '' });
+      const fresh = await getServiceRequest(shop.owner, sent.requestId);
+      expect(fresh.booking).toMatchObject({
+        canAccept: false,
+        canPropose: true,
+        now: { problem: 'care_booking_assistant_unavailable' },
+      });
+      // Il motivo vero, non «la fascia è piena».
+      expect(await conflictOf(acceptCareBooking(shop.owner, sent.requestId, deps))).toBe(
+        'care_booking_assistant_unavailable',
+      );
+      await proposeCareBooking(
+        shop.owner,
+        sent.requestId,
+        { slotIds: slotThu, startDate: startDate(), message: '' },
+        deps,
+      );
+      const proposed = await getBuyerServiceRequest(person, sent.requestId);
+      expect(proposed.booking?.assistant).toBeNull();
+      const after = await getServiceRequest(shop.owner, sent.requestId);
+      expect(after.booking?.assistant).toBeNull();
+      drain();
+    } finally {
+      setPlantAssistant(undefined);
+    }
+  });
 });

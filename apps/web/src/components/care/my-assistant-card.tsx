@@ -9,6 +9,7 @@ import { ActionButton } from '@/components/form/action-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { money } from '@/lib/format';
 import { accountRoutes } from '@/lib/routes';
 
 /**
@@ -52,6 +53,17 @@ export async function MyAssistantCard({
         ) : (
           <p className="text-sm text-muted-foreground">{t('assistant.closed')}</p>
         )}
+        {/* M6-3: le domande che arrivano ogni mese; il canone solo a chi vede i prezzi. */}
+        {data.open && data.monthly ? (
+          <p className="text-sm text-muted-foreground" data-testid="my-assistant-monthly">
+            {data.monthly.feeMinor === null
+              ? t('assistant.monthly', { count: data.monthly.credits })
+              : t('assistant.monthlyFee', {
+                  count: data.monthly.credits,
+                  amount: money(data.monthly.feeMinor, data.currency),
+                })}
+          </p>
+        ) : null}
         {data.open && data.credits.remaining === 0 ? (
           <div className="grid gap-3">
             <p className="text-sm text-muted-foreground">

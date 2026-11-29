@@ -769,7 +769,9 @@
         "accepted": "Fatto: abbiamo avvisato la fioreria.",
         "declined": "Abbiamo detto alla fioreria che non ti va.",
         "datesTotal": "{count, plural, one {# data} other {# date}}: {amount} in tutto",
-        "dates": "Date"
+        "dates": "Date",
+        "assistant": "Assistente delle piante",
+        "assistantSeen": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}"
       }
     }
   },
@@ -4193,7 +4195,8 @@
       "date_slot_full": "Quella fascia è già piena quel giorno: scegline un'altra.",
       "date_after_end": "Quella data è dopo l'ultimo giorno del contratto.",
       "custom_no_slots": "Con le date scelte a mano ogni data ha la sua fascia.",
-      "booking_date_unavailable": "Una delle date non ha più posto: scegline un'altra."
+      "booking_date_unavailable": "Una delle date non ha più posto: scegline un'altra.",
+      "booking_assistant_unavailable": "La fioreria non offre più l'Assistente delle piante: toglilo per inviare la prenotazione."
     },
     "conflict": {
       "not_configured": "Prima salva le tariffe di Floral Care (Impostazioni → Floral Care).",
@@ -4259,7 +4262,8 @@
       "booking_date_unavailable": "Una delle date non ha più posto: proponi altre date.",
       "no_dates": "La bozza non ha date: aggiungile.",
       "draft_date_past": "Una delle date della bozza è già passata: cambiala prima di confermare.",
-      "contract_not_custom": "Questo contratto non è a date scelte a mano."
+      "contract_not_custom": "Questo contratto non è a date scelte a mano.",
+      "booking_assistant_unavailable": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care."
     },
     "contracts": {
       "title": "Floral Care",
@@ -4370,7 +4374,10 @@
       "useCustomerContactHint": "Persona e telefono dell’indirizzo scelto o, se non li ha, quelli del cliente. Spegnilo per scriverli tu.",
       "noCustomerPhone": "Il cliente non ha un telefono salvato: scrivilo qui.",
       "datesTitle": "Date delle visite",
-      "datesHint": "Scegli ogni data con la sua fascia, fino a {count}. Nella bozza i posti non si tengono: si guardano alla conferma."
+      "datesHint": "Scegli ogni data con la sua fascia, fino a {count}. Nella bozza i posti non si tengono: si guardano alla conferma.",
+      "assistant": "Assistente delle piante",
+      "assistantHint": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}, da Mi Floral Care. Quelle del primo mese arrivano alla conferma del contratto.",
+      "assistantGone": "Questa bozza aveva l'Assistente delle piante, ma non lo offri più: salvala senza o offrilo di nuovo in Impostazioni → Floral Care."
     },
     "plants": {
       "title": "{count, plural, =0 {Piante} one {Piante (#)} other {Piante (#)}}",
@@ -5289,7 +5296,42 @@
         "shopRemaining": "{count, plural, =0 {Non hai crediti disponibili.} one {Hai # credito disponibile.} other {Hai # crediti disponibili.}}",
         "buyHint": "Compra crediti in Impostazioni → Floral Care.",
         "onlyManagers": "Solo il titolare o un responsabile può dare crediti.",
-        "closed": "Il servizio non è attivo: non riceve più crediti."
+        "closed": "Il servizio non è attivo: non riceve più crediti.",
+        "offer": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}",
+        "pack": "Pacchetto in più: {count, plural, one {# domanda} other {# domande}} per {amount}",
+        "monthlyMissing": "Le domande di questo mese non sono arrivate: i crediti non bastano. Comprane altri in Impostazioni → Floral Care e arrivano da sole entro un giorno.",
+        "kinds": "Di quelli dati: {monthly} dei mesi, {packs} dei pacchetti, {gifts} in regalo."
+      },
+      "offer": {
+        "title": "La tua offerta per i clienti",
+        "description": "Cosa ricevono i tuoi clienti di Floral Care e quanto fai pagare. Le domande escono dai tuoi crediti; il prezzo lo decidi tu.",
+        "offered": "Offro l'assistente nei miei contratti",
+        "offeredHint": "Compare in «Nuovo contratto» e nelle prenotazioni dal tuo negozio. Cambiarla non tocca i contratti già confermati.",
+        "monthlyCredits": "Domande comprese ogni mese",
+        "monthlyCreditsHint": "Da 1 a 100. Quelle non usate restano finché il contratto è attivo.",
+        "monthlyFee": "Prezzo al mese ({currency})",
+        "monthlyFeeHint": "Va nell'addebito di ogni mese. Lascialo vuoto o a 0 se è compreso nel servizio.",
+        "packCredits": "Pacchetto: quante domande",
+        "packHint": "Facoltativo, con il suo prezzo: il cliente lo chiede da Mi Floral Care, tu lo approvi e il costo va nel suo prossimo addebito.",
+        "packPrice": "Prezzo del pacchetto ({currency})",
+        "note": "Ogni domanda usa 1 credito del tuo saldo, che compri da Gardelia. Il prezzo per i tuoi clienti lo decidi tu.",
+        "save": "Salva l'offerta",
+        "saved": "Offerta salvata.",
+        "removed": "Non offri più l'assistente nei contratti nuovi.",
+        "monthlyMissing": "{count, plural, one {A # contratto non sono arrivate} other {A # contratti non sono arrivate}} le domande di questo mese: i crediti non bastano. Comprane altri e arrivano da sole entro un giorno.",
+        "summary": "La tua offerta: {count, plural, one {# domanda} other {# domande}} al mese per {amount}."
+      },
+      "toggle": {
+        "enable": "Attiva l'assistente",
+        "disable": "Togli l'assistente",
+        "enableTitle": "Attivare l'Assistente delle piante in questo contratto?",
+        "disableTitle": "Togliere l'Assistente delle piante da questo contratto?",
+        "enableSubmit": "Attiva",
+        "disableSubmit": "Togli",
+        "enableBody": "Il contratto prende la tua offerta di oggi: {count, plural, one {# domanda} other {# domande}} al mese per {amount}. Quelle di questo mese arrivano subito, intere, e il prezzo va nel suo prossimo addebito.",
+        "disableBody": "Dal mese prossimo non riceve più domande e non paga l'assistente. Le domande che gli restano le può usare fino alla fine del contratto.",
+        "enabled": "Assistente attivato.",
+        "disabled": "Assistente tolto dal contratto."
       }
     },
     "setup": {
@@ -5648,7 +5690,8 @@
       "no_credits": "Non ti restano domande: chiedine altre alla tua fioreria.",
       "shop_credits": "Non hai abbastanza crediti: comprane altri in Impostazioni → Floral Care.",
       "contract_closed": "Il servizio non è attivo: non si possono usare né dare domande.",
-      "nothing_to_send": "Prima fai una domanda."
+      "nothing_to_send": "Prima fai una domanda.",
+      "not_offered": "Non offri più l'Assistente delle piante: toglilo dal contratto o offrilo di nuovo in Impostazioni → Floral Care."
     },
     "credits": "{count, plural, =0 {Non ti restano domande} one {Ti resta # domanda} other {Ti restano # domande}}",
     "creditsHint": "Ogni risposta usa 1 domanda. Analizzare la foto non conta, e nemmeno una risposta non riuscita.",
@@ -5674,8 +5717,11 @@
     },
     "simulatedBadge": "Simulazione",
     "validation": {
-      "pack_price": "Il pacchetto vuole un prezzo sopra 0."
-    }
+      "pack_price": "Il pacchetto vuole un prezzo sopra 0.",
+      "not_offered": "Non offri più l'Assistente delle piante: toglilo dal contratto o offrilo di nuovo in Impostazioni → Floral Care."
+    },
+    "monthly": "Ogni mese ricevi {count, plural, one {# domanda} other {# domande}}.",
+    "monthlyFee": "Ogni mese ricevi {count, plural, one {# domanda} other {# domande}} per {amount}."
   },
   "occasions": {
     "BIRTHDAY": "Compleanno",
@@ -5954,7 +6000,11 @@
         "removeLabel": "Togli il {date}",
         "month": "{month}: {count, plural, one {# visita} other {# visite}}"
       },
-      "dateUnavailable": "Una delle tue date non ha più posto: toglila e scegline un'altra."
+      "dateUnavailable": "Una delle tue date non ha più posto: toglila e scegline un'altra.",
+      "assistant": "Assistente delle piante",
+      "assistantHint": "Chiedi all'IA delle tue piante fra una visita e l'altra: {count, plural, one {# domanda} other {# domande}} al mese per {amount}.",
+      "assistantPrice": "+ {amount} al mese per l'Assistente delle piante ({count, plural, one {# domanda} other {# domande}})",
+      "assistantUnavailable": "La fioreria non offre più l'Assistente delle piante: toglilo per inviare la prenotazione."
     }
   },
   "requestDetails": {
@@ -6107,7 +6157,10 @@
       "dateFullNow": "Una delle date non ha più posto: proponi altre date.",
       "proposeDates": "Proponi altre date",
       "proposeDatesTitle": "Proponi altre date",
-      "proposeDatesBody": "Scegli date con posto, ognuna con la sua fascia. Il cliente le accetta o no dal suo conto."
+      "proposeDatesBody": "Scegli date con posto, ognuna con la sua fascia. Il cliente le accetta o no dal suo conto.",
+      "assistant": "Assistente delle piante",
+      "assistantSeen": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}, come l'ha visto il cliente",
+      "assistantGone": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care."
     }
   }
 }

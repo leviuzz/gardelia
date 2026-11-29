@@ -213,6 +213,14 @@ export interface CareContractFormDefaults {
   readonly accessNotes: string;
   readonly notes: string;
   readonly outOfRangeConfirmed: boolean;
+  /** M6-3: l'Asistente de plantas scelto. */
+  readonly assistant: boolean;
+}
+
+/** M6-3: l'offerta dell'assistente della fioreria, da mostrare accanto alla casella. */
+export interface CareAssistantOfferOption {
+  readonly monthlyCredits: number;
+  readonly monthlyFeeMinor: number;
 }
 
 /** Persona e telefono della sede presi dal cliente, già pronti da mostrare nei campi. */
@@ -320,6 +328,7 @@ export function CareContractForm({
   services,
   start,
   dates,
+  assistantOffer,
   defaults,
   submitLabel,
 }: {
@@ -337,6 +346,8 @@ export function CareContractForm({
   readonly services: readonly CareServiceOption[];
   readonly start: { readonly min: string; readonly max: string };
   readonly dates: CareDatesConfig;
+  /** M6-3: l'offerta dell'assistente di oggi; null = non la offre (o l'assistente è spento). */
+  readonly assistantOffer: CareAssistantOfferOption | null;
   readonly defaults: CareContractFormDefaults;
   readonly submitLabel: string;
 }) {
@@ -514,6 +525,26 @@ export function CareContractForm({
           ))}
         </div>
         {err('serviceIds') ? <p className="text-sm text-destructive">{err('serviceIds')}</p> : null}
+        {/* M6-3: l'Asistente de plantas con l'offerta della fioreria (copiata alla conferma). */}
+        {assistantOffer ? (
+          <label className={choice} data-testid="contract-assistant">
+            <Checkbox name="assistant" defaultChecked={defaults.assistant} className="mt-0.5" />
+            <span>
+              <span className="block font-medium">{t('assistant')}</span>
+              <span className="block text-muted-foreground">
+                {t('assistantHint', {
+                  count: assistantOffer.monthlyCredits,
+                  amount: money(assistantOffer.monthlyFeeMinor, currency),
+                })}
+              </span>
+            </span>
+          </label>
+        ) : defaults.assistant ? (
+          <p className="text-sm text-warning" role="alert">
+            {t('assistantGone')}
+          </p>
+        ) : null}
+        {err('assistant') ? <p className="text-sm text-destructive">{err('assistant')}</p> : null}
         <Field id="contract-notes" label={t('notes')} hint={t('notesHint')} error={err('notes')}>
           <Textarea
             {...controlProps('contract-notes', err('notes'), true)}

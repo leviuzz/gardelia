@@ -157,6 +157,7 @@ export type ConflictReason =
   | 'care_booking_slot_unavailable'
   | 'care_booking_date_unavailable'
   | 'care_booking_price_changed'
+  | 'care_booking_assistant_unavailable'
   | 'care_booking_proposal_changed'
   | 'care_booking_not_open'
   | 'care_booking_use_accept'

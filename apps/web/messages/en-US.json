@@ -769,7 +769,9 @@
         "accepted": "Done: we let the shop know.",
         "declined": "We told the shop it doesn't work for you.",
         "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total",
-        "dates": "Dates"
+        "dates": "Dates",
+        "assistant": "Plant assistant",
+        "assistantSeen": "{count, plural, one {# question} other {# questions}} a month for {amount}"
       }
     }
   },
@@ -4193,7 +4195,8 @@
       "date_slot_full": "That time slot is already full that day: pick another.",
       "date_after_end": "That date is after the contract's last day.",
       "custom_no_slots": "With hand-picked dates each date has its own time slot.",
-      "booking_date_unavailable": "One of the dates has no place left: pick another."
+      "booking_date_unavailable": "One of the dates has no place left: pick another.",
+      "booking_assistant_unavailable": "The shop no longer offers the Plant assistant: remove it to send your booking."
     },
     "conflict": {
       "not_configured": "Save your Floral Care rates first (Settings → Floral Care).",
@@ -4259,7 +4262,8 @@
       "booking_date_unavailable": "One of the dates has no place left: propose other dates.",
       "no_dates": "The draft has no dates: add some.",
       "draft_date_past": "One of the draft's dates has passed: change it before confirming.",
-      "contract_not_custom": "This contract isn't on hand-picked dates."
+      "contract_not_custom": "This contract isn't on hand-picked dates.",
+      "booking_assistant_unavailable": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care."
     },
     "contracts": {
       "title": "Floral Care",
@@ -4370,7 +4374,10 @@
       "useCustomerContactHint": "Contact and phone from the chosen address or, if it has none, from the customer. Turn it off to type them yourself.",
       "noCustomerPhone": "The customer has no saved phone: type it here.",
       "datesTitle": "Visit dates",
-      "datesHint": "Pick each date with its time slot, up to {count}. Places aren't held in the draft: they're checked when you confirm."
+      "datesHint": "Pick each date with its time slot, up to {count}. Places aren't held in the draft: they're checked when you confirm.",
+      "assistant": "Plant assistant",
+      "assistantHint": "{count, plural, one {# question} other {# questions}} a month for {amount}, from Mi Floral Care. The first month's arrive when you confirm the contract.",
+      "assistantGone": "This draft had the Plant assistant, but you no longer offer it: save it without it or offer it again in Settings → Floral Care."
     },
     "plants": {
       "title": "{count, plural, =0 {Plants} one {Plants (#)} other {Plants (#)}}",
@@ -5289,7 +5296,42 @@
         "shopRemaining": "{count, plural, =0 {You have no credits available.} one {You have # credit available.} other {You have # credits available.}}",
         "buyHint": "Buy credits in Settings → Floral Care.",
         "onlyManagers": "Only the owner or a manager can give credits.",
-        "closed": "The service isn't active: it no longer receives credits."
+        "closed": "The service isn't active: it no longer receives credits.",
+        "offer": "{count, plural, one {# question} other {# questions}} a month for {amount}",
+        "pack": "Extra pack: {count, plural, one {# question} other {# questions}} for {amount}",
+        "monthlyMissing": "This month's questions didn't arrive: you don't have enough credits. Buy more in Settings → Floral Care and they'll arrive on their own within a day.",
+        "kinds": "Of those given: {monthly} monthly, {packs} from packs, {gifts} as gifts."
+      },
+      "offer": {
+        "title": "Your offer for your customers",
+        "description": "What your Floral Care customers get and what you charge. Questions come out of your credits; you set the price.",
+        "offered": "I offer the assistant in my contracts",
+        "offeredHint": "It shows up in «New contract» and in bookings from your store. Changing it doesn't affect contracts already confirmed.",
+        "monthlyCredits": "Questions included each month",
+        "monthlyCreditsHint": "From 1 to 100. Unused ones stay while the contract is active.",
+        "monthlyFee": "Monthly price ({currency})",
+        "monthlyFeeHint": "It goes on each month's charge. Leave it empty or at 0 if it's included in your service.",
+        "packCredits": "Pack: how many questions",
+        "packHint": "Optional, with its price: your customer requests it from Mi Floral Care, you approve it and the cost goes on their next charge.",
+        "packPrice": "Pack price ({currency})",
+        "note": "Each question uses 1 credit from your balance, which you buy from Gardelia. You set the price for your customers.",
+        "save": "Save offer",
+        "saved": "Offer saved.",
+        "removed": "You no longer offer the assistant in new contracts.",
+        "monthlyMissing": "{count, plural, one {# contract didn't get} other {# contracts didn't get}} this month's questions: you don't have enough credits. Buy more and they'll arrive on their own within a day.",
+        "summary": "Your offer: {count, plural, one {# question} other {# questions}} a month for {amount}."
+      },
+      "toggle": {
+        "enable": "Turn on the assistant",
+        "disable": "Remove the assistant",
+        "enableTitle": "Turn on the Plant assistant for this contract?",
+        "disableTitle": "Remove the Plant assistant from this contract?",
+        "enableSubmit": "Turn on",
+        "disableSubmit": "Remove",
+        "enableBody": "The contract takes your current offer: {count, plural, one {# question} other {# questions}} a month for {amount}. This month's arrive now, in full, and the price goes on their next charge.",
+        "disableBody": "From next month they no longer get questions or pay for the assistant. They can use the questions they have left until the contract ends.",
+        "enabled": "Assistant turned on.",
+        "disabled": "Assistant removed from the contract."
       }
     },
     "setup": {
@@ -5648,7 +5690,8 @@
       "no_credits": "You have no questions left: ask your flower shop for more.",
       "shop_credits": "You don't have enough credits: buy more in Settings → Floral Care.",
       "contract_closed": "The service isn't active: questions can't be used or given.",
-      "nothing_to_send": "Ask a question first."
+      "nothing_to_send": "Ask a question first.",
+      "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care."
     },
     "credits": "{count, plural, =0 {You have no questions left} one {You have # question left} other {You have # questions left}}",
     "creditsHint": "Each answer uses 1 question. Analyzing the photo doesn't count, and neither does an answer that fails.",
@@ -5674,8 +5717,11 @@
     },
     "simulatedBadge": "Simulation",
     "validation": {
-      "pack_price": "The pack needs a price above 0."
-    }
+      "pack_price": "The pack needs a price above 0.",
+      "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care."
+    },
+    "monthly": "Every month you get {count, plural, one {# question} other {# questions}}.",
+    "monthlyFee": "Every month you get {count, plural, one {# question} other {# questions}} for {amount}."
   },
   "occasions": {
     "BIRTHDAY": "Birthday",
@@ -5954,7 +6000,11 @@
         "removeLabel": "Remove {date}",
         "month": "{month}: {count, plural, one {# visit} other {# visits}}"
       },
-      "dateUnavailable": "One of your dates has no place left: remove it and pick another."
+      "dateUnavailable": "One of your dates has no place left: remove it and pick another.",
+      "assistant": "Plant assistant",
+      "assistantHint": "Ask the AI about your plants between visits: {count, plural, one {# question} other {# questions}} a month for {amount}.",
+      "assistantPrice": "+ {amount} a month for the Plant assistant ({count, plural, one {# question} other {# questions}})",
+      "assistantUnavailable": "The shop no longer offers the Plant assistant: remove it to send your booking."
     }
   },
   "requestDetails": {
@@ -6107,7 +6157,10 @@
       "dateFullNow": "One of the dates has no place left: propose other dates.",
       "proposeDates": "Propose other dates",
       "proposeDatesTitle": "Propose other dates",
-      "proposeDatesBody": "Pick dates with a place left, each with its time slot. The customer accepts them or not from their account."
+      "proposeDatesBody": "Pick dates with a place left, each with its time slot. The customer accepts them or not from their account.",
+      "assistant": "Plant assistant",
+      "assistantSeen": "{count, plural, one {# question} other {# questions}} a month for {amount}, as the customer saw it",
+      "assistantGone": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care."
     }
   }
 }

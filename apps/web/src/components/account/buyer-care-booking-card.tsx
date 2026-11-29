@@ -135,6 +135,17 @@ export function BuyerCareBookingCard({
               </dd>
             </div>
           )}
+          {booking.assistant ? (
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">{t('assistant')}</dt>
+              <dd data-testid="buyer-care-assistant">
+                {t('assistantSeen', {
+                  count: booking.assistant.monthlyCredits,
+                  amount: money(booking.assistant.monthlyFeeMinor),
+                })}
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-muted-foreground">{t('firstVisit')}</dt>
             <dd>{booking.firstVisit ? day(booking.firstVisit) : day(booking.startDate)}</dd>

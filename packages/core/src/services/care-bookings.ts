@@ -186,6 +186,10 @@ function bookingConflict(problem: string): ConflictError {
   if (problem === 'care_booking_date_unavailable') {
     return new ConflictError('care_booking_date_unavailable');
   }
+  // M6-3: l'assistente scelto prenotando non si offre più (Impostazioni o assistente spento).
+  if (problem === 'care_booking_assistant_unavailable') {
+    return new ConflictError('care_booking_assistant_unavailable');
+  }
   return new ConflictError('care_booking_slot_unavailable');
 }
 
