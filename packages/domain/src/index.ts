@@ -57,6 +57,7 @@ export * from './substitution';
 export * from './slug';
 export * from './species';
 export * from './storefront';
+export * from './storefront-designer';
 export * from './storefront-services';
 export * from './service-request-quotes';
 export * from './team';

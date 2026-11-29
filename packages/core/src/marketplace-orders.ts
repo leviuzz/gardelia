@@ -585,6 +585,8 @@ export async function placeMarketplaceOrder(
   });
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
+  // Il ramo disegnato (M9-1) arriva con i servizi della vetrina: fino ad allora serve un prodotto.
+  if (input.lines.length === 0) throw new ValidationError({ lines: 'checkout_no_items' });
   const ids = input.lines.map((line) => line.itemId);
   if (new Set(ids).size !== ids.length) throw new ValidationError({ lines: 'invalid_option' });
 
