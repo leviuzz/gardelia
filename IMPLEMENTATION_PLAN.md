@@ -1770,6 +1770,45 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — sul ramo di lavoro
+
+- **Fatto (Catalogo → un prodotto):** la scheda «Misure» con «Aggiungi una misura» (una copia del
+  prodotto con il prezzo nuovo, o un prodotto da solo dello stesso tipo), «Cambia nome» e «Togli
+  dalle misure»; una misura ha il nome «Principale · Misura», segue negozio, occasioni e archivio
+  del principale e dice di chi è. Nella ricetta le caselle «Il cliente sceglie il colore» (al
+  massimo 3 righe, ingredienti con almeno due colori) e «Mostra in "Incluye"». Nell'elenco del
+  Catalogo il segno della misura.
+- **Chi compra:** la vetrina mostra il gruppo una volta con «Desde» ed «Elegir»; la pagina del
+  prodotto ha le misure (`?tamano=`, l'indirizzo di una misura porta al principale) e i colori con
+  i campioni; la scatola aggiorna quantità e colori di un prodotto già nel carrello; modulo d'ordine
+  con misura, colori e «Cambiar»; «Pedir de nuevo» rimette i colori.
+- **Dominio** (`catalog-sizes.ts`, `color-choices.ts`, `recipe.ts`, `storefront.ts`,
+  `marketplace-order.ts`): limiti, nomi, riassunto del gruppo, le regole della scelta del colore e
+  il suo tag, il carrello `v2` (con la lettura del `v1`), le scelte nel modulo d'ordine.
+- **Database** (migrazione `catalog_sizes_colors`): `sizeOfItemId` e `sizeLabel` con la FK
+  composita, tre CHECK e l'indice unico del nome per gruppo; le due caselle di
+  `BouquetRecipeLine`. Nessuna tabella nuova e nessuna funzione SQL cambiata.
+- **Servizi:** `catalog-sizes.ts` (elenco, aggiungi, cambia nome, togli, con i lock), `catalog.ts`
+  (nome e negozio che seguono il principale, archivio a cascata e ripristino), `recipes.ts`
+  (`updateRecipeLineOptions`), la vetrina con `orderableItemWhere`, l'ordine che ricontrolla le
+  scelte e le scrive nella fotografia della riga, «Pedir de nuevo», esportazioni e report; le frasi
+  del registro nelle tre lingue.
+- **Web:** pagine del catalogo e della ricetta, vetrina, pagina del prodotto, scatola dell'ordine,
+  modulo d'ordine, anteprima della fioreria, la ricetta con i colori nella pagina dell'ordine, i dati
+  per Google (`AggregateOffer`); testi nelle tre lingue.
+- **Test:** dominio, RLS (FK di un'altra fioreria rifiutata anche nel contesto di sistema, CHECK,
+  nome per gruppo), integrazione (`catalog-sizes.test.ts`, `marketplace-sizes.test.ts`: copia e
+  collegamento, archivio, staff, isolamento A↔B con l'evento, scelte strane, ordine, «Pedir de
+  nuevo», cancellazione della fioreria), percorsi (`?tamano`), E2E `storefront-options.spec.ts` a
+  320 px (misura e carta a colore, indirizzo della misura, «Cambiar» senza raddoppiare, ordine con
+  l'email della fioreria, «Pedir de nuevo»).
+- **PROPOSTO e DA VALIDARE:** in ADR-091; bozze legali aggiornate (aviso de privacidad §7 col
+  cookie, termini per chi compra §5.3) e `legal:sync`.
+- **Commit:** `f832053` dominio, `cec282d` migrazione, `00d89cc` e `a9aff0e` servizi, poi pagine e
+  documenti.
+- **Prossimo:** il piano di dettaglio di M2-2 «Complementi, armado e upsell», poi la revisione
+  minuziosa di tutto M2, staging e il recap.
+
 ### Marketplace M6 — chiusura: revisione minuziosa di tutto M6 (29/11, ADR-085, ADR-090) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M6 (da `fdf594c`), più la mia

@@ -565,7 +565,7 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
   dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
 
-## 9. M2, opzioni ed extra (piano di dettaglio del 29/11)
+## 9. M2, opzioni ed extra (piano di dettaglio del 29/11; M2-1 sul ramo di lavoro)
 
 - **Due rilasci:** M2-1 «Tamaños e colori», M2-2 «Complementi, armado e upsell».
 - **M2-1, i tamaños e i colori:**
@@ -582,6 +582,22 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **tecnica:** `sizeOfItemId` e `sizeLabel` su `CatalogItem`, due caselle sulle righe della
     ricetta; le scelte nella fotografia della riga (come il Diseñador); carrello `v2` con i colori;
     ricerca e sitemap contano solo i principali.
+- **M2-1 com'è fatto (29/11, ADR-091):**
+  - **il fiorista**, nella pagina del prodotto (Catalogo → un prodotto): la scheda «Misure» con
+    «Aggiungi una misura» (copia con il prezzo nuovo, o un prodotto da solo dello stesso tipo),
+    «Cambia nome» e «Togli dalle misure»; su una misura il riquadro che porta al principale. Nella
+    ricetta le caselle «Il cliente sceglie il colore» e «Mostra in "Incluye"», salvate al tocco.
+    Nell'elenco del Catalogo il segno della misura al posto dell'interruttore del negozio;
+  - **una copia** porta ricetta, caselle, manodopera, tempi, fornitore, etichette, colori e specie;
+    niente foto (si usano quelle del principale), costo, misure né SKU;
+  - **chi compra:** la scheda con «Desde» ed «Elegir»; nella pagina le misure come link
+    (`?tamano=`), i colori con i campioni, «Actualizar mi pedido» se il prodotto è già nel
+    carrello; nel modulo d'ordine misura, colori e «Cambiar»; «Pedir de nuevo» rimette i colori;
+  - **la fioreria** legge misura e colori nella riga, nella ricetta della pagina dell'ordine,
+    nell'email del nuovo ordine, nella stampa del giorno e nelle esportazioni;
+  - **cambio rispetto al piano:** il registro tiene i nomi del catalogo (prodotto, misura,
+    ingrediente), come le altre modifiche del catalogo; mai testi di chi compra;
+  - **E2E** `storefront-options.spec.ts`: il giro completo, a 320 px.
 - **M2-2, complementi, armado e upsell:**
   - **complementi:** fino a 6 accessori o floreros per prodotto, nella pagina del prodotto e in
     «Agrega a tu pedido» del modulo d'ordine; i floreros (`CONTAINER`) possono andare online;

@@ -3284,8 +3284,9 @@ niente codice nuovo»):**
 - **Stato (29/11):** M0, M1 (ADR-087) e M3 (ADR-088: M3-1, M3-2, M3-3 e la revisione di tutto il
   blocco) su staging; M5 «Servizi in vetrina e richieste» (ADR-089: M5-1, M5-2 e la revisione
   di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» (ADR-090: M6-1, M6-2,
-  M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» in corso (piano
-  in `docs/MARKETPLACE_FLOWS.md` §9), poi M9, M4, M8, M7.
+  M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» in corso
+  (ADR-091: M2-1 «Tamaños e colori» sul ramo di lavoro; piano in `docs/MARKETPLACE_FLOWS.md` §9),
+  poi M9, M4, M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -3843,6 +3844,87 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     nostra chiamata a Google (ADR-059, come la consegna per distanza degli ordini online), quindi
     chi compra potrebbe falsarle: la fioreria vede indirizzo, distanza e traslado prima di
     accettare. La verifica sul server del place ID è un lavoro a parte.
+
+### ADR-091 — Marketplace M2: opzioni ed extra — IN CORSO (M2-1 sul ramo di lavoro, 29/11/2026)
+
+- **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C3, C4, C9, F2 e §9):
+  un prodotto aveva un prezzo solo, nessuna misura né colore a scelta, e «Incluye» mostrava tutta
+  la ricetta, carta e spugna comprese. Due rilasci: M2-1 «Tamaños e colori», M2-2 «Complementi,
+  armado e upsell» (con il suo piano di dettaglio prima di partire).
+- **M2-1, i tamaños (in it-IT «Misure»):**
+  - **un tamaño è un prodotto del catalogo** collegato al principale: `CatalogItem.sizeOfItemId`
+    (FK composita, `RESTRICT`) e `sizeLabel`, che ha anche il principale di un gruppo. CHECK nella
+    migrazione `catalog_sizes_colors`: un tamaño ha il nome, non è sé stesso, non è online, non è in
+    evidenza e non ha occasioni; tamaños e nomi solo per ramos, piante e accessori; nome da 1 a 40
+    caratteri senza spazi ai lati. Un nome per gruppo fra gli attivi, senza badare alle maiuscole
+    (indice unico parziale su `COALESCE(sizeOfItemId, id)`);
+  - **regole nel servizio** (`catalog-sizes.ts`, `catalog:write`): niente tamaños di un tamaño,
+    fino a 5 per gruppo con il principale, le righe del gruppo bloccate una per una in ordine di ID
+    (`FOR UPDATE`). «Agregar un tamaño» copia il prodotto (ricetta con le sue caselle e la
+    manodopera, tempi, fornitore, etichette, colori, specie, Diseñador; niente foto, costo, misure né
+    SKU, disponibilità di default) o collega un prodotto da solo dello stesso tipo, che perde
+    negozio, evidenza e occasioni; il prodotto da collegare si controlla prima di scrivere
+    qualunque cosa. «Quitar de los tamaños» lo lascia da solo e fuori dal negozio; il principale
+    perde il suo nome di tamaño quando non ne restano;
+  - **il nome segue il principale** («Ramo Clásico · Mediano»): rinominando il principale si
+    rinominano i tamaños; nel modulo di un tamaño nome, negozio e occasioni non si cambiano;
+  - **archivio:** archiviando il principale si archiviano i suoi tamaños attivi con lo stesso
+    momento, e ripristinandolo tornano quelli archiviati con lui; un tamaño si ripristina da solo
+    solo con il principale attivo, un posto nel gruppo e il nome libero;
+  - **lo stato online si deduce dal principale:** un tamaño si ordina se il principale è attivo e
+    online (`orderableItemWhere`: carrello, foto, modulo d'ordine, invio); la griglia, la ricerca,
+    la sitemap, i conteggi, il tetto dei 500 e «Completa la tua vetrina» vedono solo principali e
+    prodotti soli (`onlineItemWhere`), quindi nessuna funzione SQL è cambiata.
+- **M2-1, i colori a scelta e «Incluye»:** due caselle sulle righe della ricetta,
+  `customerPicksColor` (spenta) e `showOnline` (accesa). La scelta del colore vale solo per un
+  ingrediente attivo con almeno due colori, al massimo 3 righe per ricetta, con la ricetta bloccata;
+  «Incluye» mostra le righe accese più quelle con il colore a scelta.
+- **M2-1, chi compra:**
+  - la vetrina mostra il gruppo una volta, «Desde» il prezzo più basso fra quelli non esauriti, con
+    «Elegir» al posto di «Agregar»; esaurito solo se lo sono tutti; per Google un `AggregateOffer`;
+  - la pagina del prodotto ha i tamaños come link (`?tamano=`, gli esauriti spenti; di default il
+    primo ordinabile per prezzo): prezzo, «Incluye» e colori sono del tamaño scelto, le foto sue o
+    del principale; l'indirizzo di un tamaño porta alla pagina del principale con quel tamaño;
+  - i colori con i campioni e «Que elija la florería» per prima; un prodotto già nel carrello parte
+    dalla sua quantità e dai suoi colori, e la scatola li aggiorna invece di sommare;
+  - **carrello `v2`:** `v2.<id>~<quantità>~c<tag><colore>_…`, dove il tag sono le ultime 8 cifre
+    dell'ID dell'ingrediente (le scelte reggono se la ricetta cambia); si legge anche il `v1`, che
+    si scrive ancora senza scelte; i pezzi sconosciuti si saltano (M2-2 aggiunge `~a…`);
+  - modulo d'ordine con tamaño, colori e «Cambiar»; «Pedir de nuevo» rimette i colori.
+- **M2-1, l'ordine:** il server ricontrolla le scelte sulla ricetta di oggi
+  (`resolveColorChoices`): una scelta strana vale «sceglie la fioreria», mai un errore né un
+  prezzo diverso. Nessuna colonna nuova: il colore va nella fotografia della ricetta
+  (`snapshot.recipe[].color`, come il Diseñador), il tamaño in `snapshot.item.sizeLabel`, e la
+  descrizione dice tutto («Ramo Clásico · Mediano — Papel coreano (rosa)»). La pagina dell'ordine
+  della fioreria mostra la ricetta con i colori, come la stampa del giorno e la produzione.
+- **Dati e registro:** `catalogo.csv` con «Tamaño», «tamaño_de_id» e «Tamaño de»; `recetas.csv`
+  con le due caselle; i report con il nome da mostrare. Registro `catalog_item.size_added`,
+  `catalog_item.size_removed`, `recipe.line_options_updated`, con le frasi nelle tre lingue. **Cambio
+  rispetto al piano:** i metadati tengono i nomi del catalogo (prodotto, tamaño, ingrediente) come
+  le altre modifiche del catalogo; mai testi di chi compra né dati personali.
+- **Sicurezza:** tamaños e caselle con `catalog:write`; un ID di un'altra fioreria (principale,
+  prodotto da collegare, tamaño, riga) risponde 404 con l'evento, e niente cambia; prezzi e colori
+  si decidono sempre nel server, dal carrello arrivano solo ID, quantità e tag.
+- **PROPOSTO di M2-1 (da confermare in staging):**
+  1. i tamaños sono prodotti collegati al principale, con prezzo, ricetta e costo loro, fino a 5
+     per gruppo in ordine di prezzo; non vanno nel negozio da soli e si chiamano «Principale ·
+     Tamaño»; la vetrina mostra il principale con «Desde» ed «Elegir»;
+  2. «Un producto que ya tienes» per collegare un prodotto esistente; ripristinando il principale
+     tornano i tamaños archiviati con lui;
+  3. una copia non ha foto, costo, misure né SKU (le foto vengono dal principale finché non ne ha);
+  4. i colori a scelta sulle righe che sceglie il fiorista (al massimo 3), fra i colori
+     dell'ingrediente, «Que elija la florería» di default, il prezzo non cambia, solo i campioni (le
+     foto per colore dopo);
+  5. uno stesso prodotto una volta per ordine con una sola scelta di colori: scegliere di nuovo
+     sostituisce, e la scatola del prodotto aggiorna invece di sommare;
+  6. «Incluye» con le righe lasciate accese più quelle con il colore a scelta;
+  7. ogni tamaño ha la sua ricetta, che dopo la copia cambia per conto suo.
+- **DA VALIDARE (M2-1):** aviso de privacidad §7 (il cookie del carrello tiene anche tamaño e
+  colori); termini per chi compra (un colore scelto che finisce segue la politica di sostituzione
+  della fioreria, con la domanda «sì / no» di M3-2).
+- **Stato:** M2-1 sul ramo di lavoro (dominio, migrazione, servizi, pagine, E2E
+  `storefront-options.spec.ts`); poi il piano di dettaglio di M2-2, la revisione di tutto M2 e
+  staging.
 
 ## 3. Proposte da approvare
 
