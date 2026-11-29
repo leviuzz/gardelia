@@ -1770,7 +1770,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — sul ramo di lavoro
+### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M2 (M2-1 e M2-2, da
   `f832053`), più la mia rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni
@@ -1797,10 +1797,15 @@ founder il 26/11, in cinque passi come M3-1.
   il salvataggio (fallisce con il codice di prima), il nome lungo, «Pedir de nuevo» con la
   confezione rimasta sola, l'invito solo per «¡Listo!», i complementi esauriti e il gruppo con una
   misura disponibile; nell'E2E `storefront-options.spec.ts` il link di WhatsApp con la misura.
-- **Prossimo:** controlli completi, build ed E2E completo, CI, staging e il recap; poi il piano di
-  M9.
+- **Controlli:** lint, formato, tipi, 1714 test (166 file), build ed E2E completo in locale (137 su
+  137).
+- **CI e staging:** CI run 341 verde su `e86b08f` (commit delle correzioni), E2E compreso; la run 340
+  su `190b251` era verde. Merge `6eaa169` su `staging` (`--no-ff`, autore il founder), CI run 342
+  verde su `staging`. Le migrazioni `catalog_sizes_colors` e `catalog_extras_arrange` le applica il
+  deploy di Vercel; nessuna variabile nuova.
+- **Prossimo:** il piano di dettaglio di M9 «Disegna il tuo ramo», poi M9-1.
 
-### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — sul ramo di lavoro
+### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — su staging
 
 - **Fatto (Catalogo → un prodotto):** la scheda «Complementi» per ramos, piante e fiori: «Aggiungi
   complemento» (un accessorio o un vaso attivo, fino a 6), le frecce per l'ordine e «Togli»; il
@@ -1842,7 +1847,7 @@ founder il 26/11, in cinque passi come M3-1.
   servizi, `0e25953` pagine ed E2E, `190b251` documenti.
 - **Prossimo:** la chiusura di M2 (sopra).
 
-### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — sul ramo di lavoro
+### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — su staging
 
 - **Fatto (Catalogo → un prodotto):** la scheda «Misure» con «Aggiungi una misura» (una copia del
   prodotto con il prezzo nuovo, o un prodotto da solo dello stesso tipo), «Cambia nome» e «Togli

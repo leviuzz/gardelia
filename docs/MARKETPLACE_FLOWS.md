@@ -565,7 +565,7 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
   dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
 
-## 9. M2, opzioni ed extra (piano di dettaglio del 29/11; M2-1 e M2-2 sul ramo di lavoro)
+## 9. M2, opzioni ed extra (su staging il 29/11, con la revisione)
 
 - **Due rilasci:** M2-1 «Tamaños e colori», M2-2 «Complementi, armado e upsell».
 - **M2-1, i tamaños e i colori:**

@@ -3284,10 +3284,9 @@ niente codice nuovo»):**
 - **Stato (29/11):** M0, M1 (ADR-087) e M3 (ADR-088: M3-1, M3-2, M3-3 e la revisione di tutto il
   blocco) su staging; M5 «Servizi in vetrina e richieste» (ADR-089: M5-1, M5-2 e la revisione
   di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» (ADR-090: M6-1, M6-2,
-  M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» in corso
-  (ADR-091: M2-1 «Tamaños e colori» e M2-2 «Complementi, confezione e Floral Care» sul ramo di
-  lavoro; piano in `docs/MARKETPLACE_FLOWS.md` §9),
-  poi M9, M4, M8, M7.
+  M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» (ADR-091:
+  M2-1 «Tamaños e colori», M2-2 «Complementi, confezione e Floral Care» e la revisione) su staging
+  il 29/11; poi M9, M4, M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -3846,7 +3845,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     chi compra potrebbe falsarle: la fioreria vede indirizzo, distanza e traslado prima di
     accettare. La verifica sul server del place ID è un lavoro a parte.
 
-### ADR-091 — Marketplace M2: opzioni ed extra — IN CORSO (M2-1 e M2-2 sul ramo di lavoro, 29/11/2026)
+### ADR-091 — Marketplace M2: opzioni ed extra — FATTO (M2-1, M2-2 e la revisione su staging, 29/11/2026)
 
 - **Contesto:** il giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` C3, C4, C9, F2 e §9):
   un prodotto aveva un prezzo solo, nessuna misura né colore a scelta, e «Incluye» mostrava tutta
@@ -3998,9 +3997,8 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     della vetrina (`shownInStore`: un gruppo di tamaños è esaurito solo se lo sono tutti);
   - **le due caselle della ricetta** restano come le hai messe mentre si salvano
     (`preserveOnSubmit`) e tornano com'erano se il server rifiuta.
-- **Stato:** M2-1, M2-2 e la revisione sul ramo di lavoro (dominio, migrazioni, servizi, pagine,
-  E2E `storefront-options.spec.ts` e `storefront-extras.spec.ts`); poi i controlli completi e
-  staging.
+- **Stato:** M2-1, M2-2 e la revisione su staging il 29/11 (merge `6eaa169`, CI run 341 sul ramo e
+  342 su `staging`); E2E `storefront-options.spec.ts` e `storefront-extras.spec.ts`.
 
 ## 3. Proposte da approvare
 
