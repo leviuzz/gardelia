@@ -565,6 +565,37 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
   dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
 
+## 9. M2, opzioni ed extra (piano di dettaglio del 29/11)
+
+- **Due rilasci:** M2-1 «Tamaños e colori», M2-2 «Complementi, armado e upsell».
+- **M2-1, i tamaños e i colori:**
+  - **il fiorista** aggiunge a un prodotto i suoi tamaños («Chico», «Mediano», «Grande»), ognuno un
+    prodotto con prezzo, ricetta e costo suoi, collegato al principale (fino a 5); i tamaños seguono
+    il negozio, il nome e l'archivio del principale; nella ricetta segna le righe in cui il cliente
+    sceglie il colore (carta, nastro: al massimo 3, fra i colori dell'ingrediente) e quelle da
+    mostrare in «Incluye»;
+  - **chi compra** vede il prodotto una volta, con «Desde $X»; nella pagina sceglie il tamaño (prezzo,
+    «Incluye» e foto cambiano) e i colori («Que elija la florería» di default); carrello, ordine,
+    conto ed email dicono tamaño e colori;
+  - **nell'app** la riga dice il tamaño e la ricetta i colori scelti, nella pagina dell'ordine, nella
+    comanda e nei biglietti; la produzione del giorno li conta per colore;
+  - **tecnica:** `sizeOfItemId` e `sizeLabel` su `CatalogItem`, due caselle sulle righe della
+    ricetta; le scelte nella fotografia della riga (come il Diseñador); carrello `v2` con i colori;
+    ricerca e sitemap contano solo i principali.
+- **M2-2, complementi, armado e upsell:**
+  - **complementi:** fino a 6 accessori o floreros per prodotto, nella pagina del prodotto e in
+    «Agrega a tu pedido» del modulo d'ordine; i floreros (`CONTAINER`) possono andare online;
+  - **«Ármalo en ramo»** per i fiori a stelo: prezzo e carta nelle Impostazioni del negozio, il colore
+    della carta a scelta, una riga «Armado en ramo» nell'ordine;
+  - **upsell di Floral Care** («¿Tienes plantas? Te las cuidamos: Floral Care desde $X») sulle piante,
+    su «¡Listo!» e nell'email di accettazione, solo se la fioreria lo offre in vetrina.
+- **PROPOSTO:** tamaños come prodotti collegati; colori a scelta senza cambio di prezzo; uno stesso
+  prodotto una volta per ordine; «Incluye» con le righe accese; complementi fino a 6; armado per
+  ramo, almeno 3 steli, la carta non scaricata dall'inventario; upsell solo con Floral Care in
+  vetrina.
+- **DA VALIDARE:** aviso de privacidad (il cookie del carrello con tamaño, colori e armado); termini
+  per chi compra (un colore scelto che finisce segue la politica di sostituzione).
+
 ## PROPOSTO (da confermare)
 
 - In Floral Care i «Servizi» (irrigazione, pulizia delle foglie…) si chiamano «Lavori della visita»,
