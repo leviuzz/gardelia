@@ -213,6 +213,15 @@ export function tenantRoutes(slug: string) {
         withQuery(`${subscriptions}/new`, { customer: customerId, address: query?.address }),
       detail: (subscriptionId: string, query?: QueryValues) =>
         withQuery(`${subscriptions}/${segment(subscriptionId)}`, query),
+      /**
+       * M6-2b: le fasce di un giorno con il posto, in JSON, per il calendario delle date
+       * (`date` AAAA-MM-GG, `seats`, `subscription` per sapere se il contratto ha già quel giorno).
+       */
+      dateSlots: (query?: {
+        readonly date: string;
+        readonly seats?: string;
+        readonly subscription?: string;
+      }) => withQuery(`${subscriptions}/date-slots`, query),
       /** La scheda «Piante» del contratto (M6-2a: «Correggi le piante» dalla visita). */
       plants: (subscriptionId: string) => `${subscriptions}/${segment(subscriptionId)}#piante`,
       /** Modifica della bozza (stesso modulo della creazione). */

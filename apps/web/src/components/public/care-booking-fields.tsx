@@ -2,7 +2,7 @@
 
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CareBookingFormDto, CareBookingPreviewDto } from '@floral/core';
 import {
   CARE_BOOKING_LIMITS,
@@ -11,6 +11,7 @@ import {
   type CareFrequency,
   type CurrencyCode,
 } from '@floral/domain';
+import { CareDatesField } from '@/components/care/care-dates-field';
 import { Field, controlProps } from '@/components/form/field';
 import { Input, NativeSelect } from '@/components/ui/input';
 
@@ -26,7 +27,8 @@ export interface CareBookingFieldsProps {
 /**
  * M6-1 «Prenota Floral Care» (ADR-090): le piante per misura, frequenza, fasce e primo giorno, il
  * prezzo che arriva dal server a ogni cambio (anche dell'indirizzo) e i termini della fioreria.
- * Le fasce dicono solo «Disponible» o «Sin lugar», mai i posti.
+ * Le fasce dicono solo «Disponible» o «Sin lugar», mai i posti. Con «Fechas que tú eliges» (M6-2b)
+ * chi compra sceglie le date una per una al posto di fasce e primo giorno, e vede il totale.
  */
 export function CareBookingFields({ care, preview, fieldError }: CareBookingFieldsProps) {
   const t = useTranslations('serviceRequest.care');
@@ -39,7 +41,25 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
   const [loading, setLoading] = useState(false);
   const slots = result?.slots ?? care.slots;
   const weekly = frequency === 'WEEKLY';
+  const custom = frequency === 'CUSTOM';
   const money = (minor: number) => formatMoney(minor, care.currency as CurrencyCode, locale);
+  // Le fasce di un giorno del calendario delle date: la stessa anteprima, con quel giorno.
+  const lookupDay = useCallback(
+    async (date: string) => {
+      const form = anchor.current?.closest('form');
+      if (!form) return null;
+      const data = new FormData(form);
+      data.delete('photos');
+      data.set('pickDate', date);
+      const next = await preview(data);
+      return next ? { slots: next.daySlots, closed: false, used: false } : null;
+    },
+    [preview],
+  );
+  // L'elenco delle date cambia senza un evento del modulo: si chiede di nuovo il prezzo.
+  const datesChanged = useCallback(() => {
+    anchor.current?.closest('form')?.dispatchEvent(new Event('change', { bubbles: true }));
+  }, []);
 
   // Ogni cambio del modulo (indirizzo compreso) chiede di nuovo il prezzo, con una piccola pausa.
   useEffect(() => {
@@ -134,64 +154,86 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
         </NativeSelect>
       </Field>
 
-      <fieldset className="grid gap-2" data-testid="care-booking-slots">
-        <legend className="text-sm font-medium">{t('slotsTitle')}</legend>
-        <p className="text-sm text-muted-foreground">
-          {weekly ? t('slotsHintWeekly') : t('slotsHintMonthly')}
-        </p>
-        {slots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('noSlots')}</p>
-        ) : (
-          <div className="grid gap-2">
-            {slots.map((slot) => (
-              <label
-                key={slot.id}
-                className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 text-sm has-[:disabled]:opacity-60"
-              >
-                <input
-                  type={weekly ? 'checkbox' : 'radio'}
-                  name="slotIds"
-                  value={slot.id}
-                  disabled={!slot.available}
-                  className="size-4 accent-primary"
-                />
-                <span className="flex-1">
-                  {tRoot(`weekdays.${slot.weekday}`)} · {slot.start}–{slot.end}
-                </span>
-                <span
-                  className={slot.available ? 'text-primary' : 'text-muted-foreground'}
-                  data-testid="care-slot-availability"
-                >
-                  {slot.available ? t('available') : t('full')}
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-        {fieldError('slotIds') ? (
-          <p className="text-sm text-destructive" role="alert">
-            {fieldError('slotIds')}
+      {custom ? (
+        <fieldset className="grid gap-2" data-testid="care-booking-dates-section">
+          <legend className="text-sm font-medium">{t('datesTitle')}</legend>
+          <p className="text-sm text-muted-foreground">
+            {t('datesHint', { count: care.datesLimit })}
           </p>
-        ) : null}
-      </fieldset>
+          <CareDatesField
+            idPrefix="care-booking"
+            namespace="serviceRequest.care.dates"
+            initial={[]}
+            min={care.earliestDate}
+            max={care.datesMaxDate}
+            limit={care.datesLimit}
+            lookup={lookupDay}
+            onChange={datesChanged}
+            error={fieldError('customDates')}
+          />
+        </fieldset>
+      ) : (
+        <fieldset className="grid gap-2" data-testid="care-booking-slots">
+          <legend className="text-sm font-medium">{t('slotsTitle')}</legend>
+          <p className="text-sm text-muted-foreground">
+            {weekly ? t('slotsHintWeekly') : t('slotsHintMonthly')}
+          </p>
+          {slots.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('noSlots')}</p>
+          ) : (
+            <div className="grid gap-2">
+              {slots.map((slot) => (
+                <label
+                  key={slot.id}
+                  className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 text-sm has-[:disabled]:opacity-60"
+                >
+                  <input
+                    type={weekly ? 'checkbox' : 'radio'}
+                    name="slotIds"
+                    value={slot.id}
+                    disabled={!slot.available}
+                    className="size-4 accent-primary"
+                  />
+                  <span className="flex-1">
+                    {tRoot(`weekdays.${slot.weekday}`)} · {slot.start}–{slot.end}
+                  </span>
+                  <span
+                    className={slot.available ? 'text-primary' : 'text-muted-foreground'}
+                    data-testid="care-slot-availability"
+                  >
+                    {slot.available ? t('available') : t('full')}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+          {fieldError('slotIds') ? (
+            <p className="text-sm text-destructive" role="alert">
+              {fieldError('slotIds')}
+            </p>
+          ) : null}
+        </fieldset>
+      )}
 
-      <Field
-        id="care-start"
-        label={t('startDate')}
-        hint={t('startHint')}
-        error={fieldError('startDate')}
-        required
-      >
-        <Input
-          {...controlProps('care-start', fieldError('startDate'), true)}
-          name="startDate"
-          type="date"
-          min={care.earliestDate}
-          max={care.maxDate}
-          defaultValue={care.earliestDate}
+      {custom ? null : (
+        <Field
+          id="care-start"
+          label={t('startDate')}
+          hint={t('startHint')}
+          error={fieldError('startDate')}
           required
-        />
-      </Field>
+        >
+          <Input
+            {...controlProps('care-start', fieldError('startDate'), true)}
+            name="startDate"
+            type="date"
+            min={care.earliestDate}
+            max={care.maxDate}
+            defaultValue={care.earliestDate}
+            required
+          />
+        </Field>
+      )}
 
       <section
         className="grid gap-1 rounded-lg border bg-muted/40 p-4 text-sm"
@@ -257,6 +299,9 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
         )}
         {problem === 'care_booking_slot_unavailable' ? (
           <p className="text-destructive">{t('slotUnavailable')}</p>
+        ) : null}
+        {problem === 'care_booking_date_unavailable' ? (
+          <p className="text-destructive">{t('dateUnavailable')}</p>
         ) : null}
         <p className="text-muted-foreground">{t('payShop')}</p>
       </section>

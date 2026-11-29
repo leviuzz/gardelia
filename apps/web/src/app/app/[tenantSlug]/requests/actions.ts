@@ -168,7 +168,7 @@ export async function proposeCareBookingAction(
     await proposeCareBooking(
       ctx,
       requestId,
-      formDataToObject(formData, ['slotIds']),
+      formDataToObject(formData, ['slotIds', 'customDates']),
       orderMailDeps(),
     );
     return {

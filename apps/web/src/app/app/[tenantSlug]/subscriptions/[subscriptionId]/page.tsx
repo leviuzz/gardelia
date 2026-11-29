@@ -54,6 +54,7 @@ import {
   CarePlantDialog,
   CareRepriceDialog,
   CareScheduleDialog,
+  CareAddDatesDialog,
 } from '@/components/care/contract-forms';
 import { ExtraVisitDialog } from '@/components/care/extra-forms';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
@@ -71,6 +72,7 @@ import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import {
   addCarePlantAction,
+  addCareContractDatesAction,
   changeCareScheduleAction,
   confirmCareContractAction,
   createCareExtraVisitAction,
@@ -355,6 +357,63 @@ export default async function CareContractPage({
           </AlertDescription>
         </Alert>
       ) : null}
+      {/* M6-2b: le date scelte a mano (la bozza) e le visite per mese del contratto a date. */}
+      {contract.frequency === 'CUSTOM' ? (
+        <section
+          className="grid gap-3 rounded-2xl border bg-card p-4"
+          data-testid="care-contract-dates"
+        >
+          <h2 className="font-semibold">{t('care.dates.cardTitle')}</h2>
+          {isDraft ? (
+            contract.customDates.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('care.dates.empty')}</p>
+            ) : (
+              <ul className="grid gap-1.5 text-sm">
+                {contract.customDates.map((item) => (
+                  <li key={item.date} className="flex flex-wrap justify-between gap-2">
+                    <span className="first-letter:uppercase">{longDay(item.date)}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {dayName(item.weekday)} · {item.start}–{item.end}
+                      {item.active ? null : ` · ${t('care.dates.slotArchived')}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : contract.canAddDates && contract.upcomingCount === 0 ? (
+            <Alert variant="warning" data-testid="care-dates-none-left">
+              <AlertDescription>{t('care.dates.noneLeft')}</AlertDescription>
+            </Alert>
+          ) : null}
+          {contract.dateMonths.length > 0 ? (
+            <dl className="grid gap-1 text-sm" data-testid="care-dates-months">
+              {contract.dateMonths.map((month) => (
+                <div
+                  key={`${month.year}-${month.month}`}
+                  className="flex flex-wrap justify-between gap-2"
+                >
+                  <dt className="first-letter:uppercase">
+                    {format.dateTime(
+                      new Date(
+                        `${month.year}-${String(month.month).padStart(2, '0')}-01T12:00:00Z`,
+                      ),
+                      { month: 'long', year: 'numeric', timeZone: 'UTC' },
+                    )}
+                  </dt>
+                  <dd className="text-muted-foreground tabular-nums">
+                    {month.totalMinor > 0
+                      ? t('care.dates.monthTotal', {
+                          count: month.visits,
+                          amount: priceLabel(month.totalMinor),
+                        })
+                      : t('care.dates.monthVisits', { count: month.visits })}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </section>
+      ) : null}
       {/* M6-2a: il prezzo nuovo da mandare al cliente, o quello già mandato. */}
       <CarePriceChangePanel
         contract={contract}
@@ -458,6 +517,19 @@ export default async function CareContractPage({
               startDate: toIsoDate(addDays(today, 1)),
             }}
           />
+          {contract.canAddDates ? (
+            <CareAddDatesDialog
+              action={addCareContractDatesAction.bind(null, slug, contract.id)}
+              subscriptionId={contract.id}
+              seats={contract.seats}
+              dates={{
+                min: contract.datesMin,
+                max: contract.datesMax,
+                limit: form.datesLimit,
+                lookupPath: routes.subscriptions.dateSlots(),
+              }}
+            />
+          ) : null}
           <CareDetailsDialog
             action={updateCareContractDetailsAction.bind(null, slug, contract.id)}
             currency={currency}

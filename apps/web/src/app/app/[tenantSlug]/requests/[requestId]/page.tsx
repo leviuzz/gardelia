@@ -186,6 +186,7 @@ export default async function ServiceRequestPage({
           contractHref={
             booking.subscription ? routes.subscriptions.detail(booking.subscription.id) : null
           }
+          datesLookupPath={routes.subscriptions.dateSlots()}
         />
       ) : null}
       {booking ? null : (

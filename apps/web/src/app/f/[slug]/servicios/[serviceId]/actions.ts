@@ -33,7 +33,7 @@ export async function submitServiceRequestAction(
         slug,
         serviceId,
         // Le fasce di Floral Care (settimanale) sono più valori con lo stesso nome.
-        formDataToObject(formData, ['slotIds']),
+        formDataToObject(formData, ['slotIds', 'customDates']),
         photos,
         { fromSearch, request: await getRequestMeta() },
         orderMailDeps(),
@@ -57,5 +57,10 @@ export async function previewCareBookingAction(
   formData: FormData,
 ): Promise<CareBookingPreviewDto | null> {
   const ctx = await getBuyerContext(publicStoreRoutes(slug).service(serviceId));
-  return previewCareBooking(ctx, slug, serviceId, formDataToObject(formData, ['slotIds']));
+  return previewCareBooking(
+    ctx,
+    slug,
+    serviceId,
+    formDataToObject(formData, ['slotIds', 'customDates']),
+  );
 }

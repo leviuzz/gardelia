@@ -768,7 +768,8 @@
         "declineConfirm": "Send",
         "accepted": "Done: we let the shop know.",
         "declined": "We told the shop it doesn't work for you.",
-        "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total"
+        "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total",
+        "dates": "Dates"
       }
     }
   },
@@ -4176,7 +4177,19 @@
       "booking_no_plants": "Tell us how many plants you have (at least one).",
       "booking_start_too_soon": "Pick a later day: the shop needs time to plan.",
       "booking_start_too_far": "Pick a day within the next 90 days.",
-      "booking_terms_required": "Accept the shop's terms to send the booking."
+      "booking_terms_required": "Accept the shop's terms to send the booking.",
+      "dates_required": "Pick at least one date.",
+      "date_repeated": "Each day can only appear once.",
+      "date_past": "One of the dates has passed: remove it.",
+      "date_too_soon": "One of the dates is too soon: the florist needs more notice.",
+      "date_too_far": "Pick dates within the next 12 months.",
+      "date_slot": "One of the time slots is no longer available: pick another.",
+      "date_used": "That date is already in the contract's schedule.",
+      "date_blocked": "That day is blocked: pick another.",
+      "date_slot_full": "That time slot is already full that day: pick another.",
+      "date_after_end": "That date is after the contract's last day.",
+      "custom_no_slots": "With hand-picked dates each date has its own time slot.",
+      "booking_date_unavailable": "One of the dates has no place left: pick another."
     },
     "conflict": {
       "not_configured": "Save your Floral Care rates first (Settings → Floral Care).",
@@ -4238,7 +4251,11 @@
       "price_change_no_portal": "Nobody at the customer sees prices in Mi Floral Care: invite them with prices visible.",
       "price_change_not_pending": "This new price is no longer waiting for an answer: reload the page.",
       "price_change_not_declined": "This price was not declined.",
-      "price_change_accepted": "The customer already accepted a new price: it applies on its own before the next charge."
+      "price_change_accepted": "The customer already accepted a new price: it applies on its own before the next charge.",
+      "booking_date_unavailable": "One of the dates has no place left: propose other dates.",
+      "no_dates": "The draft has no dates: add some.",
+      "draft_date_past": "One of the draft's dates has passed: change it before confirming.",
+      "contract_not_custom": "This contract isn't on hand-picked dates."
     },
     "contracts": {
       "title": "Floral Care",
@@ -4347,7 +4364,9 @@
       },
       "useCustomerContact": "Use the customer’s details",
       "useCustomerContactHint": "Contact and phone from the chosen address or, if it has none, from the customer. Turn it off to type them yourself.",
-      "noCustomerPhone": "The customer has no saved phone: type it here."
+      "noCustomerPhone": "The customer has no saved phone: type it here.",
+      "datesTitle": "Visit dates",
+      "datesHint": "Pick each date with its time slot, up to {count}. Places aren't held in the draft: they're checked when you confirm."
     },
     "plants": {
       "title": "{count, plural, =0 {Plants} one {Plants (#)} other {Plants (#)}}",
@@ -4394,7 +4413,8 @@
       "body": "From the day you choose, pending visits are cancelled and the new schedule’s visits are booked.",
       "from": "Starting on",
       "notice": "{count, plural, one {There is # pending visit that may change.} other {There are # pending visits that may change.}}",
-      "submit": "Change schedule"
+      "submit": "Change schedule",
+      "toDates": "The visits already on the schedule stay and no new ones are created: then add dates with «Add dates»."
     },
     "detailsDialog": {
       "open": "Services and details",
@@ -5295,6 +5315,37 @@
       "declinedReason": "Their reason: “{reason}”",
       "keep": "Keep the previous price",
       "kept": "The previous price stays"
+    },
+    "dates": {
+      "day": "Day",
+      "pickFirst": "Pick a day to see its time slots.",
+      "loading": "Looking up time slots…",
+      "outOfRange": "Pick a day between today and the next 12 months.",
+      "slots": "Time slots that day",
+      "closed": "That day is blocked.",
+      "used": "The contract already has a visit that day.",
+      "noSlots": "You have no time slots that day.",
+      "available": "Available",
+      "full": "Full",
+      "already": "That date is already on the list.",
+      "limit": "You can pick up to {count} dates.",
+      "add": "Add date",
+      "empty": "No dates yet.",
+      "list": "{count, plural, one {# date picked} other {# dates picked}}",
+      "remove": "Remove",
+      "removeLabel": "Remove {date}",
+      "month": "{month}: {count, plural, one {# visit} other {# visits}}",
+      "cardTitle": "Hand-picked dates",
+      "slotArchived": "archived slot",
+      "noneLeft": "No visits left: add dates or end the contract.",
+      "monthTotal": "{count, plural, one {# visit} other {# visits}} · {amount}",
+      "monthVisits": "{count, plural, one {# visit} other {# visits}}",
+      "addDates": "Add dates",
+      "addDatesTitle": "Add dates",
+      "addDatesBody": "The visits are created when you save, each in its time slot. A day with a full or blocked slot can't be added.",
+      "addDatesNotice": "This changes what the customer pays: tell them first.",
+      "addDatesSubmit": "Add dates",
+      "added": "{count, plural, one {# visit added.} other {# visits added.}}"
     }
   },
   "letterhead": {
@@ -5871,7 +5922,30 @@
       "termsAccept": "I accept the shop's terms",
       "notHeld": "The slot isn't held until the shop accepts your booking.",
       "priceFrom": "From {amount} per visit, depending on your plants and distance.",
-      "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total"
+      "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total",
+      "datesTitle": "Your dates",
+      "datesHint": "Pick each date with its time slot, up to {count}. The florist confirms your booking.",
+      "dates": {
+        "day": "Day",
+        "pickFirst": "Pick a day to see the time slots.",
+        "loading": "Looking up time slots…",
+        "outOfRange": "Pick a day between the first possible day and the next 12 months.",
+        "slots": "Time slots that day",
+        "closed": "The florist isn't available that day.",
+        "used": "You already have a visit that day.",
+        "noSlots": "No time slots that day.",
+        "available": "Available",
+        "full": "No place left",
+        "already": "That date is already on the list.",
+        "limit": "You can pick up to {count} dates.",
+        "add": "Add date",
+        "empty": "You haven't picked any dates yet.",
+        "list": "{count, plural, one {# date picked} other {# dates picked}}",
+        "remove": "Remove",
+        "removeLabel": "Remove {date}",
+        "month": "{month}: {count, plural, one {# visit} other {# visits}}"
+      },
+      "dateUnavailable": "One of your dates has no place left: remove it and pick another."
     }
   },
   "requestDetails": {
@@ -6018,7 +6092,13 @@
       "message": "Message for the customer",
       "messageHint": "Optional. They read it in their account (not in the email).",
       "proposeConfirm": "Send proposal",
-      "proposedToast": "Proposal sent to the customer."
+      "proposedToast": "Proposal sent to the customer.",
+      "dates": "Dates",
+      "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total",
+      "dateFullNow": "One of the dates has no place left: propose other dates.",
+      "proposeDates": "Propose other dates",
+      "proposeDatesTitle": "Propose other dates",
+      "proposeDatesBody": "Pick dates with a place left, each with its time slot. The customer accepts them or not from their account."
     }
   }
 }

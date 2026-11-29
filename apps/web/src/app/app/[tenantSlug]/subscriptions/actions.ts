@@ -6,6 +6,7 @@
  * .bind() arrivano dal client: non sono affidabili (il servizio cerca tutto dentro la fioreria).
  */
 import {
+  addCareContractDates,
   addCarePlant,
   changeCareSchedule,
   confirmCareContract,
@@ -29,7 +30,7 @@ import { formDataToObject } from '@/lib/form-data';
 import type { TenantRoutes } from '@/lib/routes';
 import { runTenantAction, section, type Translate } from '@/lib/tenant-action';
 
-const CONTRACT_LISTS = ['slotIds', 'serviceIds'] as const;
+const CONTRACT_LISTS = ['slotIds', 'serviceIds', 'customDates'] as const;
 
 /** Il contratto cambia: elenco e schede, l'Agenda (visite) e i clienti (scheda con i contratti). */
 function careSections(routes: TenantRoutes) {
@@ -229,6 +230,26 @@ export async function changeCareScheduleAction(
     return {
       revalidate: careSections(routes),
       success: generatedMessage('care.contracts.scheduleChanged', result),
+    };
+  });
+}
+
+/** M6-2b «Aggiungi date»: le visite nascono subito, con «Sì, ho avvisato il cliente». */
+export async function addCareContractDatesAction(
+  slug: string,
+  subscriptionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const result = await addCareContractDates(
+      ctx,
+      subscriptionId,
+      formDataToObject(formData, ['customDates']),
+    );
+    return {
+      revalidate: careSections(routes),
+      success: generatedMessage('care.dates.added', result),
     };
   });
 }

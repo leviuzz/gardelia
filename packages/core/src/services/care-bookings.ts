@@ -69,6 +69,8 @@ export interface ShopCareBookingDto extends CareBookingViewDto {
   readonly options: readonly CareBookingSlotOption[];
   readonly earliestDate: string;
   readonly maxDate: string;
+  /** M6-2b: l'ultimo giorno per proporre altre date (12 mesi). */
+  readonly datesMaxDate: string;
   readonly canAccept: boolean;
   readonly canPropose: boolean;
   /** Il contratto nato dalla prenotazione. */
@@ -153,6 +155,7 @@ export async function readShopCareBookingTx(
     options: evaluation?.slots ?? [],
     earliestDate: evaluation ? toIsoDate(evaluation.earliest) : view.startDate,
     maxDate: evaluation ? toIsoDate(evaluation.maxDate) : view.startDate,
+    datesMaxDate: evaluation ? toIsoDate(evaluation.datesMaxDate) : view.startDate,
     canAccept: canWrite && open && problem === null && !priceChanged && request.customerId !== null,
     canPropose: canWrite && open,
     subscription: subscription

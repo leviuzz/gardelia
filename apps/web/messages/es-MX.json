@@ -768,7 +768,8 @@
         "declineConfirm": "Enviar",
         "accepted": "Listo: le avisamos a la florería.",
         "declined": "Le dijimos a la florería que no te queda.",
-        "datesTotal": "{count, plural, one {# fecha} other {# fechas}}: {amount} en total"
+        "datesTotal": "{count, plural, one {# fecha} other {# fechas}}: {amount} en total",
+        "dates": "Fechas"
       }
     }
   },
@@ -4176,7 +4177,19 @@
       "booking_no_plants": "Indica cuántas plantas tienes (al menos una).",
       "booking_start_too_soon": "Elige un día con más anticipación: la florería necesita tiempo para organizarse.",
       "booking_start_too_far": "Elige un día dentro de los próximos 90 días.",
-      "booking_terms_required": "Acepta los términos de la florería para enviar la reserva."
+      "booking_terms_required": "Acepta los términos de la florería para enviar la reserva.",
+      "dates_required": "Elige al menos una fecha.",
+      "date_repeated": "Cada día va una sola vez.",
+      "date_past": "Una de las fechas ya pasó: quítala.",
+      "date_too_soon": "Una de las fechas es muy pronto: la florería necesita más aviso.",
+      "date_too_far": "Elige fechas dentro de los próximos 12 meses.",
+      "date_slot": "Uno de los horarios ya no está disponible: elige otro.",
+      "date_used": "Esa fecha ya está en el programa del contrato.",
+      "date_blocked": "Ese día está bloqueado: elige otro.",
+      "date_slot_full": "Ese horario ya está lleno ese día: elige otro.",
+      "date_after_end": "Esa fecha es después del último día del contrato.",
+      "custom_no_slots": "Con fechas elegidas cada fecha lleva su horario.",
+      "booking_date_unavailable": "Una de las fechas ya no tiene lugar: elige otra."
     },
     "conflict": {
       "not_configured": "Primero guarda tus tarifas de Floral Care (Ajustes → Floral Care).",
@@ -4238,7 +4251,11 @@
       "price_change_no_portal": "Nadie del cliente ve los precios en Mi Floral Care: invítalo con los precios visibles.",
       "price_change_not_pending": "Este precio nuevo ya no espera respuesta: recarga la página.",
       "price_change_not_declined": "Este precio no está rechazado.",
-      "price_change_accepted": "El cliente ya aceptó un precio nuevo: se aplica solo antes del próximo cargo."
+      "price_change_accepted": "El cliente ya aceptó un precio nuevo: se aplica solo antes del próximo cargo.",
+      "booking_date_unavailable": "Una de las fechas ya no tiene lugar: propón otras fechas.",
+      "no_dates": "El borrador no tiene fechas: agrégalas.",
+      "draft_date_past": "Una de las fechas del borrador ya pasó: cámbiala antes de confirmar.",
+      "contract_not_custom": "Este contrato no es de fechas elegidas."
     },
     "contracts": {
       "title": "Floral Care",
@@ -4347,7 +4364,9 @@
       },
       "useCustomerContact": "Usar los datos del cliente",
       "useCustomerContactHint": "Persona y teléfono de la dirección elegida o, si no los tiene, los del cliente. Desactívalo para escribirlos tú.",
-      "noCustomerPhone": "El cliente no tiene un teléfono guardado: escríbelo aquí."
+      "noCustomerPhone": "El cliente no tiene un teléfono guardado: escríbelo aquí.",
+      "datesTitle": "Fechas de las visitas",
+      "datesHint": "Elige cada fecha con su horario, hasta {count}. En el borrador los lugares no se apartan: se revisan al confirmar."
     },
     "plants": {
       "title": "{count, plural, =0 {Plantas} one {Plantas (#)} other {Plantas (#)}}",
@@ -4394,7 +4413,8 @@
       "body": "Desde el día que elijas, las visitas pendientes se cancelan y se agendan las del calendario nuevo.",
       "from": "A partir de",
       "notice": "{count, plural, one {Hay # visita pendiente que puede cambiar.} other {Hay # visitas pendientes que pueden cambiar.}}",
-      "submit": "Cambiar calendario"
+      "submit": "Cambiar calendario",
+      "toDates": "Las visitas que ya están en la agenda se quedan y no se crean más: después agrega las fechas con «Agregar fechas»."
     },
     "detailsDialog": {
       "open": "Servicios y datos",
@@ -5295,6 +5315,37 @@
       "declinedReason": "Su motivo: «{reason}»",
       "keep": "Mantener el precio de antes",
       "kept": "Se mantiene el precio de antes"
+    },
+    "dates": {
+      "day": "Día",
+      "pickFirst": "Elige un día para ver sus horarios.",
+      "loading": "Buscando horarios…",
+      "outOfRange": "Elige un día entre hoy y los próximos 12 meses.",
+      "slots": "Horarios de ese día",
+      "closed": "Ese día está bloqueado.",
+      "used": "El contrato ya tiene una visita ese día.",
+      "noSlots": "Ese día no tienes horarios.",
+      "available": "Hay lugar",
+      "full": "Lleno",
+      "already": "Esa fecha ya está en la lista.",
+      "limit": "Puedes elegir hasta {count} fechas.",
+      "add": "Agregar fecha",
+      "empty": "Todavía no hay fechas.",
+      "list": "{count, plural, one {# fecha elegida} other {# fechas elegidas}}",
+      "remove": "Quitar",
+      "removeLabel": "Quitar el {date}",
+      "month": "{month}: {count, plural, one {# visita} other {# visitas}}",
+      "cardTitle": "Fechas elegidas",
+      "slotArchived": "horario archivado",
+      "noneLeft": "Ya no quedan visitas: agrega fechas o termina el contrato.",
+      "monthTotal": "{count, plural, one {# visita} other {# visitas}} · {amount}",
+      "monthVisits": "{count, plural, one {# visita} other {# visitas}}",
+      "addDates": "Agregar fechas",
+      "addDatesTitle": "Agregar fechas",
+      "addDatesBody": "Las visitas se crean al guardar, cada una en su horario. Un día con el horario lleno o bloqueado no se puede agregar.",
+      "addDatesNotice": "Cambia lo que paga el cliente: avísale antes.",
+      "addDatesSubmit": "Agregar fechas",
+      "added": "{count, plural, one {# visita agregada.} other {# visitas agregadas.}}"
     }
   },
   "letterhead": {
@@ -5871,7 +5922,30 @@
       "termsAccept": "Acepto los términos de la florería",
       "notHeld": "El lugar no se aparta hasta que la florería acepte tu reserva.",
       "priceFrom": "Desde {amount} por visita, con tus plantas y la distancia.",
-      "datesTotal": "{count, plural, one {# fecha} other {# fechas}}: {amount} en total"
+      "datesTotal": "{count, plural, one {# fecha} other {# fechas}}: {amount} en total",
+      "datesTitle": "Tus fechas",
+      "datesHint": "Elige cada fecha con su horario, hasta {count}. La florería confirma tu reserva.",
+      "dates": {
+        "day": "Día",
+        "pickFirst": "Elige un día para ver los horarios.",
+        "loading": "Buscando horarios…",
+        "outOfRange": "Elige un día entre el primer día posible y los próximos 12 meses.",
+        "slots": "Horarios de ese día",
+        "closed": "Ese día la florería no atiende.",
+        "used": "Ya tienes una visita ese día.",
+        "noSlots": "Ese día no hay horarios.",
+        "available": "Disponible",
+        "full": "Sin lugar",
+        "already": "Esa fecha ya está en la lista.",
+        "limit": "Puedes elegir hasta {count} fechas.",
+        "add": "Agregar fecha",
+        "empty": "Todavía no eliges fechas.",
+        "list": "{count, plural, one {# fecha elegida} other {# fechas elegidas}}",
+        "remove": "Quitar",
+        "removeLabel": "Quitar el {date}",
+        "month": "{month}: {count, plural, one {# visita} other {# visitas}}"
+      },
+      "dateUnavailable": "Una de tus fechas ya no tiene lugar: quítala y elige otra."
     }
   },
   "requestDetails": {
@@ -6018,7 +6092,13 @@
       "message": "Mensaje para el cliente",
       "messageHint": "Opcional. Lo lee en su cuenta (no va en el correo).",
       "proposeConfirm": "Enviar propuesta",
-      "proposedToast": "Propuesta enviada al cliente."
+      "proposedToast": "Propuesta enviada al cliente.",
+      "dates": "Fechas",
+      "datesTotal": "{count, plural, one {# fecha} other {# fechas}}: {amount} en total",
+      "dateFullNow": "Una de las fechas ya no tiene lugar: propón otras fechas.",
+      "proposeDates": "Proponer otras fechas",
+      "proposeDatesTitle": "Proponer otras fechas",
+      "proposeDatesBody": "Elige fechas con lugar, cada una con su horario. El cliente las acepta o no desde su cuenta."
     }
   }
 }

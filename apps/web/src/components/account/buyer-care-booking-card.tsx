@@ -108,14 +108,33 @@ export function BuyerCareBookingCard({
             <dt className="text-muted-foreground">{t('frequency')}</dt>
             <dd>{tFreq(booking.frequency)}</dd>
           </div>
-          <div>
-            <dt className="text-muted-foreground">{t('slots')}</dt>
-            <dd data-testid="buyer-care-slots">
-              {booking.slots
-                .map((slot) => `${tWeek(String(slot.weekday))} ${slot.start}–${slot.end}`)
-                .join(' · ')}
-            </dd>
-          </div>
+          {booking.frequency === 'CUSTOM' ? (
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">{t('dates')}</dt>
+              <dd data-testid="buyer-care-dates">
+                <ul className="grid gap-0.5">
+                  {booking.dates.map((item) => (
+                    <li key={item.date}>
+                      <span className="first-letter:uppercase">{day(item.date)}</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {' · '}
+                        {item.start}–{item.end}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ) : (
+            <div>
+              <dt className="text-muted-foreground">{t('slots')}</dt>
+              <dd data-testid="buyer-care-slots">
+                {booking.slots
+                  .map((slot) => `${tWeek(String(slot.weekday))} ${slot.start}–${slot.end}`)
+                  .join(' · ')}
+              </dd>
+            </div>
+          )}
           <div>
             <dt className="text-muted-foreground">{t('firstVisit')}</dt>
             <dd>{booking.firstVisit ? day(booking.firstVisit) : day(booking.startDate)}</dd>

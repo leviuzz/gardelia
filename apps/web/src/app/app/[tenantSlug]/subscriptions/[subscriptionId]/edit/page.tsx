@@ -75,11 +75,25 @@ export default async function EditCareContractPage({
         slots={options.slots}
         services={options.services}
         start={{ min: form.startMin, max: form.startMax }}
+        dates={{
+          min: form.datesMin,
+          max: form.datesMax,
+          limit: form.datesLimit,
+          lookupPath: routes.subscriptions.dateSlots(),
+        }}
         submitLabel={t('care.contractForm.save')}
         defaults={{
           customerAddressId: contract.address?.id ?? '',
           frequency: contract.frequency ?? form.frequencies[0] ?? 'MONTHLY_2',
           slotIds: contract.slots.map((slot) => slot.id),
+          // M6-2b: le date della bozza (con la loro fascia, anche se poi archiviata: il server
+          // lo dice salvando).
+          customDates: contract.customDates.map((item) => ({
+            date: item.date,
+            slotId: item.slotId,
+            start: item.start,
+            end: item.end,
+          })),
           startDate: contract.startDate < form.startMin ? form.startDefault : contract.startDate,
           seats: contract.seats > 1 ? String(contract.seats) : '',
           serviceIds: contract.services.map((service) => service.serviceId),

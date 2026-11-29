@@ -768,7 +768,8 @@
         "declineConfirm": "Invia",
         "accepted": "Fatto: abbiamo avvisato la fioreria.",
         "declined": "Abbiamo detto alla fioreria che non ti va.",
-        "datesTotal": "{count, plural, one {# data} other {# date}}: {amount} in tutto"
+        "datesTotal": "{count, plural, one {# data} other {# date}}: {amount} in tutto",
+        "dates": "Date"
       }
     }
   },
@@ -4176,7 +4177,19 @@
       "booking_no_plants": "Indica quante piante hai (almeno una).",
       "booking_start_too_soon": "Scegli un giorno più avanti: la fioreria ha bisogno di tempo per organizzarsi.",
       "booking_start_too_far": "Scegli un giorno entro i prossimi 90 giorni.",
-      "booking_terms_required": "Accetta i termini della fioreria per inviare la prenotazione."
+      "booking_terms_required": "Accetta i termini della fioreria per inviare la prenotazione.",
+      "dates_required": "Scegli almeno una data.",
+      "date_repeated": "Ogni giorno va una volta sola.",
+      "date_past": "Una delle date è già passata: toglila.",
+      "date_too_soon": "Una delle date è troppo vicina: la fioreria vuole più preavviso.",
+      "date_too_far": "Scegli date entro i prossimi 12 mesi.",
+      "date_slot": "Una delle fasce non c'è più: scegline un'altra.",
+      "date_used": "Quella data è già nel programma del contratto.",
+      "date_blocked": "Quel giorno è bloccato: scegline un altro.",
+      "date_slot_full": "Quella fascia è già piena quel giorno: scegline un'altra.",
+      "date_after_end": "Quella data è dopo l'ultimo giorno del contratto.",
+      "custom_no_slots": "Con le date scelte a mano ogni data ha la sua fascia.",
+      "booking_date_unavailable": "Una delle date non ha più posto: scegline un'altra."
     },
     "conflict": {
       "not_configured": "Prima salva le tariffe di Floral Care (Impostazioni → Floral Care).",
@@ -4238,7 +4251,11 @@
       "price_change_no_portal": "Nessuno del cliente vede i prezzi in Mi Floral Care: invitalo con i prezzi visibili.",
       "price_change_not_pending": "Questo prezzo nuovo non aspetta più una risposta: ricarica la pagina.",
       "price_change_not_declined": "Questo prezzo non è stato rifiutato.",
-      "price_change_accepted": "Il cliente ha già accettato un prezzo nuovo: si applica da solo prima del prossimo addebito."
+      "price_change_accepted": "Il cliente ha già accettato un prezzo nuovo: si applica da solo prima del prossimo addebito.",
+      "booking_date_unavailable": "Una delle date non ha più posto: proponi altre date.",
+      "no_dates": "La bozza non ha date: aggiungile.",
+      "draft_date_past": "Una delle date della bozza è già passata: cambiala prima di confermare.",
+      "contract_not_custom": "Questo contratto non è a date scelte a mano."
     },
     "contracts": {
       "title": "Floral Care",
@@ -4347,7 +4364,9 @@
       },
       "useCustomerContact": "Usa i dati del cliente",
       "useCustomerContactHint": "Persona e telefono dell’indirizzo scelto o, se non li ha, quelli del cliente. Spegnilo per scriverli tu.",
-      "noCustomerPhone": "Il cliente non ha un telefono salvato: scrivilo qui."
+      "noCustomerPhone": "Il cliente non ha un telefono salvato: scrivilo qui.",
+      "datesTitle": "Date delle visite",
+      "datesHint": "Scegli ogni data con la sua fascia, fino a {count}. Nella bozza i posti non si tengono: si guardano alla conferma."
     },
     "plants": {
       "title": "{count, plural, =0 {Piante} one {Piante (#)} other {Piante (#)}}",
@@ -4394,7 +4413,8 @@
       "body": "Dal giorno che scegli, le visite ancora da fare si cancellano e si mettono in agenda quelle del calendario nuovo.",
       "from": "A partire da",
       "notice": "{count, plural, one {C’è # visita da fare che può cambiare.} other {Ci sono # visite da fare che possono cambiare.}}",
-      "submit": "Cambia calendario"
+      "submit": "Cambia calendario",
+      "toDates": "Le visite già in agenda restano e non se ne creano altre: poi aggiungi le date con «Aggiungi date»."
     },
     "detailsDialog": {
       "open": "Servizi e dati",
@@ -5295,6 +5315,37 @@
       "declinedReason": "Il suo motivo: «{reason}»",
       "keep": "Tieni il prezzo di prima",
       "kept": "Resta il prezzo di prima"
+    },
+    "dates": {
+      "day": "Giorno",
+      "pickFirst": "Scegli un giorno per vedere le sue fasce.",
+      "loading": "Cerco le fasce…",
+      "outOfRange": "Scegli un giorno fra oggi e i prossimi 12 mesi.",
+      "slots": "Fasce di quel giorno",
+      "closed": "Quel giorno è bloccato.",
+      "used": "Il contratto ha già una visita quel giorno.",
+      "noSlots": "Quel giorno non hai fasce.",
+      "available": "C'è posto",
+      "full": "Piena",
+      "already": "Questa data è già nella lista.",
+      "limit": "Puoi scegliere fino a {count} date.",
+      "add": "Aggiungi data",
+      "empty": "Ancora nessuna data.",
+      "list": "{count, plural, one {# data scelta} other {# date scelte}}",
+      "remove": "Togli",
+      "removeLabel": "Togli il {date}",
+      "month": "{month}: {count, plural, one {# visita} other {# visite}}",
+      "cardTitle": "Date scelte a mano",
+      "slotArchived": "fascia archiviata",
+      "noneLeft": "Non restano visite: aggiungi date o chiudi il contratto.",
+      "monthTotal": "{count, plural, one {# visita} other {# visite}} · {amount}",
+      "monthVisits": "{count, plural, one {# visita} other {# visite}}",
+      "addDates": "Aggiungi date",
+      "addDatesTitle": "Aggiungi date",
+      "addDatesBody": "Le visite si creano al salvataggio, ognuna nella sua fascia. Un giorno con la fascia piena o bloccato non si può aggiungere.",
+      "addDatesNotice": "Cambia quanto paga il cliente: avvisalo prima.",
+      "addDatesSubmit": "Aggiungi date",
+      "added": "{count, plural, one {# visita aggiunta.} other {# visite aggiunte.}}"
     }
   },
   "letterhead": {
@@ -5871,7 +5922,30 @@
       "termsAccept": "Accetto i termini della fioreria",
       "notHeld": "Il posto non si tiene finché la fioreria non accetta la prenotazione.",
       "priceFrom": "Da {amount} a visita, secondo le tue piante e la distanza.",
-      "datesTotal": "{count, plural, one {# data} other {# date}}: {amount} in tutto"
+      "datesTotal": "{count, plural, one {# data} other {# date}}: {amount} in tutto",
+      "datesTitle": "Le tue date",
+      "datesHint": "Scegli ogni data con la sua fascia, fino a {count}. La fioreria conferma la tua prenotazione.",
+      "dates": {
+        "day": "Giorno",
+        "pickFirst": "Scegli un giorno per vedere le fasce.",
+        "loading": "Cerco le fasce…",
+        "outOfRange": "Scegli un giorno fra il primo giorno possibile e i prossimi 12 mesi.",
+        "slots": "Fasce di quel giorno",
+        "closed": "Quel giorno la fioreria non lavora.",
+        "used": "Hai già una visita quel giorno.",
+        "noSlots": "Quel giorno non ci sono fasce.",
+        "available": "Disponibile",
+        "full": "Senza posto",
+        "already": "Questa data è già nella lista.",
+        "limit": "Puoi scegliere fino a {count} date.",
+        "add": "Aggiungi data",
+        "empty": "Non hai ancora scelto date.",
+        "list": "{count, plural, one {# data scelta} other {# date scelte}}",
+        "remove": "Togli",
+        "removeLabel": "Togli il {date}",
+        "month": "{month}: {count, plural, one {# visita} other {# visite}}"
+      },
+      "dateUnavailable": "Una delle tue date non ha più posto: toglila e scegline un'altra."
     }
   },
   "requestDetails": {
@@ -6018,7 +6092,13 @@
       "message": "Messaggio per il cliente",
       "messageHint": "Facoltativo. Lo legge nel suo conto (non va nell'email).",
       "proposeConfirm": "Invia la proposta",
-      "proposedToast": "Proposta inviata al cliente."
+      "proposedToast": "Proposta inviata al cliente.",
+      "dates": "Date",
+      "datesTotal": "{count, plural, one {# data} other {# date}}: {amount} in tutto",
+      "dateFullNow": "Una delle date non ha più posto: proponi altre date.",
+      "proposeDates": "Proponi altre date",
+      "proposeDatesTitle": "Proponi altre date",
+      "proposeDatesBody": "Scegli date con posto, ognuna con la sua fascia. Il cliente le accetta o no dal suo conto."
     }
   }
 }

@@ -255,6 +255,12 @@ export default async function NewCareContractPage({
         slots={options.slots}
         services={options.services}
         start={{ min: form.startMin, max: form.startMax }}
+        dates={{
+          min: form.datesMin,
+          max: form.datesMax,
+          limit: form.datesLimit,
+          lookupPath: routes.subscriptions.dateSlots(),
+        }}
         submitLabel={t('care.contractForm.create')}
         defaults={{
           // M5-2: dalla richiesta di Floral Care arriva la sede da scegliere (se è del cliente).
@@ -264,6 +270,7 @@ export default async function NewCareContractPage({
             '',
           frequency: form.frequencies[0] ?? 'MONTHLY_2',
           slotIds: [],
+          customDates: [],
           startDate: form.startDefault,
           seats: '',
           // I servizi inclusi nella tariffa partono scelti: li fa a ogni visita.

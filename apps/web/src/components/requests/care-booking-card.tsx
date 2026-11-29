@@ -6,6 +6,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ShopCareBookingDto } from '@floral/core';
 import { CARE_BOOKING_LIMITS, formatMoney, type CurrencyCode } from '@floral/domain';
+import { CareDatesField, fetchCareDay } from '@/components/care/care-dates-field';
 import { ActionButton } from '@/components/form/action-button';
 import { Field, controlProps } from '@/components/form/field';
 import { SubmitButton } from '@/components/form/submit-button';
@@ -32,18 +33,22 @@ type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 /**
  * La scheda «Prenotazione» di una richiesta di Floral Care (M6-1, ADR-090): quello che ha scelto
  * chi compra e il prezzo che ha visto, con i posti e il prezzo di adesso; «Accetta la
- * prenotazione» (il contratto parte da solo) o «Proponi un'altra fascia».
+ * prenotazione» (il contratto parte da solo) o «Proponi un'altra fascia». Con le date scelte a mano
+ * (M6-2b) le date e «Proponi altre date».
  */
 export function CareBookingCard({
   booking,
   accept,
   propose,
   contractHref,
+  datesLookupPath,
 }: {
   readonly booking: ShopCareBookingDto;
   readonly accept: Action;
   readonly propose: Action;
   readonly contractHref: string | null;
+  /** Il percorso JSON delle fasce di un giorno (`subscriptions.dateSlots`). */
+  readonly datesLookupPath: string;
 }) {
   const t = useTranslations('requests.booking');
   const tWeek = useTranslations('serviceRequest.weekdays');
@@ -63,8 +68,13 @@ export function CareBookingCard({
       timeZone: 'UTC',
     });
   const weekly = booking.frequency === 'WEEKLY';
+  const custom = booking.frequency === 'CUSTOM';
   const chosen = new Set(booking.slots.map((slot) => slot.id));
   const slotsErr = fieldError(proposeState, 'slotIds');
+  const datesErr = fieldError(proposeState, 'customDates');
+  // Una visita prende un posto: le fasce del giorno con un posto libero.
+  const lookupDay = (date: string) =>
+    fetchCareDay(`${datesLookupPath}?${new URLSearchParams({ date, seats: '1' }).toString()}`);
   const startErr = fieldError(proposeState, 'startDate');
   const messageErr = fieldError(proposeState, 'message');
   const { proposal } = booking;
@@ -117,14 +127,33 @@ export function CareBookingCard({
             <dt className="text-muted-foreground">{t('frequency')}</dt>
             <dd>{tFreq(booking.frequency)}</dd>
           </div>
-          <div>
-            <dt className="text-muted-foreground">{t('slots')}</dt>
-            <dd data-testid="request-care-slots">
-              {booking.slots
-                .map((slot) => `${tWeek(String(slot.weekday))} ${slot.start}–${slot.end}`)
-                .join(' · ')}
-            </dd>
-          </div>
+          {custom ? (
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">{t('dates')}</dt>
+              <dd data-testid="request-care-dates">
+                <ul className="grid gap-0.5">
+                  {booking.dates.map((item) => (
+                    <li key={item.date}>
+                      <span className="first-letter:uppercase">{day(item.date)}</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {' · '}
+                        {item.start}–{item.end}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ) : (
+            <div>
+              <dt className="text-muted-foreground">{t('slots')}</dt>
+              <dd data-testid="request-care-slots">
+                {booking.slots
+                  .map((slot) => `${tWeek(String(slot.weekday))} ${slot.start}–${slot.end}`)
+                  .join(' · ')}
+              </dd>
+            </div>
+          )}
           <div>
             <dt className="text-muted-foreground">{t('firstVisit')}</dt>
             <dd>{day(booking.firstVisit ?? booking.startDate)}</dd>
@@ -144,6 +173,14 @@ export function CareBookingCard({
             <dt className="text-muted-foreground">{t('seenPrice')}</dt>
             <dd className="tabular-nums" data-testid="request-care-price">
               {t('perVisit', { amount: money(booking.price.perVisitMinor) })}
+              {booking.price.datesTotalMinor !== null ? (
+                <span className="block text-muted-foreground">
+                  {t('datesTotal', {
+                    count: booking.dates.length,
+                    amount: money(booking.price.datesTotalMinor),
+                  })}
+                </span>
+              ) : null}
             </dd>
           </div>
         </dl>
@@ -159,6 +196,12 @@ export function CareBookingCard({
           <Alert variant="warning" data-testid="request-care-full">
             <TriangleAlert aria-hidden="true" />
             <AlertDescription>{t('slotFullNow')}</AlertDescription>
+          </Alert>
+        ) : null}
+        {!booking.subscription && booking.now.problem === 'care_booking_date_unavailable' ? (
+          <Alert variant="warning" data-testid="request-care-date-full">
+            <TriangleAlert aria-hidden="true" />
+            <AlertDescription>{t('dateFullNow')}</AlertDescription>
           </Alert>
         ) : null}
         {!booking.subscription && booking.now.priceChanged && booking.now.quote ? (
@@ -193,62 +236,86 @@ export function CareBookingCard({
               <DialogTrigger asChild>
                 <Button variant="outline" data-testid="request-care-propose">
                   <CalendarClock />
-                  {t('propose')}
+                  {custom ? t('proposeDates') : t('propose')}
                 </Button>
               </DialogTrigger>
               <DialogContent closeLabel={tc('close')}>
                 <DialogHeader>
-                  <DialogTitle>{t('proposeTitle')}</DialogTitle>
-                  <DialogDescription>{t('proposeBody')}</DialogDescription>
+                  <DialogTitle>{custom ? t('proposeDatesTitle') : t('proposeTitle')}</DialogTitle>
+                  <DialogDescription>
+                    {custom ? t('proposeDatesBody') : t('proposeBody')}
+                  </DialogDescription>
                 </DialogHeader>
                 <form
                   action={proposeAction}
                   onSubmit={preserveOnSubmit(proposeAction)}
                   className="grid gap-4"
                 >
-                  <fieldset className="grid gap-2">
-                    <legend className="text-sm font-medium">{t('slots')}</legend>
-                    {booking.options.map((slot) => (
-                      <label
-                        key={slot.id}
-                        className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2"
-                      >
-                        <input
-                          type={weekly ? 'checkbox' : 'radio'}
-                          name="slotIds"
-                          value={slot.id}
-                          defaultChecked={chosen.has(slot.id)}
-                          className="size-4 accent-primary"
+                  {custom ? (
+                    open ? (
+                      <CareDatesField
+                        idPrefix="propose-dates"
+                        namespace="care.dates"
+                        // Si propongono di nuovo solo le date ancora possibili, nelle fasce attive.
+                        initial={booking.dates.filter(
+                          (item) => item.date >= booking.earliestDate && item.start !== '',
+                        )}
+                        min={booking.earliestDate}
+                        max={booking.datesMaxDate}
+                        limit={CARE_BOOKING_LIMITS.datesMax}
+                        lookup={lookupDay}
+                        error={datesErr}
+                      />
+                    ) : null
+                  ) : (
+                    <>
+                      <fieldset className="grid gap-2">
+                        <legend className="text-sm font-medium">{t('slots')}</legend>
+                        {booking.options.map((slot) => (
+                          <label
+                            key={slot.id}
+                            className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2"
+                          >
+                            <input
+                              type={weekly ? 'checkbox' : 'radio'}
+                              name="slotIds"
+                              value={slot.id}
+                              defaultChecked={chosen.has(slot.id)}
+                              className="size-4 accent-primary"
+                            />
+                            <span className="flex-1">
+                              {tWeek(String(slot.weekday))} · {slot.start}–{slot.end}
+                            </span>
+                            <span
+                              className={slot.available ? 'text-primary' : 'text-muted-foreground'}
+                            >
+                              {slot.available ? t('available') : t('full')}
+                            </span>
+                          </label>
+                        ))}
+                        {slotsErr ? (
+                          <p className="text-sm text-destructive" role="alert">
+                            {slotsErr}
+                          </p>
+                        ) : null}
+                      </fieldset>
+                      <Field id="propose-start" label={t('startDate')} error={startErr} required>
+                        <Input
+                          {...controlProps('propose-start', startErr, true)}
+                          name="startDate"
+                          type="date"
+                          min={booking.earliestDate}
+                          max={booking.maxDate}
+                          defaultValue={
+                            booking.startDate < booking.earliestDate
+                              ? booking.earliestDate
+                              : booking.startDate
+                          }
+                          required
                         />
-                        <span className="flex-1">
-                          {tWeek(String(slot.weekday))} · {slot.start}–{slot.end}
-                        </span>
-                        <span className={slot.available ? 'text-primary' : 'text-muted-foreground'}>
-                          {slot.available ? t('available') : t('full')}
-                        </span>
-                      </label>
-                    ))}
-                    {slotsErr ? (
-                      <p className="text-sm text-destructive" role="alert">
-                        {slotsErr}
-                      </p>
-                    ) : null}
-                  </fieldset>
-                  <Field id="propose-start" label={t('startDate')} error={startErr} required>
-                    <Input
-                      {...controlProps('propose-start', startErr, true)}
-                      name="startDate"
-                      type="date"
-                      min={booking.earliestDate}
-                      max={booking.maxDate}
-                      defaultValue={
-                        booking.startDate < booking.earliestDate
-                          ? booking.earliestDate
-                          : booking.startDate
-                      }
-                      required
-                    />
-                  </Field>
+                      </Field>
+                    </>
+                  )}
                   <Field
                     id="propose-message"
                     label={t('message')}
