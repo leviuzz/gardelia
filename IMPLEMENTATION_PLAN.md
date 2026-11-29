@@ -1770,17 +1770,35 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M9 «Disegna il tuo ramo» (29/11, piano di dettaglio) — da fare
+### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 fatto sul ramo di lavoro
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §10. Due rilasci: M9-1 «Componi e ordina» (il fiorista
   sceglie cosa offrire con un consenso per articolo; chi compra compone con le foto, vede prezzo e
   boceto, ordina; nessuna IA) e M9-2 «Vista realistica con l'IA» sui crediti della fioreria, con i
   limiti al giorno e un budget suo.
+- **M9-1 fatto:**
+  - S1 dominio (`1bd9e7b`): cosa si può offrire, il cookie `gardelia_design`, il colore di carta e
+    nastro, la descrizione della riga, lo schema dell'ordine con il ramo e la chiave d'invio;
+  - S2 migrazione `storefront_designer` (`210600f`): `CatalogItem.isDesignerOnline`,
+    `OnlineStore.designerEnabled`, `BouquetConfiguration.origin`, `Order.submitKey`,
+    `OrderLine.sketchKey`, con i CHECK e 6 test RLS;
+  - S3 servizi (`cbf9efd`, `e7d013c`): consenso e scheda della fioreria, pagina, boceto e foto per
+    chi compra, l'invio con il ramo (disegno `STOREFRONT`, riga del Diseñador, boceto salvato,
+    chiave d'invio), i lettori (immagine della riga, Designer solo `SHOP`, «Pedir de nuevo», barra
+    «Tu pedido», `catalogo.csv`, cancellazione della fioreria);
+  - S4 pagine (`b989842`, `0ee72ac`): Impostazioni → Negozio online, Catalogo (filtro, segno,
+    «Offri» e «Togli»), la scheda dell'articolo; la scheda in vetrina, `/f/<slug>/disena`, «Ver mi
+    ramo», le rotte del boceto e delle foto, il blocco nel modulo d'ordine; testi nelle tre lingue;
+    E2E `storefront-designer.spec.ts` a 320 px;
+  - S5 documenti: ADR-092, ARCHITECTURE, MARKETPLACE_FLOWS §10, V1_SCOPE, ORDERS_MARKETPLACE_PLAN,
+    aviso de privacidad §7 e termini per chi compra.
 - **Da confermare dal founder:** se M9 serve per il lancio (`docs/V1_SCOPE.md` §4 lo metteva dopo la
-  V1, l'ordine dei blocchi del 25/11 subito dopo M2); per M9-2 il budget delle viste dei clienti,
-  i tentativi non verificati pagati dalla piattaforma, i crediti compresi nel piano o solo quelli
-  comprati.
-- **Prossimo:** M9-1 S1, il dominio.
+  V1, l'ordine dei blocchi del 25/11 subito dopo M2); i PROPOSTO di M9-1 (ADR-092); per M9-2 il
+  budget delle viste dei clienti, i tentativi non verificati pagati dalla piattaforma, i crediti
+  compresi nel piano o solo quelli comprati.
+- **Prossimo:** la revisione minuziosa di M9-1 (`/code-review` xhigh e l'elenco fisso), i
+  controlli completi, la CI e staging; M9-2 con il suo piano dopo le risposte del founder; intanto
+  il piano di dettaglio di M4.
 
 ### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — su staging
 

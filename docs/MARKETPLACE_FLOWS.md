@@ -643,7 +643,7 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE:** aviso de privacidad (il cookie del carrello con tamaño, colori e armado); termini
   per chi compra (un colore scelto che finisce segue la politica di sostituzione).
 
-## 10. M9, «Disegna il tuo ramo» (piano di dettaglio del 29/11)
+## 10. M9, «Disegna il tuo ramo» (piano di dettaglio del 29/11; M9-1 fatto, ADR-092)
 
 - **Due rilasci:** M9-1 «Componi e ordina» (senza IA), M9-2 «Vista realistica con l'IA» sui crediti
   della fioreria. M9-2 aspetta le risposte del founder sui costi (sotto); intanto si costruisce
@@ -685,6 +685,27 @@ dettaglio tecnico va in ADR-090 quando parte.
   del cliente fuori dai disegni del Designer.
 - **DA VALIDARE:** aviso de privacidad §7 (il cookie del disegno); termini per chi compra (il ramo
   fatto su misura, PROFECO).
+- **M9-1, com'è fatto (29/11):**
+  - **fioreria:** il consenso dalla scheda dell'articolo («Disegna il tuo ramo», con il perché se
+    non si può: senza foto, una misura, archiviato) e dal Catalogo (filtro «offerti / non offerti»,
+    il segno sulle righe, «Offri» e «Togli» nella barra, anche per verde e carta che non vanno nel
+    negozio); la scheda delle Impostazioni con la manodopera e il link al «Costo di realizzazione»,
+    gli articoli per passo con il limite dei 150 e gli avvisi (nessun fiore, senza foto, fiori
+    senza una foto senza sfondo). Nell'ordine la riga con il boceto salvato in «Qué lleva», la
+    ricetta con i colori e niente link al Designer;
+  - **chi compra:** la scheda in vetrina; i quattro passi (solo quelli con articoli), una carta o un
+    vaso («Sin papel ni florero»), il colore dove serve, la barra con fiori e prezzo; «Ver mi ramo»
+    con il boceto solo con il conto, «Agregar al pedido» che apre il modulo; nel modulo il blocco
+    «Ramo personalizado» con il boceto, da 1 a 10 rami, «Editar», «Quitar» e «Volver a agregar»;
+  - **cambi rispetto al piano:** il passo «Verde» si chiama «Follaje» in es-MX; nella pagina della
+    fioreria la nota del boceto sta nel riquadro dei prodotti, l'immagine in «Qué lleva»; la barra
+    del Catalogo ha due azioni legate («Offri», «Togli») perché un pulsante che cambia l'azione del
+    modulo non manda il suo valore;
+  - **test:** dominio (`storefront-designer.test.ts`, compreso «Pedir de nuevo»), RLS (6 test),
+    integrazione (`storefront-designer.test.ts` del core: consenso, scheda, pagina, disegno rifatto,
+    boceto, ordine, doppio invio, prezzo cambiato, esaurito, spento, inventario, «Pedir de nuevo»,
+    esportazione, filtro del Catalogo, A↔B; la cancellazione della fioreria con un boceto), E2E
+    `storefront-designer.spec.ts` a 320 px.
 
 ## PROPOSTO (da confermare)
 
