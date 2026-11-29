@@ -597,6 +597,157 @@ describe('M2-1: tamaños dei prodotti e colori della ricetta (ADR-091)', () => {
   });
 });
 
+describe('M2-2: complementi, floreros nel negozio e confezione (ADR-091)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+
+  /** Un prodotto creato senza i controlli dei servizi (come farebbe un codice sbagliato). */
+  function product(
+    tenantId: string,
+    type: 'BOUQUET' | 'CONTAINER' | 'ACCESSORY' | 'FOLIAGE' | 'PACKAGING',
+    isOnline = false,
+  ) {
+    return withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.catalogItem.create({
+        data: {
+          tenantId,
+          type,
+          name: `${type} ${randomUUID().slice(0, 6)}`,
+          saleUnit: type === 'FOLIAGE' ? 'BUNCH' : 'PIECE',
+          priceMinor: 25_000,
+          currency: 'MXN',
+          isOnline,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  function extra(tenantId: string, itemId: string, extraItemId: string, sortOrder = 0) {
+    return withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.catalogItemExtra.create({
+        data: { tenantId, itemId, extraItemId, sortOrder },
+        select: { id: true },
+      }),
+    );
+  }
+
+  it('il complemento è della stessa fioreria: la FK composita lo impone, anche senza RLS', async () => {
+    const bouquetA = await product(tenantA.tenantId, 'BOUQUET');
+    const vaseB = await product(tenantB.tenantId, 'CONTAINER');
+    await expect(
+      withSystemContext(db, { reason: 'test: extra of another shop' }, (tx) =>
+        tx.catalogItemExtra.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            itemId: bouquetA.id,
+            extraItemId: vaseB.id,
+            sortOrder: 0,
+          },
+        }),
+      ),
+    ).rejects.toSatisfy(isForeignKeyViolation);
+    await expect(extra(tenantA.tenantId, bouquetA.id, vaseB.id)).rejects.toSatisfy(
+      isForeignKeyViolation,
+    );
+  });
+
+  it('mai sé stesso, ordine da 0 a 5, uno per coppia; B non vede quelli di A', async () => {
+    const bouquet = await product(tenantA.tenantId, 'BOUQUET');
+    const vase = await product(tenantA.tenantId, 'CONTAINER');
+    await expect(extra(tenantA.tenantId, bouquet.id, bouquet.id)).rejects.toThrow(
+      /CatalogItemExtra_self_check/,
+    );
+    await expect(extra(tenantA.tenantId, bouquet.id, vase.id, 6)).rejects.toThrow(
+      /CatalogItemExtra_sortOrder_check/,
+    );
+    await expect(extra(tenantA.tenantId, bouquet.id, vase.id, -1)).rejects.toThrow(
+      /CatalogItemExtra_sortOrder_check/,
+    );
+    await extra(tenantA.tenantId, bouquet.id, vase.id, 5);
+    await expect(extra(tenantA.tenantId, bouquet.id, vase.id, 1)).rejects.toThrow(
+      /CatalogItemExtra_tenantId_itemId_extraItemId_key|Unique constraint/,
+    );
+    const seenByB = await withTenantContext(db, ctx(tenantB.tenantId), (tx) =>
+      tx.catalogItemExtra.count({ where: { itemId: bouquet.id } }),
+    );
+    expect(seenByB).toBe(0);
+  });
+
+  it('i complementi se ne vanno con i prodotti della fioreria', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería complementos' });
+    const bouquet = await product(fresh.tenantId, 'BOUQUET');
+    const vase = await product(fresh.tenantId, 'CONTAINER');
+    await extra(fresh.tenantId, bouquet.id, vase.id);
+    await withSystemContext(
+      db,
+      { reason: 'test: purge extras' },
+      (tx) => tx.$executeRaw`DELETE FROM "CatalogItem" WHERE "tenantId" = ${fresh.tenantId}::uuid`,
+    );
+    const left = await withSystemContext(db, { reason: 'test: count extras' }, (tx) =>
+      tx.catalogItemExtra.count({ where: { tenantId: fresh.tenantId } }),
+    );
+    expect(left).toBe(0);
+  });
+
+  it('i floreros possono andare nel negozio; il fogliame e la carta no', async () => {
+    await expect(product(tenantA.tenantId, 'CONTAINER', true)).resolves.toBeTruthy();
+    await expect(product(tenantA.tenantId, 'FOLIAGE', true)).rejects.toThrow(
+      /CatalogItem_isOnline_type_check/,
+    );
+    await expect(product(tenantA.tenantId, 'PACKAGING', true)).rejects.toThrow(
+      /CatalogItem_isOnline_type_check/,
+    );
+  });
+
+  it('la confezione: prezzo obbligatorio se accesa e mai negativo; la carta della stessa fioreria', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería armado' });
+    const paper = await product(fresh.tenantId, 'PACKAGING');
+    const paperB = await product(tenantB.tenantId, 'PACKAGING');
+    await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.onlineStore.create({ data: { tenantId: fresh.tenantId } }),
+    );
+    const update = (data: {
+      arrangeEnabled?: boolean;
+      arrangeFeeMinor?: number | null;
+      arrangePaperItemId?: string | null;
+    }) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.onlineStore.update({ where: { tenantId: fresh.tenantId }, data }),
+      );
+    await expect(update({ arrangeEnabled: true, arrangeFeeMinor: null })).rejects.toThrow(
+      /OnlineStore_arrange_check/,
+    );
+    await expect(update({ arrangeFeeMinor: -1 })).rejects.toThrow(/OnlineStore_arrange_check/);
+    await expect(
+      update({ arrangeEnabled: true, arrangeFeeMinor: 0, arrangePaperItemId: paper.id }),
+    ).resolves.toBeTruthy();
+    await expect(
+      withSystemContext(db, { reason: 'test: paper of another shop' }, (tx) =>
+        tx.onlineStore.update({
+          where: { tenantId: fresh.tenantId },
+          data: { arrangePaperItemId: paperB.id },
+        }),
+      ),
+    ).rejects.toSatisfy(isForeignKeyViolation);
+  });
+
+  it('la ricerca delle fiorerie e la sitemap contano i floreros online', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería floreros' });
+    const vase = await product(fresh.tenantId, 'CONTAINER', true);
+    await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.onlineStore.create({
+        data: { tenantId: fresh.tenantId, isPublished: true, publishedAt: new Date() },
+      }),
+    );
+    const directory = await db.$queryRaw<{ slug: string; online_items: number }[]>`
+      SELECT slug, online_items FROM app_public_store_directory()`;
+    expect(directory.find((row) => row.slug === fresh.slug)?.online_items).toBe(1);
+    const sitemap = await db.$queryRaw<{ slug: string; item_id: string | null }[]>`
+      SELECT slug, item_id FROM app_public_sitemap(50000)`;
+    expect(sitemap.some((row) => row.slug === fresh.slug && row.item_id === vase.id)).toBe(true);
+  });
+});
+
 describe('anteprime AI: crediti e coda', () => {
   it('i crediti extra si leggono solo nel proprio tenant e non si possono auto-assegnare', async () => {
     const tenantC = await createTestTenant(db, { displayName: 'Florería Créditos' });

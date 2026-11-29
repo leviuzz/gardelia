@@ -284,6 +284,7 @@ model Tenant {
   memberships                Membership[]
   invitations                Invitation[]
   catalogItems               CatalogItem[]
+  catalogItemExtras          CatalogItemExtra[]
   recipes                    BouquetRecipe[]
   recipeLines                BouquetRecipeLine[]
   inventoryItems             InventoryItem[]
@@ -609,10 +610,17 @@ model OnlineStore {
   policyChanges       String?
   policyCancellations String?
   policySubstitutions String?
+  /// «Ármalo en ramo» (marketplace M2-2, ADR-091): i fiori a stelo confezionati dalla fioreria.
+  /// Acceso ⇒ prezzo per ramo (anche 0); CHECK nel SQL della migrazione `catalog_extras_arrange`.
+  arrangeEnabled      Boolean   @default(false)
+  arrangeFeeMinor     Int?
+  /// La carta della confezione (facoltativa): un articolo di tipo carta della fioreria.
+  arrangePaperItemId  String?   @db.Uuid
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  arrangePaper CatalogItem? @relation("OnlineStoreArrangePaper", fields: [tenantId, arrangePaperItemId], references: [tenantId, id], onDelete: NoAction)
 }
 
 model CatalogItem {
@@ -679,6 +687,10 @@ model CatalogItem {
   photos          CatalogItemPhoto[]
   inventoryItem   InventoryItem?
   careMaterials   CareVisitMaterial[]
+  /// Complementi (M2-2): quelli proposti con questo prodotto, e i prodotti di cui è complemento.
+  extras          CatalogItemExtra[]         @relation("CatalogItemExtras")
+  extraOf         CatalogItemExtra[]         @relation("CatalogItemExtraOf")
+  arrangeStores   OnlineStore[]              @relation("OnlineStoreArrangePaper")
 
   @@unique([tenantId, id])
   @@unique([tenantId, sku])
@@ -694,6 +706,26 @@ enum SubstitutionPolicy {
   SIMILAR_ALLOWED
   /// Nessuna sostituzione: se manca un ingrediente il bouquet non è producibile.
   NOT_ALLOWED
+}
+
+/// I complementi di un prodotto (marketplace M2-2, ADR-091): accessori e floreros proposti con un
+/// ramo, una pianta o dei fiori, nell'ordine scelto dalla fioreria. Fino a 6 per prodotto (il limite
+/// e i tipi nel servizio, con il prodotto bloccato; CHECK su sé stesso e ordine nel SQL).
+model CatalogItemExtra {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @db.Uuid
+  itemId      String   @db.Uuid
+  extraItemId String   @db.Uuid
+  sortOrder   Int
+  createdAt   DateTime @default(now())
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item   CatalogItem @relation("CatalogItemExtras", fields: [tenantId, itemId], references: [tenantId, id], onDelete: Cascade)
+  extra  CatalogItem @relation("CatalogItemExtraOf", fields: [tenantId, extraItemId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, itemId, extraItemId])
+  @@index([tenantId, itemId, sortOrder])
+  @@index([tenantId, extraItemId])
 }
 
 /// Distinta base (BOM) di un bouquet. È la fonte di verità per composizione e costi,
