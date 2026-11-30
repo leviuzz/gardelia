@@ -30,6 +30,24 @@ function plusDays(iso: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Giorni senza ordini né chiusure, da `from` in poi: il database degli E2E non si svuota fra
+ * un'esecuzione e l'altra, e un ordine di un giro di prima nella fascia da un posto la riempirebbe.
+ */
+async function freeDays(page: Page, from: string, count: number): Promise<string[]> {
+  const days: string[] = [];
+  for (let offset = 0; offset < 40 && days.length < count; offset += 1) {
+    const date = plusDays(from, offset);
+    await page.goto(`/app/las-camelias/orders/day?date=${date}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const empty = await page.getByText('No hay pedidos para este día').count();
+    const closed = await page.getByTestId('day-closure').count();
+    if (empty > 0 && closed === 0) days.push(date);
+  }
+  expect(days).toHaveLength(count);
+  return days;
+}
+
 /** Toglie la fascia del test e i giorni preparati (anche di un'esecuzione fallita a metà). */
 async function cleanUp(page: Page): Promise<void> {
   await page.goto('/app/las-camelias/settings');
@@ -72,12 +90,12 @@ test.describe('capienza de los pedidos en línea', () => {
     browser,
   }) => {
     test.slow();
-    const today = shopToday();
-    const special = plusDays(today, 3);
-    const otherDay = plusDays(today, 4);
-
     await ensurePublishedWithOrders(page);
     await cleanUp(page);
+    const [special, otherDay] = (await freeDays(page, plusDays(shopToday(), 3), 2)) as [
+      string,
+      string,
+    ];
     try {
       // La fioreria: la fascia con un ordine al massimo.
       await page.goto('/app/las-camelias/settings');
