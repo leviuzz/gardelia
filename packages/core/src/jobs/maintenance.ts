@@ -7,7 +7,8 @@
  * ADR-070); annulla gli ordini online che nessuna fioreria ha accettato in tempo e lo scrive a chi
  * compra (ADR-067); cancella le foto dei messaggi e delle prove di pagamento degli ordini 30 giorni
  * dopo la chiusura (M3); chiede «¿Cómo te fue?» il giorno dopo la consegna (M8-2); crea gli ordini
- * della settimana degli abbonamenti di consegne e chiude quelli finiti (M7-1); emette i cargos
+ * della settimana degli abbonamenti di consegne e chiude quelli finiti (M7-1); manda il riassunto
+ * del giorno alla squadra (ADR-096); emette i cargos
  * del mese di Floral Care (ADR-082), allunga le visite, chiude i contratti finiti (ADR-075), ne
  * cancella le foto 30 giorni dopo e riprova i resoconti rimasti indietro (ADR-078). Le pagine
  * mostrano già lo stato effettivo calcolato in lettura: questo lavoro rende il dato salvato coerente
@@ -29,6 +30,7 @@ import type { OrderMailDeps } from '../order-mail';
 import { refreshStoreCoordinates } from '../public-directory';
 import { closeStaleCustomerImports } from '../services/customer-import';
 import { runCareMaintenance } from './care';
+import { sendDailySummaries } from './daily-summary';
 import { runDeliverySubscriptions } from './delivery-subscriptions';
 import { askForOrderReviews } from './review-ask';
 
@@ -82,6 +84,8 @@ export interface MaintenanceResult {
   readonly subscriptionOrdersCreated: number;
   readonly subscriptionDeliveriesClosed: number;
   readonly subscriptionsFinished: number;
+  /** ADR-096: riassunti del giorno mandati alla squadra (uno per persona e fioreria). */
+  readonly dailySummariesSent: number;
 }
 
 /** `mail`: per scrivere a chi compra quando il suo ordine scade (null nei test senza email). */
@@ -115,6 +119,8 @@ export async function runDailyMaintenance(
   const paymentProofPhotosDeleted = await purgeOrderPaymentProofPhotos();
   const serviceRequestPhotosDeleted = await purgeServiceRequestPhotos();
   const serviceRequestMessagePhotosDeleted = await purgeServiceRequestMessagePhotos();
+  // ADR-096: il riassunto del giorno, dopo gli ordini degli abbonamenti e prima di Floral Care.
+  const dailySummaries = await sendDailySummaries(mail);
   const care = await runCareMaintenance(mail);
   const tenantsPurged = await purgeDeletedTenants();
   const result: MaintenanceResult = {
@@ -150,6 +156,7 @@ export async function runDailyMaintenance(
     subscriptionOrdersCreated: subscriptions.ordersCreated,
     subscriptionDeliveriesClosed: subscriptions.deliveriesClosed,
     subscriptionsFinished: subscriptions.subscriptionsFinished,
+    dailySummariesSent: dailySummaries.sent,
   };
   logger.info(result, 'manutenzione giornaliera completata');
   return result;

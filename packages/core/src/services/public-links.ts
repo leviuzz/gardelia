@@ -16,6 +16,7 @@ import {
   isUuid,
   orderLinkDeliveryExpiry,
   orderLinkExpiry,
+  quoteLinkValidityExpiry,
   publicLinkExpiry,
   todayInTimeZone,
   type CareVisitStatus,
@@ -202,6 +203,37 @@ async function activeOrNewLinkTx(
     metadata: { number: document.label, renewed: active !== null },
   });
   return created;
+}
+
+/**
+ * Il link del preventivo per l'email al cliente del banco (ADR-096): lo stesso di «Condividi il
+ * link» se è ancora attivo, altrimenti uno nuovo (60 giorni), e in ogni caso valido almeno fino alla
+ * fine della validità del preventivo (solo allunga, mai accorcia). Da chiamare nella transazione che
+ * ha bloccato il preventivo, con il permesso già controllato da chi chiama (`quotes:write`, lo stesso
+ * di «Condividi il link») e il preventivo inviato. Restituisce l'ID del link.
+ */
+export async function ensureQuotePublicLinkTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  quote: { readonly id: string; readonly number: number; readonly validUntil: Date | null },
+): Promise<string> {
+  const link = await activeOrNewLinkTx(
+    tx,
+    ctx,
+    { kind: 'QUOTE', id: quote.id },
+    { label: formatQuoteNumber(quote.number), shareable: true },
+    false,
+  );
+  if (quote.validUntil) {
+    const until = quoteLinkValidityExpiry(quote.validUntil);
+    if (until > link.expiresAt) {
+      await tx.publicLink.updateMany({
+        where: { tenantId: ctx.tenantId, id: link.id, revokedAt: null },
+        data: { expiresAt: until },
+      });
+    }
+  }
+  return link.id;
 }
 
 /**

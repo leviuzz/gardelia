@@ -4,11 +4,14 @@
 --    l'ultima, per i limiti di «Manda per email».
 -- 2. Il riassunto del giorno per la squadra: la scelta di ogni persona sull'appartenenza (vuota =
 --    il default del ruolo: acceso per proprietario e gerente, spento per lo staff), una riga per
---    persona, fioreria e giorno presa in carico prima di mandare, e la funzione che dà al lavoro di
+--    persona, fioreria e giorno presa in carico prima di mandare (o segnata SKIPPED se per quella
+--    persona il giorno è vuoto, così la fioreria esce dal giro), e la funzione che dà al lavoro di
 --    ogni giorno le fiorerie con qualcuno a cui mandarlo oggi.
 --
 -- Nessun dato scritto: le colonne nuove partono vuote o a zero.
 
+-- CreateEnum
+CREATE TYPE "DailySummaryEmailStatus" AS ENUM ('SENDING', 'SENT', 'FAILED', 'SKIPPED');
 
 -- AlterTable
 ALTER TABLE "Membership" ADD COLUMN     "dailySummary" BOOLEAN;
@@ -23,7 +26,7 @@ CREATE TABLE "DailySummaryEmail" (
     "tenantId" UUID NOT NULL,
     "membershipId" UUID NOT NULL,
     "day" DATE NOT NULL,
-    "status" "PromoEmailStatus" NOT NULL DEFAULT 'SENDING',
+    "status" "DailySummaryEmailStatus" NOT NULL DEFAULT 'SENDING',
     "attempts" INTEGER NOT NULL DEFAULT 1,
     "sentAt" TIMESTAMP(3),
     "lastError" TEXT,
@@ -74,8 +77,10 @@ SELECT app_enable_tenant_rls('"DailySummaryEmail"');
 -- Le fiorerie attive e LIVE (mai le demo, ADR-016) con almeno una persona a cui oggi, nel fuso della
 -- fioreria, il riassunto non è ancora partito: appartenenza attiva, persona attiva con l'email
 -- verificata, riassunto acceso (la sua scelta o il default del ruolo), e per oggi nessuna riga
--- partita, nessuna fallita 3 volte, nessuna in invio da meno di un'ora. Solo gli ID: il lavoro
--- rilegge tutto nel contesto della fioreria (RLS).
+-- partita o saltata (giorno vuoto), nessuna fallita 3 volte, nessuna in invio da meno di un'ora.
+-- Solo gli ID: il lavoro rilegge tutto nel contesto della fioreria (RLS). L'ordine cambia ogni
+-- giorno (una permutazione fissa per giorno): se il giro non le serve tutte, non restano indietro
+-- sempre le stesse.
 CREATE FUNCTION app_daily_summaries_due(max_rows integer)
 RETURNS TABLE (tenant_id uuid)
 LANGUAGE plpgsql
@@ -111,7 +116,7 @@ BEGIN
             OR (today.status = 'SENDING' AND today."updatedAt" < utc_now - interval '60 minutes')
           )
       )
-    ORDER BY t.id
+    ORDER BY md5(t.id::text || utc_now::date::text)
     LIMIT max_rows;
   PERFORM set_config('app.bypass_rls', previous, true);
 END;

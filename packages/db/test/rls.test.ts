@@ -5721,7 +5721,7 @@ describe('V1 passo 7: il preventivo per email e il riassunto del giorno (ADR-096
     tenantId: string,
     membershipId: string,
     data: Partial<{
-      status: 'SENDING' | 'SENT' | 'FAILED';
+      status: 'SENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
       attempts: number;
       sentAt: Date | null;
       updatedAt: Date;
@@ -5885,5 +5885,8 @@ describe('V1 passo 7: il preventivo per email e il riassunto del giorno (ADR-096
         WHERE id = ${row.id}::uuid`,
     );
     expect(await due(shop.tenantId)).toEqual([shop.tenantId]);
+    // Giorno vuoto per quella persona: segnato SKIPPED, la fioreria esce dal giro fino a domani.
+    await update({ status: 'SKIPPED', attempts: 1 });
+    expect(await due(shop.tenantId)).toEqual([]);
   });
 });

@@ -4164,22 +4164,31 @@ model CareMessageDigest {
   @@unique([tenantId, day])
 }
 
+/// Lo stato del riassunto del giorno di una persona (ADR-096). SKIPPED: quel giorno per lei non
+/// c'era niente da dire (nessuna email), e la fioreria esce dal giro del lavoro fino a domani.
+enum DailySummaryEmailStatus {
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
 /// Il riassunto del giorno mandato a un membro della squadra (ADR-096): una riga per persona,
 /// fioreria e giorno, presa in carico (SENDING) prima di mandare, così due giri insieme non mandano
 /// due email; una fallita si riprova fino a 3 volte, una ferma da un'ora si chiude.
 model DailySummaryEmail {
-  id           String           @id @default(uuid(7)) @db.Uuid
-  tenantId     String           @db.Uuid
-  membershipId String           @db.Uuid
+  id           String                  @id @default(uuid(7)) @db.Uuid
+  tenantId     String                  @db.Uuid
+  membershipId String                  @db.Uuid
   /// Il giorno della fioreria (nel suo fuso orario).
-  day          DateTime         @db.Date
-  status       PromoEmailStatus @default(SENDING)
-  attempts     Int              @default(1)
+  day          DateTime                @db.Date
+  status       DailySummaryEmailStatus @default(SENDING)
+  attempts     Int                     @default(1)
   sentAt       DateTime?
   /// Codice dell'ultimo errore (mai il testo del provider).
   lastError    String?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   membership Membership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
