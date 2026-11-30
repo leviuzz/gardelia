@@ -4230,4 +4230,83 @@ describe('M8-1: consenso, date di chi compra e codici online (ADR-094)', () => {
     await db.user.update({ where: { id: lucia.id }, data: { emailVerified: false } });
     expect(await consents(lucia.id)).toEqual([]);
   });
+
+  it('la fioreria delle date: solo le date della persona del contesto, solo nome e vetrina', async () => {
+    const owner = await createTestUser(db);
+    const stranger = await createTestUser(db);
+    const open = await createTestTenant(db, { displayName: 'Florería de la fecha' });
+    const quiet = await createTestTenant(db, { displayName: 'Florería sin tienda' });
+    await withSystemContext(db, { reason: 'test fixture: store of the date' }, (tx) =>
+      tx.onlineStore.create({
+        data: {
+          tenantId: open.tenantId,
+          isPublished: true,
+          publishedAt: new Date(),
+          ordersEnabled: true,
+          paymentMethods: ['CASH'],
+        },
+      }),
+    );
+    for (const user of [owner, stranger]) {
+      await withUserContext(db, user.id, (tx) =>
+        tx.buyerProfile.create({ data: { userId: user.id } }),
+      );
+    }
+    const create = (shopTenantId: string | null) =>
+      withUserContext(db, owner.id, (tx) =>
+        tx.buyerOccasion.create({
+          data: { userId: owner.id, type: 'BIRTHDAY', month: 3, day: 3, shopTenantId },
+          select: { id: true },
+        }),
+      );
+    const withShop = await create(open.tenantId);
+    const withQuietShop = await create(quiet.tenantId);
+    await create(null);
+    const shops = (userId: string) =>
+      withUserContext(
+        db,
+        userId,
+        (tx) =>
+          tx.$queryRaw<
+            { occasion_id: string; shop_slug: string; shop_name: string; orders_open: boolean }[]
+          >`SELECT occasion_id, shop_slug, shop_name, orders_open FROM app_buyer_occasion_shops()`,
+      );
+    // Chi compra non legge "Tenant" (RLS): la funzione gli dà solo nome e vetrina.
+    const direct = await withUserContext(db, owner.id, (tx) =>
+      tx.tenant.findFirst({ where: { id: open.tenantId } }),
+    );
+    expect(direct).toBeNull();
+    const rows = await shops(owner.id);
+    expect(new Map(rows.map((row) => [row.occasion_id, row]))).toEqual(
+      new Map([
+        [
+          withShop.id,
+          {
+            occasion_id: withShop.id,
+            shop_slug: open.slug,
+            shop_name: 'Florería de la fecha',
+            orders_open: true,
+          },
+        ],
+        [
+          withQuietShop.id,
+          {
+            occasion_id: withQuietShop.id,
+            shop_slug: quiet.slug,
+            shop_name: 'Florería sin tienda',
+            orders_open: false,
+          },
+        ],
+      ]),
+    );
+    // Un'altra persona e il contesto senza persona non vedono niente.
+    expect(await shops(stranger.id)).toEqual([]);
+    const none = await withSystemContext(
+      db,
+      { reason: 'test: no user' },
+      (tx) =>
+        tx.$queryRaw<{ occasion_id: string }[]>`SELECT occasion_id FROM app_buyer_occasion_shops()`,
+    );
+    expect(none).toEqual([]);
+  });
 });

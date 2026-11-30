@@ -8,6 +8,7 @@ import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@
 import {
   AUDIT_ACTIONS,
   PROMO_DISCOUNT_PAGE_SIZE,
+  formatOrderNumber,
   formatPromoCode,
   isUuid,
   normalizePromoCode,
@@ -27,6 +28,7 @@ import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { LIVE_PROMO_ORDER } from '../online-promo-codes';
 
 export interface PromoDiscountDto {
   readonly id: string;
@@ -48,6 +50,12 @@ export interface PromoDiscountDto {
   readonly redeemedAt: string | null;
   readonly redeemedByName: string | null;
   readonly note: string | null;
+  /** M8-1: l'ordine online non annullato con questo codice (da accettare o accettato). */
+  readonly order: {
+    readonly id: string;
+    readonly numberLabel: string;
+    readonly pending: boolean;
+  } | null;
 }
 
 export interface PromoDiscountListResult {
@@ -73,6 +81,8 @@ const discountSelect = {
   redemptionNote: true,
   customer: { select: { displayName: true } },
   occasion: { select: { type: true, label: true, personName: true } },
+  // M8-1: l'ordine online che tiene il codice (al più uno non annullato, indice nel database).
+  orders: { where: LIVE_PROMO_ORDER, select: { id: true, number: true, status: true }, take: 1 },
 } as const satisfies Prisma.OccasionPromoEmailSelect;
 
 type DiscountRow = Prisma.OccasionPromoEmailGetPayload<{ select: typeof discountSelect }>;
@@ -85,14 +95,28 @@ function calendarDate(value: Date): CalendarDate {
   return { year: value.getUTCFullYear(), month: value.getUTCMonth() + 1, day: value.getUTCDate() };
 }
 
-/** Solo le email partite sono sconti: le altre il cliente non le ha mai ricevute. */
+/**
+ * Solo le email partite sono sconti: le altre il cliente non le ha mai ricevute. M8-1: lo stato
+ * guarda anche l'ordine online che tiene il codice (da accettare = nell'ordine, accettato = usato).
+ */
 function statusWhere(
   status: PromoDiscountStatus | null,
   today: Date,
 ): Prisma.OccasionPromoEmailWhereInput {
-  if (status === 'USED') return { redeemedAt: { not: null } };
-  if (status === 'VALID') return { redeemedAt: null, occurrenceDate: { gte: today } };
-  if (status === 'EXPIRED') return { redeemedAt: null, occurrenceDate: { lt: today } };
+  const free = { redeemedAt: null, orders: { none: LIVE_PROMO_ORDER } };
+  if (status === 'USED') {
+    return {
+      OR: [
+        { redeemedAt: { not: null } },
+        { orders: { some: { status: { notIn: ['CANCELLED', 'PENDING_ACCEPTANCE'] } } } },
+      ],
+    };
+  }
+  if (status === 'IN_ORDER') {
+    return { redeemedAt: null, orders: { some: { status: 'PENDING_ACCEPTANCE' } } };
+  }
+  if (status === 'VALID') return { ...free, occurrenceDate: { gte: today } };
+  if (status === 'EXPIRED') return { ...free, occurrenceDate: { lt: today } };
   return {};
 }
 
@@ -108,6 +132,14 @@ async function toDtos(
   const names = new Map(users.map((user) => [user.id, user.name]));
   return rows.map((row) => {
     const validUntil = calendarDate(row.occurrenceDate);
+    const liveOrder = row.orders[0];
+    const order = liveOrder
+      ? {
+          id: liveOrder.id,
+          numberLabel: formatOrderNumber(liveOrder.number),
+          pending: liveOrder.status === 'PENDING_ACCEPTANCE',
+        }
+      : null;
     return {
       id: row.id,
       code: formatPromoCode(row.code),
@@ -118,10 +150,11 @@ async function toDtos(
       discount: { kind: row.discountKind, value: row.discountValue },
       currency: row.currency as CurrencyCode,
       sentAt: (row.sentAt ?? row.occurrenceDate).toISOString(),
-      status: promoDiscountStatus({ redeemed: row.redeemedAt !== null, validUntil }, today),
+      status: promoDiscountStatus({ redeemed: row.redeemedAt !== null, validUntil, order }, today),
       redeemedAt: row.redeemedAt?.toISOString() ?? null,
       redeemedByName: row.redeemedById ? (names.get(row.redeemedById) ?? null) : null,
       note: row.redemptionNote,
+      order,
     };
   });
 }
@@ -157,10 +190,10 @@ export async function listPromoDiscounts(
         ],
       }
     : {};
+  // Stato e ricerca possono avere tutti e due un OR: vanno insieme con AND.
   const where: Prisma.OccasionPromoEmailWhereInput = {
     ...base,
-    ...statusWhere(filters.status, todayDb),
-    ...search,
+    AND: [statusWhere(filters.status, todayDb), search],
   };
   return withTenantContext(getDb(), ctx, async (tx) => {
     const total = await tx.occasionPromoEmail.count({ where });
@@ -176,6 +209,9 @@ export async function listPromoDiscounts(
     const counts = {
       VALID: await tx.occasionPromoEmail.count({
         where: { ...base, ...statusWhere('VALID', todayDb) },
+      }),
+      IN_ORDER: await tx.occasionPromoEmail.count({
+        where: { ...base, ...statusWhere('IN_ORDER', todayDb) },
       }),
       USED: await tx.occasionPromoEmail.count({
         where: { ...base, ...statusWhere('USED', todayDb) },
@@ -226,13 +262,23 @@ export async function redeemPromoDiscount(
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   if (!isUuid(discountId)) throw new NotFoundError('OccasionPromoEmail');
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    // Bloccata come all'invio di un ordine online (M8-1): mai usata due volte insieme.
+    await tx.$queryRaw`SELECT id FROM "OccasionPromoEmail" WHERE id = ${discountId}::uuid AND "tenantId" = ${ctx.tenantId}::uuid FOR UPDATE`;
     const row = await tx.occasionPromoEmail.findFirst({
       where: { id: discountId, tenantId: ctx.tenantId },
-      select: { id: true, status: true, redeemedAt: true, customerId: true },
+      select: {
+        id: true,
+        status: true,
+        redeemedAt: true,
+        customerId: true,
+        orders: { where: LIVE_PROMO_ORDER, select: { id: true }, take: 1 },
+      },
     });
     if (!row) return false;
     if (row.status !== 'SENT') throw new ConflictError('promo_not_sent');
     if (row.redeemedAt) throw new ConflictError('promo_already_used');
+    // Il codice di un ordine online lo usa l'ordine (M8-1): si toglie dall'ordine, non qui.
+    if (row.orders.length > 0) throw new ConflictError('promo_in_order');
     await tx.occasionPromoEmail.update({
       where: { id: row.id },
       data: {

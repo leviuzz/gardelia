@@ -125,5 +125,7 @@ test('i lavori giornalieri rispondono solo con il segreto e dicono cosa hanno fa
     careMessageDigestsSent: expect.any(Number),
     tenantsPurged: expect.any(Number),
     promos: { tenants: expect.any(Number), sent: expect.any(Number), failed: expect.any(Number) },
+    // M8-1: i promemoria delle date speciali di chi compra.
+    buyerReminders: { sent: expect.any(Number), failed: expect.any(Number) },
   });
 });

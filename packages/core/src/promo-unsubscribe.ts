@@ -99,7 +99,7 @@ export async function unsubscribeFromPromotions(
     if (!info.subscribed) return info;
     await tx.customer.update({
       where: { tenantId_id: { tenantId: ids.tenantId, id: ids.customerId } },
-      data: { marketingConsent: false, marketingConsentAt: null },
+      data: { marketingConsent: false, marketingConsentAt: null, marketingConsentSource: null },
     });
     await tx.auditLog.create({
       data: {

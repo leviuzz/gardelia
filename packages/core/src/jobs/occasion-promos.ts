@@ -37,6 +37,7 @@ import {
 import { logger } from '../logger';
 import type { Mailer } from '../mailer';
 import { occasionPromoEmail } from '../promo-email';
+import { storefrontUrl } from '../public-store';
 import { createUnsubscribeToken, unsubscribeUrls } from '../promo-unsubscribe';
 
 export interface OccasionPromoDeps {
@@ -94,6 +95,8 @@ interface TenantPlan {
     readonly name: string;
     readonly contactEmail: string | null;
     readonly contactPhone: string | null;
+    /** M8-1: la vetrina, se prende ordini online (il codice vale anche lì). */
+    readonly storeSlug: string | null;
   };
   readonly country: string;
   readonly currency: CurrencyCode;
@@ -141,6 +144,7 @@ async function planTenant(
     where: { id: tenantId },
     select: {
       displayName: true,
+      slug: true,
       contactEmail: true,
       contactPhone: true,
       marketCountry: true,
@@ -193,10 +197,16 @@ async function planTenant(
     orderBy: { id: 'asc' },
   });
   const due = duePromoOccurrences(occasions, today);
+  // M8-1: con gli ordini online accesi il codice vale anche nella vetrina.
+  const store = await tx.onlineStore.findUnique({
+    where: { tenantId },
+    select: { isPublished: true, ordersEnabled: true },
+  });
   const shop = {
     name: tenant.displayName,
     contactEmail: tenant.contactEmail,
     contactPhone: tenant.contactPhone,
+    storeSlug: store?.isPublished && store.ordersEnabled ? tenant.slug : null,
   };
   const base = { shop, country: tenant.marketCountry, currency: tenant.currency, discount };
   if (due.length === 0) return { ...base, claims: [] };
@@ -292,7 +302,14 @@ async function runForTenant(
             locale,
             to: occasion.customer.email,
             customerName: occasion.customer.displayName,
-            shop: plan.shop,
+            shop: {
+              name: plan.shop.name,
+              contactEmail: plan.shop.contactEmail,
+              contactPhone: plan.shop.contactPhone,
+              storeUrl: plan.shop.storeSlug
+                ? storefrontUrl(deps.appUrl, plan.shop.storeSlug)
+                : null,
+            },
             currency: plan.currency,
             discount: plan.discount,
             occasion: {

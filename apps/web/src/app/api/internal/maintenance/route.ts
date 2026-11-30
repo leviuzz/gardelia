@@ -6,15 +6,19 @@
  *     core). Le pagine mostrano già lo stato effettivo: l'ora non conta.
  *  2. Promo delle date speciali (ADR-047): le email con lo sconto ai clienti (`runOccasionPromos`);
  *     per questo il cron gira di mattina e non a mezzanotte.
- * I due lavori sono indipendenti: se uno fallisce l'altro gira lo stesso. Protetta da
+ *  3. Promemoria delle date speciali di chi compra (M8-1, ADR-094): l'email di Gardelia qualche
+ *     giorno prima di una data di «Mis fechas especiales» (`runBuyerReminders`).
+ * I lavori sono indipendenti: se uno fallisce gli altri girano lo stesso. Protetta da
  * `CRON_SECRET`; senza segreto valido risponde 404 (non rivela che esiste). Idempotente:
  * chiamarla due volte non fa danni e non rimanda email.
  */
 import {
   getMailer,
   logger,
+  runBuyerReminders,
   runDailyMaintenance,
   runOccasionPromos,
+  type BuyerReminderRunResult,
   type MaintenanceResult,
   type OccasionPromoRunResult,
 } from '@floral/core';
@@ -32,6 +36,7 @@ async function handle(request: Request): Promise<Response> {
   }
   let maintenance: MaintenanceResult | null = null;
   let promos: OccasionPromoRunResult | null = null;
+  let buyerReminders: BuyerReminderRunResult | null = null;
   try {
     maintenance = await runDailyMaintenance(orderMailDeps());
   } catch (error) {
@@ -47,8 +52,20 @@ async function handle(request: Request): Promise<Response> {
   } catch (error) {
     logger.error({ err: error }, 'promo delle date speciali non riuscita');
   }
-  if (!maintenance || !promos) return Response.json({ status: 'error' }, { status: 500 });
-  return Response.json({ ...maintenance, promos });
+  try {
+    const env = serverEnv();
+    buyerReminders = await runBuyerReminders({
+      mailer: getMailer(),
+      appUrl: env.APP_URL,
+      secret: env.BETTER_AUTH_SECRET,
+    });
+  } catch (error) {
+    logger.error({ err: error }, 'promemoria delle date speciali non riusciti');
+  }
+  if (!maintenance || !promos || !buyerReminders) {
+    return Response.json({ status: 'error' }, { status: 500 });
+  }
+  return Response.json({ ...maintenance, promos, buyerReminders });
 }
 
 export const GET = handle;

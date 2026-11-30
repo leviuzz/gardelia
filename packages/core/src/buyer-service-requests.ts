@@ -561,12 +561,18 @@ export async function submitServiceRequest(
       }
 
       // Cliente del CRM della fioreria: quello con la stessa email, o uno nuovo (il telefono si
-      // scrive su chi non ne aveva uno, come per gli ordini online).
+      // scrive su chi non ne aveva uno, come per gli ordini online). Con «Quiero recibir
+      // promociones» il consenso si accende (M8-1): dalla prenotazione di Floral Care o da una
+      // richiesta.
       const crm = await linkBuyerCustomerTx(tx, {
         tenantId,
-        user,
+        user: { id: buyer.userId, ...user },
         contactPhone: input.contactPhone,
         fromSearch: options.fromSearch,
+        marketingConsent: input.marketingConsent
+          ? { via: booking ? 'care_booking' : 'service_request' }
+          : null,
+        request: options.request,
       });
       const number = await nextTenantCounter(tx, tenantId, 'service_request');
       await tx.serviceRequest.create({

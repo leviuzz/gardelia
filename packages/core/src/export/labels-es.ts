@@ -50,6 +50,7 @@ import {
   type VenueType,
   type WeeklyDuration,
   type AssistantPackRequestStatus,
+  type MarketingConsentSource,
 } from '@floral/domain';
 
 export const YES = 'sí';
@@ -147,6 +148,10 @@ export const LABELS = {
     MembershipStatus,
     string
   >,
+  consentSource: {
+    SHOP: 'La florería',
+    ONLINE: 'El cliente en línea',
+  } satisfies Record<MarketingConsentSource, string>,
   occasion: {
     BIRTHDAY: 'Cumpleaños',
     ANNIVERSARY: 'Aniversario',

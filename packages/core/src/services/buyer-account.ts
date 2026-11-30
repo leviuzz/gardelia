@@ -152,6 +152,11 @@ async function lockProfile(tx: TransactionClient, ctx: BuyerContext): Promise<vo
   await tx.$queryRaw`SELECT "userId" FROM "BuyerProfile" WHERE "userId" = ${ctx.userId}::uuid FOR UPDATE`;
 }
 
+/** Lo stesso blocco del profilo per gli altri dati della persona (le date di M8-1). */
+export async function lockBuyerProfileTx(tx: TransactionClient, userId: string): Promise<void> {
+  await lockProfile(tx, { userId, country: 'MX' });
+}
+
 export async function addBuyerAddress(
   ctx: BuyerContext,
   rawInput: unknown,
@@ -403,6 +408,34 @@ export interface BuyerDataExport {
     readonly text: string;
     readonly withPhoto: boolean;
   }[];
+  /**
+   * M8-1: «Mis fechas especiales», con il promemoria, la fioreria da cui è nata (se c'è ancora) e i
+   * promemoria partiti.
+   */
+  readonly specialDates: readonly {
+    /** `BIRTHDAY`, `ANNIVERSARY` o `CUSTOM`. */
+    readonly type: string;
+    readonly label: string | null;
+    readonly personName: string | null;
+    readonly month: number;
+    readonly day: number;
+    readonly year: number | null;
+    readonly remind: boolean;
+    readonly remindDaysBefore: number;
+    readonly shop: string | null;
+    readonly createdAt: string;
+    readonly reminders: readonly {
+      readonly date: string;
+      /** `SENDING`, `SENT` o `FAILED`. */
+      readonly status: string;
+      readonly sentAt: string | null;
+    }[];
+  }[];
+  /** M8-1: le fiorerie che possono mandare promozioni alla persona (con il suo consenso). */
+  readonly shopPromotions: readonly {
+    readonly shop: string;
+    readonly since: string | null;
+  }[];
   /** Floral Care (ADR-084): i contratti che la persona vede o ha visto nella pagina del cliente. */
   readonly floralCare: {
     readonly accesses: readonly {
@@ -476,6 +509,9 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       serviceRequestMessages,
       carePriceAnswers,
       assistantPacks,
+      specialDates,
+      occasionShops,
+      shopConsents,
     ] = await Promise.all([
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
@@ -620,7 +656,34 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           decline_reason: string | null;
         }[]
       >`SELECT * FROM app_buyer_assistant_requests()`,
+      // M8-1: le date speciali con i promemoria; la fioreria con la funzione (RLS su "Tenant").
+      tx.buyerOccasion.findMany({
+        where: { userId: ctx.userId },
+        orderBy: [{ month: 'asc' }, { day: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          type: true,
+          label: true,
+          personName: true,
+          month: true,
+          day: true,
+          year: true,
+          remind: true,
+          remindDaysBefore: true,
+          createdAt: true,
+          reminders: {
+            where: { userId: ctx.userId },
+            orderBy: { occurrenceDate: 'asc' },
+            select: { occurrenceDate: true, status: true, sentAt: true },
+          },
+        },
+      }),
+      tx.$queryRaw<{ occasion_id: string; shop_name: string }[]>`
+        SELECT occasion_id, shop_name FROM app_buyer_occasion_shops()`,
+      tx.$queryRaw<{ shop_name: string; consent_at: Date | null }[]>`
+        SELECT shop_name, consent_at FROM app_buyer_shop_consents()`,
     ]);
+    const shopOf = new Map(occasionShops.map((row) => [row.occasion_id, row.shop_name]));
     return {
       exportedAt: new Date().toISOString(),
       account: {
@@ -694,6 +757,27 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
         sentAt: row.created_at.toISOString(),
         text: row.body,
         withPhoto: row.has_photo,
+      })),
+      specialDates: specialDates.map((date) => ({
+        type: date.type,
+        label: date.label,
+        personName: date.personName,
+        month: date.month,
+        day: date.day,
+        year: date.year,
+        remind: date.remind,
+        remindDaysBefore: date.remindDaysBefore,
+        shop: shopOf.get(date.id) ?? null,
+        createdAt: date.createdAt.toISOString(),
+        reminders: date.reminders.map((reminder) => ({
+          date: reminder.occurrenceDate.toISOString().slice(0, 10),
+          status: reminder.status,
+          sentAt: reminder.sentAt ? reminder.sentAt.toISOString() : null,
+        })),
+      })),
+      shopPromotions: shopConsents.map((row) => ({
+        shop: row.shop_name,
+        since: row.consent_at ? row.consent_at.toISOString() : null,
       })),
       floralCare: {
         accesses: careAccesses.map((row) => ({

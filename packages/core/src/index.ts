@@ -26,6 +26,21 @@ export {
   type OccasionPromoDeps,
   type OccasionPromoRunResult,
 } from './jobs/occasion-promos';
+export {
+  BUYER_REMINDER_TIME_ZONE,
+  runBuyerReminders,
+  type BuyerReminderDeps,
+  type BuyerReminderRunResult,
+} from './jobs/buyer-reminders';
+export {
+  buyerReminderOffUrls,
+  createBuyerReminderOffToken,
+  describeBuyerReminderOff,
+  readBuyerReminderOffToken,
+  turnOffBuyerReminder,
+  type BuyerReminderOffInfo,
+} from './buyer-reminder-off';
+export { buyerOccasionReminderEmail, type BuyerReminderEmailInput } from './buyer-reminder-email';
 export { recordPlatformSecurityEvent } from './audit';
 export {
   ConsoleMailer,
@@ -67,9 +82,11 @@ export {
   getCheckoutForm,
   listBuyerOrders,
   placeMarketplaceOrder,
+  previewCheckoutPromoCode,
   remindPendingOrders,
   type BuyerOrderDto,
   type CheckoutDesignDto,
+  type CheckoutPromoCodeDto,
   type CheckoutFormDto,
   type CheckoutItemDto,
   type PlaceOrderOptions,
@@ -335,6 +352,8 @@ export { normalizeUploadedPhoto, sniffImageType } from './media/images';
 export * from './services/billing';
 export * from './services/builder';
 export * from './services/buyer-account';
+export * from './services/buyer-occasions';
+export * from './services/buyer-promotions';
 export * from './services/catalog';
 export * from './services/catalog-sizes';
 export * from './services/catalog-extras';

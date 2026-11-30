@@ -322,6 +322,11 @@ export interface StoreArrangeDto {
  * Fioreria con la tienda pubblicata, o null (slug sconosciuto, tienda non pubblicata, sospesa).
  * Interna al core (la usa anche l'ordine del cliente, `marketplace-orders.ts`).
  */
+/** L'indirizzo pubblico della vetrina, per le email (`/f/<slug>`, M8-1). */
+export function storefrontUrl(appUrl: string, slug: string): string {
+  return `${appUrl.replace(/\/+$/, '')}/f/${encodeURIComponent(slug)}`;
+}
+
 export async function publishedTenantId(slug: unknown): Promise<string | null> {
   if (typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) return null;
   const rows = await getDb().$queryRaw<{ id: string | null }[]>`

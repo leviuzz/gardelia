@@ -198,7 +198,9 @@
       "designer_offered_limit": "Ya ofreces 150 artículos en «Diseña tu ramo»: quita alguno antes de agregar más.",
       "delivery_closure_limit": "Ya tienes 30 cierres por venir: quita alguno para agregar otro.",
       "order_expired": "El tiempo para responder a este pedido ya pasó: se canceló y avisamos por correo.",
-      "delivery_day_plan_limit": "Ya tienes 30 días especiales programados: quita alguno para preparar otro."
+      "delivery_day_plan_limit": "Ya tienes 30 días especiales programados: quita alguno para preparar otro.",
+      "promo_in_order": "Este código está en un pedido en línea: quítalo del pedido primero.",
+      "order_has_promo_code": "El descuento de este pedido lo pone el código de la promoción: quita el código para escribir otro descuento."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -3551,12 +3553,14 @@
       "statuses": {
         "VALID": "Vigente",
         "USED": "Usado",
-        "EXPIRED": "Vencido"
+        "EXPIRED": "Vencido",
+        "IN_ORDER": "En un pedido"
       },
       "counts": {
         "VALID": "{count, plural, =0 {Ningún descuento vigente} one {# descuento vigente} other {# descuentos vigentes}}",
         "USED": "{count, plural, =0 {Ningún descuento usado} one {# descuento usado} other {# descuentos usados}}",
-        "EXPIRED": "{count, plural, =0 {Ningún descuento vencido} one {# descuento vencido} other {# descuentos vencidos}}"
+        "EXPIRED": "{count, plural, =0 {Ningún descuento vencido} one {# descuento vencido} other {# descuentos vencidos}}",
+        "IN_ORDER": "{count, plural, =0 {Ningún descuento en pedidos en línea} one {# descuento en un pedido en línea} other {# descuentos en pedidos en línea}}"
       },
       "results": "{count, plural, one {# descuento} other {# descuentos}}",
       "emptyTitle": "Aún no hay descuentos",

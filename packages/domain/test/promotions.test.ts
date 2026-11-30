@@ -236,3 +236,28 @@ describe('codici usati nel negozio online (M8-1)', () => {
     expect(wrong.error!.issues[0]!.message).toBe('checkout_promo_invalid');
   });
 });
+
+describe('stato di uno sconto con un ordine online (M8-1)', () => {
+  const validUntil = { year: 2027, month: 5, day: 10 };
+  const today = { year: 2027, month: 5, day: 1 };
+
+  it('nell’ordine finché è da accettare, usato quando la fioreria lo accetta', () => {
+    expect(
+      promoDiscountStatus(
+        { redeemed: false, validUntil, order: { id: 'o', pending: true } },
+        today,
+      ),
+    ).toBe('IN_ORDER');
+    expect(
+      promoDiscountStatus(
+        { redeemed: false, validUntil, order: { id: 'o', pending: false } },
+        today,
+      ),
+    ).toBe('USED');
+    // Annullato l'ordine (niente ordine vivo) torna valido, o scaduto dopo la data.
+    expect(promoDiscountStatus({ redeemed: false, validUntil, order: null }, today)).toBe('VALID');
+    expect(
+      promoDiscountStatus({ redeemed: false, validUntil, order: null }, { ...validUntil, day: 11 }),
+    ).toBe('EXPIRED');
+  });
+});

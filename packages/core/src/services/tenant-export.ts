@@ -13,6 +13,7 @@ import {
   carePortalInviteStatus,
   formatCareChargeNumber,
   formatOrderNumber,
+  formatPromoCode,
   formatQuoteNumber,
   formatServiceRequestNumber,
   formatSubscriptionNumber,
@@ -497,6 +498,20 @@ export async function exportTenantData(
         { header: 'Origen', value: (r) => LABELS.source[r.acquisitionSource] },
         { header: 'Cómo nos conoció', value: (r) => r.acquisitionChannel },
         { header: 'Acepta promociones', value: (r) => yesNo(r.marketingConsent) },
+        // M8-1: chi l'ha registrato (la florería o el cliente en línea) e quando.
+        {
+          header: 'Promociones: registrado por',
+          value: (r) =>
+            r.marketingConsentSource
+              ? (LABELS.consentSource[
+                  r.marketingConsentSource as keyof typeof LABELS.consentSource
+                ] ?? r.marketingConsentSource)
+              : null,
+        },
+        {
+          header: 'Promociones: desde',
+          value: (r) => (r.marketingConsentAt ? dateTime(r.marketingConsentAt) : null),
+        },
         { header: 'Preferencias', value: (r) => r.preferences },
         { header: 'Restricciones', value: (r) => r.restrictions },
         { header: 'Notas', value: (r) => r.notes },
@@ -540,6 +555,8 @@ export async function exportTenantData(
         { header: 'Mes', value: (r) => r.month, numeric: true },
         { header: 'Año', value: (r) => r.year, numeric: true },
         { header: 'Notas', value: (r) => r.notes },
+        // M8-1: la fecha la compartió el cliente con un pedido en línea.
+        { header: 'Compartida por el cliente', value: (r) => yesNo(r.fromBuyerAt !== null) },
       ],
       data.occasions,
     ),
@@ -678,6 +695,11 @@ export async function exportTenantData(
         { header: 'Notas internas', value: (r) => r.notes },
         { header: 'Subtotal', value: (r) => money(r.subtotalMinor), numeric: true },
         { header: 'Descuento', value: (r) => money(r.discountMinor), numeric: true },
+        // M8-1: el código de la promoción usado en el pedido en línea.
+        {
+          header: 'Código de descuento',
+          value: (r) => (r.promoCode ? formatPromoCode(r.promoCode) : null),
+        },
         { header: 'Envío', value: (r) => money(r.deliveryFeeMinor), numeric: true },
         { header: 'Total', value: (r) => money(r.totalMinor), numeric: true },
         { header: 'Pagado', value: (r) => money(r.paidMinor), numeric: true },

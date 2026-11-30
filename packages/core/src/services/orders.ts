@@ -57,6 +57,7 @@ import {
   reversalProblem,
   orderStepsFrom,
   priceOrder,
+  promoCodeDiscountMinor,
   quoteLineQuantitySchema,
   roundedDistanceKm,
   todayInTimeZone,
@@ -76,8 +77,10 @@ import {
   type PaymentMethod,
   type SaleUnit,
   type StoredPlace,
+  type DiscountKind,
 } from '@floral/domain';
 import { notFound, recordAudit } from '../audit';
+import { orderPromoDto, type OrderPromoDto } from '../online-promo-codes';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { shopAcceptDaysTx } from '../delivery-calendar';
@@ -278,6 +281,8 @@ export interface OrderDetailDto extends OrderSummaryDto {
   readonly notes: string | null;
   readonly subtotalMinor: number;
   readonly discountMinor: number;
+  /** M8-1: il codice della promo usato nel negozio online (lo sconto lo decide il codice). */
+  readonly promo: OrderPromoDto | null;
   readonly deliveryFeeMinor: number;
   readonly balanceMinor: number;
   readonly acquisitionSource: AcquisitionSource;
@@ -801,6 +806,7 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
     notes: order.notes,
     subtotalMinor: order.subtotalMinor,
     discountMinor: order.discountMinor,
+    promo: orderPromoDto(order),
     deliveryFeeMinor: order.deliveryFeeMinor,
     balanceMinor:
       order.status === 'CANCELLED' ? 0 : orderBalanceMinor(order.paidMinor, order.totalMinor),
@@ -1892,10 +1898,20 @@ export async function getOrderLineImage(
  * Totali dalle righe, con lo sconto richiesto (ridotto al subtotale se le righe calano) e il costo
  * di consegna già fissato; lo stato del pagamento segue il nuovo totale.
  */
+/** Quello che serve per ricalcolare i totali di un ordine (con il codice della promo, M8-1). */
+interface TotalsOrder {
+  readonly id: string;
+  readonly discountMinor: number;
+  readonly deliveryFeeMinor: number;
+  readonly paidMinor: number;
+  readonly promoDiscountKind: DiscountKind | null;
+  readonly promoDiscountValue: number | null;
+}
+
 async function recalculateOrderTotals(
   tx: TransactionClient,
   ctx: TenantContext,
-  order: { id: string; discountMinor: number; deliveryFeeMinor: number; paidMinor: number },
+  order: TotalsOrder,
   discountMinor?: number,
 ): Promise<void> {
   const lines = await tx.orderLine.findMany({
@@ -1903,7 +1919,15 @@ async function recalculateOrderTotals(
     select: { lineTotalMinor: true },
   });
   const subtotalMinor = lines.reduce((sum, line) => sum + line.lineTotalMinor, 0);
-  const requested = discountMinor ?? order.discountMinor;
+  // M8-1: con il codice di una promo lo sconto lo decide il codice sui prodotti di adesso (una
+  // percentuale segue l'ordine quando cambiano i prodotti); senza, quello scritto dalla fioreria.
+  const requested =
+    order.promoDiscountKind && order.promoDiscountValue
+      ? promoCodeDiscountMinor(
+          { kind: order.promoDiscountKind, value: order.promoDiscountValue },
+          subtotalMinor,
+        )
+      : (discountMinor ?? order.discountMinor);
   const totals = priceOrder({
     subtotalMinor,
     discountMinor: Math.min(requested, subtotalMinor),
@@ -2023,13 +2047,7 @@ export async function createDraftOrder(
 async function insertOrderLine(
   tx: TransactionClient,
   ctx: TenantContext,
-  order: {
-    id: string;
-    number: number;
-    discountMinor: number;
-    deliveryFeeMinor: number;
-    paidMinor: number;
-  },
+  order: TotalsOrder & { readonly number: number },
   draft: LineDraft,
   quantity: number,
 ): Promise<void> {
@@ -2209,6 +2227,8 @@ export async function updateOrderDiscount(
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     const order = await lockOrderForLines(tx, ctx, orderId);
     if (!order) return false;
+    // M8-1: con il codice di una promo lo sconto lo decide il codice («Togli il codice» per primo).
+    if (order.promoCode) throw new ConflictError('order_has_promo_code');
     if (discount > order.subtotalMinor) {
       throw new ValidationError({ discount: 'discount_exceeds_subtotal' });
     }
@@ -2222,6 +2242,50 @@ export async function updateOrderDiscount(
       metadata: {
         number: formatOrderNumber(order.number),
         changes: { discountMinor: { from: order.discountMinor, to: discount } },
+      },
+    });
+    return true;
+  });
+  if (!found) await notFound(ctx, 'Order', orderId);
+}
+
+/**
+ * «Togli il codice» (M8-1): l'ordine perde il codice della promo e il suo sconto; il codice torna
+ * libero (lo stato si deduce dagli ordini). Su un ordine online da accettare è un cambio come gli
+ * altri (M3-2): chi compra lo conferma. Senza codice non cambia niente.
+ */
+export async function removeOrderPromoCode(ctx: TenantContext, orderId: string): Promise<void> {
+  // Come lo sconto: `orders:write`, o lo staff su un ordine online da accettare (`lockOrderForLines`).
+  requirePermission(ctx, 'orders:accept');
+  if (!isUuid(orderId)) throw new NotFoundError('Order');
+  const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    const order = await lockOrderForLines(tx, ctx, orderId);
+    if (!order) return false;
+    if (!order.promoCode) return true;
+    await tx.order.update({
+      where: { tenantId_id: { tenantId: ctx.tenantId, id: order.id } },
+      data: {
+        promoEmailId: null,
+        promoCode: null,
+        promoDiscountKind: null,
+        promoDiscountValue: null,
+      },
+    });
+    await recalculateOrderTotals(
+      tx,
+      ctx,
+      { ...order, promoDiscountKind: null, promoDiscountValue: null },
+      0,
+    );
+    await settlePendingOrderEditTx(tx, ctx, order.id);
+    // Il numero dell'ordine e lo sconto di prima; mai il codice.
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.orderPromoCodeRemoved,
+      entityType: 'Order',
+      entityId: order.id,
+      metadata: {
+        number: formatOrderNumber(order.number),
+        changes: { discountMinor: { from: order.discountMinor, to: 0 } },
       },
     });
     return true;

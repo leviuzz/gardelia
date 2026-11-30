@@ -7,6 +7,8 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge';
 
 const STATUS_BADGE: Readonly<Record<PromoDiscountStatus, BadgeVariant>> = {
   VALID: 'success',
+  // M8-1: in un ordine online ancora da accettare.
+  IN_ORDER: 'info',
   USED: 'muted',
   EXPIRED: 'warning',
 };

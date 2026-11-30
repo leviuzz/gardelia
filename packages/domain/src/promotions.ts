@@ -179,17 +179,9 @@ export function formatPromoCode(code: string): string {
   return `${code.slice(0, 3)}-${code.slice(3)}`;
 }
 
-export const PROMO_DISCOUNT_STATUSES = ['VALID', 'USED', 'EXPIRED'] as const;
+/** `IN_ORDER`: il codice è in un ordine online ancora da accettare (M8-1). */
+export const PROMO_DISCOUNT_STATUSES = ['VALID', 'IN_ORDER', 'USED', 'EXPIRED'] as const;
 export type PromoDiscountStatus = (typeof PROMO_DISCOUNT_STATUSES)[number];
-
-/** Sconto inviato: usato; altrimenti valido fino al giorno della data compreso, poi scaduto. */
-export function promoDiscountStatus(
-  discount: { readonly redeemed: boolean; readonly validUntil: CalendarDate },
-  today: CalendarDate,
-): PromoDiscountStatus {
-  if (discount.redeemed) return 'USED';
-  return compareDates(today, discount.validUntil) <= 0 ? 'VALID' : 'EXPIRED';
-}
 
 /**
  * L'ordine online non annullato che ha il codice (M8-1): da accettare o già accettato. Lo stato del
@@ -198,6 +190,23 @@ export function promoDiscountStatus(
 export interface PromoCodeOrder {
   readonly id: string;
   readonly pending: boolean;
+}
+
+/**
+ * Sconto inviato: usato (segnato al banco, o in un ordine online accettato); nell'ordine (online,
+ * da accettare); altrimenti valido fino al giorno della data compreso, poi scaduto.
+ */
+export function promoDiscountStatus(
+  discount: {
+    readonly redeemed: boolean;
+    readonly validUntil: CalendarDate;
+    readonly order?: PromoCodeOrder | null;
+  },
+  today: CalendarDate,
+): PromoDiscountStatus {
+  if (discount.redeemed) return 'USED';
+  if (discount.order) return discount.order.pending ? 'IN_ORDER' : 'USED';
+  return compareDates(today, discount.validUntil) <= 0 ? 'VALID' : 'EXPIRED';
 }
 
 // -----------------------------------------------------------------------------

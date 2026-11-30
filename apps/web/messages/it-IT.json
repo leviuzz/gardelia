@@ -198,7 +198,9 @@
       "designer_offered_limit": "Offri già 150 articoli in «Disegna il tuo ramo»: togline qualcuno prima di aggiungerne altri.",
       "delivery_closure_limit": "Hai già 30 chiusure in programma: togline una per aggiungerne un'altra.",
       "order_expired": "Il tempo per rispondere a questo ordine è finito: si è annullato e lo abbiamo scritto per email.",
-      "delivery_day_plan_limit": "Hai già 30 giorni speciali in programma: togline uno per prepararne un altro."
+      "delivery_day_plan_limit": "Hai già 30 giorni speciali in programma: togline uno per prepararne un altro.",
+      "promo_in_order": "Questo codice è in un ordine online: toglilo prima dall'ordine.",
+      "order_has_promo_code": "Lo sconto di questo ordine lo decide il codice della promo: togli il codice per scriverne un altro."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -3551,12 +3553,14 @@
       "statuses": {
         "VALID": "Valido",
         "USED": "Usato",
-        "EXPIRED": "Scaduto"
+        "EXPIRED": "Scaduto",
+        "IN_ORDER": "In un ordine"
       },
       "counts": {
         "VALID": "{count, plural, =0 {Nessuno sconto valido} one {# sconto valido} other {# sconti validi}}",
         "USED": "{count, plural, =0 {Nessuno sconto usato} one {# sconto usato} other {# sconti usati}}",
-        "EXPIRED": "{count, plural, =0 {Nessuno sconto scaduto} one {# sconto scaduto} other {# sconti scaduti}}"
+        "EXPIRED": "{count, plural, =0 {Nessuno sconto scaduto} one {# sconto scaduto} other {# sconti scaduti}}",
+        "IN_ORDER": "{count, plural, =0 {Nessuno sconto in ordini online} one {# sconto in un ordine online} other {# sconti in ordini online}}"
       },
       "results": "{count, plural, one {# sconto} other {# sconti}}",
       "emptyTitle": "Ancora nessuno sconto",

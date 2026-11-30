@@ -23,6 +23,7 @@ import {
   type OrderChangeDiff,
   type OrderChangeSchedule,
   type StorePaymentMethod,
+  formatPromoCode,
 } from '@floral/domain';
 import {
   counterOrderConfirmedEmail,
@@ -99,6 +100,9 @@ interface OrderFactsRow {
   readonly windowEndMinutes: number | null;
   readonly totalMinor: number;
   readonly currency: string;
+  /** M8-1: lo sconto del codice della promo, detto accanto al totale. */
+  readonly discountMinor?: number;
+  readonly promoCode?: string | null;
 }
 
 function whenLabel(order: OrderFactsRow): string {
@@ -122,8 +126,17 @@ function orderFacts(shopName: string, order: OrderFactsRow): OnlineOrderEmailFac
     numberLabel: formatOrderNumber(order.number),
     mode: order.fulfillmentMode,
     when: whenLabel(order),
-    totalLabel: formatMoney(order.totalMinor, order.currency as CurrencyCode, LOCALE),
+    totalLabel: totalWithPromo(order),
   };
+}
+
+/** «$510.00 (con tu código K7M-4QH: −$90.00)»: lo sconto del codice accanto al totale (M8-1). */
+function totalWithPromo(order: OrderFactsRow): string {
+  const currency = order.currency as CurrencyCode;
+  const total = formatMoney(order.totalMinor, currency, LOCALE);
+  if (!order.promoCode || !order.discountMinor) return total;
+  const discount = formatMoney(order.discountMinor, currency, LOCALE);
+  return `${total} (con el código ${formatPromoCode(order.promoCode)}: −${discount})`;
 }
 
 /** Invia senza mai far fallire chi chiama. */

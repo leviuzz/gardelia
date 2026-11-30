@@ -198,7 +198,9 @@
       "designer_offered_limit": "You already offer 150 items in «Design your bouquet»: remove some before adding more.",
       "delivery_closure_limit": "You already have 30 upcoming closures: remove one to add another.",
       "order_expired": "The time to answer this order is over: it was cancelled and we sent an email.",
-      "delivery_day_plan_limit": "You already have 30 special days planned: remove one to prepare another."
+      "delivery_day_plan_limit": "You already have 30 special days planned: remove one to prepare another.",
+      "promo_in_order": "This code is in an online order: remove it from the order first.",
+      "order_has_promo_code": "This order's discount comes from the promo code: remove the code to enter another discount."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -3551,12 +3553,14 @@
       "statuses": {
         "VALID": "Valid",
         "USED": "Used",
-        "EXPIRED": "Expired"
+        "EXPIRED": "Expired",
+        "IN_ORDER": "In an order"
       },
       "counts": {
         "VALID": "{count, plural, =0 {No valid discounts} one {# valid discount} other {# valid discounts}}",
         "USED": "{count, plural, =0 {No used discounts} one {# used discount} other {# used discounts}}",
-        "EXPIRED": "{count, plural, =0 {No expired discounts} one {# expired discount} other {# expired discounts}}"
+        "EXPIRED": "{count, plural, =0 {No expired discounts} one {# expired discount} other {# expired discounts}}",
+        "IN_ORDER": "{count, plural, =0 {No discounts in online orders} one {# discount in an online order} other {# discounts in online orders}}"
       },
       "results": "{count, plural, one {# discount} other {# discounts}}",
       "emptyTitle": "No discounts yet",
