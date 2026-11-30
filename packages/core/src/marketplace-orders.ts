@@ -211,6 +211,8 @@ export interface CheckoutFormDto {
      */
     readonly feeTiers: readonly { readonly maxKm: number; readonly feeMinor: number }[];
     readonly origin: Coordinates | null;
+    /** M4-2: senza fasce di costo, il raggio della sede (km), la stessa zona dell'invio. */
+    readonly radiusKm: number | null;
     /**
      * Primo e ultimo giorno che si possono scegliere ("AAAA-MM-GG"). Il primo salta i giorni chiusi
      * (M1); `firstDate` è null se nei prossimi 60 giorni la fioreria non apre mai.
