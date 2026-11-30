@@ -575,6 +575,8 @@ export function publicStoreRoutes(slug: string) {
       withQuery(`${designer}/foto/${segment(itemId)}/${segment(photoId)}`, {
         size: options?.thumb ? 'thumb' : undefined,
       }),
+    /** M8-2: le opinioni con un commento, a pagine (`pagina`). */
+    reviews: (query?: { readonly pagina?: string }) => withQuery(`${home}/opiniones`, query),
   };
 }
 
@@ -621,6 +623,8 @@ export interface StoreLinks {
   ) => string;
   /** M9-1: la pagina «Diseña tu ramo»; null nell'anteprima della fioreria (si apre solo dal vivo). */
   readonly designer: string | null;
+  /** M8-2: «Ver todas» le opinioni (nell'anteprima, Ordini → «Opinioni» della fioreria). */
+  readonly reviews: string;
 }
 
 export function publicStoreLinks(slug: string): StoreLinks {
@@ -635,6 +639,7 @@ export function publicStoreLinks(slug: string): StoreLinks {
     service: routes.service,
     servicePhoto: routes.servicePhoto,
     designer: routes.designer,
+    reviews: routes.reviews(),
   };
 }
 
@@ -654,5 +659,6 @@ export function previewStoreLinks(tenantSlug: string): StoreLinks {
     servicePhoto: (_serviceId, photoId, options) =>
       settings.storeServicePhoto(photoId, options?.thumb ? 'thumb' : 'full'),
     designer: null,
+    reviews: tenantRoutes(tenantSlug).orders.reviews(),
   };
 }

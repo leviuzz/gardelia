@@ -295,7 +295,8 @@
     "clearOccasion": "Remove the occasion {occasion}",
     "chooseCity": "Which city should we deliver to?",
     "noOccasionStores": "No shops have products for this occasion yet.",
-    "pickupTitle": "{count, plural, one {# florist for in-store pickup nearby} other {# florists for in-store pickup nearby}}"
+    "pickupTitle": "{count, plural, one {# florist for in-store pickup nearby} other {# florists for in-store pickup nearby}}",
+    "ratingLabel": "{average} out of 5 stars, {count, plural, one {# review} other {# reviews}}"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1281,7 +1282,20 @@
     "closureRange": "from {from} to {to}",
     "closureDay": "on {date}",
     "windowOnDays": "{window} ({days})",
-    "closure": "The shop closes {range}: no deliveries or pickups on those days."
+    "closure": "The shop closes {range}: no deliveries or pickups on those days.",
+    "reviews": {
+      "title": "Reviews",
+      "count": "{count, plural, one {# review} other {# reviews}}",
+      "summaryLabel": "{average} out of 5 stars, {count, plural, one {# review} other {# reviews}}",
+      "starsLabel": "{rating} out of 5 stars",
+      "anonymous": "Customer",
+      "replyFrom": "Reply from {shop}",
+      "seeAll": "See all reviews",
+      "pageTitle": "Reviews of {shop}",
+      "pageSubtitle": "Reviews from customers who ordered online: only people who received or picked up their order can write one.",
+      "empty": "No reviews with a comment yet.",
+      "back": "Back to {shop}"
+    }
   },
   "timezones": {
     "America/Mexico_City": "Central Time (CDMX, Aguascalientes, Guadalajara, Monterrey)",

@@ -295,7 +295,8 @@
     "clearOccasion": "Quitar la ocasión {occasion}",
     "chooseCity": "¿En qué ciudad lo entregamos?",
     "noOccasionStores": "Todavía no hay florerías con productos para esta ocasión.",
-    "pickupTitle": "{count, plural, one {# florería para recoger en la tienda, cerca de aquí} other {# florerías para recoger en la tienda, cerca de aquí}}"
+    "pickupTitle": "{count, plural, one {# florería para recoger en la tienda, cerca de aquí} other {# florerías para recoger en la tienda, cerca de aquí}}",
+    "ratingLabel": "{average} de 5 estrellas, {count, plural, one {# opinión} other {# opiniones}}"
   },
   "auth": {
     "loginTitle": "Inicia sesión",
@@ -1281,7 +1282,20 @@
     "closureRange": "del {from} al {to}",
     "closureDay": "el {date}",
     "windowOnDays": "{window} ({days})",
-    "closure": "La florería cierra {range}: esos días no hay entregas ni recolecciones."
+    "closure": "La florería cierra {range}: esos días no hay entregas ni recolecciones.",
+    "reviews": {
+      "title": "Opiniones",
+      "count": "{count, plural, one {# opinión} other {# opiniones}}",
+      "summaryLabel": "{average} de 5 estrellas, {count, plural, one {# opinión} other {# opiniones}}",
+      "starsLabel": "{rating} de 5 estrellas",
+      "anonymous": "Cliente",
+      "replyFrom": "Respuesta de {shop}",
+      "seeAll": "Ver todas las opiniones",
+      "pageTitle": "Opiniones de {shop}",
+      "pageSubtitle": "Opiniones de clientes que pidieron en línea: solo opina quien recibió o recogió su pedido.",
+      "empty": "Todavía no hay opiniones con comentario.",
+      "back": "Volver a {shop}"
+    }
   },
   "timezones": {
     "America/Mexico_City": "Tiempo del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",

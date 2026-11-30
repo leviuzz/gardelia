@@ -45,6 +45,7 @@ import { ProductGallery } from '@/components/public/product-gallery';
 import { ProductOrderBox } from '@/components/public/product-order-box';
 import { StoreShell } from '@/components/public/store-shell';
 import { AddToCartButton } from '@/components/public/storefront-cart';
+import { PublicReviewList, StoreRating } from '@/components/public/store-reviews';
 import { StorefrontSort } from '@/components/public/storefront-sort';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -236,6 +237,12 @@ export async function StorefrontView({
               <MapPin className="size-4 shrink-0" aria-hidden="true" />
               {[store.address.neighborhood, store.address.city].filter(Boolean).join(', ')}
             </p>
+          ) : null}
+          {/* M8-2: «★ 4,8 · 23 opiniones», dalla terza opinione visibile. */}
+          {store.reviews ? (
+            <div className="mt-2">
+              <StoreRating summary={store.reviews} locale={locale} href={links.reviews} />
+            </div>
           ) : null}
           <ul className="mt-4 flex flex-wrap gap-2" data-testid="store-facts">
             {facts.map((fact) => {
@@ -550,6 +557,28 @@ export async function StorefrontView({
             </>
           )}
         </section>
+
+        {/* M8-2: le ultime opinioni con un commento (dalla terza visibile), sulla vetrina intera. */}
+        {store.reviews && view.latestReviews.length > 0 && !filtered ? (
+          <section aria-labelledby="reviews" className="mt-10" data-testid="storefront-reviews">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="reviews" className="font-display text-xl font-semibold">
+                {t('reviews.title')}
+              </h2>
+              <StoreRating summary={store.reviews} locale={locale} />
+            </div>
+            <PublicReviewList
+              reviews={view.latestReviews}
+              shopName={store.name}
+              locale={locale}
+              timeZone={store.timezone}
+              testId="storefront-review-list"
+            />
+            <Button asChild variant="outline" className="mt-4">
+              <Link href={links.reviews}>{t('reviews.seeAll')}</Link>
+            </Button>
+          </section>
+        ) : null}
 
         <section className="mt-10 grid gap-4 sm:grid-cols-2">
           {store.openingHours ? (

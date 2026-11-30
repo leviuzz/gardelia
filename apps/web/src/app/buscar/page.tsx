@@ -1,4 +1,4 @@
-import { ArrowLeft, Flower2, Gift, MapPin, Search, X } from 'lucide-react';
+import { ArrowLeft, Flower2, Gift, MapPin, Search, Star, X } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
@@ -100,6 +100,16 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
         : store.fee.exact && store.fee.summary.kind === 'fixed'
           ? t('feeToAddress', { fee: fmt(store.fee.summary.feeMinor) })
           : feeSummaryLabel(store.fee.summary, fmt, tStore),
+      // M8-2: «★ 4,8 (23)», dalla terza opinione visibile come nella vetrina.
+      rating: store.reviews
+        ? {
+            average: format.number(store.reviews.average, {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            }),
+            count: store.reviews.count,
+          }
+        : null,
     };
   };
 
@@ -231,6 +241,7 @@ function StoreList({
     readonly orders: string;
     readonly firstDay: string | null;
     readonly fee: string;
+    readonly rating: { readonly average: string; readonly count: number } | null;
   };
   /** L'occasione scelta: la vetrina si apre già filtrata. */
   readonly occasion: string | undefined;
@@ -262,6 +273,29 @@ function StoreList({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{store.name}</span>
+                {card.rating ? (
+                  <span
+                    className="mt-0.5 flex items-center gap-1 text-sm"
+                    data-testid="search-rating"
+                  >
+                    <Star
+                      className="size-3.5 shrink-0 fill-warning text-warning"
+                      aria-hidden="true"
+                    />
+                    <span aria-hidden="true" className="font-medium tabular-nums">
+                      {card.rating.average}
+                    </span>
+                    <span aria-hidden="true" className="text-muted-foreground tabular-nums">
+                      ({card.rating.count})
+                    </span>
+                    <span className="sr-only">
+                      {t('ratingLabel', {
+                        average: card.rating.average,
+                        count: card.rating.count,
+                      })}
+                    </span>
+                  </span>
+                ) : null}
                 <span className="mt-0.5 flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
                   <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 truncate">

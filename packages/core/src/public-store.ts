@@ -99,6 +99,8 @@ export interface PublicStoreDto {
   readonly slug: string;
   readonly name: string;
   readonly locale: SupportedLocale;
+  /** Il fuso della fioreria (M8-2: il mese di un'opinione è quello della fioreria). */
+  readonly timezone: string;
   readonly currency: string;
   /** Fioreria di prova: la pagina lo dice. */
   readonly isDemo: boolean;
@@ -599,6 +601,7 @@ export async function readStoreHeaderTx(
     slug: tenant.slug,
     name: tenant.displayName,
     locale: resolveLocale(tenant.defaultLocale),
+    timezone: tenant.timezone,
     currency: tenant.currency,
     isDemo: tenant.mode === 'DEMO',
     phone: tenant.contactPhone,

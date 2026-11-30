@@ -28,6 +28,7 @@ describe('dati strutturati della vetrina', () => {
       { weekday: 0 as const, ranges: [] },
     ],
     currency: 'MXN',
+    reviews: null,
   };
 
   it('la fioreria: indirizzo, telefono e orari dai dati della pagina', () => {
@@ -50,6 +51,22 @@ describe('dati strutturati della vetrina', () => {
       }),
     ]);
     expect('image' in data).toBe(false);
+    // Senza la terza opinione visibile, niente media (come in pagina).
+    expect('aggregateRating' in data).toBe(false);
+  });
+
+  it('la fioreria con le opinioni: la media e il numero delle visibili (M8-2)', () => {
+    const data = storeStructuredData(
+      { ...store, reviews: { average: 4.7, count: 23 } },
+      { url: 'https://x.test/f/a', imageUrl: null },
+    );
+    expect(data.aggregateRating).toEqual({
+      '@type': 'AggregateRating',
+      ratingValue: 4.7,
+      reviewCount: 23,
+      bestRating: 5,
+      worstRating: 1,
+    });
   });
 
   it('il prodotto: prezzo in decimali e disponibilità', () => {

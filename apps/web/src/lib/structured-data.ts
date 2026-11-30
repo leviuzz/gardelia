@@ -2,8 +2,8 @@ import type { PublicStoreDto, PublicStoreItemDto } from '@floral/core';
 import { formatTimeOfDay, isCurrencyCode, minorToDecimalString } from '@floral/domain';
 
 /**
- * Dati strutturati per Google (schema.org, M1-2, ADR-087): la fioreria con indirizzo, telefono e
- * orari; il prodotto con prezzo e disponibilità. Solo dati che la pagina mostra già. Regole pure,
+ * Dati strutturati per Google (schema.org, M1-2, ADR-087): la fioreria con indirizzo, telefono,
+ * orari e (M8-2) la media delle opinioni; il prodotto con prezzo e disponibilità. Solo dati che la pagina mostra già. Regole pure,
  * provate in `test/structured-data.test.ts`.
  */
 
@@ -26,7 +26,7 @@ const AVAILABILITY: Readonly<Record<PublicStoreItemDto['availability'], string>>
 
 type StoreFacts = Pick<
   PublicStoreDto,
-  'name' | 'description' | 'phone' | 'address' | 'openingHours' | 'currency'
+  'name' | 'description' | 'phone' | 'address' | 'openingHours' | 'currency' | 'reviews'
 >;
 
 export function storeStructuredData(
@@ -61,6 +61,18 @@ export function storeStructuredData(
               closes: formatTimeOfDay(range.end),
             })),
           ),
+        }
+      : {}),
+    // M8-2: la media e il numero delle opinioni visibili, come in pagina (dalla terza).
+    ...(store.reviews
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: store.reviews.average,
+            reviewCount: store.reviews.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
         }
       : {}),
   };

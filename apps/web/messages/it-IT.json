@@ -295,7 +295,8 @@
     "clearOccasion": "Togli l’occasione {occasion}",
     "chooseCity": "In quale città lo consegniamo?",
     "noOccasionStores": "Non ci sono ancora fiorerie con prodotti per questa occasione.",
-    "pickupTitle": "{count, plural, one {# fioreria dove ritirare in negozio, qui vicino} other {# fiorerie dove ritirare in negozio, qui vicino}}"
+    "pickupTitle": "{count, plural, one {# fioreria dove ritirare in negozio, qui vicino} other {# fiorerie dove ritirare in negozio, qui vicino}}",
+    "ratingLabel": "{average} stelle su 5, {count, plural, one {# opinione} other {# opinioni}}"
   },
   "auth": {
     "loginTitle": "Accedi",
@@ -1281,7 +1282,20 @@
     "closureRange": "dal {from} al {to}",
     "closureDay": "il {date}",
     "windowOnDays": "{window} ({days})",
-    "closure": "La fioreria chiude {range}: in quei giorni niente consegne né ritiri."
+    "closure": "La fioreria chiude {range}: in quei giorni niente consegne né ritiri.",
+    "reviews": {
+      "title": "Opinioni",
+      "count": "{count, plural, one {# opinione} other {# opinioni}}",
+      "summaryLabel": "{average} stelle su 5, {count, plural, one {# opinione} other {# opinioni}}",
+      "starsLabel": "{rating} stelle su 5",
+      "anonymous": "Cliente",
+      "replyFrom": "Risposta di {shop}",
+      "seeAll": "Vedi tutte le opinioni",
+      "pageTitle": "Opinioni su {shop}",
+      "pageSubtitle": "Opinioni dei clienti che hanno ordinato online: scrive solo chi ha ricevuto o ritirato il suo ordine.",
+      "empty": "Ancora nessuna opinione con un commento.",
+      "back": "Torna a {shop}"
+    }
   },
   "timezones": {
     "America/Mexico_City": "Ora del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",
