@@ -5681,3 +5681,209 @@ describe('M7-1: «Fiori ogni settimana», gli abbonamenti di consegne (ADR-095)'
     expect(nobody).toEqual([]);
   });
 });
+
+describe('V1 passo 7: il preventivo per email e il riassunto del giorno (ADR-096)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+  /** Oggi nel fuso delle fiorerie dei test, come lo calcola la funzione (mai il giorno UTC). */
+  async function today(): Promise<Date> {
+    const rows = await db.$queryRaw<{ day: Date }[]>`
+      SELECT (now() AT TIME ZONE 'America/Mexico_City')::date AS day`;
+    return rows[0]!.day;
+  }
+  let shopA: TestTenant;
+  let shopB: TestTenant;
+
+  /** Una fioreria LIVE (le fixture nascono DEMO, come il seed). */
+  async function liveShop(): Promise<TestTenant> {
+    const shop = await createTestTenant(db);
+    await withSystemContext(db, { reason: 'test fixture: live shop' }, (tx) =>
+      tx.tenant.update({ where: { id: shop.tenantId }, data: { mode: 'LIVE' } }),
+    );
+    return shop;
+  }
+
+  async function membershipOf(tenantId: string, userId: string): Promise<string> {
+    const row = await withSystemContext(db, { reason: 'test fixture: membership' }, (tx) =>
+      tx.membership.findFirstOrThrow({ where: { tenantId, userId }, select: { id: true } }),
+    );
+    return row.id;
+  }
+
+  /** Le fiorerie che il lavoro di ogni giorno riceve oggi, fra quelle date. */
+  async function due(...tenantIds: string[]): Promise<string[]> {
+    const rows = await db.$queryRaw<{ tenant_id: string }[]>`
+      SELECT tenant_id FROM app_daily_summaries_due(1000000)`;
+    const wanted = new Set(tenantIds);
+    return rows.map((row) => row.tenant_id).filter((id) => wanted.has(id));
+  }
+
+  async function summaryRow(
+    tenantId: string,
+    membershipId: string,
+    data: Partial<{
+      status: 'SENDING' | 'SENT' | 'FAILED';
+      attempts: number;
+      sentAt: Date | null;
+      updatedAt: Date;
+    }> = {},
+  ) {
+    return withSystemContext(db, { reason: 'test fixture: daily summary' }, async (tx) =>
+      tx.dailySummaryEmail.create({
+        data: { tenantId, membershipId, day: await today(), ...data },
+        select: { id: true },
+      }),
+    );
+  }
+
+  beforeAll(async () => {
+    shopA = await liveShop();
+    shopB = await liveShop();
+  });
+
+  it('il preventivo: al massimo 5 email, e l’ultima c’è solo con almeno una', async () => {
+    const quoteId = await withSystemContext(db, { reason: 'test fixture: quote' }, async (tx) => {
+      const customer = await tx.customer.create({
+        data: { tenantId: shopA.tenantId, displayName: 'Lucía' },
+      });
+      const row = await tx.quote.create({
+        data: { tenantId: shopA.tenantId, number: 1, customerId: customer.id, currency: 'MXN' },
+        select: { id: true },
+      });
+      return row.id;
+    });
+    const update = (data: { emailCount: number; lastEmailedAt: Date | null }) =>
+      withTenantContext(db, ctx(shopA.tenantId), (tx) =>
+        tx.quote.update({ where: { id: quoteId }, data }),
+      );
+    await expect(update({ emailCount: 1, lastEmailedAt: new Date() })).resolves.toBeTruthy();
+    await expect(update({ emailCount: 5, lastEmailedAt: new Date() })).resolves.toBeTruthy();
+    await expect(update({ emailCount: 6, lastEmailedAt: new Date() })).rejects.toThrow();
+    await expect(update({ emailCount: 2, lastEmailedAt: null })).rejects.toThrow();
+    await expect(update({ emailCount: 0, lastEmailedAt: new Date() })).rejects.toThrow();
+  });
+
+  it('il riassunto: CHECK, una riga per persona e giorno, solo nella sua fioreria', async () => {
+    const member = await membershipOf(shopA.tenantId, shopA.owner.id);
+    const insert = (data: Record<string, unknown>) =>
+      withTenantContext(db, ctx(shopA.tenantId), (tx) =>
+        tx.dailySummaryEmail.create({
+          data: {
+            tenantId: shopA.tenantId,
+            membershipId: member,
+            day: new Date('2027-01-05T00:00:00Z'),
+            ...data,
+          },
+        }),
+      );
+    await expect(insert({ attempts: 4 })).rejects.toThrow();
+    await expect(insert({ attempts: 0 })).rejects.toThrow();
+    await expect(insert({ status: 'SENT' })).rejects.toThrow();
+    await expect(insert({ sentAt: new Date() })).rejects.toThrow();
+    await expect(insert({ lastError: 'x'.repeat(61) })).rejects.toThrow();
+    await expect(insert({ status: 'SENT', sentAt: new Date() })).resolves.toBeTruthy();
+    // Il secondo dello stesso giorno no: è la presa in carico contro i doppi.
+    await expect(insert({})).rejects.toThrow();
+    // La fioreria B non lo vede e non scrive per un membro di A.
+    const seenByB = await withTenantContext(db, ctx(shopB.tenantId), (tx) =>
+      tx.dailySummaryEmail.findMany({ where: { membershipId: member } }),
+    );
+    expect(seenByB).toEqual([]);
+    await expect(
+      withTenantContext(db, ctx(shopB.tenantId), (tx) =>
+        tx.dailySummaryEmail.create({
+          data: {
+            tenantId: shopB.tenantId,
+            membershipId: member,
+            day: new Date('2027-01-06T00:00:00Z'),
+          },
+        }),
+      ),
+    ).rejects.toSatisfy((error: unknown) => isForeignKeyViolation(error) || isRlsViolation(error));
+  });
+
+  it('a chi mandarlo oggi: le fiorerie LIVE con qualcuno acceso, verificato e non ancora servito', async () => {
+    const shop = await liveShop();
+    const owner = await membershipOf(shop.tenantId, shop.owner.id);
+    expect(await due(shop.tenantId)).toEqual([shop.tenantId]);
+
+    // Il proprietario lo spegne: resta solo lo staff, spento di default.
+    const staffUser = await addTestMember(db, shop.tenantId, 'STAFF');
+    const staff = await membershipOf(shop.tenantId, staffUser.id);
+    const set = (membershipId: string, dailySummary: boolean | null) =>
+      withTenantContext(db, ctx(shop.tenantId), (tx) =>
+        tx.membership.update({ where: { id: membershipId }, data: { dailySummary } }),
+      );
+    await set(owner, false);
+    expect(await due(shop.tenantId)).toEqual([]);
+    await set(staff, true);
+    expect(await due(shop.tenantId)).toEqual([shop.tenantId]);
+
+    // Persona sospesa, email non verificata, appartenenza sospesa: non contano.
+    const asSystem = <T>(fn: (tx: TransactionClient) => Promise<T>) =>
+      withSystemContext(db, { reason: 'test fixture: daily summary people' }, fn);
+    await asSystem((tx) =>
+      tx.user.update({ where: { id: staffUser.id }, data: { emailVerified: false } }),
+    );
+    expect(await due(shop.tenantId)).toEqual([]);
+    await asSystem((tx) =>
+      tx.user.update({
+        where: { id: staffUser.id },
+        data: { emailVerified: true, status: 'SUSPENDED' },
+      }),
+    );
+    expect(await due(shop.tenantId)).toEqual([]);
+    await asSystem((tx) =>
+      tx.user.update({ where: { id: staffUser.id }, data: { status: 'ACTIVE' } }),
+    );
+    await asSystem((tx) =>
+      tx.membership.update({ where: { id: staff }, data: { status: 'SUSPENDED' } }),
+    );
+    expect(await due(shop.tenantId)).toEqual([]);
+    await asSystem((tx) =>
+      tx.membership.update({ where: { id: staff }, data: { status: 'ACTIVE' } }),
+    );
+    expect(await due(shop.tenantId)).toEqual([shop.tenantId]);
+
+    // Le demo e le fiorerie sospese mai.
+    await asSystem((tx) =>
+      tx.tenant.update({ where: { id: shop.tenantId }, data: { mode: 'DEMO' } }),
+    );
+    expect(await due(shop.tenantId)).toEqual([]);
+    await asSystem((tx) =>
+      tx.tenant.update({
+        where: { id: shop.tenantId },
+        data: { mode: 'LIVE', status: 'SUSPENDED' },
+      }),
+    );
+    expect(await due(shop.tenantId)).toEqual([]);
+    await asSystem((tx) =>
+      tx.tenant.update({ where: { id: shop.tenantId }, data: { status: 'ACTIVE' } }),
+    );
+    expect(await due(shop.tenantId)).toEqual([shop.tenantId]);
+  });
+
+  it('oggi già servito: partito, fallito 3 volte o in invio da poco no; fermo da un’ora sì', async () => {
+    const shop = await liveShop();
+    const owner = await membershipOf(shop.tenantId, shop.owner.id);
+    const row = await summaryRow(shop.tenantId, owner, { status: 'SENT', sentAt: new Date() });
+    expect(await due(shop.tenantId)).toEqual([]);
+    const update = (data: Record<string, unknown>) =>
+      withSystemContext(db, { reason: 'test fixture: daily summary state' }, (tx) =>
+        tx.dailySummaryEmail.update({ where: { id: row.id }, data }),
+      );
+    await update({ status: 'FAILED', sentAt: null, attempts: 2 });
+    expect(await due(shop.tenantId)).toEqual([shop.tenantId]);
+    await update({ attempts: 3 });
+    expect(await due(shop.tenantId)).toEqual([]);
+    await update({ status: 'SENDING', attempts: 1 });
+    expect(await due(shop.tenantId)).toEqual([]);
+    await withSystemContext(
+      db,
+      { reason: 'test fixture: stale summary' },
+      (tx) =>
+        tx.$executeRaw`UPDATE "DailySummaryEmail" SET "updatedAt" = now() - interval '2 hours'
+        WHERE id = ${row.id}::uuid`,
+    );
+    expect(await due(shop.tenantId)).toEqual([shop.tenantId]);
+  });
+});

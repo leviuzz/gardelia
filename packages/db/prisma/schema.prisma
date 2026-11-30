@@ -419,6 +419,7 @@ model Tenant {
   careMessages                CareMessage[]
   carePortalReads             CarePortalRead[]
   careMessageDigests          CareMessageDigest[]
+  dailySummaryEmails          DailySummaryEmail[]
   orderMessages               OrderMessage[]
   orderBuyerReads             OrderBuyerRead[]
   orderNotices                OrderNotice[]
@@ -531,6 +532,9 @@ model Membership {
   status        MembershipStatus @default(ACTIVE)
   invitedById   String?          @db.Uuid
   deactivatedAt DateTime?
+  /// Il riassunto del giorno per email (ADR-096): null = il default del ruolo (acceso per
+  /// proprietario e gerente, spento per lo staff); true o false = la scelta della persona.
+  dailySummary  Boolean?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
@@ -542,6 +546,8 @@ model Membership {
   orderCashCollections OrderCashCollection[] @relation("OrderCashCollector")
   /// Visite di Floral Care assegnate a questo membro (ADR-075).
   careVisits           CareVisit[]
+  /// I riassunti del giorno mandati a questo membro (ADR-096).
+  dailySummaryEmails   DailySummaryEmail[]
 
   @@unique([tenantId, userId])
   @@unique([tenantId, id])
@@ -1364,6 +1370,10 @@ model Quote {
   /// La richiesta di un servizio della vetrina da cui nasce (M5-2, ADR-089): al massimo un
   /// preventivo aperto per richiesta (indice unico parziale nella migrazione).
   serviceRequestId  String?           @db.Uuid
+  /// Email del preventivo mandate al cliente del banco (ADR-096): quante (al massimo 5, CHECK) e
+  /// l'ultima, per i limiti di «Manda per email».
+  emailCount        Int               @default(0)
+  lastEmailedAt     DateTime?
   createdById       String?           @db.Uuid
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
@@ -4152,6 +4162,30 @@ model CareMessageDigest {
 
   @@unique([tenantId, id])
   @@unique([tenantId, day])
+}
+
+/// Il riassunto del giorno mandato a un membro della squadra (ADR-096): una riga per persona,
+/// fioreria e giorno, presa in carico (SENDING) prima di mandare, così due giri insieme non mandano
+/// due email; una fallita si riprova fino a 3 volte, una ferma da un'ora si chiude.
+model DailySummaryEmail {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  tenantId     String           @db.Uuid
+  membershipId String           @db.Uuid
+  /// Il giorno della fioreria (nel suo fuso orario).
+  day          DateTime         @db.Date
+  status       PromoEmailStatus @default(SENDING)
+  attempts     Int              @default(1)
+  sentAt       DateTime?
+  /// Codice dell'ultimo errore (mai il testo del provider).
+  lastError    String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, membershipId, day])
 }
 
 // -----------------------------------------------------------------------------
