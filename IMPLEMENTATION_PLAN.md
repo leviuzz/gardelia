@@ -1770,6 +1770,38 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M4-1 «Giorni e orari» (30/11, ADR-093) — sul ramo di lavoro
+
+- **Piano:** `docs/MARKETPLACE_FLOWS.md` §11. Due rilasci: M4-1 «Giorni e orari» (qui) e M4-2
+  «Capienza, giorni di punta e zona», con il suo piano di dettaglio prima di partire.
+- **Fatto:**
+  - S1 dominio (`07c1925`): fasce con i loro giorni, chiusure per data, ora limite per gli ordini di
+    oggi (anche nel fuso della fioreria), il calendario dei 60 giorni con lo stato di ogni giorno, la
+    scadenza con i giorni della fioreria, gli schemi delle Impostazioni;
+  - S2 migrazione `delivery_calendar` (`fb49939`): `DeliveryWindow.weekdays`, `DeliveryClosure` con
+    RLS, `OnlineStore` con modi, ora limite (14:00 a chi aveva già l'anticipo 0) e giorni per
+    accettare, le funzioni della scadenza e del promemoria con i giorni della fioreria, la ricerca
+    con modi, ora limite e chiusure; test RLS e le funzioni SQL contro il dominio;
+  - S3 servizi (`b463bf9`, `06d640a`, `db81510`): Impostazioni (giorni delle fasce, chiusure con il
+    conteggio degli ordini, «Ordini online»), il lettore unico `loadOrderDaysTx`, modulo d'ordine con
+    il calendario e invio che ricontrolla modo, giorno e fascia, vetrina e ricerca, «Accetta» e le
+    risposte di chi compra dopo la scadenza che annullano l'ordine (`expirePendingOrderIfDueTx`),
+    Ordini → Giorno e Calendario con le chiusure; `delivery-calendar.test.ts`;
+  - S4 pagine (`72fa958`, `901ab53`): Impostazioni → Consegne e → Negozio online → «Ordini online»,
+    il calendario del modulo d'ordine, vetrina e ricerca con modi e chiusure, i testi con i giorni
+    della fioreria, Ordini → Giorno e Calendario, gli avvisi al banco (data chiusa, fascia fuori
+    giorno); testi nelle tre lingue; E2E `delivery-calendar.spec.ts` a 320 px e gli aiuti del
+    calendario negli E2E di prima;
+  - S5 documenti: ADR-093, ARCHITECTURE, MARKETPLACE_FLOWS §11, V1_SCOPE, termini per chi compra
+    (§3) e `docs/legal/README.md` punto 12, `legal:sync`.
+- **Controlli:** lint, formato, tipi, 1814 test (174 file), build; E2E toccati verdi in locale
+  (`delivery-calendar`, `delivery`, `errors`, `marketplace-*`, `storefront*`, `online-store`,
+  `orders`, `orders-day`, `public-links`, `buyer-privacy`).
+- **Da confermare dal founder:** i PROPOSTO di M4-1 (ADR-093), fra cui la prossima chiusura in
+  vetrina sui 60 giorni del calendario invece dei 14 del piano.
+- **Prossimo:** il piano di dettaglio di M4-2 e i suoi passi; poi la revisione minuziosa di tutto
+  M4, i controlli completi, la CI, staging e il recap.
+
 ### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 su staging (30/11)
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §10. Due rilasci: M9-1 «Componi e ordina» (il fiorista

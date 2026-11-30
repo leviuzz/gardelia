@@ -174,6 +174,19 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   fioreria) fa di due invii uguali un ordine solo, per tutti gli ordini dalla vetrina: si salva la
   chiave del modulo legata al contenuto dell'invio, così lo stesso modulo riaperto con un ordine
   diverso fa un ordine nuovo.
+  **Giorni e orari (M4-1, ADR-093):** le regole dei giorni degli ordini online stanno nel dominio
+  (`marketplaceDateProblem`, `marketplaceWindowProblem`, `orderCalendar`, `pendingOrderDeadline`
+  con i giorni della fioreria, `zonedClock` per oggi e l'ora nel suo fuso); il core le legge una
+  volta con `loadOrderDaysTx` (`core/src/delivery-calendar.ts`: fasce con i loro giorni
+  `DeliveryWindow.weekdays`, giorni chiusi, chiusure per data `DeliveryClosure` dei prossimi 60
+  giorni, anticipo, ora limite, modi e giorni per accettare di `OnlineStore`) dentro la
+  transazione di chi le usa: modulo d'ordine (il calendario `DeliveryCalendar` riceve i 60 giorni
+  già calcolati), invio (che ricontrolla tutto sotto il lock), vetrina, anteprima, ricerca
+  (`app_public_store_directory()` con modi, ora limite e chiusure) e pagina dell'ordine. La scadenza
+  usa `OnlineStore.acceptDays` sia nel dominio sia nelle funzioni SQL del lavoro di ogni giorno;
+  `expirePendingOrderIfDueTx` (`core/src/order-expiry.ts`) annulla un ordine scaduto anche quando
+  lo tocca qualcuno («Accetta l'ordine», le risposte di chi compra ai cambi), con le stesse email.
+  Al banco le chiusure e le fasce fuori giorno sono solo un avviso (`lib/delivery-options.ts`).
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

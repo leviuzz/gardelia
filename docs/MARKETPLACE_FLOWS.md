@@ -722,7 +722,7 @@ dettaglio tecnico va in ADR-090 quando parte.
     ramo è fra gli «omitidos»), e dice quando sostituisce un ramo in corso;
   - con tutti i fiori offerti esauriti la scheda e la pagina non si vedono.
 
-## 11. M4, calendario e capienza (piano di dettaglio del 30/11)
+## 11. M4, calendario e capienza (M4-1 sul ramo di lavoro il 30/11; ADR-093)
 
 - **Perché:** prima del 14 febbraio la fioreria deve poter dire quando non consegna, fino a che ora
   prende gli ordini per oggi e quanti ordini regge; chi compra deve vederlo nel calendario prima di
@@ -766,20 +766,23 @@ dettaglio tecnico va in ADR-090 quando parte.
       primo giorno è domani; le fasce di oggi già iniziate non si scelgono;
     - «Tempo per accettare»: 1, 2 o 3 giorni (3 di default), sempre entro la fine del giorno di
       consegna;
-  - **Ordini → Calendario e Giorno:** i giorni chiusi segnati, con la nota;
-  - **al banco** («Nuovo ordine», «Cambia consegna e biglietto», «Proponi un'altra data»): un
-    avviso per una data chiusa o una fascia che quel giorno non c'è, come oggi per i giorni della
-    settimana;
+  - **Ordini → Giorno:** la chiusura del giorno, con la nota e il link alle chiusure; **Ordini →
+    Calendario:** i giorni chiusi segnati (la nota resta nel Giorno);
+  - **al banco** («Nuovo ordine», «Cambia consegna e biglietto», «Proponi un'altra data», la bozza,
+    l'ordine dal preventivo): un avviso per una data chiusa o una fascia che quel giorno della
+    settimana non c'è, come oggi per i giorni della settimana;
   - **«Accetta l'ordine» dopo la scadenza:** l'ordine si annulla subito, con le email di sempre, e
-    la pagina lo dice.
+    la pagina lo dice; lo stesso per le risposte di chi compra ai cambi (M3-2) arrivate tardi.
 - **M4-1, chi compra:**
   - **vetrina e ricerca:** «Entrega desde …» con chiusure e ora limite; «Solo recoger en tienda» o
-    niente «Recoger en tienda» secondo la fioreria; una chiusura nei prossimi 14 giorni detta in
-    vetrina («Cerrado del 24 al 31 de diciembre»), senza la nota della fioreria;
-  - **modulo d'ordine, passo «Entrega»:** solo i modi che la fioreria offre; **il calendario** di
-    due mesi (da oggi a 60 giorni) con i giorni che non si possono scegliere spenti e il perché
-    («Cerrado», «Muy pronto», «Ya no se reciben pedidos para hoy»), il primo giorno disponibile
-    evidenziato; poi le fasce di quel giorno («A cualquier hora» come oggi);
+    niente «Recoger en tienda» secondo la fioreria; la prossima chiusura dei 60 giorni del
+    calendario detta in vetrina («Cerrado del 24 al 31 de diciembre»), senza la nota della
+    fioreria (il piano diceva 14 giorni: così chi ordina per una data lontana la vede prima);
+  - **modulo d'ordine, passo «Entrega»:** solo i modi che la fioreria offre; **il calendario** dei
+    60 giorni, un mese alla volta con le frecce, con i giorni che non si possono scegliere spenti e
+    il perché per il lettore di schermo («la florería está cerrada», «todavía no», «por hoy ya no
+    se reciben pedidos»), il primo giorno disponibile segnato; poi le fasce di quel giorno («A
+    cualquier hora» come oggi);
   - **all'invio** il server ricontrolla tutto, con un messaggio per caso (chiuso, ora limite,
     fascia che quel giorno non c'è o già iniziata, modo non offerto);
   - **i testi del tempo per accettare** dicono i giorni della fioreria (modulo, pagina dell'ordine,
@@ -797,6 +800,10 @@ dettaglio tecnico va in ADR-090 quando parte.
     ricerca e pagine della fioreria. Registro: `delivery_window.updated`,
     `delivery_closure.added` e `.removed` (le date, mai la nota), `store.orders_updated` con i campi
     nuovi.
+- **M4-1, fatto (30/11, sul ramo di lavoro):** dominio, migrazione `delivery_calendar`, servizi,
+  pagine ed E2E `delivery-calendar.spec.ts` a 320 px (la fioreria mette la fascia del sabato, una
+  chiusura e l'ora limite; chi compra vede il giorno chiuso, la fascia solo il sabato e ordina; gli
+  avvisi al banco; Ordini → Giorno e Calendario; solo ritiro). Le decisioni in ADR-093.
 - **M4-2 (schema; il dettaglio prima di partire):**
   - **capienza:** `DeliveryWindow.capacity` (ordini al giorno in quella fascia) e
     `OnlineStore.dailyCapacity` (ordini al giorno, «a cualquier hora» compresi); vuoto = senza

@@ -3287,8 +3287,9 @@ niente codice nuovo»):**
   M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» (ADR-091:
   M2-1 «Tamaños e colori», M2-2 «Complementi, confezione e Floral Care» e la revisione) su staging
   il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» con la revisione su staging
-  il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; poi M4
-  (piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §11), M8, M7.
+  il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; M4
+  «Calendario e capienza» (ADR-093): M4-1 «Giorni e orari» sul ramo di lavoro il 30/11, poi M4-2
+  «Capienza, giorni di punta e zona» e la revisione; poi M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4119,6 +4120,82 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   browser, la chiave d'invio legata al contenuto, il boceto come aiuto, il tetto del boceto, i
   fiori esauriti, il `tenantId` esplicito). Su staging il 30/11 (merge `54b4e20`, CI run 352 sul
   ramo e 353 su `staging`); M9-2 con il suo piano dopo le risposte del founder.
+
+### ADR-093 — Marketplace M4: calendario e capienza — M4-1 «Giorni e orari» SUL RAMO DI LAVORO (30/11/2026); M4-2 col suo piano
+
+- **Contesto:** blocco M4 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §11),
+  «prima del 14 febbraio»: la fioreria dice quando non consegna, fino a che ora prende gli ordini
+  per oggi e come consegna; chi compra lo vede nel calendario prima di scegliere, non dopo l'invio.
+  Due rilasci: M4-1 «Giorni e orari» (qui) e M4-2 «Capienza, giorni di punta e zona» (piano di
+  dettaglio prima di partire).
+- **Le regole in un posto solo** (dominio, `delivery.ts`, `marketplace-order.ts`,
+  `delivery-calendar.ts`): `marketplaceDateProblem` (troppo presto, oltre 60 giorni, giorno chiuso,
+  chiusura per data, oggi dopo l'ora limite), `marketplaceWindowProblem` (la fascia quel giorno non
+  c'è, o oggi è già iniziata), `orderCalendar` (i 60 giorni con lo stato e le fasce di ciascuno),
+  `firstOrderableDate` e `pendingOrderDeadline` con i giorni della fioreria; l'ora di adesso nel
+  fuso della fioreria con `zonedClock`. Il core le legge una volta (`loadOrderDaysTx` di
+  `core/src/delivery-calendar.ts`) dentro la transazione di chi le usa: modulo, invio, vetrina,
+  anteprima, ricerca, pagina dell'ordine.
+- **Fasce per giorno:** `DeliveryWindow.weekdays` (tutti di default; CHECK
+  `DeliveryWindow_weekdays_check`: da 1 a 7 valori fra 0 e 6, un array a una dimensione);
+  l'unicità resta per orario. Impostazioni → Consegne: i giorni nel modulo e in «Cambia giorni»
+  (`updateDeliveryWindowDays`, `tenant:settings:update`, lock della fioreria, registro
+  `delivery_window.updated`).
+- **Chiusure per data** (ferie, festivi): `DeliveryClosure` (da–a come `DATE`, una nota da 1 a 80
+  caratteri che vede solo la squadra, chi l'ha creata) con RLS e CHECK
+  `DeliveryClosure_values_check` (fine ≥ inizio, al massimo 92 giorni); nel servizio da oggi a 12
+  mesi e fino a 30 future (`delivery_closure_limit`), con il lock della fioreria. Valgono per
+  consegna e ritiro, sono separate dai blocchi di Floral Care e non toccano gli ordini già presi:
+  aggiungendone una si legge quanti ordini ci sono in quei giorni. Si tolgono davvero (sono
+  un'impostazione, come le fasce: il registro le ricorda con `delivery_closure.added` e
+  `.removed`, le date e il conteggio, mai la nota); un ID di un'altra fioreria risponde 404 con
+  l'evento.
+- **«Ordini online»:** `OnlineStore.offersDelivery` e `offersPickup` (CHECK
+  `OnlineStore_fulfillment_check`: almeno uno; il ritiro solo con l'indirizzo del negozio,
+  `store_pickup_needs_address`), `sameDayCutoffMinutes` (CHECK `OnlineStore_sameDayCutoff_check`:
+  obbligatoria con l'anticipo 0; la migrazione mette le 14:00 alle fiorerie che l'avevano già) e
+  `acceptDays` (CHECK `OnlineStore_acceptDays_check`, da 1 a 3, 3 di default). Registro
+  `store.orders_updated` con il diff.
+- **Chi compra:** il modulo d'ordine ha il calendario (`DeliveryCalendar`): un mese alla volta con
+  le frecce, un pulsante per giorno con l'etichetta del giorno e del suo stato, i giorni che non si
+  scelgono spenti, il primo che si può scegliere segnato, nessun giorno scelto in partenza; poi le
+  fasce di quel giorno («A cualquier hora» resta); solo i modi che la fioreria offre. All'invio il
+  server ricontrolla modo, giorno e fascia sotto il lock di sempre (`checkout_mode_unavailable`,
+  `checkout_closed_day`, `checkout_closed_date`, `checkout_past_cutoff` e gli errori della
+  fascia). Vetrina e ricerca dicono i modi, il primo giorno con chiusure e ora limite, le fasce con
+  i loro giorni e la prossima chiusura dei 60 giorni del calendario (solo le date). I testi del
+  tempo per accettare dicono i giorni della fioreria (modulo, pagina dell'ordine, link di stato,
+  email).
+- **La scadenza con i giorni della fioreria:** `app_pending_orders_to_expire(max_rows)` e
+  `app_pending_orders_to_remind(horizon_hours, max_rows)` leggono `OnlineStore.acceptDays` (3 se
+  la fioreria non ha la riga), la stessa regola del dominio, provata contro il dominio con giorni
+  diversi per fioreria. `expirePendingOrderIfDueTx` annulla un ordine scaduto nella transazione di
+  chi lo tocca: «Accetta l'ordine» e le risposte di chi compra ai cambi (M3-2) dopo la scadenza
+  annullano l'ordine con le email di sempre e rispondono `order_expired`, come il lavoro di ogni
+  giorno.
+- **La fioreria:** Ordini → Giorno dice la chiusura con la nota e il link alle chiusure; Ordini →
+  Calendario segna i giorni chiusi; al banco («Nuovo ordine», «Cambia consegna e biglietto»,
+  «Proponi un'altra data», la bozza, l'ordine dal preventivo) solo un avviso per una data chiusa o
+  per una fascia che quel giorno della settimana non c'è, come per i giorni chiusi.
+- **PROPOSTO di M4-1 (da confermare in staging):**
+  1. ogni fascia con i suoi giorni;
+  2. chiusure per data fino a 92 giorni l'una, entro 12 mesi, fino a 30 in programma, per consegna e
+     ritiro, senza cambiare gli ordini già presi;
+  3. chi compra vede i giorni chiusi, mai la nota;
+  4. l'ora limite obbligatoria con «Per lo stesso giorno», 14:00 di default (anche per chi l'aveva
+     già acceso);
+  5. «Solo consegna» o «Solo ritiro»;
+  6. il tempo per accettare da 1 a 3 giorni, sempre entro la fine del giorno di consegna;
+  7. «Accetta» dopo la scadenza annulla subito;
+  8. il calendario senza un giorno scelto in partenza;
+  9. la vetrina dice la prossima chiusura dei 60 giorni del calendario (il piano diceva 14), così
+     chi ordina per una data lontana la vede prima di aprire il modulo.
+- **DA VALIDARE:** termini per chi compra (il tempo per accettare scelto dalla fioreria, da 1 a 3
+  giorni; chiusure, fasce per giorno e ora limite decise dalla fioreria), `docs/legal/README.md`
+  punto 12.
+- **Stato:** M4-1 sul ramo di lavoro (S1 `07c1925`, S2 `fb49939`, S3 `b463bf9`, `06d640a` e
+  `db81510`, S4 `72fa958` e `901ab53`); E2E `delivery-calendar.spec.ts` a 320 px. Poi il piano di
+  dettaglio di M4-2, i suoi passi e la revisione di tutto M4 prima di staging.
 
 ## 3. Proposte da approvare
 
