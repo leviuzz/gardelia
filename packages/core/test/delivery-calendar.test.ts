@@ -42,7 +42,7 @@ import {
   searchPublicStores,
   setOnlineStorePublished,
   updateDeliverySettings,
-  updateDeliveryWindowDays,
+  updateDeliveryWindow,
   updateOnlineOrderSettings,
   updateOnlineStore,
   updateTenantProfile,
@@ -179,7 +179,7 @@ describe('fasce per giorno della settimana', () => {
       weekdays: [6],
     });
 
-    await updateDeliveryWindowDays(shop.owner, id, { weekdays: ['5', '6', '6'] });
+    await updateDeliveryWindow(shop.owner, id, { weekdays: ['5', '6', '6'] });
     expect((await window()).weekdays).toEqual([5, 6]);
     const updated = await auditOf(id, 'delivery_window.updated');
     expect(updated).toHaveLength(1);
@@ -189,16 +189,16 @@ describe('fasce per giorno della settimana', () => {
       changes: { weekdays: { from: [6], to: [5, 6] } },
     });
     // Gli stessi giorni: niente da registrare.
-    await updateDeliveryWindowDays(shop.owner, id, { weekdays: ['5', '6'] });
+    await updateDeliveryWindow(shop.owner, id, { weekdays: ['5', '6'] });
     expect(await auditOf(id, 'delivery_window.updated')).toHaveLength(1);
     // Un giorno sbagliato.
-    await expect(
-      updateDeliveryWindowDays(shop.owner, id, { weekdays: ['7'] }),
-    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateDeliveryWindow(shop.owner, id, { weekdays: ['7'] })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
 
-    await expect(
-      updateDeliveryWindowDays(shop.staff, id, { weekdays: ['1'] }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(updateDeliveryWindow(shop.staff, id, { weekdays: ['1'] })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     expect((await window()).weekdays).toEqual([5, 6]);
   });
 
@@ -208,14 +208,14 @@ describe('fasce per giorno della settimana', () => {
       end: '15:00',
       weekdays: ['1'],
     });
-    await expect(
-      updateDeliveryWindowDays(shop.owner, id, { weekdays: ['2'] }),
-    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(updateDeliveryWindow(shop.owner, id, { weekdays: ['2'] })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
     expect(await crossTenantEvents(id)).toHaveLength(1);
     const theirs = (await getDeliverySettings(other.owner)).windows.find((w) => w.id === id);
     expect(theirs!.weekdays).toEqual([1]);
     await expect(
-      updateDeliveryWindowDays(shop.owner, 'non-un-id', { weekdays: ['2'] }),
+      updateDeliveryWindow(shop.owner, 'non-un-id', { weekdays: ['2'] }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 });
@@ -547,12 +547,13 @@ describe('chi compra: il calendario del modulo d’ordine e l’invio', () => {
     expect(dayOf(saturday)).toEqual({
       date: toIsoDate(saturday),
       status: 'open',
+      // M4-2: nessun limite, nessuna fascia piena.
       windows: [
-        { start: '09:00', end: '12:00' },
-        { start: '16:00', end: '19:00' },
+        { start: '09:00', end: '12:00', full: false },
+        { start: '16:00', end: '19:00', full: false },
       ],
     });
-    expect(dayOf(weekday).windows).toEqual([{ start: '09:00', end: '12:00' }]);
+    expect(dayOf(weekday).windows).toEqual([{ start: '09:00', end: '12:00', full: false }]);
     expect(form.delivery).toMatchObject({
       offersDelivery: true,
       offersPickup: true,

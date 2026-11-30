@@ -85,7 +85,9 @@
     "delivery_closure_too_long": "Una chiusura dura al massimo 92 giorni: dividila in due.",
     "delivery_closure_past": "Scegli una data da oggi in poi.",
     "delivery_closure_too_far": "Scegli una data entro il prossimo anno.",
-    "store_pickup_needs_address": "Per il ritiro in negozio, prima scrivi l'indirizzo in Impostazioni → Negozio principale."
+    "store_pickup_needs_address": "Per il ritiro in negozio, prima scrivi l'indirizzo in Impostazioni → Negozio principale.",
+    "delivery_day_plan_past": "Scegli una data da oggi in poi.",
+    "delivery_day_plan_too_far": "Scegli una data entro il prossimo anno."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -194,7 +196,8 @@
       "designer_needs_orders": "Prima accendi gli ordini online: senza, nessuno può ordinare il suo ramo.",
       "designer_offered_limit": "Offri già 150 articoli in «Disegna il tuo ramo»: togline qualcuno prima di aggiungerne altri.",
       "delivery_closure_limit": "Hai già 30 chiusure in programma: togline una per aggiungerne un'altra.",
-      "order_expired": "Il tempo per rispondere a questo ordine è finito: si è annullato e lo abbiamo scritto per email."
+      "order_expired": "Il tempo per rispondere a questo ordine è finito: si è annullato e lo abbiamo scritto per email.",
+      "delivery_day_plan_limit": "Hai già 30 giorni speciali in programma: togline uno per prepararne un altro."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -1481,6 +1484,10 @@
     "delivery_closure": {
       "added": "{actor} ha aggiunto una chiusura delle consegne",
       "removed": "{actor} ha tolto una chiusura delle consegne"
+    },
+    "delivery_day_plan": {
+      "saved": "{actor} ha preparato un giorno speciale",
+      "removed": "{actor} ha tolto un giorno speciale"
     }
   },
   "catalog": {
@@ -4178,7 +4185,9 @@
       "past_cutoff": "Per oggi non si prendono più ordini: scegli un altro giorno.",
       "window_not_that_day": "Quell’orario non c’è quel giorno: scegline un altro.",
       "window_started": "Quell’orario è già iniziato: scegline uno più tardi o un altro giorno.",
-      "mode_unavailable": "La fioreria non offre più questa opzione: scegli l’altra."
+      "mode_unavailable": "La fioreria non offre più questa opzione: scegli l’altra.",
+      "checkout_day_full": "Quel giorno non c'è più posto: scegline un altro.",
+      "checkout_window_full": "Quella fascia non ha più posto: scegline un'altra."
     },
     "conflict": {
       "closed": "Questa fioreria per ora non riceve ordini online.",
@@ -4233,7 +4242,8 @@
         "too_soon": "non ancora: la fioreria vuole più preavviso",
         "closed": "la fioreria è chiusa",
         "past_cutoff": "per oggi non si prendono più ordini",
-        "out_of_range": "non si può scegliere"
+        "out_of_range": "non si può scegliere",
+        "full": "quel giorno non c'è più posto"
       },
       "hint": "I giorni barrati non si possono scegliere. Puoi ordinare fino a 60 giorni prima.",
       "chosen": "Hai scelto: {date}",

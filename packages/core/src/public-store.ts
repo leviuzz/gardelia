@@ -17,6 +17,7 @@ import {
   careBookingPriceFrom,
   colorChoiceLines,
   deliveryFeeSummary,
+  deliveryZoneKm,
   firstOrderableDate,
   formatTimeOfDay,
   hasOpeningHours,
@@ -126,7 +127,11 @@ export interface PublicStoreDto {
     readonly defaultFeeMinor: number;
     /** Costo per distanza (ADR-069), dalla fascia più vicina; vuoto se la fioreria non lo usa. */
     readonly feeTiers: readonly { readonly maxKm: number; readonly feeMinor: number }[];
-    readonly radiusKm: number | null;
+    /**
+     * La zona di consegna (M4-2, `deliveryZoneKm`): fin dove arriva l'ultima fascia di costo, se no
+     * il raggio della sede; null = nessuna zona («Entregamos hasta» non si dice).
+     */
+    readonly zoneKm: number | null;
     /** Il costo in una riga per la testata (M1): mai «gratis» per un costo a 0. */
     readonly feeSummary: DeliveryFeeSummary;
     /**
@@ -569,7 +574,8 @@ export async function readStoreHeaderTx(
   ]);
   const region = (code: string) => MX_REGIONS.find((item) => item.code === code)?.name ?? code;
   const today = days.rules.today;
-  const firstDate = firstOrderableDate(today, days.rules);
+  // M4-2: «Entrega desde …» salta anche i giorni pieni.
+  const firstDate = firstOrderableDate(today, days.rules, days.capacity);
   return {
     slug: tenant.slug,
     name: tenant.displayName,
@@ -604,7 +610,7 @@ export async function readStoreHeaderTx(
         maxKm: tier.maxMeters / 1000,
         feeMinor: tier.feeMinor,
       })),
-      radiusKm: location?.deliveryRadiusKm ?? null,
+      zoneKm: deliveryZoneKm({ tiers: feeTiers, radiusKm: location?.deliveryRadiusKm ?? null }),
       feeSummary: deliveryFeeSummary({
         defaultFeeMinor: tenant.defaultDeliveryFeeMinor,
         tierFeesMinor: feeTiers.map((tier) => tier.feeMinor),

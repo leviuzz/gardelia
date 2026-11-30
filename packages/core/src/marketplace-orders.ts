@@ -26,6 +26,7 @@ import {
   EMPTY_PLACE,
   LEGAL_VERSION,
   MARKETPLACE_DATE_ERRORS,
+  CAPACITY_ERRORS,
   MARKETPLACE_WINDOW_ERRORS,
   MARKETPLACE_ORDER_LIMITS,
   MARKETPLACE_WITHDRAWN_REASON,
@@ -56,6 +57,7 @@ import {
   pendingOrderNeedsReminder,
   priceOrder,
   orderLinkExpiry,
+  capacityProblem,
   quoteDeliveryFee,
   resolveArrangeColor,
   resolveLocale,
@@ -378,7 +380,8 @@ export async function getCheckoutForm(
     const today = days.rules.today;
     const pricing = await loadDeliveryPricing(tx, tenantId);
     const now = new Date();
-    const firstDate = firstOrderableDate(today, days.rules);
+    // M4-2: il primo giorno salta anche i giorni pieni.
+    const firstDate = firstOrderableDate(today, days.rules, days.capacity);
     // Il carrello vale solo per i prodotti ordinabili di QUESTA fioreria (RLS + tenantId sopra).
     const orderable = new Set(items.map((item) => item.id));
     const cart = options.cart ?? [];
@@ -451,6 +454,8 @@ export async function getCheckoutForm(
           feeMinor: tier.feeMinor,
         })),
         origin: pricing.origin,
+        // M4-2: senza fasce, oltre il raggio della sede solo ritiro (lo ricontrolla l'invio).
+        radiusKm: pricing.tiers.length === 0 ? pricing.radiusKm : null,
         // Il calendario parte da un giorno aperto (prima poteva partire da uno chiuso).
         minDate: toIsoDate(firstDate ?? earliestMarketplaceDate(today, store.minLeadDays)),
         maxDate: toIsoDate(addDays(today, MARKETPLACE_ORDER_LIMITS.scheduleDaysMax)),
@@ -793,6 +798,9 @@ export async function placeMarketplaceOrder(
         throw new ConflictError('checkout_pending_limit');
       }
 
+      // M4-2: un invio alla volta per fioreria e giorno, così i conti della capienza reggono anche
+      // a due invii contemporanei sull'ultimo posto (sempre dopo il lock della persona).
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`capacity:${tenantId}:${toIsoDate(input.scheduledDate)}`}))`;
       // M4-1: il modo che la fioreria offre, il giorno (anticipo, chiusure, ora limite) e la fascia
       // (in quel giorno della settimana, oggi non ancora iniziata), con le regole del calendario.
       const days = await loadOrderDaysTx(tx, tenantId);
@@ -818,6 +826,17 @@ export async function placeMarketplaceOrder(
           throw new ValidationError({ window: MARKETPLACE_WINDOW_ERRORS[windowProblem] });
         }
       }
+      // M4-2: il giorno o la fascia pieni, con i conti letti dopo il lock del giorno.
+      const full = capacityProblem(
+        days.capacity,
+        input.scheduledDate,
+        input.window ? { startMinutes: input.window.start, endMinutes: input.window.end } : null,
+      );
+      if (full === 'day_full') {
+        throw new ValidationError({ scheduledDate: CAPACITY_ERRORS.day_full });
+      }
+      if (full === 'window_full')
+        throw new ValidationError({ window: CAPACITY_ERRORS.window_full });
 
       // La descrizione delle righe (con i colori scelti) nella lingua del mercato.
       const locale = resolveLocale(tenant.defaultLocale);
@@ -890,6 +909,8 @@ export async function placeMarketplaceOrder(
           defaultFeeMinor: pricing.defaultFeeMinor,
           from: pricing.origin,
           to: freshCoordinates(place, new Date()),
+          // M4-2: una zona sola; senza fasce vale il raggio della sede.
+          radiusKm: pricing.radiusKm,
         });
         if (quote.kind === 'out_of_zone') {
           throw new ValidationError({

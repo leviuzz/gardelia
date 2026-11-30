@@ -6,9 +6,14 @@
 import { getDb, isUniqueViolation, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  DELIVERY_CAPACITY_LIMITS,
   DELIVERY_CLOSURE_LIMITS,
   DELIVERY_LIMITS,
+  ORDER_LIMITS,
+  addDays,
   compareDates,
+  deliveryDayPlanProblem,
+  deliveryDayPlanSchema,
   deliveryClosureProblem,
   deliveryClosureSchema,
   deliverySettingsSchema,
@@ -23,7 +28,10 @@ import {
   toFieldErrors,
   toIsoDate,
   todayInTimeZone,
+  upcomingCarePeakDays,
   type CalendarDate,
+  type CapacityState,
+  type CarePeakDayKey,
   type Coordinates,
   type DeliveryFeeTier,
   type Weekday,
@@ -32,6 +40,7 @@ import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { loadCapacityRulesTx, loadOrderLoadsTx } from '../delivery-calendar';
 import { dateToParts, partsToDate } from './quote-internals';
 
 export interface DeliveryWindowDto {
@@ -41,6 +50,22 @@ export interface DeliveryWindowDto {
   readonly end: string;
   /** I giorni in cui vale (M4-1), in ordine: 0 = domenica … 6 = sabato. */
   readonly weekdays: readonly Weekday[];
+  /** Ordini al massimo in un giorno (M4-2); null = senza limite. */
+  readonly capacity: number | null;
+}
+
+/** Un giorno preparato (M4-2): i suoi limiti al posto di quelli di sempre. */
+export interface DeliveryDayPlanDto {
+  readonly id: string;
+  /** "AAAA-MM-GG". */
+  readonly date: string;
+  /** Il giorno di punta di quella data, se lo è. */
+  readonly peak: CarePeakDayKey | null;
+  readonly dailyCapacity: number | null;
+  /** Le fasce con un limite quel giorno (le altre: senza limite). */
+  readonly windows: readonly { readonly windowId: string; readonly capacity: number }[];
+  /** Ordini che quel giorno occupano già un posto. */
+  readonly orders: number;
 }
 
 /** Una chiusura per data (M4-1, ADR-093): ferie, festivi. */
@@ -65,6 +90,12 @@ export interface DeliverySettingsDto {
   readonly closedWeekdays: readonly Weekday[];
   /** Le chiusure di oggi e dei giorni dopo (M4-1), in ordine di inizio. */
   readonly closures: readonly DeliveryClosureDto[];
+  /** Ordini al giorno al massimo, di sempre (M4-2); null = senza limite. */
+  readonly dailyCapacity: number | null;
+  /** I giorni preparati da oggi in poi (M4-2), in ordine di data. */
+  readonly dayPlans: readonly DeliveryDayPlanDto[];
+  /** I prossimi giorni di punta non ancora preparati (M4-2), uno per data, in ordine. */
+  readonly peakDays: readonly { readonly key: CarePeakDayKey; readonly date: string }[];
   readonly defaultFeeMinor: number;
   /** Costo per distanza (ADR-069), dalla fascia più vicina. */
   readonly feeTiers: readonly DeliveryFeeTierDto[];
@@ -89,11 +120,13 @@ export interface DeliveryPricing {
   readonly tiers: readonly DeliveryFeeTier[];
   readonly defaultFeeMinor: number;
   readonly origin: Coordinates | null;
+  /** Il raggio della sede principale (km); senza fasce è la zona di consegna (M4-2). */
+  readonly radiusKm: number | null;
 }
 
 /**
- * Fasce, costo abituale e posizione della tienda principale, dentro una transazione già aperta nel
- * contesto della fioreria (la usano anche gli ordini online, senza un membro).
+ * Fasce, costo abituale, posizione e raggio della tienda principale, dentro una transazione già
+ * aperta nel contesto della fioreria (la usano anche gli ordini online, senza un membro).
  */
 export async function loadDeliveryPricing(
   tx: TransactionClient,
@@ -110,13 +143,14 @@ export async function loadDeliveryPricing(
     }),
     tx.location.findFirst({
       where: { tenantId, isPrimary: true },
-      select: { latitude: true, longitude: true, coordinatesAt: true },
+      select: { latitude: true, longitude: true, coordinatesAt: true, deliveryRadiusKm: true },
     }),
   ]);
   return {
     tiers: sortFeeTiers(tiers),
     defaultFeeMinor: tenant.defaultDeliveryFeeMinor,
     origin: location ? freshCoordinates(location, new Date()) : null,
+    radiusKm: location?.deliveryRadiusKm ?? null,
   };
 }
 
@@ -125,7 +159,12 @@ export async function getDeliverySettings(ctx: TenantContext): Promise<DeliveryS
   return withTenantContext(getDb(), ctx, async (tx) => {
     const tenant = await tx.tenant.findUniqueOrThrow({
       where: { id: ctx.tenantId },
-      select: { deliveryClosedWeekdays: true, defaultDeliveryFeeMinor: true, timezone: true },
+      select: {
+        deliveryClosedWeekdays: true,
+        defaultDeliveryFeeMinor: true,
+        deliveryDailyCapacity: true,
+        timezone: true,
+      },
     });
     const windows = await tx.deliveryWindow.findMany({
       where: { tenantId: ctx.tenantId },
@@ -139,16 +178,22 @@ export async function getDeliverySettings(ctx: TenantContext): Promise<DeliveryS
       }),
       loadDeliveryPricing(tx, ctx.tenantId),
     ]);
-    const closures = await currentClosuresTx(tx, ctx.tenantId, todayInTimeZone(tenant.timezone));
+    const today = todayInTimeZone(tenant.timezone);
+    const closures = await currentClosuresTx(tx, ctx.tenantId, today);
+    const { dayPlans, peakDays } = await dayPlansTx(tx, ctx, today);
     return {
       windows: windows.map((window) => ({
         id: window.id,
         start: formatTimeOfDay(window.startMinutes),
         end: formatTimeOfDay(window.endMinutes),
         weekdays: window.weekdays.filter(isWeekday),
+        capacity: window.capacity,
       })),
       closedWeekdays: tenant.deliveryClosedWeekdays.filter(isWeekday),
       closures,
+      dailyCapacity: tenant.deliveryDailyCapacity,
+      dayPlans,
+      peakDays,
       defaultFeeMinor: tenant.defaultDeliveryFeeMinor,
       feeTiers: tiers.map((tier) => ({
         id: tier.id,
@@ -169,17 +214,23 @@ export async function updateDeliverySettings(ctx: TenantContext, rawInput: unkno
   await withTenantContext(getDb(), ctx, async (tx) => {
     const before = await tx.tenant.findUniqueOrThrow({
       where: { id: ctx.tenantId },
-      select: { deliveryClosedWeekdays: true, defaultDeliveryFeeMinor: true },
+      select: {
+        deliveryClosedWeekdays: true,
+        defaultDeliveryFeeMinor: true,
+        deliveryDailyCapacity: true,
+      },
     });
     const sameDays =
       before.deliveryClosedWeekdays.length === input.closedWeekdays.length &&
       before.deliveryClosedWeekdays.every((day, index) => day === input.closedWeekdays[index]);
-    if (sameDays && before.defaultDeliveryFeeMinor === input.defaultFee) return;
+    const sameCapacity = before.deliveryDailyCapacity === input.dailyCapacity;
+    if (sameDays && before.defaultDeliveryFeeMinor === input.defaultFee && sameCapacity) return;
     await tx.tenant.update({
       where: { id: ctx.tenantId },
       data: {
         deliveryClosedWeekdays: input.closedWeekdays,
         defaultDeliveryFeeMinor: input.defaultFee,
+        deliveryDailyCapacity: input.dailyCapacity,
       },
     });
     await recordAudit(tx, ctx, {
@@ -201,6 +252,14 @@ export async function updateDeliverySettings(ctx: TenantContext, rawInput: unkno
                   to: input.defaultFee,
                 },
               }),
+          ...(sameCapacity
+            ? {}
+            : {
+                deliveryDailyCapacity: {
+                  from: before.deliveryDailyCapacity,
+                  to: input.dailyCapacity,
+                },
+              }),
         },
       },
     });
@@ -214,7 +273,7 @@ export async function addDeliveryWindow(
   requirePermission(ctx, 'tenant:settings:update');
   const parsed = deliveryWindowSchema.safeParse(rawInput);
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
-  const { start, end, weekdays } = parsed.data;
+  const { start, end, weekdays, capacity } = parsed.data;
   try {
     return await withTenantContext(getDb(), ctx, async (tx) => {
       // Una fascia alla volta per fioreria: il conteggio e l'inserimento non si sovrappongono.
@@ -230,13 +289,18 @@ export async function addDeliveryWindow(
         throw new ConflictError('delivery_window_limit');
       }
       const created = await tx.deliveryWindow.create({
-        data: { tenantId: ctx.tenantId, startMinutes: start, endMinutes: end, weekdays },
+        data: { tenantId: ctx.tenantId, startMinutes: start, endMinutes: end, weekdays, capacity },
       });
       await recordAudit(tx, ctx, {
         action: AUDIT_ACTIONS.deliveryWindowAdded,
         entityType: 'DeliveryWindow',
         entityId: created.id,
-        metadata: { start: formatTimeOfDay(start), end: formatTimeOfDay(end), weekdays },
+        metadata: {
+          start: formatTimeOfDay(start),
+          end: formatTimeOfDay(end),
+          weekdays,
+          ...(capacity === null ? {} : { capacity }),
+        },
       });
       return { id: created.id };
     });
@@ -247,10 +311,10 @@ export async function addDeliveryWindow(
 }
 
 /**
- * «Cambia giorni» di una fascia (M4-1): in quali giorni della settimana si propone. Gli ordini già
- * fatti tengono la loro fascia: il cambio vale per i prossimi.
+ * «Cambia» di una fascia: in quali giorni della settimana si propone (M4-1) e quanti ordini regge in
+ * un giorno (M4-2). Gli ordini già fatti tengono la loro fascia: il cambio vale per i prossimi.
  */
-export async function updateDeliveryWindowDays(
+export async function updateDeliveryWindow(
   ctx: TenantContext,
   windowId: string,
   rawInput: unknown,
@@ -259,20 +323,21 @@ export async function updateDeliveryWindowDays(
   if (!isUuid(windowId)) throw new NotFoundError('DeliveryWindow');
   const parsed = deliveryWindowEditSchema.safeParse(rawInput);
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
-  const { weekdays } = parsed.data;
+  const { weekdays, capacity } = parsed.data;
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     const window = await tx.deliveryWindow.findFirst({
       where: { id: windowId, tenantId: ctx.tenantId },
-      select: { id: true, startMinutes: true, endMinutes: true, weekdays: true },
+      select: { id: true, startMinutes: true, endMinutes: true, weekdays: true, capacity: true },
     });
     if (!window) return false;
     const before = window.weekdays.filter(isWeekday);
-    if (before.length === weekdays.length && before.every((day, i) => day === weekdays[i])) {
-      return true;
-    }
+    const sameDays =
+      before.length === weekdays.length && before.every((day, i) => day === weekdays[i]);
+    const sameCapacity = window.capacity === capacity;
+    if (sameDays && sameCapacity) return true;
     await tx.deliveryWindow.updateMany({
       where: { id: window.id, tenantId: ctx.tenantId },
-      data: { weekdays },
+      data: { weekdays, capacity },
     });
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.deliveryWindowUpdated,
@@ -281,7 +346,10 @@ export async function updateDeliveryWindowDays(
       metadata: {
         start: formatTimeOfDay(window.startMinutes),
         end: formatTimeOfDay(window.endMinutes),
-        changes: { weekdays: { from: before, to: weekdays } },
+        changes: {
+          ...(sameDays ? {} : { weekdays: { from: before, to: weekdays } }),
+          ...(sameCapacity ? {} : { capacity: { from: window.capacity, to: capacity } }),
+        },
       },
     });
     return true;
@@ -542,4 +610,191 @@ export async function removeDeliveryFeeTier(ctx: TenantContext, tierId: string):
     return true;
   });
   if (!removed) await notFound(ctx, 'DeliveryFeeTier', tierId);
+}
+
+// -----------------------------------------------------------------------------
+// Giorni preparati (M4-2, ADR-093): «Prepara il giorno»
+// -----------------------------------------------------------------------------
+
+/**
+ * I giorni preparati da oggi in poi, con gli ordini che li occupano già, e i prossimi giorni di
+ * punta del mercato (uno per data) che non sono ancora preparati.
+ */
+async function dayPlansTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  today: CalendarDate,
+): Promise<Pick<DeliverySettingsDto, 'dayPlans' | 'peakDays'>> {
+  const plans = await tx.deliveryDayPlan.findMany({
+    where: { tenantId: ctx.tenantId, date: { gte: partsToDate(today) } },
+    orderBy: { date: 'asc' },
+    select: {
+      id: true,
+      date: true,
+      dailyCapacity: true,
+      windows: { select: { windowId: true, capacity: true } },
+    },
+  });
+  // Un giorno di punta di più giorni (1–2 novembre) si prepara un giorno alla volta.
+  const peaks = upcomingCarePeakDays(ctx.country, today).flatMap((peak) => {
+    const dates: { key: CarePeakDayKey; date: string }[] = [];
+    for (
+      let date = peak.startDate;
+      compareDates(date, peak.endDate) <= 0;
+      date = addDays(date, 1)
+    ) {
+      dates.push({ key: peak.key, date: toIsoDate(date) });
+    }
+    return dates;
+  });
+  const peakOf = new Map(peaks.map((peak) => [peak.date, peak.key]));
+  const planned = new Set(plans.map((plan) => toIsoDate(dateToParts(plan.date)!)));
+  const last = plans.at(-1);
+  const loads =
+    plans.length === 0
+      ? []
+      : await loadOrderLoadsTx(tx, ctx.tenantId, today, dateToParts(last!.date)!);
+  const loadOf = new Map(loads.map((load) => [toIsoDate(load.date), load.total]));
+  return {
+    dayPlans: plans.map((plan) => {
+      const date = toIsoDate(dateToParts(plan.date)!);
+      return {
+        id: plan.id,
+        date,
+        peak: peakOf.get(date) ?? null,
+        dailyCapacity: plan.dailyCapacity,
+        windows: plan.windows,
+        orders: loadOf.get(date) ?? 0,
+      };
+    }),
+    peakDays: peaks.filter((peak) => !planned.has(peak.date)),
+  };
+}
+
+/**
+ * «Prepara il giorno» (M4-2): per una data, gli ordini al giorno e quelli delle fasce, al posto di
+ * quelli di sempre (vuoto = senza limite). Da oggi a un anno, fino a 30 giorni in programma; la
+ * stessa data si aggiorna. Una fascia di un'altra fioreria risponde 404 con l'evento.
+ */
+export async function saveDeliveryDayPlan(
+  ctx: TenantContext,
+  rawInput: unknown,
+): Promise<{ readonly id: string; readonly created: boolean }> {
+  requirePermission(ctx, 'tenant:settings:update');
+  const parsed = deliveryDayPlanSchema.safeParse(rawInput);
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const input = parsed.data;
+  const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    // Una modifica alla volta per fioreria: il conteggio e l'inserimento non si sovrappongono.
+    const [tenant] = await tx.$queryRaw<{ timezone: string }[]>`
+      SELECT timezone FROM "Tenant" WHERE "id" = ${ctx.tenantId}::uuid FOR UPDATE`;
+    const today = todayInTimeZone(tenant!.timezone);
+    const problem = deliveryDayPlanProblem(input.date, today);
+    if (problem) throw new ValidationError({ date: problem });
+    const windowIds = input.windows.map((entry) => entry.windowId);
+    const own = await tx.deliveryWindow.findMany({
+      where: { tenantId: ctx.tenantId, id: { in: windowIds } },
+      select: { id: true },
+    });
+    const ownIds = new Set(own.map((window) => window.id));
+    const missing = windowIds.find((id) => !ownIds.has(id));
+    if (missing !== undefined) return { kind: 'missing', windowId: missing } as const;
+    const date = partsToDate(input.date);
+    const existing = await tx.deliveryDayPlan.findFirst({
+      where: { tenantId: ctx.tenantId, date },
+      select: { id: true, dailyCapacity: true },
+    });
+    if (!existing) {
+      const upcoming = await tx.deliveryDayPlan.count({
+        where: { tenantId: ctx.tenantId, date: { gte: partsToDate(today) } },
+      });
+      if (upcoming >= DELIVERY_CAPACITY_LIMITS.upcomingPlans) {
+        throw new ConflictError('delivery_day_plan_limit');
+      }
+    }
+    const plan = existing
+      ? await tx.deliveryDayPlan.update({
+          where: { id: existing.id },
+          data: { dailyCapacity: input.dailyCapacity },
+          select: { id: true },
+        })
+      : await tx.deliveryDayPlan.create({
+          data: {
+            tenantId: ctx.tenantId,
+            date,
+            dailyCapacity: input.dailyCapacity,
+            createdById: ctx.userId,
+          },
+          select: { id: true },
+        });
+    await tx.deliveryDayWindowCapacity.deleteMany({
+      where: { tenantId: ctx.tenantId, planId: plan.id },
+    });
+    if (input.windows.length > 0) {
+      await tx.deliveryDayWindowCapacity.createMany({
+        data: input.windows.map((entry) => ({
+          tenantId: ctx.tenantId,
+          planId: plan.id,
+          windowId: entry.windowId,
+          capacity: entry.capacity,
+        })),
+      });
+    }
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.deliveryDayPlanSaved,
+      entityType: 'DeliveryDayPlan',
+      entityId: plan.id,
+      metadata: {
+        date: toIsoDate(input.date),
+        created: !existing,
+        dailyCapacity: input.dailyCapacity,
+        windows: input.windows.length,
+      },
+    });
+    return { kind: 'saved', id: plan.id, created: !existing } as const;
+  });
+  if (result.kind === 'missing') return notFound(ctx, 'DeliveryWindow', result.windowId);
+  return { id: result.id, created: result.created };
+}
+
+/** «Togli» un giorno preparato: quel giorno tornano i limiti di sempre. */
+export async function removeDeliveryDayPlan(ctx: TenantContext, planId: string): Promise<void> {
+  requirePermission(ctx, 'tenant:settings:update');
+  if (!isUuid(planId)) throw new NotFoundError('DeliveryDayPlan');
+  const removed = await withTenantContext(getDb(), ctx, async (tx) => {
+    const plan = await tx.deliveryDayPlan.findFirst({
+      where: { id: planId, tenantId: ctx.tenantId },
+      select: { id: true, date: true },
+    });
+    if (!plan) return false;
+    await tx.deliveryDayPlan.deleteMany({ where: { id: plan.id, tenantId: ctx.tenantId } });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.deliveryDayPlanRemoved,
+      entityType: 'DeliveryDayPlan',
+      entityId: plan.id,
+      metadata: { date: toIsoDate(dateToParts(plan.date)!) },
+    });
+    return true;
+  });
+  if (!removed) await notFound(ctx, 'DeliveryDayPlan', planId);
+}
+
+/**
+ * I limiti e i conti degli ordini da oggi fino al massimo del banco (M4-2), per gli avvisi dei moduli
+ * degli ordini: l'ordine che si sta cambiando (`excludeOrderId`) non conta.
+ */
+export async function getDeliveryLoad(
+  ctx: TenantContext,
+  options: { readonly excludeOrderId?: string } = {},
+): Promise<CapacityState> {
+  requirePermission(ctx, 'orders:read');
+  const today = todayInTimeZone(ctx.timezone);
+  const last = addDays(today, ORDER_LIMITS.scheduleDaysMax);
+  const excludeOrderId =
+    options.excludeOrderId && isUuid(options.excludeOrderId) ? options.excludeOrderId : undefined;
+  return withTenantContext(getDb(), ctx, async (tx) => {
+    const rules = await loadCapacityRulesTx(tx, ctx.tenantId, today, last);
+    const loads = await loadOrderLoadsTx(tx, ctx.tenantId, today, last, { excludeOrderId });
+    return { rules, loads };
+  });
 }

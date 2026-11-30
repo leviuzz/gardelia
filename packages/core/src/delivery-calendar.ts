@@ -8,12 +8,16 @@
 import type { TransactionClient } from '@floral/db';
 import {
   MARKETPLACE_ORDER_LIMITS,
+  ORDER_LOAD_STATUSES,
   addDays,
   formatTimeOfDay,
   isWeekday,
   orderCalendar,
   toIsoDate,
   zonedClock,
+  type CalendarDate,
+  type CapacityState,
+  type DayLoad,
   type DeliveryClosureRule,
   type DeliveryWindowRule,
   type MarketplaceDayRules,
@@ -48,6 +52,90 @@ export interface ShopOrderDays {
   readonly acceptDays: number;
   readonly offersDelivery: boolean;
   readonly offersPickup: boolean;
+  /** M4-2: i limiti di ordini (di sempre e dei giorni preparati) e i conti dei prossimi 60 giorni. */
+  readonly capacity: CapacityState;
+}
+
+/**
+ * I conti degli ordini in programma (`ORDER_LOAD_STATUSES`) per giorno e orario, da `from` a `to`
+ * compresi. `excludeOrderId`: l'ordine che si sta cambiando al banco non conta.
+ */
+export async function loadOrderLoadsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  from: CalendarDate,
+  to: CalendarDate,
+  options: { readonly excludeOrderId?: string } = {},
+): Promise<DayLoad[]> {
+  const grouped = await tx.order.groupBy({
+    by: ['scheduledDate', 'windowStartMinutes', 'windowEndMinutes'],
+    where: {
+      tenantId,
+      scheduledDate: { gte: partsToDate(from), lte: partsToDate(to) },
+      status: { in: [...ORDER_LOAD_STATUSES] },
+      ...(options.excludeOrderId ? { id: { not: options.excludeOrderId } } : {}),
+    },
+    _count: { _all: true },
+  });
+  const byDay = new Map<
+    string,
+    { date: CalendarDate; total: number; windows: DayLoad['windows'] }
+  >();
+  for (const row of grouped) {
+    const date = row.scheduledDate ? dateToParts(row.scheduledDate) : null;
+    if (!date) continue;
+    const key = toIsoDate(date);
+    const day = byDay.get(key) ?? { date, total: 0, windows: [] };
+    const count = row._count._all;
+    const windows =
+      row.windowStartMinutes !== null && row.windowEndMinutes !== null
+        ? [
+            ...day.windows,
+            { startMinutes: row.windowStartMinutes, endMinutes: row.windowEndMinutes, count },
+          ]
+        : day.windows;
+    byDay.set(key, { date, total: day.total + count, windows });
+  }
+  return [...byDay.values()];
+}
+
+/**
+ * I limiti di ordini della fioreria (M4-2): quello del giorno, quelli delle fasce e i giorni
+ * preparati da `from` a `to`.
+ */
+export async function loadCapacityRulesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  from: CalendarDate,
+  to: CalendarDate,
+): Promise<CapacityState['rules']> {
+  const [tenant, windows, plans] = await Promise.all([
+    tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { deliveryDailyCapacity: true },
+    }),
+    tx.deliveryWindow.findMany({
+      where: { tenantId },
+      select: { id: true, startMinutes: true, endMinutes: true, capacity: true },
+    }),
+    tx.deliveryDayPlan.findMany({
+      where: { tenantId, date: { gte: partsToDate(from), lte: partsToDate(to) } },
+      select: {
+        date: true,
+        dailyCapacity: true,
+        windows: { select: { windowId: true, capacity: true } },
+      },
+    }),
+  ]);
+  return {
+    daily: tenant.deliveryDailyCapacity,
+    windows,
+    plans: plans.map((plan) => ({
+      date: dateToParts(plan.date)!,
+      daily: plan.dailyCapacity,
+      windows: plan.windows,
+    })),
+  };
 }
 
 /**
@@ -82,17 +170,19 @@ export async function loadOrderDaysTx(
     }),
   ]);
   const clock = zonedClock(now, tenant.timezone);
+  const last = addDays(clock.today, MARKETPLACE_ORDER_LIMITS.scheduleDaysMax);
   const closures = await tx.deliveryClosure.findMany({
     where: {
       tenantId,
       endDate: { gte: partsToDate(clock.today) },
-      startDate: {
-        lte: partsToDate(addDays(clock.today, MARKETPLACE_ORDER_LIMITS.scheduleDaysMax)),
-      },
+      startDate: { lte: partsToDate(last) },
     },
     orderBy: [{ startDate: 'asc' }, { endDate: 'asc' }],
     select: { startDate: true, endDate: true },
   });
+  // In fila: una transazione usa una sola connessione (ADR-053).
+  const capacityRules = await loadCapacityRulesTx(tx, tenantId, clock.today, last);
+  const loads = await loadOrderLoadsTx(tx, tenantId, clock.today, last);
   return {
     timezone: tenant.timezone,
     rules: {
@@ -110,6 +200,7 @@ export async function loadOrderDaysTx(
     acceptDays: store?.acceptDays ?? MARKETPLACE_ORDER_LIMITS.acceptDays,
     offersDelivery: store?.offersDelivery ?? true,
     offersPickup: store?.offersPickup ?? true,
+    capacity: { rules: capacityRules, loads },
   };
 }
 
@@ -135,18 +226,23 @@ export interface OrderCalendarDayDto {
   /** "AAAA-MM-GG". */
   readonly date: string;
   readonly status: OrderDayStatus;
-  /** Le fasce che si possono scegliere quel giorno ("HH:MM"). */
-  readonly windows: readonly { readonly start: string; readonly end: string }[];
+  /** Le fasce di quel giorno ("HH:MM"); `full` (M4-2): piena, non si sceglie. */
+  readonly windows: readonly {
+    readonly start: string;
+    readonly end: string;
+    readonly full: boolean;
+  }[];
 }
 
 /** I 60 giorni del calendario di chi compra, con lo stato e le fasce di ciascuno. */
 export function orderCalendarDto(days: ShopOrderDays): OrderCalendarDayDto[] {
-  return orderCalendar(days.rules, days.windows).map((day) => ({
+  return orderCalendar(days.rules, days.windows, days.capacity).map((day) => ({
     date: toIsoDate(day.date),
     status: day.status,
     windows: day.windows.map((window) => ({
       start: formatTimeOfDay(window.startMinutes),
       end: formatTimeOfDay(window.endMinutes),
+      full: window.full,
     })),
   }));
 }

@@ -616,8 +616,8 @@ export async function StorefrontView({
               ) : store.delivery.defaultFeeMinor > 0 ? (
                 <li>{t('deliveryFee', { fee: fmt(store.delivery.defaultFeeMinor) })}</li>
               ) : null}
-              {store.delivery.radiusKm ? (
-                <li>{t('radius', { km: store.delivery.radiusKm })}</li>
+              {store.delivery.offersDelivery && store.delivery.zoneKm ? (
+                <li>{t('radius', { km: store.delivery.zoneKm })}</li>
               ) : null}
               {store.address && store.delivery.offersPickup ? (
                 <li className="flex gap-2">

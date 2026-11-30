@@ -85,7 +85,9 @@
     "delivery_closure_too_long": "A closure lasts up to 92 days: split it in two.",
     "delivery_closure_past": "Choose a date from today on.",
     "delivery_closure_too_far": "Choose a date within the next year.",
-    "store_pickup_needs_address": "For in-store pickup, first enter the address in Settings → Main store."
+    "store_pickup_needs_address": "For in-store pickup, first enter the address in Settings → Main store.",
+    "delivery_day_plan_past": "Choose a date from today on.",
+    "delivery_day_plan_too_far": "Choose a date within the next year."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -194,7 +196,8 @@
       "designer_needs_orders": "Turn on online orders first: without them nobody can order their bouquet.",
       "designer_offered_limit": "You already offer 150 items in «Design your bouquet»: remove some before adding more.",
       "delivery_closure_limit": "You already have 30 upcoming closures: remove one to add another.",
-      "order_expired": "The time to answer this order is over: it was cancelled and we sent an email."
+      "order_expired": "The time to answer this order is over: it was cancelled and we sent an email.",
+      "delivery_day_plan_limit": "You already have 30 special days planned: remove one to prepare another."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -1481,6 +1484,10 @@
     "delivery_closure": {
       "added": "{actor} added a delivery closure",
       "removed": "{actor} removed a delivery closure"
+    },
+    "delivery_day_plan": {
+      "saved": "{actor} prepared a special day",
+      "removed": "{actor} removed a special day"
     }
   },
   "catalog": {
@@ -4178,7 +4185,9 @@
       "past_cutoff": "No more orders for today: choose another day.",
       "window_not_that_day": "That time isn’t available that day: choose another.",
       "window_started": "That time has already started: choose a later one or another day.",
-      "mode_unavailable": "The shop no longer offers this option: choose the other one."
+      "mode_unavailable": "The shop no longer offers this option: choose the other one.",
+      "checkout_day_full": "That day is full: please choose another.",
+      "checkout_window_full": "That time window is full: please choose another."
     },
     "conflict": {
       "closed": "This shop is not taking online orders right now.",
@@ -4233,7 +4242,8 @@
         "too_soon": "not yet: the shop needs more notice",
         "closed": "the shop is closed",
         "past_cutoff": "no more orders for today",
-        "out_of_range": "can’t be chosen"
+        "out_of_range": "can’t be chosen",
+        "full": "that day is full"
       },
       "hint": "Crossed-out days can’t be chosen. You can order up to 60 days ahead.",
       "chosen": "You chose: {date}",

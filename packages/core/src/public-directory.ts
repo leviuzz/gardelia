@@ -8,6 +8,7 @@ import { getDb, withTenantContext } from '@floral/db';
 import {
   directoryCities,
   directoryFee,
+  deliveryZoneKm,
   firstOrderableDate,
   normalizeOccasions,
   occasionFromSlug,
@@ -134,7 +135,11 @@ async function readDirectory(): Promise<Listed[]> {
           latitude: row.latitude,
           longitude: row.longitude,
           coordinatesAt: row.coordinates_at,
-          deliveryZoneKm: row.delivery_radius_km,
+          // M4-2: la stessa zona della vetrina e dell'ordine.
+          deliveryZoneKm: deliveryZoneKm({
+            tiers: row.fee_tiers,
+            radiusKm: row.delivery_radius_km,
+          }),
           ordersOnline: row.orders_enabled && first !== null,
           firstDate: first ? toIsoDate(first) : null,
           today: toIsoDate(today),

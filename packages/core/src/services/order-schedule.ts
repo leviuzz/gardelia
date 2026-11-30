@@ -5,7 +5,10 @@
  */
 import { getDb, withTenantContext, type Prisma } from '@floral/db';
 import {
+  ORDER_LOAD_STATUSES,
   aggregateProduction,
+  dayIsFull,
+  dayLimits,
   daysInMonth,
   formatOrderNumber,
   formatTimeOfDay,
@@ -22,19 +25,15 @@ import {
 } from '@floral/domain';
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
+import { loadCapacityRulesTx, loadOrderLoadsTx } from '../delivery-calendar';
 import { allowedOrderSteps } from './orders';
 import { dateToParts, formatDateParts, partsToDate, type DateParts } from './quote-internals';
 
-/** Stati che contano nell'agenda: niente borradores né annullati. */
-const SCHEDULED: readonly OrderStatus[] = [
-  'PENDING_ACCEPTANCE',
-  'CONFIRMED',
-  'IN_PREPARATION',
-  'READY',
-  'OUT_FOR_DELIVERY',
-  'DELIVERED',
-  'PICKED_UP',
-];
+/**
+ * Stati che contano nell'agenda: niente borradores né annullati. Gli stessi che occupano un posto
+ * nella capienza (M4-2), così «5/6» e il calendario di chi compra contano uguale.
+ */
+const SCHEDULED: readonly OrderStatus[] = ORDER_LOAD_STATUSES;
 
 /** Da preparare: entra nella Producción del día (un ordine da accettare non ancora). */
 const TO_PRODUCE: readonly OrderStatus[] = ['CONFIRMED', 'IN_PREPARATION', 'READY'];
@@ -66,6 +65,8 @@ export interface DayWindowGroup {
   readonly start: string | null;
   readonly end: string | null;
   readonly orders: readonly DayOrderDto[];
+  /** M4-2: ordini al massimo in questa fascia quel giorno (null = senza limite o non è una fascia). */
+  readonly capacity: number | null;
 }
 
 /** Una chiusura per data (M4-1) come la vede la squadra: le date e la nota. */
@@ -81,6 +82,11 @@ export interface OrdersDayDto {
   readonly isToday: boolean;
   /** M4-1: la chiusura per data che comprende il giorno, o null (gli ordini già presi restano). */
   readonly closure: ScheduleClosureDto | null;
+  /**
+   * M4-2: gli ordini al massimo quel giorno (null = senza limite) e se valgono quelli di un giorno
+   * preparato. Contano tutti gli ordini del giorno (`counts.total`).
+   */
+  readonly capacity: { readonly daily: number | null; readonly planned: boolean };
   readonly groups: readonly DayWindowGroup[];
   readonly counts: {
     readonly total: number;
@@ -157,22 +163,41 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
       where: { tenantId: ctx.tenantId, id: { in: itemIds }, prepMinutes: { not: null } },
       select: { id: true, prepMinutes: true },
     });
-    return { orders, lines, prepTimes, closure };
+    // M4-2: i limiti di quel giorno (di sempre o del giorno preparato).
+    const capacityRules = await loadCapacityRulesTx(tx, ctx.tenantId, day, day);
+    return { orders, lines, prepTimes, closure, capacityRules };
   });
+  const limits = dayLimits(rows.capacityRules, day);
 
   const linesByOrder = new Map<string, typeof rows.lines>();
   for (const line of rows.lines) {
     linesByOrder.set(line.orderId, [...(linesByOrder.get(line.orderId) ?? []), line]);
   }
 
-  const groups: { start: string | null; end: string | null; orders: DayOrderDto[] }[] = [];
+  const groups: {
+    start: string | null;
+    end: string | null;
+    orders: DayOrderDto[];
+    capacity: number | null;
+  }[] = [];
   for (const order of rows.orders) {
     const start =
       order.windowStartMinutes === null ? null : formatTimeOfDay(order.windowStartMinutes);
     const end = order.windowEndMinutes === null ? null : formatTimeOfDay(order.windowEndMinutes);
     let group = groups.find((candidate) => candidate.start === start && candidate.end === end);
     if (!group) {
-      group = { start, end, orders: [] };
+      group = {
+        start,
+        end,
+        orders: [],
+        capacity:
+          order.windowStartMinutes !== null && order.windowEndMinutes !== null
+            ? limits.window({
+                startMinutes: order.windowStartMinutes,
+                endMinutes: order.windowEndMinutes,
+              })
+            : null,
+      };
       groups.push(group);
     }
     group.orders.push({
@@ -231,6 +256,7 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
     date: formatDateParts(day) ?? '',
     isToday: formatDateParts(day) === formatDateParts(today),
     closure: rows.closure ? closureDto(rows.closure) : null,
+    capacity: { daily: limits.daily, planned: limits.planned },
     groups,
     counts: {
       total: rows.orders.length,
@@ -254,6 +280,10 @@ export interface OrdersMonthDto {
   }[];
   /** M4-1: le chiusure per data che toccano il mese, in ordine. */
   readonly closures: readonly ScheduleClosureDto[];
+  /** M4-2: i giorni del mese con gli ordini al massimo ("AAAA-MM-GG"). */
+  readonly fullDays: readonly string[];
+  /** M4-2: i giorni preparati del mese, con i loro limiti ("AAAA-MM-GG"). */
+  readonly plannedDays: readonly string[];
 }
 
 function closureDto(closure: {
@@ -283,22 +313,29 @@ export async function getOrdersMonth(
   const first = partsToDate({ ...target, day: 1 });
   const last = partsToDate({ ...target, day: daysInMonth(target.year, target.month) });
 
-  const [grouped, closures] = await withTenantContext(getDb(), ctx, async (tx) => [
-    await tx.order.groupBy({
-      by: ['scheduledDate', 'fulfillmentMode'],
-      where: {
-        tenantId: ctx.tenantId,
-        scheduledDate: { gte: first, lte: last },
-        status: { in: [...SCHEDULED] },
-      },
-      _count: { _all: true },
-    }),
-    await tx.deliveryClosure.findMany({
-      where: { tenantId: ctx.tenantId, endDate: { gte: first }, startDate: { lte: last } },
-      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
-      select: { startDate: true, endDate: true, note: true },
-    }),
-  ]);
+  const [grouped, closures, capacityRules, loads] = await withTenantContext(
+    getDb(),
+    ctx,
+    async (tx) =>
+      [
+        await tx.order.groupBy({
+          by: ['scheduledDate', 'fulfillmentMode'],
+          where: {
+            tenantId: ctx.tenantId,
+            scheduledDate: { gte: first, lte: last },
+            status: { in: [...SCHEDULED] },
+          },
+          _count: { _all: true },
+        }),
+        await tx.deliveryClosure.findMany({
+          where: { tenantId: ctx.tenantId, endDate: { gte: first }, startDate: { lte: last } },
+          orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+          select: { startDate: true, endDate: true, note: true },
+        }),
+        await loadCapacityRulesTx(tx, ctx.tenantId, dateToParts(first)!, dateToParts(last)!),
+        await loadOrderLoadsTx(tx, ctx.tenantId, dateToParts(first)!, dateToParts(last)!),
+      ] as const,
+  );
   const days = new Map<string, { date: string; deliveries: number; pickups: number }>();
   for (const row of grouped) {
     if (!row.scheduledDate) continue;
@@ -313,6 +350,11 @@ export async function getOrdersMonth(
     month: target.month,
     days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
     closures: closures.map(closureDto),
+    fullDays: loads
+      .filter((load) => dayIsFull({ rules: capacityRules, loads }, load.date))
+      .map((load) => formatDateParts(load.date) ?? '')
+      .sort(),
+    plannedDays: capacityRules.plans.map((plan) => formatDateParts(plan.date) ?? '').sort(),
   };
 }
 

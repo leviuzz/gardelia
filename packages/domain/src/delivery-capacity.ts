@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import { addDays, compareDates, sameDate, type CalendarDate } from './calendar';
 import { parseDateInput } from './quote';
+import type { OrderStatus } from './order';
 import { optionalInteger, toTrimmedString } from './validation';
 
 export const DELIVERY_CAPACITY_LIMITS = {
@@ -21,6 +22,20 @@ export const DELIVERY_CAPACITY_LIMITS = {
   /** Giorni preparati in programma per fioreria. */
   upcomingPlans: 30,
 } as const;
+
+/**
+ * Gli ordini che occupano un posto quel giorno: in programma, da accettare o già usciti (non le
+ * bozze né gli annullati). Gli stessi di Ordini → Giorno e Calendario.
+ */
+export const ORDER_LOAD_STATUSES = [
+  'PENDING_ACCEPTANCE',
+  'CONFIRMED',
+  'IN_PREPARATION',
+  'READY',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'PICKED_UP',
+] as const satisfies readonly OrderStatus[];
 
 /** «Ordini al massimo» di una fascia: vuoto = senza limite. */
 export const windowCapacityField = optionalInteger({
@@ -246,7 +261,8 @@ export const deliveryDayPlanSchema = z.object({
       }),
     )
     .max(16, { error: 'invalid_option' })
-    .transform((entries) =>
+    .optional()
+    .transform((entries = []) =>
       entries.filter(
         (entry, index): entry is { windowId: string; capacity: number } =>
           entry.capacity !== null &&

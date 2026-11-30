@@ -22,7 +22,7 @@ import {
   setStoreImage,
   updateBuilderSettings,
   updateDeliverySettings,
-  updateDeliveryWindowDays,
+  updateDeliveryWindow,
   updateOnlineOrderSettings,
   updateOnlineStore,
   updateStoreArrange,
@@ -215,7 +215,7 @@ export async function updateDeliveryWindowDaysAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runTenantAction(slug, async ({ ctx, routes }) => {
-    await updateDeliveryWindowDays(ctx, windowId, formDataToObject(formData, ['weekdays']));
+    await updateDeliveryWindow(ctx, windowId, formDataToObject(formData, ['weekdays']));
     return {
       revalidate: [routes.settings.general, section(routes.orders.list())],
       success: 'settings.delivery.daysSaved',
