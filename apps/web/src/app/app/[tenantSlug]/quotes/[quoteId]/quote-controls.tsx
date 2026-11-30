@@ -2,14 +2,24 @@
 
 import { Ban, CircleCheck, CircleX, LoaderCircle, Printer, Send, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { QuoteStatus } from '@floral/domain';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { Field, controlProps } from '@/components/form/field';
 import { SubmitButton } from '@/components/form/submit-button';
 import { Button, type ButtonProps } from '@/components/ui/button';
-import { Input, Textarea } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Checkbox, Input, Textarea } from '@/components/ui/input';
 import { fieldError, type ActionState } from '@/lib/action-state';
 import { preserveOnSubmit } from '@/lib/preserve-on-submit';
 import { useToastActionState } from '@/lib/use-action-toast';
@@ -70,13 +80,19 @@ function TransitionButton({ status, label }: { status: DirectTransition; label: 
 export function QuoteStatusActions({
   action,
   transitions,
+  markSent = null,
 }: {
   action: Action;
   transitions: readonly QuoteStatus[];
+  /**
+   * ADR-096: «Segna come inviato» con la casella dell'email (`MarkSentDialog`), al posto del
+   * pulsante diretto, quando un'email al cliente può partire.
+   */
+  markSent?: ReactNode;
 }) {
   const t = useTranslations();
   const [, formAction] = useToastActionState(action);
-  const direct = transitions.filter(isDirect);
+  const direct = transitions.filter(isDirect).filter((status) => !(markSent && status === 'SENT'));
 
   if (transitions.length === 0) {
     return <p className="text-sm text-muted-foreground">{t('quotes.editor.noTransitions')}</p>;
@@ -84,6 +100,7 @@ export function QuoteStatusActions({
 
   return (
     <div className="grid gap-2">
+      {markSent && transitions.includes('SENT') ? markSent : null}
       {direct.length > 0 ? (
         <form action={formAction} className="grid gap-2">
           {direct.map((status) => (
@@ -111,6 +128,52 @@ export function QuoteStatusActions({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * «Segna come inviato» con la casella «Mandalo anche per email» già spuntata (ADR-096): solo quando
+ * un'email può partire (fioreria reale, cliente del banco con l'email). La finestra si chiude solo
+ * se l'azione riesce; il servizio ricontrolla tutto.
+ */
+export function MarkSentDialog({ action, email }: { action: Action; email: string }) {
+  const t = useTranslations();
+  const [open, setOpen] = useState(false);
+  const [, formAction] = useToastActionState(action, () => setOpen(false));
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button className="w-full">
+          <Send />
+          {t('quotes.editor.transitions.SENT')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent closeLabel={t('common.close')}>
+        <DialogHeader>
+          <DialogTitle>{t('quotes.email.markTitle')}</DialogTitle>
+          <DialogDescription>{t('quotes.email.markBody')}</DialogDescription>
+        </DialogHeader>
+        <form action={formAction} className="grid gap-5">
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox name="notifyCustomer" defaultChecked className="mt-0.5" />
+            <span className="min-w-0 break-words">
+              {t('quotes.email.notify', { email })}
+              <span className="block text-muted-foreground">{t('quotes.email.notifyHint')}</span>
+            </span>
+          </label>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {t('common.cancel')}
+              </Button>
+            </DialogClose>
+            <SubmitButton className="w-full sm:w-auto">
+              {t('quotes.editor.transitions.SENT')}
+            </SubmitButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

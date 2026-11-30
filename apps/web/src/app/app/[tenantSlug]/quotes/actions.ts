@@ -11,6 +11,8 @@ import {
   changeQuoteStatus,
   createQuote,
   createQuoteFromConfiguration,
+  emailQuoteToCustomer,
+  markQuoteSent,
   removeQuoteLine,
   removeQuoteWeeklyPlan,
   revokePublicLink,
@@ -147,6 +149,51 @@ export async function changeStatusAction(
       revalidate: [section(routes.quotes.list()), section(routes.requests.list()), routes.home],
       success: (t) => t('quotes.editor.statusChanged', { status: t(`quotes.statuses.${status}`) }),
     };
+  });
+}
+
+/**
+ * «Segna come inviato» con la casella «Mandalo anche per email» (ADR-096): il passaggio a «Inviato»
+ * e, se spuntata e possibile, l'email al cliente del banco. Il preventivo è inviato anche se l'email
+ * non parte: il messaggio dice perché.
+ */
+export async function markQuoteSentAction(
+  slug: string,
+  quoteId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const result = await markQuoteSent(
+      ctx,
+      quoteId,
+      { notifyCustomer: formData.get('notifyCustomer') },
+      orderMailDeps(),
+    );
+    return {
+      revalidate: [section(routes.quotes.list()), section(routes.requests.list()), routes.home],
+      success: (t) =>
+        result.customerNotified
+          ? t('quotes.email.markedEmailed')
+          : result.emailProblem
+            ? t('quotes.email.markedNotEmailed', {
+                reason: t(`errors.conflict.${result.emailProblem}`),
+              })
+            : t('quotes.editor.statusChanged', { status: t('quotes.statuses.SENT') }),
+    };
+  });
+}
+
+/** «Manda per email» su un preventivo già inviato (ADR-096): limiti e controlli nel servizio. */
+export async function emailQuoteAction(
+  slug: string,
+  quoteId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await emailQuoteToCustomer(ctx, quoteId, orderMailDeps());
+    return { revalidate: routes.quotes.detail(quoteId), success: 'quotes.email.sent' };
   });
 }
 

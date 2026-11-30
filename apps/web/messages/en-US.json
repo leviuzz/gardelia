@@ -247,7 +247,12 @@
       "subscription_change_outdated": "This proposal is no longer valid: the subscription changed.",
       "subscription_change_not_pending": "This change is no longer waiting for an answer.",
       "subscription_change_not_declined": "There is no «No, thanks» to handle.",
-      "subscription_delivery_paused": "That delivery is paused: to get it back, remove or change the pause."
+      "subscription_delivery_paused": "That delivery is paused: to get it back, remove or change the pause.",
+      "quote_email_unavailable": "This quote can't be emailed: only a sent quote for a counter customer, from a live shop (not a demo).",
+      "quote_email_no_address": "Your customer has no email: add it to their profile or send them the link on WhatsApp.",
+      "quote_email_limit": "You’ve already emailed this quote 5 times.",
+      "quote_email_too_soon": "You just sent it: wait 10 minutes to send it again.",
+      "quote_email_failed": "The email didn’t go out. Try again in a moment."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -1480,7 +1485,8 @@
     "reports": "Reports",
     "ordersPending": "{count, plural, one {# online order to accept} other {# online orders to accept}}",
     "requests": "Requests",
-    "requestsNew": "{count, plural, one {# request to handle} other {# requests to handle}}"
+    "requestsNew": "{count, plural, one {# request to handle} other {# requests to handle}}",
+    "notifications": "My notifications"
   },
   "roles": {
     "OWNER": "Owner",
@@ -2835,6 +2841,21 @@
       "subscriptionDone": "You created subscription {number}.",
       "viewSubscription": "View subscription {number}",
       "createSubscription": "Create subscription"
+    },
+    "email": {
+      "markTitle": "Mark as sent",
+      "markBody": "Your customer sees it from the link and can accept it there.",
+      "notify": "Also email it to {email}",
+      "notifyHint": "They get the quote with a button to view and accept it.",
+      "markedEmailed": "Quote marked as sent and emailed to your customer.",
+      "markedNotEmailed": "Quote marked as sent. The email didn’t go out: {reason}",
+      "send": "Email it",
+      "sendTitle": "Email the quote?",
+      "sendBody": "We’ll email {email} the quote with a button to view and accept it. It uses the same link as above.",
+      "sent": "Quote emailed.",
+      "lastSent": "Emailed on {date} ({count, plural, one {# time} other {# times}}).",
+      "again": "You can send it again from {time}.",
+      "noAddress": "Your customer has no email: send them the link on WhatsApp."
     }
   },
   "orders": {
@@ -4243,7 +4264,9 @@
       "expired": "This quote expired on {date}. Message the shop to update it.",
       "updating": "The shop is updating this quote. Open the link again later.",
       "unavailable": "This quote is no longer available. Message the shop if you have questions.",
-      "contactText": "Hi, I have a question about quote {number}."
+      "contactText": "Hi, I have a question about quote {number}.",
+      "weeklyTitle": "Repeats every week",
+      "weeklyAccept": "Once you accept, your order is created on its own every week. You pay each delivery directly to {shop}; nothing is charged upfront."
     },
     "order": {
       "title": "Order {number}",
@@ -7456,5 +7479,32 @@
     "anyTime": "any time",
     "address": "Address: {address}",
     "total": "Per delivery: {before} → {after}"
+  },
+  "notifications": {
+    "title": "My notifications",
+    "description": "The emails you get from {shop}. Only yours change.",
+    "dailySummary": {
+      "title": "Daily summary",
+      "label": "Get the daily summary by email",
+      "when": "Every morning around 9, an email with what’s on today. If there’s nothing on a given day, you won’t get anything.",
+      "contains": "It includes:",
+      "orders": "today’s orders to deliver or pick up, marked “(you)” when they’re assigned to you, and how many there are tomorrow",
+      "visits": "today’s Floral Care visits and how many there are tomorrow",
+      "occasions": "your customers’ special dates in the next 7 days",
+      "defaultOn": "On by default for owners and managers; off for staff.",
+      "demo": "Demo shops don’t send emails: it will arrive once the shop is live."
+    },
+    "save": "Save",
+    "saved": "Your notifications are saved."
+  },
+  "dailySummaryOff": {
+    "question": "Stop the daily summary from {shop}?",
+    "explanation": "You’ll stop getting the morning email. You can turn it back on in “My notifications”.",
+    "confirm": "Stop the summary",
+    "doneTitle": "Done",
+    "done": "You won’t get the daily summary from {shop} anymore.",
+    "openSettings": "Go to “My notifications”",
+    "invalidTitle": "This link isn’t valid",
+    "invalid": "The link is incomplete or no longer exists. You can change your notifications in the app, under “My notifications”."
   }
 }

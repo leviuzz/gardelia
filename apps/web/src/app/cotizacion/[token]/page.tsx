@@ -11,6 +11,7 @@ import { serverEnv } from '@/lib/env';
 import { money } from '@/lib/format';
 import { serviceSummary } from '@/lib/line-ui';
 import { calendarDate } from '@/lib/quote-ui';
+import { weekdayName } from '@/lib/weekly-ui';
 import { acceptQuoteAction } from './actions';
 
 export const metadata: Metadata = {
@@ -42,6 +43,9 @@ export default async function PublicQuotePage({ params }: PageProps<'/cotizacion
     });
   // In aggiornamento (riaperto in bozza dalla fioreria): le righe possono cambiare, non si mostrano.
   const showLines = quote.status !== 'DRAFT';
+  // M7-1: il preventivo di «Fiori ogni settimana» vale per una consegna e si ripete (ADR-096: anche
+  // chi lo apre dal link lo legge prima di accettarlo).
+  const weekly = quote.weeklyPlan;
   const state = quoteState(quote, t, longDate);
 
   return (
@@ -126,9 +130,54 @@ export default async function PublicQuotePage({ params }: PageProps<'/cotizacion
                 ? [{ label: t('discount'), value: `−${fmt(quote.discountMinor)}` }]
                 : []),
               ...(quote.taxMinor > 0 ? [{ label: t('tax'), value: fmt(quote.taxMinor) }] : []),
-              { label: t('total'), value: fmt(quote.totalMinor), strong: true },
+              ...(weekly && weekly.deliveryFeeMinor > 0
+                ? [
+                    {
+                      label: tAll('account.subscription.fee'),
+                      value: fmt(weekly.deliveryFeeMinor),
+                    },
+                  ]
+                : []),
+              weekly
+                ? {
+                    label: tAll('account.subscription.perDeliveryLabel'),
+                    value: fmt(weekly.perDeliveryTotalMinor),
+                    strong: true,
+                  }
+                : { label: t('total'), value: fmt(quote.totalMinor), strong: true },
             ]}
           />
+          {weekly ? (
+            <div
+              className="space-y-1 rounded-xl bg-muted/50 p-4 text-sm"
+              data-testid="public-quote-plan"
+            >
+              <h2 className="font-medium">{t('quote.weeklyTitle')}</h2>
+              <p>
+                {[
+                  tAll('account.subscription.every', {
+                    weekday: weekdayName(weekly.weekday, locale),
+                  }),
+                  weekly.windowStart && weekly.windowEnd
+                    ? tAll('orders.window', { start: weekly.windowStart, end: weekly.windowEnd })
+                    : tAll('orders.allDay'),
+                  tAll(`orders.modes.${weekly.fulfillmentMode}`),
+                ].join(' · ')}
+              </p>
+              <p>
+                {weekly.endDate
+                  ? tAll('account.subscription.planEnd', {
+                      first: longDate(weekly.firstDelivery),
+                      to: longDate(weekly.endDate),
+                      count: weekly.deliveries ?? 0,
+                    })
+                  : tAll('account.subscription.planOpen', {
+                      first: longDate(weekly.firstDelivery),
+                    })}
+              </p>
+              <p className="text-muted-foreground">{tAll('account.subscription.oneDelivery')}</p>
+            </div>
+          ) : null}
           {quote.notes ? (
             <p className="rounded-xl bg-muted/50 p-4 text-sm whitespace-pre-line">{quote.notes}</p>
           ) : null}
@@ -137,7 +186,9 @@ export default async function PublicQuotePage({ params }: PageProps<'/cotizacion
 
       {quote.canAccept ? (
         <form action={acceptQuoteAction.bind(null, token)} className="space-y-3 border-t pt-5">
-          <p className="text-sm text-muted-foreground">{t('quote.acceptHint')}</p>
+          <p className="text-sm text-muted-foreground">
+            {weekly ? t('quote.weeklyAccept', { shop: quote.shop.name }) : t('quote.acceptHint')}
+          </p>
           <SubmitButton size="lg" className="w-full sm:w-auto">
             {t('quote.accept')}
           </SubmitButton>
