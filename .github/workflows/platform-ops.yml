@@ -19,12 +19,15 @@ on:
           - test-data
           - confirm-user
           - reset-two-factor
+          - reported-reviews
+          - hide-review
+          - keep-review
       email:
         description: La tua email (amministratore della piattaforma)
         required: true
         type: string
       person:
-        description: Email della persona (confirm-user, reset-two-factor)
+        description: Email della persona (confirm-user, reset-two-factor) o id dell'opinione (hide-review, keep-review)
         required: false
         type: string
       tenant:
@@ -62,7 +65,7 @@ on:
         required: false
         type: string
       note:
-        description: Nota per il registro (senza dati personali)
+        description: Nota per il registro, senza dati personali (in hide-review e keep-review resta sull'opinione)
         required: false
         type: string
       photos:
@@ -130,6 +133,13 @@ jobs:
             echo "Scrivi l'email della persona nel campo «Email della persona»." >&2
             exit 2
           fi
+          # Le opinioni (M8-2): l'id viene da reported-reviews, nello stesso campo (i campi di un
+          # workflow avviato a mano sono al massimo 10).
+          if { [ "${OPERATION}" = "hide-review" ] || [ "${OPERATION}" = "keep-review" ]; } \
+            && [ -z "${PERSON}" ]; then
+            echo "Scrivi l'id dell'opinione (da reported-reviews) nel campo «Email della persona»." >&2
+            exit 2
+          fi
           note_args=()
           if [ -n "${NOTE}" ]; then note_args=(--note "${NOTE}"); fi
           case "${OPERATION}" in
@@ -152,6 +162,15 @@ jobs:
             reset-two-factor)
               # Solo dopo aver verificato chi è la persona (ADR-077).
               pnpm -s platform:reset-two-factor --operator "${EMAIL}" --email "${PERSON}" ;;
+            reported-reviews)
+              # Solo id, fioreria, giorno, motivo e stelle: mai i testi né i nomi (M8-2).
+              pnpm -s platform:reported-reviews --operator "${EMAIL}" ;;
+            hide-review)
+              pnpm -s platform:moderate-review --operator "${EMAIL}" --review "${PERSON}" \
+                --decision HIDE "${note_args[@]}" ;;
+            keep-review)
+              pnpm -s platform:moderate-review --operator "${EMAIL}" --review "${PERSON}" \
+                --decision KEEP "${note_args[@]}" ;;
           esac
       - name: Dati di prova
         if: inputs.operation == 'test-data'

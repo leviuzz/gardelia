@@ -29,6 +29,7 @@ import {
   type CatalogItemDto,
   type OrderMailDeps,
 } from '../src/index';
+import { listReportedReviews, moderateReview } from '../src/platform';
 import { createTestShop, itemInput, type TestShop } from '../src/testing';
 
 /**
@@ -392,6 +393,74 @@ describe('la fioreria risponde e segnala', () => {
     expect(result.counts.all).toBeGreaterThanOrEqual(3);
     expect(result.summary?.count).toBeGreaterThanOrEqual(3);
     expect(result.items.length).toBeLessThanOrEqual(20);
+  });
+});
+
+describe('Gardelia decide sulle segnalate (operazioni di piattaforma)', () => {
+  it('l’elenco senza testi; «Nascondi» e «Tieni» con il registro della fioreria senza la nota', async () => {
+    const operator = await createTestUser(db, { name: 'Equipo de plataforma' });
+    await withSystemContext(db, { reason: 'test: promuove admin di piattaforma' }, (tx) =>
+      tx.user.update({ where: { id: operator.id }, data: { platformRole: 'SUPER_ADMIN' } }),
+    );
+    const rita = await buyer('Rita Reportada');
+    const orderId = await pickedUp(rita);
+    await publishBuyerOrderReview(rita, orderId, { rating: '1', comment: 'Texto ofensivo.' }, null);
+    await reportOrderReview(shop.manager, orderId, { reason: 'OFFENSIVE', note: '' });
+    const review = await getOrderReview(shop.owner, orderId);
+
+    // Solo un SUPER_ADMIN; l'elenco dice id, fioreria, giorno, motivo e stelle, mai il testo.
+    await expect(listReportedReviews({ operatorEmail: rita.email })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    const pending = await listReportedReviews({ operatorEmail: operator.email });
+    const row = pending.find((item) => item.reviewId === review!.id);
+    expect(row).toMatchObject({
+      tenantSlug: shop.tenant.slug,
+      reason: 'OFFENSIVE',
+      rating: 1,
+      status: 'VISIBLE',
+    });
+    expect(JSON.stringify(row)).not.toContain('ofensivo');
+
+    await expect(
+      moderateReview({ operatorEmail: operator.email, reviewId: review!.id, decision: 'MAYBE' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      moderateReview({
+        operatorEmail: operator.email,
+        reviewId: crypto.randomUUID(),
+        decision: 'HIDE',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      moderateReview({
+        operatorEmail: operator.email,
+        reviewId: review!.id,
+        decision: 'HIDE',
+        note: 'Insulto a la florería',
+      }),
+    ).resolves.toEqual({ tenantSlug: shop.tenant.slug, status: 'HIDDEN' });
+    // Decisa: esce dall'elenco; la fioreria la vede nascosta, chi l'ha scritta lo legge.
+    expect(
+      (await listReportedReviews({ operatorEmail: operator.email })).map((item) => item.reviewId),
+    ).not.toContain(review!.id);
+    expect(await getOrderReview(shop.owner, orderId)).toMatchObject({
+      status: 'HIDDEN',
+      moderatedAt: expect.any(Date),
+    });
+    expect((await getBuyerOrder(rita, orderId, { secret: SECRET })).review.mine?.hidden).toBe(true);
+    const moderated = (await auditOf(shop.owner.tenantId, orderId)).at(-1);
+    expect(moderated).toMatchObject({
+      action: 'order.review_moderated',
+      actorUserId: operator.id,
+      metadata: { decision: 'HIDE', via: 'platform-cli' },
+    });
+    expect(JSON.stringify(moderated?.metadata)).not.toContain('Insulto');
+    // «Tieni» dopo un errore: torna visibile.
+    await expect(
+      moderateReview({ operatorEmail: operator.email, reviewId: review!.id, decision: 'KEEP' }),
+    ).resolves.toMatchObject({ status: 'VISIBLE' });
+    expect((await getOrderReview(shop.owner, orderId))?.status).toBe('VISIBLE');
   });
 });
 

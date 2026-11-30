@@ -18,6 +18,8 @@
     "fill-test-shop": "tsx scripts/fill-test-shop.ts",
     "confirm-user": "tsx scripts/confirm-user.ts",
     "reset-two-factor": "tsx scripts/reset-two-factor.ts",
+    "reported-reviews": "tsx scripts/reported-reviews.ts",
+    "moderate-review": "tsx scripts/moderate-review.ts",
     "assistant:benchmark": "tsx scripts/assistant-benchmark.ts",
     "assistant:photos": "tsx scripts/assistant-benchmark-photos.ts"
   },
