@@ -97,6 +97,7 @@ import {
   type OrderMailDeps,
 } from '../order-mail';
 import { claimOnceNoticeTx } from '../order-message-internals';
+import { markOrderFirstResponseTx } from '../order-response-internals';
 import { lockRequestOfQuoteTx } from '../service-request-thread-internals';
 import { requireEntitlement } from './billing';
 import { consumeStockTx } from './inventory';
@@ -1589,6 +1590,10 @@ export async function cancelOrder(
         createdById: ctx.userId,
       },
     });
+    // M8-2: «Rifiuta» un ordine online da accettare è la risposta della fioreria.
+    if (order.status === 'PENDING_ACCEPTANCE') {
+      await markOrderFirstResponseTx(tx, ctx.tenantId, order.id);
+    }
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderCancelled,
       entityType: 'Order',
@@ -1661,6 +1666,8 @@ export async function acceptOnlineOrder(
         createdById: ctx.userId,
       },
     });
+    // M8-2: la risposta della fioreria (se non aveva già chiesto conferma).
+    await markOrderFirstResponseTx(tx, ctx.tenantId, order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderAccepted,
       entityType: 'Order',

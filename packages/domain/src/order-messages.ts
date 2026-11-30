@@ -238,6 +238,8 @@ export const ORDER_NOTICE_KINDS = [
   'EXPIRY_REMINDER',
   'MESSAGE_TO_BUYER',
   'MESSAGE_TO_SHOP',
+  // M8-2: «¿Cómo te fue con tu pedido …?», una volta per ordine.
+  'REVIEW_ASK',
 ] as const;
 export type OrderNoticeKind = (typeof ORDER_NOTICE_KINDS)[number];
 
