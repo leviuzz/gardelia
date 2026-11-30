@@ -202,7 +202,14 @@
       "order_expired": "The time to answer this order is over: it was cancelled and we sent an email.",
       "delivery_day_plan_limit": "You already have 30 special days planned: remove one to prepare another.",
       "promo_in_order": "This code is in an online order: remove it from the order first.",
-      "order_has_promo_code": "This order's discount comes from the promo code: remove the code to enter another discount."
+      "order_has_promo_code": "This order's discount comes from the promo code: remove the code to enter another discount.",
+      "review_not_delivered": "You can review it once you receive or pick up the order.",
+      "review_window_closed": "It's been 30 days since the handover: this order no longer takes reviews.",
+      "review_exists": "You already reviewed this order.",
+      "review_hidden": "Gardelia hid this review: it can't be deleted from here.",
+      "review_already_reported": "You already reported this review to Gardelia.",
+      "repeat_customer_archived": "The customer is archived: restore them to repeat the order.",
+      "repeat_nothing": "None of this order's products is available today: there's nothing to repeat."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -681,6 +688,29 @@
         "submit": "Send receipt",
         "sent": "We sent your receipt to the shop",
         "networkError": "It couldn’t be sent. Check your connection and try again."
+      },
+      "review": {
+        "title": "How did it go?",
+        "yours": "Your review",
+        "body": "Tell other people how it went with {shop}. You can write it until {date}.",
+        "stars": "Your rating",
+        "starOption": "{count, plural, one {# star} other {# stars}}",
+        "starsLabel": "{rating} out of 5 stars",
+        "comment": "Tell us more (optional)",
+        "commentHint": "Up to 500 characters. Don't write phone numbers, addresses or other people's details.",
+        "publicAs": "It will show in {shop}'s store as “{name}”.",
+        "anonymous": "Customer",
+        "publish": "Publish review",
+        "published": "Thank you: your review is now in the store.",
+        "writtenOn": "Written on {date}",
+        "replyFrom": "Reply from {shop}",
+        "hidden": "Gardelia hid your review because it doesn't follow the rules: it isn't shown in the store.",
+        "delete": "Delete my review",
+        "deleteTitle": "Delete your review?",
+        "deleteBody": "It's removed from the store, with the shop's reply. Until {date} you can write another one.",
+        "deleteBodyLate": "It's removed from the store, with the shop's reply, and you won't be able to write another one for this order.",
+        "deleteConfirm": "Delete",
+        "deleted": "We deleted your review."
       }
     },
     "requests": {

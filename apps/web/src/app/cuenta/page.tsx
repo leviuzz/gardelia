@@ -5,6 +5,7 @@ import {
   Download,
   Leaf,
   Megaphone,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -38,7 +39,13 @@ import { money, phoneForInput } from '@/lib/format';
 import { ORDER_STATUS_BADGE } from '@/lib/order-ui';
 import { calendarDate } from '@/lib/quote-ui';
 import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
-import { accountRoutes, buyerRoutes, legalRoutes, securityRoutes } from '@/lib/routes';
+import {
+  accountRoutes,
+  buyerRoutes,
+  legalRoutes,
+  publicStoreRoutes,
+  securityRoutes,
+} from '@/lib/routes';
 import {
   addBuyerAddressAction,
   archiveBuyerAddressAction,
@@ -167,6 +174,25 @@ export default async function AccountPage() {
                       aria-hidden="true"
                     />
                   </Link>
+                  {/* M8-2: chiuso e con la tienda che prende ancora ordini: «Pedir de nuevo» da
+                      qui, con gli stessi dati di consegna (una rotta della vetrina: il carrello
+                      della fioreria vale solo lì). */}
+                  {order.canReorder ? (
+                    <div className="px-4 pb-3">
+                      <form method="post" action={publicStoreRoutes(order.shopSlug).reorder}>
+                        <input type="hidden" name="orderId" value={order.orderId} />
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          size="sm"
+                          data-testid="order-row-reorder"
+                        >
+                          <RotateCcw />
+                          {t('account.orderPage.reorder')}
+                        </Button>
+                      </form>
+                    </div>
+                  ) : null}
                   {/* Ancora da accettare: chi l'ha fatto può annullarlo da qui. */}
                   {order.status === 'PENDING_ACCEPTANCE' ? (
                     <div className="px-4 pb-3">

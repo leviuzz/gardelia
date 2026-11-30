@@ -1,6 +1,7 @@
 /**
- * «Pedir de nuevo» (M3, ADR-088): dalla pagina di un suo ordine chiuso, chi l'ha fatto rimette gli
- * stessi prodotti nel carrello della fioreria e apre il modulo d'ordine. È una rotta sotto
+ * «Pedir de nuevo» (M3, ADR-088): dalla pagina di un suo ordine chiuso (o dalla sua riga in «Mis
+ * pedidos», M8-2), chi l'ha fatto rimette gli stessi prodotti nel carrello della fioreria e apre il
+ * modulo d'ordine con gli stessi dati di consegna (`desde`, M8-2). È una rotta sotto
  * `/f/<slug>` perché il cookie del carrello vale solo lì: il server lo legge, aggiunge i prodotti
  * con le regole di sempre (20 prodotti, 50 pezzi) e lo riscrive. Il modulo toglie poi, con l'avviso
  * di sempre, quelli non più ordinabili; prezzi e disponibilità li decide sempre il server.
@@ -76,9 +77,11 @@ export async function POST(
       });
     }
     // Composizioni e voci libere non si ripetono online: il modulo lo dice (`repetido`).
+    // M8-2: `desde` riporta nel modulo gli stessi dati di consegna (ricercati di nuovo lì).
     return seeOther(
       store.checkout({
         repetido: '1',
+        desde: orderId,
         ...(reorder.skipped > 0 ? { omitidos: String(reorder.skipped) } : {}),
         ...(merged.skipped > 0 ? { llenos: String(merged.skipped) } : {}),
         ...(designReplaced ? { ramo: 'cambiado' } : {}),

@@ -202,7 +202,14 @@
       "order_expired": "Il tempo per rispondere a questo ordine è finito: si è annullato e lo abbiamo scritto per email.",
       "delivery_day_plan_limit": "Hai già 30 giorni speciali in programma: togline uno per prepararne un altro.",
       "promo_in_order": "Questo codice è in un ordine online: toglilo prima dall'ordine.",
-      "order_has_promo_code": "Lo sconto di questo ordine lo decide il codice della promo: togli il codice per scriverne un altro."
+      "order_has_promo_code": "Lo sconto di questo ordine lo decide il codice della promo: togli il codice per scriverne un altro.",
+      "review_not_delivered": "Potrai dare la tua opinione quando avrai ricevuto o ritirato l'ordine.",
+      "review_window_closed": "Sono passati 30 giorni dalla consegna: questo ordine non riceve più opinioni.",
+      "review_exists": "Hai già dato la tua opinione su questo ordine.",
+      "review_hidden": "Gardelia ha nascosto questa opinione: non si può eliminare da qui.",
+      "review_already_reported": "Hai già segnalato questa opinione a Gardelia.",
+      "repeat_customer_archived": "Il cliente è archiviato: ripristinalo per ripetere l'ordine.",
+      "repeat_nothing": "Nessun prodotto di questo ordine è disponibile oggi: non c'è niente da ripetere."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -681,6 +688,29 @@
         "submit": "Invia la prova",
         "sent": "Abbiamo mandato la prova alla fioreria",
         "networkError": "Non è stato possibile inviarla. Controlla la connessione e riprova."
+      },
+      "review": {
+        "title": "Com'è andata?",
+        "yours": "La tua opinione",
+        "body": "Racconta ad altre persone com'è andata con {shop}. Puoi scriverla fino al {date}.",
+        "stars": "Il tuo voto",
+        "starOption": "{count, plural, one {# stella} other {# stelle}}",
+        "starsLabel": "{rating} su 5 stelle",
+        "comment": "Raccontaci di più (facoltativo)",
+        "commentHint": "Fino a 500 caratteri. Non scrivere telefoni, indirizzi o dati di altre persone.",
+        "publicAs": "Si vedrà nel negozio di {shop} come «{name}».",
+        "anonymous": "Cliente",
+        "publish": "Pubblica l'opinione",
+        "published": "Grazie: la tua opinione è già nel negozio.",
+        "writtenOn": "Scritta il {date}",
+        "replyFrom": "Risposta di {shop}",
+        "hidden": "Gardelia ha nascosto la tua opinione perché non rispetta le regole: non si vede nel negozio.",
+        "delete": "Elimina la mia opinione",
+        "deleteTitle": "Eliminare la tua opinione?",
+        "deleteBody": "Sparisce dal negozio, con la risposta della fioreria. Fino al {date} puoi scriverne un'altra.",
+        "deleteBodyLate": "Sparisce dal negozio, con la risposta della fioreria, e non potrai scriverne un'altra per questo ordine.",
+        "deleteConfirm": "Elimina",
+        "deleted": "Abbiamo eliminato la tua opinione."
       }
     },
     "requests": {

@@ -202,7 +202,14 @@
       "order_expired": "El tiempo para responder a este pedido ya pasó: se canceló y avisamos por correo.",
       "delivery_day_plan_limit": "Ya tienes 30 días especiales programados: quita alguno para preparar otro.",
       "promo_in_order": "Este código está en un pedido en línea: quítalo del pedido primero.",
-      "order_has_promo_code": "El descuento de este pedido lo pone el código de la promoción: quita el código para escribir otro descuento."
+      "order_has_promo_code": "El descuento de este pedido lo pone el código de la promoción: quita el código para escribir otro descuento.",
+      "review_not_delivered": "Podrás dar tu opinión cuando recibas o recojas el pedido.",
+      "review_window_closed": "Ya pasaron 30 días desde la entrega: este pedido ya no recibe opiniones.",
+      "review_exists": "Ya diste tu opinión sobre este pedido.",
+      "review_hidden": "Gardelia ocultó esta opinión: no se puede eliminar desde aquí.",
+      "review_already_reported": "Ya reportaste esta opinión a Gardelia.",
+      "repeat_customer_archived": "El cliente está archivado: restáuralo para repetir el pedido.",
+      "repeat_nothing": "Ningún producto de este pedido está disponible hoy: no hay nada que repetir."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -681,6 +688,29 @@
         "submit": "Enviar comprobante",
         "sent": "Enviamos tu comprobante a la florería",
         "networkError": "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo."
+      },
+      "review": {
+        "title": "¿Cómo te fue?",
+        "yours": "Tu opinión",
+        "body": "Cuéntale a otras personas cómo te fue con {shop}. Puedes escribirla hasta el {date}.",
+        "stars": "Tu calificación",
+        "starOption": "{count, plural, one {# estrella} other {# estrellas}}",
+        "starsLabel": "{rating} de 5 estrellas",
+        "comment": "Cuéntanos más (opcional)",
+        "commentHint": "Hasta 500 caracteres. No escribas teléfonos, direcciones ni datos de otras personas.",
+        "publicAs": "Se verá en la tienda de {shop} como «{name}».",
+        "anonymous": "Cliente",
+        "publish": "Publicar opinión",
+        "published": "Gracias: tu opinión ya está en la tienda.",
+        "writtenOn": "Escrita el {date}",
+        "replyFrom": "Respuesta de {shop}",
+        "hidden": "Gardelia ocultó tu opinión porque no cumple las reglas: no se ve en la tienda.",
+        "delete": "Eliminar mi opinión",
+        "deleteTitle": "¿Eliminar tu opinión?",
+        "deleteBody": "Se borra de la tienda, con la respuesta de la florería. Hasta el {date} puedes escribir otra.",
+        "deleteBodyLate": "Se borra de la tienda, con la respuesta de la florería, y ya no podrás escribir otra para este pedido.",
+        "deleteConfirm": "Eliminar",
+        "deleted": "Eliminamos tu opinión."
       }
     },
     "requests": {

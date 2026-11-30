@@ -157,6 +157,25 @@ function stepOfField(name: string): number {
  * 2) consegna o ritiro, giorno, fascia e indirizzo, 3) tarjeta e commenti, 4) riepilogo, telefono
  * e invio. Il totale mostrato è indicativo: lo ricalcola il server con il catalogo.
  */
+/** «Pedir de nuevo» (M8-2): i dati di consegna dell'ordine di prima, per il modulo. */
+export interface CheckoutPrefill {
+  readonly mode: 'DELIVERY' | 'PICKUP';
+  /** Una dirección guardada della persona uguale a quella dell'ordine. */
+  readonly buyerAddressId: string | null;
+  /** L'indirizzo dell'ordine da confermare, se nessuna dirección guardada è uguale. */
+  readonly address: {
+    readonly line1: string;
+    readonly line2: string | null;
+    readonly neighborhood: string | null;
+    readonly city: string;
+    readonly region: string;
+    readonly postalCode: string;
+  } | null;
+  readonly recipientName: string | null;
+  /** Già nel formato del campo («449 555 0199»). */
+  readonly recipientPhone: string | null;
+}
+
 export function CheckoutForm({
   action,
   slug,
@@ -172,6 +191,7 @@ export function CheckoutForm({
   design = null,
   submitKey,
   previewPromo,
+  prefill = null,
 }: {
   readonly action: Action;
   /** Per tenere allineato il carrello (cookie della fioreria) mentre si cambiano le quantità. */
@@ -238,6 +258,11 @@ export function CheckoutForm({
   readonly submitKey: string;
   /** «Aplicar» (M8-1): il codice della promo vale? Il server ricontrolla all'invio. */
   readonly previewPromo: (code: string) => Promise<PromoPreviewResult>;
+  /**
+   * «Pedir de nuevo» (M8-2): i dati di consegna dell'ordine di prima, già scritti (il modo solo se
+   * la fioreria lo offre ancora). Il giorno e il biglietto si scelgono di nuovo.
+   */
+  readonly prefill?: CheckoutPrefill | null;
 }) {
   const t = useTranslations('checkout');
   const ts = useTranslations('steps');
@@ -364,7 +389,9 @@ export function CheckoutForm({
   const modes = (['DELIVERY', 'PICKUP'] as const).filter((option) =>
     option === 'DELIVERY' ? delivery.offersDelivery : delivery.offersPickup,
   );
-  const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>(modes[0] ?? 'DELIVERY');
+  const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>(() =>
+    prefill && modes.includes(prefill.mode) ? prefill.mode : (modes[0] ?? 'DELIVERY'),
+  );
   // Nessun giorno già scelto (M4-1, PROPOSTO): chi compra lo sceglie nel calendario.
   const [date, setDate] = useState('');
   const [dateError, setDateError] = useState<string | null>(null);
@@ -372,7 +399,13 @@ export function CheckoutForm({
   const chosenDayLabel = useChosenDayLabel(date);
   // Le fasce che valgono il giorno scelto (giorni della settimana, oggi quelle non iniziate).
   const dayWindows = delivery.calendar.find((day) => day.date === date)?.windows ?? [];
-  const [addressChoice, setAddressChoice] = useState(buyer.addresses[0]?.id ?? NEW_ADDRESS);
+  // «Pedir de nuevo» (M8-2): la dirección guardada uguale, o l'indirizzo dell'ordine da confermare.
+  const [addressChoice, setAddressChoice] = useState(() => {
+    const saved = prefill?.buyerAddressId;
+    if (saved && buyer.addresses.some((address) => address.id === saved)) return saved;
+    if (prefill?.address) return NEW_ADDRESS;
+    return buyer.addresses[0]?.id ?? NEW_ADDRESS;
+  });
   const [anonymous, setAnonymous] = useState(false);
   const [newAddressText, setNewAddressText] = useState('');
   // M8-1: la data speciale dell'ordine, il consenso alle promozioni della fioreria e il codice.
@@ -1175,7 +1208,18 @@ export function CheckoutForm({
                     <div className="grid gap-4 sm:grid-cols-2">
                       <AddressFields
                         regions={regions}
-                        defaults={{ region: 'AGU' }}
+                        defaults={
+                          prefill?.address
+                            ? {
+                                addressLine1: prefill.address.line1,
+                                addressLine2: prefill.address.line2,
+                                neighborhood: prefill.address.neighborhood,
+                                city: prefill.address.city,
+                                region: prefill.address.region,
+                                postalCode: prefill.address.postalCode,
+                              }
+                            : { region: 'AGU' }
+                        }
                         error={err}
                         layout="compact"
                         idPrefix="checkout-"
@@ -1215,6 +1259,7 @@ export function CheckoutForm({
                       name="recipientName"
                       autoComplete="off"
                       maxLength={120}
+                      defaultValue={prefill?.recipientName ?? undefined}
                     />
                   </Field>
                   <Field
@@ -1228,6 +1273,7 @@ export function CheckoutForm({
                       type="tel"
                       inputMode="tel"
                       autoComplete="off"
+                      defaultValue={prefill?.recipientPhone ?? undefined}
                     />
                   </Field>
                 </div>
