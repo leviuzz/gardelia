@@ -5247,6 +5247,33 @@ describe('M7-1: «Fiori ogni settimana», gli abbonamenti di consegne (ADR-095)'
       endReason: 'BUYER',
     });
     const care = await careContract(shop.tenantId, 'Contrato de cuidado');
+    // Revisione di M7: la consegna in pausa non è da fare (prima tornava a ogni giro); una pausa
+    // finita prima di domani, o vuota (annullata prima di cominciare), non conta.
+    const pause = (
+      target: { readonly subscriptionId: string },
+      startDate: string,
+      resumeDate: string | null,
+    ) =>
+      withTenantContext(db, ctx(shop.tenantId), (tx) =>
+        tx.customerSubscriptionPause.create({
+          data: {
+            tenantId: shop.tenantId,
+            subscriptionId: target.subscriptionId,
+            startDate: new Date(`${startDate}T00:00:00Z`),
+            resumeDate: resumeDate ? new Date(`${resumeDate}T00:00:00Z`) : null,
+            createdByKind: 'SHOP',
+            ...(resumeDate === startDate ? { endedAt: new Date(), endedByKind: 'SHOP' } : {}),
+          },
+        }),
+      );
+    const paused = await at(weekdayOf(tomorrow));
+    await pause(paused, tomorrow, null);
+    const pausedUntil = await at(weekdayOf(tomorrow));
+    await pause(pausedUntil, today, plusDays(tomorrow, 7));
+    const pauseOver = await at(weekdayOf(tomorrow));
+    await pause(pauseOver, plusDays(today, -7), tomorrow);
+    const pauseEmpty = await at(weekdayOf(tomorrow));
+    await pause(pauseEmpty, tomorrow, tomorrow);
     const rows = await withSystemContext(
       db,
       { reason: 'test: subscriptions due' },
@@ -5259,9 +5286,15 @@ describe('M7-1: «Fiori ogni settimana», gli abbonamenti di consegne (ADR-095)'
       .map((row) => row.subscription_id)
       .sort();
     expect(ours).toEqual(
-      [due.subscriptionId, undone.subscriptionId, finished.subscriptionId].sort(),
+      [
+        due.subscriptionId,
+        undone.subscriptionId,
+        finished.subscriptionId,
+        pauseOver.subscriptionId,
+        pauseEmpty.subscriptionId,
+      ].sort(),
     );
-    for (const out of [later, ordered, skipped, notStarted, ended]) {
+    for (const out of [later, ordered, skipped, notStarted, ended, paused, pausedUntil]) {
       expect(ours).not.toContain(out.subscriptionId);
     }
     expect(ours).not.toContain(care.subscriptionId);

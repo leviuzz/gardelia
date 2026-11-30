@@ -4770,6 +4770,21 @@ Corretti, ognuno con il suo test:
 - **DA VALIDARE:** PROFECO (i cambi di prezzo solo accettati, cosa dire nella proposta, pausa e
   ripresa: termini per chi compra §6 bis); aviso de privacidad (il motivo del «no» al cambio, scritto
   da chi compra, tenuto dalla fioreria).
+- **Revisione di tutto M7 (30/11, `/code-review xhigh` più l'elenco fisso), corretto con un test
+  ciascuno:**
+  1. il lavoro di ogni giorno riceveva come «da fare» anche le consegne in pausa: tornavano a ogni
+     giro davanti agli altri e, con 500 abbonamenti così, gli altri restavano senza ordine. La
+     migrazione `subscription_due_pauses` rifà `app_delivery_subscriptions_due` con la pausa;
+  2. il Report «Abbonamenti» contava «In pausa» anche dopo la fine di un abbonamento (la pausa senza
+     ritorno resta aperta): ora conta fino al giorno della fine;
+  3. una consegna in pausa non si salta (`subscription_delivery_paused`, per la fioreria e per chi
+     compra): prima la fioreria poteva saltarla e mandare «Sin entrega», chi compra leggeva «ya no se
+     puede cambiar»;
+  4. alla cancellazione del conto finiscono tutti gli abbonamenti aperti della persona, non solo
+     quelli fra le sue ultime 100 richieste (`app_buyer_open_delivery_subscriptions()`, DEFINER, solo
+     l'utente del contesto, migrazione `buyer_open_subscriptions`).
+     Resta com'è, per scelta scritta qui sopra: gestire un abbonamento già nato non chiede il piano
+     (CLAUDE.md §4.10 vale per creare).
 
 ## 3. Proposte da approvare
 

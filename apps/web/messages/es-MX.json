@@ -246,7 +246,8 @@
       "subscription_change_pending": "Ya hay un cambio esperando la respuesta del cliente: retíralo antes de mandar otro.",
       "subscription_change_outdated": "Esta propuesta ya no está vigente: la suscripción cambió.",
       "subscription_change_not_pending": "Este cambio ya no está esperando respuesta.",
-      "subscription_change_not_declined": "No hay una respuesta «No, gracias» por atender."
+      "subscription_change_not_declined": "No hay una respuesta «No, gracias» por atender.",
+      "subscription_delivery_paused": "Esa entrega está en pausa: para recibirla, quita o cambia la pausa."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",

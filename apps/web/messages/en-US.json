@@ -246,7 +246,8 @@
       "subscription_change_pending": "A change is already waiting for the customer’s answer: withdraw it before sending another.",
       "subscription_change_outdated": "This proposal is no longer valid: the subscription changed.",
       "subscription_change_not_pending": "This change is no longer waiting for an answer.",
-      "subscription_change_not_declined": "There is no «No, thanks» to handle."
+      "subscription_change_not_declined": "There is no «No, thanks» to handle.",
+      "subscription_delivery_paused": "That delivery is paused: to get it back, remove or change the pause."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",

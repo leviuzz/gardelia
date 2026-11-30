@@ -302,6 +302,46 @@ describe('archivio, conto eliminato', () => {
     // Già finito: un altro giro non trova niente.
     expect(await endBuyerSubscriptionsForDeletion({ userId: who.userId }, deps)).toBe(0);
   });
+
+  it('il conto eliminato termina anche un abbonamento più vecchio delle ultime 100 richieste', async () => {
+    // Revisione di M7: prima si guardavano solo le 100 richieste più recenti della persona.
+    const who = await buyer('Inés Muchas');
+    const { requestId, subscriptionId } = await subscribe(
+      shop,
+      weeklyService,
+      who,
+      openFrom(addDays(today(), 10)),
+    );
+    await system(async (tx) => {
+      const first = await tx.serviceRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        select: { customerId: true, serviceId: true },
+      });
+      // Numeri lontani dal contatore della fioreria (le richieste vere dei test dopo).
+      const base = 900_000;
+      await tx.serviceRequest.createMany({
+        data: Array.from({ length: 100 }, (_, index) => ({
+          tenantId: shop.owner.tenantId,
+          number: base + index + 1,
+          serviceId: first.serviceId,
+          kind: 'WEEKLY' as const,
+          status: 'CANCELLED' as const,
+          buyerUserId: who.userId,
+          customerId: first.customerId,
+          currency: 'MXN',
+          contactPhone: '+524495550123',
+          submitKey: key(),
+          createdAt: new Date(Date.now() + (index + 1) * 1000),
+        })),
+      });
+    });
+    expect(await endBuyerSubscriptionsForDeletion({ userId: who.userId }, deps)).toBe(1);
+    expect(await subscriptionRow(subscriptionId)).toMatchObject({
+      status: 'ENDED',
+      endReason: 'ACCOUNT_DELETED',
+    });
+    mailer.sent.splice(0);
+  });
 });
 
 describe('esportazioni', () => {

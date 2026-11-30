@@ -137,19 +137,19 @@ function plan(start: CalendarDate) {
 }
 
 /** Un abbonamento del banco (ritiro, 1 × $500), avvisato a voce. */
-async function counterSubscription(name: string, start: CalendarDate) {
-  const customer = await createCustomer(shop.owner, { ...CUSTOMER, displayName: name });
-  const quote = await createQuote(shop.owner, { customerId: customer.id });
-  await addCustomLineToQuote(shop.owner, quote.id, {
+async function counterSubscription(name: string, start: CalendarDate, target: TestShop = shop) {
+  const customer = await createCustomer(target.owner, { ...CUSTOMER, displayName: name });
+  const quote = await createQuote(target.owner, { customerId: customer.id });
+  await addCustomLineToQuote(target.owner, quote.id, {
     description: 'Ramo de recepción',
     quantity: '1',
     unitPrice: '500',
   });
-  await saveQuoteWeeklyPlan(shop.owner, quote.id, plan(start));
-  await changeQuoteStatus(shop.owner, quote.id, 'SENT');
-  await changeQuoteStatus(shop.owner, quote.id, 'ACCEPTED');
+  await saveQuoteWeeklyPlan(target.owner, quote.id, plan(start));
+  await changeQuoteStatus(target.owner, quote.id, 'SENT');
+  await changeQuoteStatus(target.owner, quote.id, 'ACCEPTED');
   const created = await createDeliverySubscription(
-    shop.owner,
+    target.owner,
     quote.id,
     { customerNotified: 'on' },
     deps,
@@ -507,5 +507,42 @@ describe('Report → «Abbonamenti», «Mi cuenta», la cronologia e le esportaz
       }),
     );
     expect(data.deliverySubscriptionPauses).toEqual([]);
+  });
+
+  it('una pausa senza ritorno di un abbonamento finito conta solo fino al giorno della fine', async () => {
+    // Revisione di M7: prima contava «En pausa» ogni settimana anche dopo la fine, per sempre.
+    const sub = await counterSubscription('Oficina Pausada', openFrom(addDays(today(), 10)), other);
+    const pausedFrom = addDays(today(), -21);
+    const endedOn = addDays(today(), -14);
+    await system(async (tx) => {
+      await tx.customerSubscription.update({
+        where: { id: sub.id },
+        data: { weekday: dayOfWeek(today()), startDate: dbDate(addDays(today(), -28)) },
+      });
+      await tx.customerSubscriptionPause.create({
+        data: {
+          tenantId: other.owner.tenantId,
+          subscriptionId: sub.id,
+          startDate: dbDate(pausedFrom),
+          createdByKind: 'SHOP',
+        },
+      });
+    });
+    await endDeliverySubscription(other.owner, sub.id, { customerNotified: 'on' });
+    // Finito a mezzogiorno di quel giorno (ora del Messico: UTC−6).
+    await system((tx) =>
+      tx.customerSubscription.update({
+        where: { id: sub.id },
+        data: { endedAt: new Date(dbDate(endedOn).getTime() + 18 * 3_600_000) },
+      }),
+    );
+    const year = today().year;
+    let expected = 0;
+    for (let day = pausedFrom; compareDates(day, endedOn) <= 0; day = addDays(day, 7)) {
+      if (day.year === year) expected += 1;
+    }
+    const report = await getSubscriptionReport(other.owner, { ano: String(year) });
+    expect(report.deliveries.paused).toBe(expected);
+    expect(report.now.paused).toBe(0);
   });
 });

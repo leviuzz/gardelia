@@ -246,7 +246,8 @@
       "subscription_change_pending": "C’è già un cambio che aspetta la risposta del cliente: ritiralo prima di mandarne un altro.",
       "subscription_change_outdated": "Questa proposta non vale più: l’abbonamento è cambiato.",
       "subscription_change_not_pending": "Questo cambio non aspetta più una risposta.",
-      "subscription_change_not_declined": "Non c’è un «no» del cliente da gestire."
+      "subscription_change_not_declined": "Non c’è un «no» del cliente da gestire.",
+      "subscription_delivery_paused": "Quella consegna è in pausa: per farla tornare, togli o cambia la pausa."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",

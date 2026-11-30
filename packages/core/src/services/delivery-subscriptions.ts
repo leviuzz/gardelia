@@ -47,6 +47,7 @@ import {
   toFieldErrors,
   toIsoDate,
   todayInTimeZone,
+  pausedOn,
   validSkipOn,
   weeklyOccurrences,
   weeklySubscriptionDates,
@@ -1023,6 +1024,8 @@ export async function skipSubscriptionDelivery(
     if (validSkipOn(state.skips, input.date)) {
       throw new ConflictError('subscription_delivery_skipped');
     }
+    // In pausa non nasce niente: si toglie la pausa, non si salta (né si avvisa chi compra).
+    if (pausedOn(state.pauses, input.date)) throw new ConflictError('subscription_delivery_paused');
     const buyer = await subscriptionBuyerTx(tx, ctx.tenantId, row);
     if (!buyer && !input.customerNotified) {
       throw new ValidationError({ customerNotified: 'required' });

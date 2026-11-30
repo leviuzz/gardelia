@@ -140,6 +140,8 @@ export type ConflictReason =
    */
   | 'subscription_delivery_too_late'
   | 'subscription_delivery_closed_day'
+  /** M7-2: quella consegna è in pausa (si toglie la pausa, non si salta). */
+  | 'subscription_delivery_paused'
   | 'subscription_skip_not_yours'
   /** M7-1: un cliente o un indirizzo con un abbonamento di consegne aperto non si archiviano. */
   | 'customer_has_subscription'

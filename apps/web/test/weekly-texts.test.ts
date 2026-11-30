@@ -57,6 +57,7 @@ const CODES = [
   'pause_resume_before_start',
   'subscription_pause_exists',
   'subscription_pause_none',
+  'subscription_delivery_paused',
   'subscription_change_nothing',
   'subscription_change_no_lines',
   'subscription_change_too_many_lines',

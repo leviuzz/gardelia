@@ -30,6 +30,8 @@ import {
   saveStorefrontService,
   setOnlineStorePublished,
   setStorefrontServicePublished,
+  skipBuyerSubscriptionDelivery,
+  skipSubscriptionDelivery,
   submitServiceRequest,
   undoSubscriptionSkip,
   updateDeliverySettings,
@@ -314,6 +316,18 @@ describe('«Metti in pausa» e «Riprendi» della fioreria', () => {
         }),
       ),
     ).toBe('subscription_pause_exists');
+    // Revisione di M7: una consegna in pausa non si salta (niente avviso «Sin entrega»).
+    expect(
+      await conflictOf(
+        skipSubscriptionDelivery(
+          shop.owner,
+          id,
+          { date: iso(second), customerNotified: 'on' },
+          deps,
+        ),
+      ),
+    ).toBe('subscription_delivery_paused');
+    expect(drain()).toEqual([]);
 
     // «Annulla la pausa» prima che cominci: torna tutto in programma.
     expect(await fieldErrorsOf(resumeDeliverySubscription(shop.owner, id, {}))).toEqual({
@@ -394,6 +408,10 @@ describe('«Pausar mis entregas» e «Reanudar» di chi compra', () => {
     expect(
       await conflictOf(pauseBuyerSubscription(who, requestId, { startDate: iso(third) })),
     ).toBe('subscription_pause_exists');
+    // Revisione di M7: saltare una consegna in pausa lo dice (prima: «ya no se puede cambiar»).
+    expect(
+      await conflictOf(skipBuyerSubscriptionDelivery(who, requestId, { date: iso(second) })),
+    ).toBe('subscription_delivery_paused');
 
     // Annullata prima che cominci: i gestori lo sanno.
     await resumeBuyerSubscription(who, requestId, deps);

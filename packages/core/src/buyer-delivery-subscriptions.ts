@@ -135,6 +135,8 @@ function skipConflict(delivery: UpcomingDelivery): ConflictReason {
       return 'subscription_delivery_skipped';
     case 'CLOSED':
       return 'subscription_delivery_closed_day';
+    case 'PAUSED':
+      return 'subscription_delivery_paused';
     default:
       // In programma o già ordinata: è dentro i 3 giorni (l'ordine nasce 2 giorni prima).
       return 'subscription_delivery_too_late';
@@ -252,8 +254,9 @@ export async function cancelBuyerDeliverySubscription(
  * Prima di cancellare il conto (`beforeDelete` dell'autenticazione, dopo i blocchi di sempre): gli
  * abbonamenti aperti della persona finiscono (`ACCOUNT_DELETED`, PROPOSTO 13) e i gestori lo
  * sanno; gli ordini già nati restano alla fioreria. Un errore su un abbonamento non ferma gli altri
- * né la cancellazione. Restituisce quanti ne ha terminati. Le richieste sono le 100 più recenti
- * della persona (`app_buyer_service_requests`).
+ * né la cancellazione. Restituisce quanti ne ha terminati. Le richieste vengono da
+ * `app_buyer_open_delivery_subscriptions()`: tutte quelle con un abbonamento aperto, senza il tetto
+ * delle 100 più recenti di «Mis solicitudes» (revisione di M7).
  */
 export async function endBuyerSubscriptionsForDeletion(
   buyer: Pick<BuyerContext, 'userId'>,
@@ -264,14 +267,11 @@ export async function endBuyerSubscriptionsForDeletion(
     getDb(),
     buyer.userId,
     (tx) =>
-      tx.$queryRaw<{ request_id: string; subscription_status: string | null }[]>`
-        SELECT request_id, subscription_status FROM app_buyer_service_requests()`,
+      tx.$queryRaw<{ request_id: string }[]>`
+        SELECT request_id FROM app_buyer_open_delivery_subscriptions()`,
   );
   let ended = 0;
   for (const request of requests) {
-    if (request.subscription_status !== 'ACTIVE' && request.subscription_status !== 'PAUSED') {
-      continue;
-    }
     try {
       await endBuyerSubscription(buyer, request.request_id, 'ACCOUNT_DELETED', mail);
       ended += 1;

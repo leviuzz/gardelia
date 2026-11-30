@@ -1801,8 +1801,14 @@ founder il 26/11, in cinque passi come M3-1.
   piano, solo crearlo (ADR-095); chi compra riprende solo una pausa sua.
 - **PROPOSTO e DA VALIDARE:** in ADR-095 (M7-2); bozze legali aggiornate (termini per chi compra
   §6 bis, aviso de privacidad) e `legal:sync`.
-- **Prossimo:** la revisione minuziosa di tutto M7 (`/code-review xhigh` e l'elenco fisso), le
-  correzioni con un test ciascuna, i controlli completi ed E2E completo, la CI, staging e il recap.
+- **Revisione di tutto M7** (`/code-review xhigh` su `e2b8c17^..HEAD` e l'elenco fisso): 5 punti,
+  4 corretti con un test ciascuno (ADR-095, «Revisione di tutto M7»): il lavoro di ogni giorno ora
+  salta le consegne in pausa (prima tornavano a ogni giro e potevano lasciare gli altri senza
+  ordine); il Report non conta più «In pausa» dopo la fine di un abbonamento; una consegna in pausa
+  non si salta, con il messaggio giusto; alla cancellazione del conto finiscono tutti gli
+  abbonamenti aperti, anche oltre le ultime 100 richieste. Il quinto (il piano non chiesto per
+  gestire gli abbonamenti già nati) resta per scelta, scritto in ADR-095.
+- **Prossimo:** i controlli completi ed E2E completo, la CI, staging e il recap.
 
 ### Marketplace M7-1 «L'abbonamento e gli ordini automatici» (30/11, ADR-095) — sul ramo di lavoro
 

@@ -188,7 +188,7 @@ export async function getSubscriptionReport(
       const reason = row.reason as SubscriptionSkipReason;
       if (reason in skipped) skipped[reason] += row._count._all;
     }
-    const paused = await pausedInPeriodTx(tx, tenantId, period.from, lastDay);
+    const paused = await pausedInPeriodTx(tx, tenantId, period.from, lastDay, ctx.timezone);
 
     // I prossimi 30 giorni.
     const planned = await loadPlannedDeliveriesTx(tx, tenantId, today, horizon);
@@ -234,13 +234,16 @@ export async function getSubscriptionReport(
 
 /**
  * Le consegne del periodo cadute in una pausa (senza ordine né salto, come il dominio
- * `pausedDeliveriesBetween`), di tutti gli abbonamenti che hanno una pausa nel periodo.
+ * `pausedDeliveriesBetween`), di tutti gli abbonamenti che hanno una pausa nel periodo. Un
+ * abbonamento finito conta solo fino al giorno della fine: la sua pausa senza ritorno resta aperta,
+ * ma dopo non c'è più niente da consegnare.
  */
 async function pausedInPeriodTx(
   tx: TransactionClient,
   tenantId: string,
   first: CalendarDate,
   last: CalendarDate,
+  timeZone: string,
 ): Promise<number> {
   if (compareDates(first, last) > 0) return 0;
   const touched = await tx.customerSubscriptionPause.findMany({
@@ -257,7 +260,7 @@ async function pausedInPeriodTx(
   const ids = touched.map((row) => row.subscriptionId);
   const subscriptions = await tx.customerSubscription.findMany({
     where: { tenantId, id: { in: ids } },
-    select: { id: true, weekday: true, startDate: true, endDate: true },
+    select: { id: true, weekday: true, startDate: true, endDate: true, endedAt: true },
   });
   const range = { gte: partsToDate(first), lte: partsToDate(last) };
   const skips = await tx.customerSubscriptionSkip.findMany({
@@ -272,11 +275,15 @@ async function pausedInPeriodTx(
   let count = 0;
   for (const subscription of subscriptions) {
     if (subscription.weekday === null) continue;
+    const planEnd = dateToParts(subscription.endDate);
+    const endedOn = subscription.endedAt ? todayInTimeZone(timeZone, subscription.endedAt) : null;
+    const endDate =
+      endedOn && (planEnd === null || compareDates(endedOn, planEnd) < 0) ? endedOn : planEnd;
     count += pausedDeliveriesBetween({
       schedule: {
         weekday: subscription.weekday,
         startDate: dateToParts(subscription.startDate)!,
-        endDate: dateToParts(subscription.endDate),
+        endDate,
       },
       skips: skips
         .filter((skip) => skip.subscriptionId === subscription.id)
