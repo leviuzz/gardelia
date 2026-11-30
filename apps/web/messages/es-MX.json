@@ -999,7 +999,8 @@
       "noFlower": "Ofrece al menos una flor: sin flores la página no aparece en la tienda.",
       "offerFlowers": "Elegir flores en el Catálogo",
       "withoutPhoto": "{count, plural, one {# artículo ofrecido no tiene foto: tus clientes no lo ven.} other {# artículos ofrecidos no tienen foto: tus clientes no los ven.}}",
-      "withoutCutout": "{count, plural, one {# flor ofrecida aún no tiene una foto sin fondo: con ella el boceto no se dibuja (el cliente pide con la receta).} other {# flores ofrecidas aún no tienen una foto sin fondo: con ellas el boceto no se dibuja (el cliente pide con la receta).}}"
+      "withoutCutout": "{count, plural, one {# flor ofrecida aún no tiene una foto sin fondo: con ella el boceto no se dibuja (el cliente pide con la receta).} other {# flores ofrecidas aún no tienen una foto sin fondo: con ellas el boceto no se dibuja (el cliente pide con la receta).}}",
+      "planMissing": "Tu plan no incluye el Diseñador de ramos: tus clientes no ven «Diseña tu ramo». Aquí solo puedes apagarlo."
     }
   },
   "publicStore": {
@@ -4131,7 +4132,8 @@
     "reorder": {
       "added": "Agregamos los productos de tu pedido anterior: revisa las cantidades y elige la entrega.",
       "skipped": "{count, plural, one {# producto de ese pedido no se puede pedir en línea (un diseño o un concepto especial).} other {# productos de ese pedido no se pueden pedir en línea (diseños o conceptos especiales).}}",
-      "full": "{count, plural, one {# producto no cupo en el pedido: el máximo es de 20 productos.} other {# productos no cupieron en el pedido: el máximo es de 20 productos.}}"
+      "full": "{count, plural, one {# producto no cupo en el pedido: el máximo es de 20 productos.} other {# productos no cupieron en el pedido: el máximo es de 20 productos.}}",
+      "designReplaced": "Pusimos el ramo de tu pedido anterior en lugar del que estabas diseñando: puedes cambiarlo antes de enviar."
     },
     "changeChoices": "Cambiar",
     "suggested": {

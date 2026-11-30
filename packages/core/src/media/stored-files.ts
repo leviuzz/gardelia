@@ -59,6 +59,21 @@ export async function deleteUnusedFiles(keys: readonly string[]): Promise<void> 
 }
 
 /**
+ * Salva un file che è solo un aiuto (es. il boceto di un ordine, M9-1): se l'archivio non risponde
+ * si registra l'errore e si va avanti senza. Vero se il file è salvato; chi lo salva lo cancella se
+ * poi il record non nasce.
+ */
+export async function storeOptionalFile(file: FileToStore, message: string): Promise<boolean> {
+  try {
+    await getObjectStorage().put(file.key, file.bytes, file.contentType);
+    return true;
+  } catch (error) {
+    logger.warn({ err: error, key: file.key }, message);
+    return false;
+  }
+}
+
+/**
  * Salva i file e poi esegue `commit` (la transazione che li registra). Se un salvataggio fallisce
  * si cancellano quelli già scritti; se `commit` fallisce o restituisce `null` (record non
  * trovato) si cancellano tutti. Così non restano file senza record.

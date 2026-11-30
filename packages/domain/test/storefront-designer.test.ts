@@ -12,6 +12,7 @@ import {
   marketplaceOrderSchema,
   parseDesign,
   resolveDesignerColor,
+  replacesDesignInProgress,
   serializeDesign,
   setDesignBouquets,
   setDesignLine,
@@ -185,6 +186,15 @@ describe('cambiare il disegno', () => {
 });
 
 describe('«Pedir de nuevo» con il ramo disegnato', () => {
+  it('sostituisce solo un ramo diverso che chi compra stava disegnando', () => {
+    const old = { bouquets: 2, lines: [{ itemId: ROSE, quantity: 12, color: null }] };
+    const other = { bouquets: 0, lines: [{ itemId: ROSE, quantity: 6, color: null }] };
+    expect(replacesDesignInProgress(EMPTY_DESIGN, old)).toBe(false);
+    // Lo stesso ramo, anche con un altro numero di rami nel pedido: niente da dire.
+    expect(replacesDesignInProgress({ ...old, bouquets: 0 }, old)).toBe(false);
+    expect(replacesDesignInProgress(other, old)).toBe(true);
+  });
+
   const snapshot = {
     builder: { configurationId: uuid(9), origin: 'STOREFRONT' },
     components: [

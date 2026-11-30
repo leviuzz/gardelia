@@ -1,7 +1,12 @@
 import 'server-only';
 import type { getFormatter, getTranslations } from 'next-intl/server';
 import type { PublicStoreDto } from '@floral/core';
-import { daysBetween, parseIsoDate, type DeliveryFeeSummary } from '@floral/domain';
+import {
+  MARKETPLACE_ORDER_LIMITS,
+  daysBetween,
+  parseIsoDate,
+  type DeliveryFeeSummary,
+} from '@floral/domain';
 import { money } from './format';
 
 type Translator = Awaited<ReturnType<typeof getTranslations<'publicStore'>>>;
@@ -76,4 +81,24 @@ export function storePolicies(
     { title: t('policyCancellations'), text: store.policies.cancellations },
     { title: t('policySubstitutions'), text: store.policies.substitutions },
   ].filter((policy): policy is { title: string; text: string } => policy.text !== null);
+}
+
+/** Cosa mostra la pagina del modulo d'ordine (M1, M9-1). */
+export type CheckoutView = 'pending_limit' | 'no_items' | 'no_dates' | 'form';
+
+/**
+ * Il limite degli ordini in attesa, niente da ordinare, nessun giorno libero, oppure il modulo. Il
+ * ramo disegnato nel pedido basta da solo (M9-1): una fioreria può vendere solo con «Diseña tu ramo»,
+ * senza prodotti nel negozio.
+ */
+export function checkoutView(form: {
+  readonly pendingCount: number;
+  readonly items: readonly unknown[];
+  readonly design: unknown;
+  readonly delivery: { readonly firstDate: unknown };
+}): CheckoutView {
+  if (form.pendingCount >= MARKETPLACE_ORDER_LIMITS.pendingPerStore) return 'pending_limit';
+  if (form.items.length === 0 && form.design === null) return 'no_items';
+  if (form.delivery.firstDate === null) return 'no_dates';
+  return 'form';
 }

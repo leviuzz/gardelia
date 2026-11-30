@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
 import {
@@ -27,6 +27,7 @@ import {
   cancelOrder,
   exportTenantData,
   getBouquetConfiguration,
+  getBuyerOrder,
   getBuyerOrderLineImage,
   getCheckoutForm,
   getOrder,
@@ -433,6 +434,13 @@ describe('la pagina della vetrina', () => {
         where: { tenantId: other.owner.tenantId, catalogItemId: roseB.id },
       }),
     );
+    // Con l'unico fiore esaurito, niente pagina né scheda in vetrina (revisione M9-1).
+    await setCatalogItemAvailability(other.owner, roseB.id, 'OUT_OF_STOCK');
+    expect(await getStoreDesigner(other.tenant.slug)).toBeNull();
+    expect((await getPublicStorefront(other.tenant.slug, {}))?.designerAvailable).toBe(false);
+    await setCatalogItemAvailability(other.owner, roseB.id, 'AVAILABLE');
+    expect((await getPublicStorefront(other.tenant.slug, {}))?.designerAvailable).toBe(true);
+
     await archiveCatalogItemPhoto(other.owner, photos[0]!.id);
     expect(await getStoreDesigner(other.tenant.slug)).toBeNull();
     expect((await getStoreDesignerSettings(other.owner)).offeredWithoutPhoto).toBe(1);
@@ -659,6 +667,11 @@ describe('l’ordine con il ramo disegnato', () => {
     });
 
     // Lo stesso invio una seconda volta: lo stesso ordine, nessun boceto in più.
+    const orders = () =>
+      withTenantContext(db, shop.owner, (tx) =>
+        tx.order.count({ where: { tenantId: shop.owner.tenantId, buyerUserId: ana.userId } }),
+      );
+    const placedSoFar = await orders();
     const again = await placeMarketplaceOrder(
       ana,
       shop.tenant.slug,
@@ -668,10 +681,21 @@ describe('l’ordine con il ramo disegnato', () => {
     );
     expect(again.orderId).toBe(orderId);
     expect(sketchKeys()).toHaveLength(before + 1);
-    const count = await withTenantContext(db, shop.owner, (tx) =>
-      tx.order.count({ where: { tenantId: shop.owner.tenantId, submitKey } }),
+    expect(await orders()).toBe(placedSoFar);
+
+    // Il modulo riaperto con la stessa chiave (tornando indietro dopo l'invio) ma un ordine diverso:
+    // è un ordine nuovo, non quello di prima (revisione M9-1).
+    const other = await placeMarketplaceOrder(
+      ana,
+      shop.tenant.slug,
+      designForm({ ...designNow(), bouquets: 1 }, unitTotal, { submitKey }),
+      { fromSearch: false },
+      deps,
     );
-    expect(count).toBe(1);
+    expect(other.orderId).not.toBe(orderId);
+    expect((await getOrder(shop.owner, other.orderId)).totalMinor).toBe(unitTotal);
+    expect(await orders()).toBe(placedSoFar + 1);
+    await cancelOrder(shop.owner, other.orderId, { reason: 'Prueba de la clave de envío' }, deps);
   });
 
   it('il disegno del cliente non è fra i disegni del Designer', async () => {
@@ -708,6 +732,8 @@ describe('l’ordine con il ramo disegnato', () => {
 
   it('«Pedir de nuevo» rimette il ramo nel disegno, con i rami dell’ordine', async () => {
     await cancelOrder(shop.owner, orderId, { reason: 'Prueba de pedir de nuevo' }, deps);
+    // Anche un ordine con il solo ramo disegnato si ripete (revisione M9-1).
+    expect((await getBuyerOrder(ana, orderId, { secret: SECRET })).canReorder).toBe(true);
     expect(await buyerReorderLines(ana, orderId)).toEqual({
       shopSlug: shop.tenant.slug,
       lines: [],
@@ -721,6 +747,17 @@ describe('l’ordine con il ramo disegnato', () => {
       },
       skipped: 0,
     });
+    // Con «Disegna il tuo ramo» spento il ramo non torna: conta fra gli «omitidos», e un ordine con
+    // il solo ramo non si ripete.
+    await updateStoreDesigner(shop.owner, { enabled: false });
+    expect(await buyerReorderLines(ana, orderId)).toEqual({
+      shopSlug: shop.tenant.slug,
+      lines: [],
+      design: null,
+      skipped: 1,
+    });
+    expect((await getBuyerOrder(ana, orderId, { secret: SECRET })).canReorder).toBe(false);
+    await updateStoreDesigner(shop.owner, { enabled: true });
   });
 
   it('se cambia il prezzo o un articolo si esaurisce l’invio si ferma, senza ordine né boceto', async () => {
@@ -764,6 +801,41 @@ describe('l’ordine con il ramo disegnato', () => {
     ).rejects.toMatchObject({ fieldErrors: { design: 'designer_changed' } });
     await setCatalogItemAvailability(shop.owner, eucalyptus.id, 'AVAILABLE');
     expect(await count()).toBe(orders);
+    expect(sketchKeys()).toHaveLength(before);
+  });
+
+  it('il boceto è un aiuto: se non si salva o non si disegna, l’ordine parte con la ricetta', async () => {
+    const before = sketchKeys().length;
+    const one = { ...designNow(), bouquets: 1 };
+    // L'archivio non risponde proprio mentre si salva il boceto.
+    const put = vi.spyOn(storage, 'put').mockRejectedValueOnce(new Error('archivio giù'));
+    const first = await placeMarketplaceOrder(
+      ana,
+      shop.tenant.slug,
+      designForm(one, unitTotal),
+      { fromSearch: false },
+      deps,
+    );
+    put.mockRestore();
+    // Un ritaglio che non si legge (un errore dell'archivio, non un file mancante).
+    const get = vi.spyOn(storage, 'get').mockRejectedValue(new Error('lettura non riuscita'));
+    const second = await placeMarketplaceOrder(
+      ana,
+      shop.tenant.slug,
+      designForm(one, unitTotal),
+      { fromSearch: false },
+      deps,
+    );
+    get.mockRestore();
+    for (const placed of [first, second]) {
+      const order = await getOrder(shop.owner, placed.orderId);
+      expect(order.lines[0]).toMatchObject({
+        kind: 'BUILDER',
+        description: 'Ramo personalizado: 9 Rosa roja, 1 Eucalipto, 1 Papel coreano (rosa)',
+        image: null,
+      });
+      await cancelOrder(shop.owner, placed.orderId, { reason: 'Prueba del boceto' }, deps);
+    }
     expect(sketchKeys()).toHaveLength(before);
   });
 

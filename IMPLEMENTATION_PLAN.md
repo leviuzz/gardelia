@@ -1796,9 +1796,22 @@ founder il 26/11, in cinque passi come M3-1.
   V1, l'ordine dei blocchi del 25/11 subito dopo M2); i PROPOSTO di M9-1 (ADR-092); per M9-2 il
   budget delle viste dei clienti, i tentativi non verificati pagati dalla piattaforma, i crediti
   compresi nel piano o solo quelli comprati.
-- **Prossimo:** la revisione minuziosa di M9-1 (`/code-review` xhigh e l'elenco fisso), i
-  controlli completi, la CI e staging; M9-2 con il suo piano dopo le risposte del founder; intanto
-  il piano di dettaglio di M4.
+- **Revisione di M9-1** (`/code-review` xhigh e l'elenco fisso, 30/11): 13 correzioni, ognuna con
+  il suo test dove si può provare:
+  - il ramo disegnato vive con il Designer di bouquet nel piano (la scheda resta per spegnerlo;
+    `storefront-designer-plan.test.ts` con i piani veri);
+  - il modulo d'ordine con il solo ramo (`checkoutView`); dopo «Tu ramo cambió» la pagina si
+    rilegge da sola (E2E con il prezzo cambiato mentre chi compra è nel modulo);
+  - il disegno letto sempre dal cookie (`useStoreDesign`), scritto solo dai clic;
+  - la chiave d'invio legata al contenuto: lo stesso modulo con un ordine diverso fa un ordine nuovo;
+  - «Pedir de nuevo» per un ordine con il solo ramo, solo con il designer acceso, e l'avviso quando
+    sostituisce un ramo in corso;
+  - il boceto come aiuto (un errore nel disegnarlo o nel salvarlo non ferma l'ordine), un tetto di
+    30 boceti al minuto per persona (`requestWindow`, lo stesso di Google Places);
+  - niente scheda né pagina con tutti i fiori offerti esauriti; la chiave React per articolo; il
+    `tenantId` esplicito nell'aggiornamento del consenso.
+- **Prossimo:** i controlli completi (build, E2E completo), la CI e staging; M9-2 con il suo piano
+  dopo le risposte del founder; intanto il piano di dettaglio di M4.
 
 ### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — su staging
 

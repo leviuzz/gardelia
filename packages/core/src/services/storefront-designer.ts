@@ -26,11 +26,17 @@ import { notFound, recordAudit } from '../audit';
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
-import { requireEntitlement } from './billing';
+import { getEntitlements, requireEntitlement } from './billing';
 
 /** La scheda «Disegna il tuo ramo» di Impostazioni → Negozio online. */
 export interface StoreDesignerSettingsDto {
+  /** L'interruttore salvato (vale per chi compra solo con il Designer di bouquet nel piano). */
   readonly enabled: boolean;
+  /**
+   * Il Designer di bouquet è nel piano. Senza, chi compra non vede «Disegna il tuo ramo» anche con
+   * l'interruttore acceso, e la scheda lascia solo spegnerlo.
+   */
+  readonly included: boolean;
   /** La scheda si accende solo con gli ordini online accesi. */
   readonly ordersEnabled: boolean;
   /** La manodopera: il «Costo di realizzazione» del Designer di bouquet. */
@@ -45,14 +51,16 @@ export interface StoreDesignerSettingsDto {
   readonly limit: number;
 }
 
-/** La scheda; la legge chi può cambiare le Impostazioni del negozio. */
+/**
+ * La scheda; la legge chi può cambiare le Impostazioni del negozio, anche senza il Designer di
+ * bouquet nel piano (così si vede che è spenta e si può spegnere l'interruttore).
+ */
 export async function getStoreDesignerSettings(
   ctx: TenantContext,
 ): Promise<StoreDesignerSettingsDto> {
   requirePermission(ctx, 'tenant:settings:update');
   return withTenantContext(getDb(), ctx, async (tx) => {
-    await requireEntitlement(ctx, 'bouquetBuilder', tx);
-    const [store, tenant, items] = await Promise.all([
+    const [store, tenant, items, entitlements] = await Promise.all([
       tx.onlineStore.findUnique({
         where: { tenantId: ctx.tenantId },
         select: { designerEnabled: true, ordersEnabled: true },
@@ -68,6 +76,7 @@ export async function getStoreDesignerSettings(
           photos: { where: { status: 'ACTIVE' }, select: { cutoutStatus: true } },
         },
       }),
+      getEntitlements(ctx, tx),
     ]);
     const offered = Object.fromEntries(DESIGNER_STEPS.map((step) => [step, 0])) as Record<
       DesignerStep,
@@ -88,6 +97,7 @@ export async function getStoreDesignerSettings(
     }
     return {
       enabled: store?.designerEnabled ?? false,
+      included: entitlements.bouquetBuilder,
       ordersEnabled: store?.ordersEnabled ?? false,
       laborFeeMinor: tenant.builderLaborFeeMinor,
       currency: ctx.currency,
@@ -100,8 +110,9 @@ export async function getStoreDesignerSettings(
 }
 
 /**
- * Accende o spegne «Disegna il tuo ramo». Si accende solo con gli ordini online accesi
- * (`designer_needs_orders`, ripetuto dal CHECK del database); nel registro il cambio.
+ * Accende o spegne «Disegna il tuo ramo». Si accende solo con il Designer di bouquet nel piano e
+ * con gli ordini online accesi (`designer_needs_orders`, ripetuto dal CHECK del database); si
+ * spegne sempre, anche senza il piano. Nel registro il cambio.
  */
 export async function updateStoreDesigner(ctx: TenantContext, rawInput: unknown): Promise<void> {
   requirePermission(ctx, 'tenant:settings:update');
@@ -109,7 +120,7 @@ export async function updateStoreDesigner(ctx: TenantContext, rawInput: unknown)
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
   await withTenantContext(getDb(), ctx, async (tx) => {
-    await requireEntitlement(ctx, 'bouquetBuilder', tx);
+    if (input.enabled) await requireEntitlement(ctx, 'bouquetBuilder', tx);
     const rows = await tx.$queryRaw<{ designerEnabled: boolean; ordersEnabled: boolean }[]>`
       SELECT "designerEnabled", "ordersEnabled" FROM "OnlineStore"
       WHERE "tenantId" = ${ctx.tenantId}::uuid FOR UPDATE`;
@@ -139,9 +150,10 @@ export interface DesignerBulkResult {
 
 /**
  * «Offri in "Disegna il tuo ramo"» / «Togli» per uno o più articoli (al massimo una pagina del
- * Catalogo). Si offrono solo gli articoli che lo permettono (gli altri si saltano e si contano), mai
- * oltre 150 nella fioreria. Un ID che non è della fioreria respinge tutta la richiesta (404 con
- * l'evento di sicurezza). Ogni articolo cambiato ha la sua riga nel registro.
+ * Catalogo). Si offrono solo con il Designer di bouquet nel piano e solo gli articoli che lo
+ * permettono (gli altri si saltano e si contano), mai oltre 150 nella fioreria; «Togli» vale sempre.
+ * Un ID che non è della fioreria respinge tutta la richiesta (404 con l'evento di sicurezza). Ogni
+ * articolo cambiato ha la sua riga nel registro.
  */
 export async function setCatalogItemsInDesigner(
   ctx: TenantContext,
@@ -159,9 +171,9 @@ export async function setCatalogItemsInDesigner(
   }
   const { ids } = parsed;
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
-    await requireEntitlement(ctx, 'bouquetBuilder', tx);
     // Il tetto dei 150: un'accensione alla volta per fioreria.
     if (offered) {
+      await requireEntitlement(ctx, 'bouquetBuilder', tx);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('floral:designer-items'), hashtext(${ctx.tenantId}))`;
     }
     const items = await tx.catalogItem.findMany({
@@ -200,7 +212,7 @@ export async function setCatalogItemsInDesigner(
     }
     for (const item of toChange) {
       await tx.catalogItem.update({
-        where: { id: item.id },
+        where: { id: item.id, tenantId: ctx.tenantId },
         data: { isDesignerOnline: offered },
       });
       await recordAudit(tx, ctx, {

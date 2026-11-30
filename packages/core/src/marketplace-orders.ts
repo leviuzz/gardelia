@@ -11,6 +11,7 @@
  * (`PENDING_ACCEPTANCE`): lo accetta o lo rifiuta la fioreria (`services/orders.ts`), o si annulla
  * da solo se nessuno risponde (`expireUnacceptedOrders`).
  */
+import { createHash } from 'node:crypto';
 import {
   getDb,
   isUniqueViolation,
@@ -84,7 +85,7 @@ import {
 import type { RequestMeta } from './context';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
-import { deleteUnusedFiles, storeFilesThenCommit } from './media/stored-files';
+import { deleteUnusedFiles, storeOptionalFile } from './media/stored-files';
 import {
   buyerOrderMail,
   changeReminderMailTx,
@@ -629,6 +630,23 @@ async function checkoutDesignTx(
   };
 }
 
+/**
+ * La chiave d'invio salvata con l'ordine (M9-1, revisione): quella del modulo legata a quello che
+ * l'invio chiede. Lo stesso invio arrivato due volte (doppio tocco, rete lenta) ha la stessa chiave
+ * e fa un ordine solo; un modulo riaperto con la stessa chiave (tornando indietro dopo l'invio) ma
+ * con un ordine diverso fa un ordine nuovo, invece di restituire quello di prima. In formato UUID
+ * (versione 8), come vuole la colonna.
+ */
+function storedSubmitKey(clientKey: string, request: unknown): string {
+  const hex = createHash('sha256')
+    .update(clientKey)
+    .update('\n')
+    .update(JSON.stringify(request))
+    .digest('hex');
+  const variant = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 /** L'ordine già fatto con questa chiave d'invio da questa persona, o null (M9-1). */
 async function placedWithKeyTx(
   tx: TransactionClient,
@@ -698,34 +716,40 @@ export async function placeMarketplaceOrder(
   const scope = { tenantId, userId: buyer.userId };
 
   // Lo stesso invio arrivato due volte (doppio tocco, rete lenta): l'ordine già fatto (M9-1).
+  const { submitKey: clientKey, ...request } = input;
+  const submitKey = clientKey ? storedSubmitKey(clientKey, { request, newAddress }) : null;
   const already = (): Promise<PlacedOrderDto | null> =>
-    input.submitKey
+    submitKey
       ? withTenantContext(getDb(), scope, (tx) =>
-          placedWithKeyTx(tx, tenantId, buyer.userId, input.submitKey!, deps.secret),
+          placedWithKeyTx(tx, tenantId, buyer.userId, submitKey, deps.secret),
         )
       : Promise.resolve(null);
   const done = await already();
   if (done) return done;
 
   // Il ramo disegnato (M9-1): rifatto e disegnato prima della transazione (il boceto è lavoro di
-  // CPU), poi ricontrollato dentro; il boceto si salva prima del commit.
+  // CPU), poi ricontrollato dentro. Il boceto si salva prima del commit, se l'archivio risponde:
+  // senza, l'ordine parte con la ricetta (revisione M9-1).
   const prepared = input.design
     ? await prepareDesignForOrder(scope, input.design, input.designTotal)
     : null;
+  const sketch = prepared?.sketch ?? null;
+  const sketchKey =
+    sketch &&
+    (await storeOptionalFile(
+      { key: sketch.key, bytes: sketch.bytes, contentType: 'image/png' },
+      'boceto dell’ordine non salvato: l’ordine parte senza',
+    ))
+      ? sketch.key
+      : null;
 
   const commit = () =>
     withTenantContext(getDb(), scope, async (tx) => {
       // Una richiesta alla volta per persona e fioreria: il limite degli ordini in attesa regge
       // anche a due invii contemporanei.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`checkout:${tenantId}:${buyer.userId}`}))`;
-      if (input.submitKey) {
-        const twin = await placedWithKeyTx(
-          tx,
-          tenantId,
-          buyer.userId,
-          input.submitKey,
-          deps.secret,
-        );
+      if (submitKey) {
+        const twin = await placedWithKeyTx(tx, tenantId, buyer.userId, submitKey, deps.secret);
         if (twin) return { result: twin, mails: [], duplicate: true };
       }
       const [store, tenant, user] = await Promise.all([
@@ -902,7 +926,7 @@ export async function placeMarketplaceOrder(
           placedOnline: true,
           buyerUserId: buyer.userId,
           buyerNotes: input.buyerNotes,
-          submitKey: input.submitKey,
+          submitKey,
         },
       });
       await tx.orderLine.createMany({
@@ -911,9 +935,7 @@ export async function placeMarketplaceOrder(
           orderId: order.id,
           ...lineRowData(line.draft, line.quantity, index),
           // Il boceto che ha visto chi compra, con la riga del ramo disegnato.
-          ...(line.draft === designLine && prepared?.sketch
-            ? { sketchKey: prepared.sketch.key }
-            : {}),
+          ...(line.draft === designLine && sketchKey ? { sketchKey } : {}),
         })),
       });
       await tx.orderStatusEvent.create({
@@ -978,18 +1000,12 @@ export async function placeMarketplaceOrder(
 
   let placed: Awaited<ReturnType<typeof commit>>;
   try {
-    const sketch = prepared?.sketch;
-    const stored = sketch
-      ? await storeFilesThenCommit(
-          [{ key: sketch.key, bytes: sketch.bytes, contentType: 'image/png' }],
-          commit,
-        )
-      : await commit();
-    if (!stored) throw new NotFoundError('OnlineStore');
-    placed = stored;
+    placed = await commit();
   } catch (error) {
+    // Nessun ordine: il boceto salvato non serve (nessun file senza record).
+    if (sketchKey) await deleteUnusedFiles([sketchKey]);
     // Due invii con la stessa chiave nello stesso istante: vale quello già salvato.
-    if (input.submitKey && isUniqueViolation(error)) {
+    if (submitKey && isUniqueViolation(error)) {
       const twin = await already();
       if (twin) return twin;
     }
@@ -997,7 +1013,7 @@ export async function placeMarketplaceOrder(
   }
   if (placed.duplicate) {
     // Il boceto di questo secondo invio non serve: l'ordine c'era già.
-    if (prepared?.sketch) await deleteUnusedFiles([prepared.sketch.key]);
+    if (sketchKey) await deleteUnusedFiles([sketchKey]);
     return placed.result;
   }
 

@@ -257,10 +257,13 @@ export function StoreArrangeForm({
 export function StoreDesignerForm({
   action,
   enabled,
+  canEnable,
   ordersEnabled,
 }: {
   readonly action: Action;
   readonly enabled: boolean;
+  /** Si può accendere: ordini online accesi e Designer di bouquet nel piano (spegnere vale sempre). */
+  readonly canEnable: boolean;
   readonly ordersEnabled: boolean;
 }) {
   const t = useTranslations('store.designer');
@@ -272,7 +275,7 @@ export function StoreDesignerForm({
         <Checkbox
           name="enabled"
           defaultChecked={enabled}
-          disabled={!ordersEnabled && !enabled}
+          disabled={!canEnable && !enabled}
           className="mt-0.5"
         />
         <span className="grid gap-1">
@@ -282,7 +285,7 @@ export function StoreDesignerForm({
           </span>
         </span>
       </label>
-      <SubmitButton className="w-fit" disabled={!ordersEnabled && !enabled}>
+      <SubmitButton className="w-fit" disabled={!canEnable && !enabled}>
         {t('save')}
       </SubmitButton>
     </form>

@@ -20,7 +20,7 @@ import {
 } from '@/lib/public-store';
 import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
 import { designVersion } from '@/lib/storefront-design';
-import { storePolicies } from '@/lib/storefront-ui';
+import { checkoutView, storePolicies } from '@/lib/storefront-ui';
 import { placeOrderAction } from './actions';
 import { CheckoutForm } from './checkout-form';
 
@@ -75,7 +75,7 @@ export default async function CheckoutPage({
   const tDesigner = await getTranslations({ locale, namespace: 'storeDesigner' });
   const shell = await storeShellProps(store, tStore('whatsappHello'));
   const storeRoutes = publicStoreRoutes(store.slug);
-  const atLimit = form.pendingCount >= MARKETPLACE_ORDER_LIMITS.pendingPerStore;
+  const view = checkoutView(form);
 
   return (
     <StoreShell {...shell}>
@@ -91,7 +91,7 @@ export default async function CheckoutPage({
         <p className="mt-2 text-muted-foreground">{t('subtitle', { shop: store.name })}</p>
       </div>
 
-      {atLimit ? (
+      {view === 'pending_limit' ? (
         <Alert variant="warning" className="mt-6 max-w-2xl">
           <Hourglass aria-hidden="true" />
           <AlertDescription className="space-y-2">
@@ -104,9 +104,9 @@ export default async function CheckoutPage({
             </Link>
           </AlertDescription>
         </Alert>
-      ) : form.items.length === 0 ? (
+      ) : view === 'no_items' ? (
         <p className="mt-6 text-muted-foreground">{t('noItems')}</p>
-      ) : form.delivery.firstDate === null ? (
+      ) : view === 'no_dates' ? (
         <p className="mt-6 text-muted-foreground">{t('noDates')}</p>
       ) : (
         // I componenti del modulo parlano la lingua della fioreria, come la pagina.
@@ -123,6 +123,7 @@ export default async function CheckoutPage({
                 {smallCount(query.llenos) > 0 ? (
                   <p>{t('reorder.full', { count: smallCount(query.llenos) })}</p>
                 ) : null}
+                {query.ramo === 'cambiado' ? <p>{t('reorder.designReplaced')}</p> : null}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -203,6 +204,7 @@ export default async function CheckoutPage({
                       bouquets: form.design.bouquets,
                       lines: form.design.lines,
                       components: form.design.components.map((component) => ({
+                        itemId: component.itemId,
                         label: `${component.quantity} × ${component.name}${
                           component.color
                             ? ` (${tCatalog(`colors.${component.color}`).toLocaleLowerCase(locale)})`

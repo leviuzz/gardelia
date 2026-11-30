@@ -3,7 +3,7 @@
 import { Check, Flower2, Minus, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   DESIGNER_LIMITS,
   DESIGNER_STEPS,
@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
 import { money } from '@/lib/format';
-import { writeDesignInBrowser } from '@/lib/storefront-design';
+import { useStoreDesign } from '@/lib/use-store-design';
 import { cn } from '@/lib/utils';
 
 export interface DesignerBuilderItem {
@@ -63,24 +63,20 @@ export function DesignerBuilder({
   const tStore = useTranslations('publicStore');
   const fmt = (minor: number) => money(minor, currency, locale);
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
-  // Solo le righe degli articoli offerti e ordinabili di adesso: il resto lo scarterebbe il server.
-  const [design, setDesign] = useState<StoreDesign>(() => {
-    const known = new Map(items.map((item) => [item.id, item]));
-    const lines = initialDesign.lines.filter((line) => {
-      const item = known.get(line.itemId);
+  // Il disegno del cookie (mai le props, che tornando indietro possono essere vecchie), con le sole
+  // righe degli articoli offerti e ordinabili di adesso: il resto lo scarterebbe il server.
+  const [stored, saveDesign] = useStoreDesign(slug, initialDesign);
+  const design = useMemo<StoreDesign>(() => {
+    const lines = stored.lines.filter((line) => {
+      const item = byId.get(line.itemId);
       return item !== undefined && item.availability !== 'OUT_OF_STOCK';
     });
-    return { bouquets: lines.length > 0 ? initialDesign.bouquets : 0, lines };
-  });
+    return { bouquets: lines.length > 0 ? stored.bouquets : 0, lines };
+  }, [stored, byId]);
   // I passi con almeno un articolo (i fiori ci sono sempre: senza, la pagina non c'è).
   const steps = DESIGNER_STEPS.filter((key) => items.some((item) => item.step === key));
   const [step, setStep] = useState<DesignerStep>(steps[0] ?? 'FLOWER');
   const [full, setFull] = useState(false);
-
-  // Il cookie segue il disegno: tornando alla vetrina o a «Ver mi ramo» resta com'è.
-  useEffect(() => {
-    writeDesignInBrowser(slug, design);
-  }, [slug, design]);
 
   const lineOf = (itemId: string) => design.lines.find((line) => line.itemId === itemId) ?? null;
 
@@ -94,15 +90,14 @@ export function DesignerBuilder({
         : undefined;
     const result = setDesignLine(design, { itemId, quantity, color, replaces });
     setFull(result.full);
-    if (!result.full) setDesign(result.design);
+    // Il cookie segue il disegno: tornando alla vetrina o a «Ver mi ramo» resta com'è.
+    if (!result.full) saveDesign(result.design);
   }
 
   function clearPackaging() {
     setFull(false);
-    setDesign((current) => {
-      const lines = current.lines.filter((line) => byId.get(line.itemId)?.step !== 'PACKAGING');
-      return { bouquets: lines.length > 0 ? current.bouquets : 0, lines };
-    });
+    const lines = design.lines.filter((line) => byId.get(line.itemId)?.step !== 'PACKAGING');
+    saveDesign({ bouquets: lines.length > 0 ? design.bouquets : 0, lines });
   }
 
   const chosen = design.lines.flatMap((line) => {

@@ -162,7 +162,6 @@ export default async function DesignReviewPage({ params }: PageProps<'/f/[slug]/
                 slug={store.slug}
                 lines={review.lines}
                 bouquets={review.bouquets}
-                dropped={review.dropped}
                 canOrder={canOrder}
                 checkoutHref={routes.checkout()}
                 editHref={routes.designer}

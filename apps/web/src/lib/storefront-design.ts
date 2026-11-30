@@ -13,18 +13,21 @@ import {
 } from '@floral/domain';
 import { publicStoreRoutes } from './routes';
 
-export function readDesignInBrowser(): StoreDesign {
+/** Il valore del cookie del disegno così com'è (decodificato), '' se non c'è. */
+export function readDesignCookieValue(): string {
   const prefix = `${STOREFRONT_DESIGN_COOKIE}=`;
   const entry = document.cookie.split('; ').find((part) => part.startsWith(prefix));
-  const raw = entry?.slice(prefix.length);
+  const raw = entry?.slice(prefix.length) ?? '';
   // Il server può scrivere il valore codificato (`%7E`): si legge decodificato.
-  let value = raw;
   try {
-    value = raw === undefined ? undefined : decodeURIComponent(raw);
+    return decodeURIComponent(raw);
   } catch {
-    value = raw;
+    return raw;
   }
-  return parseDesign(value);
+}
+
+export function readDesignInBrowser(): StoreDesign {
+  return parseDesign(readDesignCookieValue());
 }
 
 /** Scrive (o cancella, se vuoto) il disegno della fioreria. */

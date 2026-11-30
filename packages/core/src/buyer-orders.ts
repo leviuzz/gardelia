@@ -59,6 +59,7 @@ import {
 } from './public-links';
 import type { BuyerContext } from './services/buyer-account';
 import { dateToParts } from './services/quote-internals';
+import { readStoreDesignerStateTx } from './storefront-designer';
 
 function assertBuyer(buyer: BuyerContext): void {
   if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
@@ -234,7 +235,7 @@ export async function getBuyerOrder(
       ? await readCustomerOrderTx(tx, shop.tenantId, order.id, publicShop)
       : null;
     if (!publicShop || !detail) throw new NotFoundError('Order');
-    const [read, rows, link, store, catalogLines, change] = await Promise.all([
+    const [read, rows, link, store, catalogLines, builderLines, change] = await Promise.all([
       tx.orderBuyerRead.findUnique({
         where: {
           tenantId_orderId_userId: {
@@ -268,6 +269,11 @@ export async function getBuyerOrder(
       }),
       tx.orderLine.count({
         where: { tenantId: shop.tenantId, orderId: order.id, catalogItemId: { not: null } },
+      }),
+      tx.orderLine.findMany({
+        where: { tenantId: shop.tenantId, orderId: order.id, kind: 'BUILDER' },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: { kind: true, quantity: true, snapshot: true },
       }),
       tx.orderChangeRequest.findUnique({
         where: { tenantId_orderId: { tenantId: shop.tenantId, orderId: order.id } },
@@ -316,6 +322,12 @@ export async function getBuyerOrder(
       },
     });
     const storeOpen = Boolean(store?.publishedAt && store.ordersEnabled);
+    // «Pedir de nuevo» anche per un ordine con il solo ramo disegnato (M9-1), con le stesse regole
+    // di `buyerReorderLines`.
+    const reorderable =
+      isOrderClosed(order.status) &&
+      storeOpen &&
+      (catalogLines > 0 || (await reorderDesignTx(tx, shop.tenantId, builderLines)) !== null);
     return {
       orderId: order.id,
       shop: { ...shop, ...publicShop },
@@ -327,7 +339,7 @@ export async function getBuyerOrder(
         unreadCount,
       },
       canCancel: order.status === 'PENDING_ACCEPTANCE',
-      canReorder: isOrderClosed(order.status) && storeOpen && catalogLines > 0,
+      canReorder: reorderable,
       deadline: pending
         ? pendingOrderDeadline(
             {
@@ -561,6 +573,30 @@ export interface BuyerReorderDto {
 }
 
 /**
+ * Il ramo disegnato da chi compra (M9-1) che «Pedir de nuevo» rimette nel disegno: il primo (uno per
+ * ordine), solo con «Disegna il tuo ramo» acceso per chi compra (altrimenti la riga conta fra gli
+ * «omitidos»). Le composizioni del Designer della fioreria non tornano.
+ */
+async function reorderDesignTx(
+  tx: TransactionClient,
+  tenantId: string,
+  lines: readonly {
+    readonly kind: string;
+    readonly quantity: number;
+    readonly snapshot: unknown;
+  }[],
+): Promise<StoreDesign | null> {
+  const designs = lines.flatMap((line) => {
+    const design =
+      line.kind === 'BUILDER' ? designFromOrderSnapshot(line.snapshot, line.quantity) : null;
+    return design ? [design] : [];
+  });
+  if (designs.length === 0) return null;
+  if (!(await readStoreDesignerStateTx(tx, tenantId)).enabled) return null;
+  return designs[0]!;
+}
+
+/**
  * I prodotti di un ordine chiuso da rimettere nel carrello. Il web li aggiunge al cookie della
  * fioreria; il modulo d'ordine toglie, con l'avviso di sempre, quelli non più ordinabili.
  */
@@ -599,13 +635,7 @@ export async function buyerReorderLines(
       arrangementLines += 1;
       arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
     }
-    // Un solo ramo disegnato per ordine (M9-1): torna il primo.
-    let design: StoreDesign | null = null;
-    for (const line of lines) {
-      if (line.kind !== 'BUILDER') continue;
-      design = designFromOrderSnapshot(line.snapshot, line.quantity);
-      if (design) break;
-    }
+    const design = await reorderDesignTx(tx, shop.tenantId, lines);
     return {
       shopSlug: shop.slug,
       lines: catalog.map((line) => ({

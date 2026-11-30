@@ -48,6 +48,7 @@ import { logger } from './logger';
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { publishedTenantId } from './public-store';
 import { previewSpecForComponentsTx } from './services/ai-previews';
+import { tenantEntitlementsTx } from './services/billing';
 import type { BuyerContext } from './services/buyer-account';
 import {
   ROLE_ORDER,
@@ -67,7 +68,11 @@ export const designerItemWhere = (tenantId: string): Prisma.CatalogItemWhereInpu
   photos: { some: { status: 'ACTIVE' } },
 });
 
-/** «Disegna il tuo ramo» acceso (con gli ordini online) e la manodopera del Designer. */
+/**
+ * «Disegna il tuo ramo» acceso per chi compra: l'interruttore, gli ordini online e il Designer di
+ * bouquet nel piano della fioreria (senza nel piano si spegne da solo, anche con l'interruttore
+ * rimasto acceso); con la manodopera del Designer.
+ */
 export async function readStoreDesignerStateTx(
   tx: TransactionClient,
   tenantId: string,
@@ -76,7 +81,7 @@ export async function readStoreDesignerStateTx(
   readonly ordersEnabled: boolean;
   readonly laborFeeMinor: number;
 }> {
-  const [store, tenant] = await Promise.all([
+  const [store, tenant, entitlements] = await Promise.all([
     tx.onlineStore.findUnique({
       where: { tenantId },
       select: { designerEnabled: true, ordersEnabled: true },
@@ -85,9 +90,10 @@ export async function readStoreDesignerStateTx(
       where: { id: tenantId },
       select: { builderLaborFeeMinor: true },
     }),
+    tenantEntitlementsTx(tx, tenantId),
   ]);
   return {
-    enabled: Boolean(store?.designerEnabled && store.ordersEnabled),
+    enabled: Boolean(store?.designerEnabled && store.ordersEnabled && entitlements.bouquetBuilder),
     ordersEnabled: Boolean(store?.ordersEnabled),
     laborFeeMinor: tenant.builderLaborFeeMinor,
   };
@@ -125,7 +131,7 @@ const STEP_ORDER: Readonly<Record<DesignerStep, number>> = {
 
 /**
  * Gli articoli offerti della fioreria, per la pagina; null se «Disegna il tuo ramo» è spento o non
- * c'è nemmeno un fiore da scegliere.
+ * c'è nemmeno un fiore da scegliere (offerto, con la foto e non esaurito).
  */
 export async function readStoreDesignerTx(
   tx: TransactionClient,
@@ -173,7 +179,10 @@ export async function readStoreDesignerTx(
       },
     ];
   });
-  if (!rows.some((row) => row.step === 'FLOWER')) return null;
+  // Con tutti i fiori esauriti non si compone niente (revisione M9-1).
+  if (!rows.some((row) => row.step === 'FLOWER' && row.availability !== 'OUT_OF_STOCK')) {
+    return null;
+  }
   rows.sort(
     (a, b) => STEP_ORDER[a.step] - STEP_ORDER[b.step] || a.name.localeCompare(b.name, 'es'),
   );
@@ -186,7 +195,7 @@ export async function readStoreDesignerTx(
 
 /**
  * La scheda «Diseña tu ramo» in vetrina (M9-1): accesa, con gli ordini online, e almeno un fiore
- * offerto con la foto (la stessa regola della pagina).
+ * offerto con la foto e non esaurito (la stessa regola della pagina).
  */
 export async function storeDesignerAvailableTx(
   tx: TransactionClient,
@@ -194,7 +203,11 @@ export async function storeDesignerAvailableTx(
 ): Promise<boolean> {
   if (!(await readStoreDesignerStateTx(tx, tenantId)).enabled) return false;
   const flower = await tx.catalogItem.findFirst({
-    where: { ...designerItemWhere(tenantId), type: 'CUT_FLOWER' },
+    where: {
+      ...designerItemWhere(tenantId),
+      type: 'CUT_FLOWER',
+      availability: { not: 'OUT_OF_STOCK' },
+    },
     select: { id: true },
   });
   return flower !== null;
@@ -516,7 +529,7 @@ export interface PreparedDesign {
 /**
  * Prima dell'invio, fuori dalla transazione (il boceto è lavoro di CPU): rifà il disegno, controlla
  * che sia quello visto da chi compra (le stesse righe e lo stesso totale per ramo) e disegna il
- * boceto da salvare con l'ordine. `designer_unavailable` con «Disegna il tuo ramo» spento,
+ * boceto da salvare con l'ordine, se si riesce (senza, l'ordine parte con la ricetta). `designer_unavailable` con «Disegna il tuo ramo» spento,
  * `designer_changed` se è cambiato qualcosa da quando chi compra l'ha visto.
  */
 export async function prepareDesignForOrder(
@@ -548,9 +561,15 @@ export async function prepareDesignForOrder(
       sketch: { key: `tenants/${scope.tenantId}/order-sketches/${randomUUID()}.png`, bytes: png },
     };
   } catch (error) {
-    // Un ritaglio sparito nel frattempo: si ordina con la ricetta, senza boceto.
-    if (error instanceof SketchUnavailableError) return { resolved, sketch: null };
-    throw error;
+    // Il boceto aiuta la fioreria ma non è una condizione dell'ordine: con un ritaglio sparito nel
+    // frattempo, o un errore nel disegnarlo, si ordina con la ricetta (revisione M9-1).
+    if (!(error instanceof SketchUnavailableError)) {
+      logger.warn(
+        { err: error, tenantId: scope.tenantId },
+        'disegna il tuo ramo: boceto non disegnato, l’ordine parte senza',
+      );
+    }
+    return { resolved, sketch: null };
   }
 }
 

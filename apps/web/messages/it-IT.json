@@ -999,7 +999,8 @@
       "noFlower": "Offri almeno un fiore: senza fiori la pagina non compare nel negozio.",
       "offerFlowers": "Scegli i fiori nel Catalogo",
       "withoutPhoto": "{count, plural, one {# articolo offerto è senza foto: i clienti non lo vedono.} other {# articoli offerti sono senza foto: i clienti non li vedono.}}",
-      "withoutCutout": "{count, plural, one {# fiore offerto non ha ancora una foto senza sfondo: con lui il bozzetto non si disegna (il cliente ordina con la ricetta).} other {# fiori offerti non hanno ancora una foto senza sfondo: con loro il bozzetto non si disegna (il cliente ordina con la ricetta).}}"
+      "withoutCutout": "{count, plural, one {# fiore offerto non ha ancora una foto senza sfondo: con lui il bozzetto non si disegna (il cliente ordina con la ricetta).} other {# fiori offerti non hanno ancora una foto senza sfondo: con loro il bozzetto non si disegna (il cliente ordina con la ricetta).}}",
+      "planMissing": "Il tuo piano non include il Designer di bouquet: i clienti non vedono «Disegna il tuo ramo». Qui puoi solo spegnerlo."
     }
   },
   "publicStore": {
@@ -4131,7 +4132,8 @@
     "reorder": {
       "added": "Abbiamo aggiunto i prodotti del tuo ordine precedente: controlla le quantità e scegli la consegna.",
       "skipped": "{count, plural, one {# prodotto di quell'ordine non si può ordinare online (una composizione o una voce speciale).} other {# prodotti di quell'ordine non si possono ordinare online (composizioni o voci speciali).}}",
-      "full": "{count, plural, one {# prodotto non è entrato nell'ordine: il massimo è 20 prodotti.} other {# prodotti non sono entrati nell'ordine: il massimo è 20 prodotti.}}"
+      "full": "{count, plural, one {# prodotto non è entrato nell'ordine: il massimo è 20 prodotti.} other {# prodotti non sono entrati nell'ordine: il massimo è 20 prodotti.}}",
+      "designReplaced": "Abbiamo messo il ramo del tuo ordine precedente al posto di quello che stavi disegnando: puoi cambiarlo prima di inviare."
     },
     "changeChoices": "Cambia",
     "suggested": {

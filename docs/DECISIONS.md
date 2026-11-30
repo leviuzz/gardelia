@@ -4028,10 +4028,15 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     ordini si spegne anche lei, nel registro), `tenant:settings:update`, registro
     `store.designer_updated`; la manodopera è il «Costo di realizzazione» del Designer di bouquet;
     gli articoli offerti per passo con il limite e gli avvisi (nessun fiore offerto, articoli senza
-    foto, fiori senza una foto senza sfondo).
+    foto, fiori senza una foto senza sfondo);
+  - **vive con il Designer di bouquet nel piano** (revisione di M9-1): senza, chi compra non vede né
+    ordina il ramo disegnato anche con l'interruttore rimasto acceso (`readStoreDesignerStateTx`);
+    la scheda resta, con l'avviso, finché l'interruttore è acceso, per spegnerlo. Accendere e
+    «Offri» vogliono il piano; spegnere e «Togli» no.
 - **Chi compra:**
   - la scheda «Diseña tu ramo» sulla vetrina intera, con gli ordini aperti e almeno un fiore
-    offerto (spenta nell'anteprima della fioreria);
+    offerto con la foto e non esaurito, la stessa regola della pagina (spenta nell'anteprima della
+    fioreria);
   - `/f/<slug>/disena`, pensata per il telefono: quattro passi (flores, follaje, papel o florero,
     listón y detalles) con le foto degli articoli offerti attivi (mai i costi), gli esauriti spenti,
     una sola carta o un solo vaso (sceglierne uno toglie l'altro), il colore per carta, vaso e
@@ -4040,20 +4045,26 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   - **il cookie `gardelia_design`** (percorso `/f/<slug>`, 30 giorni):
     `d1.<rami>.<id>~<quantità>[~<colore>].…`, solo ID, quantità e colori, letto con tolleranza
     (i pezzi rotti si saltano; i limiti del Diseñador; da 0 a 10 rami, 0 = fuori dal pedido);
-    niente bozze nel database;
+    niente bozze nel database. Le pagine lo leggono sempre dal cookie (`useStoreDesign`, mai dalle
+    props, che tornando indietro possono essere vecchie) e lo scrivono solo quando chi compra cambia
+    qualcosa (revisione di M9-1);
   - **«Ver mi ramo»** (`/disena/ramo`): il disegno rifatto dal server con i prezzi di adesso
-    (`getStoreDesignReview`), le righe scartate dette e tolte dal cookie, il boceto solo per chi ha
-    il conto (`/disena/boceto`, con la sessione e il cookie), o perché non si disegna (più di 24
-    steli, un fiore senza una foto senza sfondo): «la florería lo arma con esta receta»;
+    (`getStoreDesignReview`), le righe scartate dette (il cookie tiene solo quelle che valgono con
+    «Agregar al pedido»), il boceto solo per chi ha il conto (`/disena/boceto`, con la sessione, il
+    cookie e un tetto di 30 al minuto per persona), o perché non si disegna (più di 24 steli, un
+    fiore senza una foto senza sfondo): «la florería lo arma con esta receta»;
   - **il modulo d'ordine** con il «Ramo personalizado» in cima: boceto, ricetta, prezzo per ramo,
-    da 1 a 10 rami, «Editar» e «Quitar»; la barra «Tu pedido» lo conta come l'invio.
+    da 1 a 10 rami, «Editar» e «Quitar»; la barra «Tu pedido» lo conta come l'invio. Il ramo basta da
+    solo, anche senza prodotti nel negozio (`checkoutView`); se all'invio il ramo è cambiato la
+    pagina si rilegge da sola con i dati di adesso.
 - **L'ordine:**
   - `placeMarketplaceOrder` rifà il disegno e lo confronta con il totale visto (`designTotal`):
     cambiato (un prezzo, un articolo tolto o esaurito) → `designer_changed`; spento →
     `designer_unavailable`; senza ordini online, il messaggio di sempre. Il boceto si disegna fuori
-    dalla transazione e si salva prima del commit (`storeFilesThenCommit`, chiave
-    `tenants/<id>/order-sketches/<uuid>.png`; CHECK `OrderLine_sketchKey_check`: solo righe BUILDER,
-    sotto la cartella della fioreria); nella transazione si ricontrolla tutto;
+    dalla transazione e si salva prima del commit (chiave `tenants/<id>/order-sketches/<uuid>.png`;
+    CHECK `OrderLine_sketchKey_check`: solo righe BUILDER, sotto la cartella della fioreria), ed è
+    un aiuto: un errore nel disegnarlo o nel salvarlo non ferma l'ordine, che parte con la ricetta
+    (`storeOptionalFile`; senza ordine il file si cancella); nella transazione si ricontrolla tutto;
   - il disegno diventa un `BouquetConfiguration` con `origin = STOREFRONT` (`createdById` chi
     compra) e la riga BUILDER con la stessa fotografia del Diseñador (`builder.origin: 'STOREFRONT'`),
     la manodopera e la descrizione nella lingua del mercato («Ramo personalizado: 9 Rosa roja, 1
@@ -4062,13 +4073,19 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     registro `order.placed_online` con `designed: true`;
   - **la chiave d'invio** `Order.submitKey` (unica per fioreria) vale per tutti gli ordini dalla
     vetrina: lo stesso invio arrivato due volte restituisce l'ordine già fatto e il boceto in più
-    si cancella (prima mancava; le richieste dei servizi l'avevano già);
+    si cancella (prima mancava; le richieste dei servizi l'avevano già). Si salva la chiave del
+    modulo legata al contenuto dell'invio (SHA-256 in formato UUID, revisione di M9-1): lo stesso
+    modulo riaperto tornando indietro, con un ordine diverso, fa un ordine nuovo invece di
+    restituire quello di prima;
   - **i lettori:** l'immagine della riga cade sul boceto salvato (pagina della fioreria, conto di
     chi compra, link di stato); il Designer non elenca, non apre, non cambia, non fa anteprime e non
     riusa i disegni STOREFRONT (`origin: 'SHOP'`), e la riga non ha il link al Designer; «Pedir de
     nuevo» rimette il ramo nel disegno con tanti rami quanti ne aveva l'ordine
-    (`designFromOrderSnapshot`) e non lo conta fra gli «omitidos»; `catalogo.csv` con la colonna
-    «En «Diseña tu ramo»»; la cancellazione della fioreria cancella anche i boceti.
+    (`designFromOrderSnapshot`) e non lo conta fra gli «omitidos», solo con «Disegna il tuo ramo»
+    acceso per chi compra (se no è fra gli «omitidos»); vale anche per un ordine con il solo ramo, e
+    se sostituisce un ramo diverso che chi compra stava disegnando il modulo lo dice;
+    `catalogo.csv` con la colonna «En «Diseña tu ramo»»; la cancellazione della fioreria cancella
+    anche i boceti.
 - **Sicurezza:** nessuna tabella nuova e nessuna guardia nuova: la vetrina legge con il contesto
   della fioreria (come i prodotti), l'ordine nasce come gli altri ordini online e chi compra poi lo
   legge solo da `withBuyerOrder`. Un articolo di un'altra fioreria nel cookie si scarta (e l'invio
@@ -4095,8 +4112,12 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   piattaforma (0,22–0,26 USD l'uno) anche per i clienti, con quei limiti; (3) le viste dei clienti
   usano anche i crediti compresi nel piano della fioreria o solo quelli comprati.
 - **Stato:** M9-1 sul ramo di lavoro (S1 `1bd9e7b`, S2 `210600f`, S3 `cbf9efd` e `e7d013c`, S4
-  `b989842` e `0ee72ac`); E2E `storefront-designer.spec.ts`. Poi la revisione di M9-1, i
-  controlli, la CI e staging; M9-2 con il suo piano dopo le risposte del founder.
+  `b989842` e `0ee72ac`); E2E `storefront-designer.spec.ts`. Revisione di M9-1 (`/code-review`
+  xhigh e l'elenco fisso): 13 correzioni, ognuna con il suo test dove si può provare (il piano, il
+  modulo con il solo ramo, «Pedir de nuevo», il modulo che si rilegge, il cookie letto sempre dal
+  browser, la chiave d'invio legata al contenuto, il boceto come aiuto, il tetto del boceto, i
+  fiori esauriti, il `tenantId` esplicito). Poi i controlli, la CI e staging; M9-2 con il suo piano
+  dopo le risposte del founder.
 
 ## 3. Proposte da approvare
 

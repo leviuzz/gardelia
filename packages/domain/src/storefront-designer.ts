@@ -254,6 +254,17 @@ export function designFromOrderSnapshot(snapshot: unknown, bouquets: number): St
   return design.lines.length > 0 ? design : null;
 }
 
+/**
+ * «Pedir de nuevo» (M9-1) rimette il ramo di un ordine nel disegno, che è uno solo: sostituisce un
+ * ramo diverso che chi compra stava disegnando (il modulo d'ordine lo dice). Vero se `current` ha
+ * righe diverse da quelle di `next`; i rami nel pedido non contano.
+ */
+export function replacesDesignInProgress(current: StoreDesign, next: StoreDesign): boolean {
+  if (current.lines.length === 0) return false;
+  const lines = (design: StoreDesign) => serializeDesign({ bouquets: 1, lines: design.lines });
+  return lines(current) !== lines(next);
+}
+
 /** Quanti rami così vanno nel pedido (0 = toglierlo dal pedido, il disegno resta). */
 export function setDesignBouquets(design: StoreDesign, bouquets: number): StoreDesign {
   if (design.lines.length === 0) return EMPTY_DESIGN;

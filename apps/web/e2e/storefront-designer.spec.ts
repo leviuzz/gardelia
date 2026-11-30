@@ -4,7 +4,8 @@ import { createProduct } from './support/catalog';
 import { expectFitsAt320 } from './support/floral-care';
 import { linkFrom, uniqueEmail, waitForEmail } from './support/mailbox';
 import { ownClientHeaders } from './support/network';
-import { closeStore, ensurePublishedWithOrders, sendOrder } from './support/store';
+import { runSystemSql } from './support/sql';
+import { closeStore, ensurePublishedWithOrders, pickOpenDay } from './support/store';
 
 /**
  * Marketplace M9-1 «Disegna il tuo ramo» (ADR-092), dalle due parti:
@@ -13,7 +14,9 @@ import { closeStore, ensurePublishedWithOrders, sendOrder } from './support/stor
  *    Impostazioni del negozio;
  *  - chi compra (a 320 px) apre «Diseña tu ramo» dalla vetrina, sceglie 6 rose e la carta rosa,
  *    vede il prezzo con l'armado, apre «Ver mi ramo» (senza conto: niente boceto), lo aggiunge al
- *    pedido, si registra e nel modulo vede il boceto; chiede 2 rami e ordina;
+ *    pedido, si registra e nel modulo vede il boceto; chiede 2 rami; il prezzo della rosa cambia
+ *    mentre è nel modulo: il primo invio si ferma, la pagina si rilegge con il prezzo nuovo e il
+ *    secondo invio passa;
  *  - la fioreria legge la riga del ramo con il boceto che ha visto il cliente (senza il link al
  *    Designer) e accetta.
  * Alla fine i prodotti si archiviano e «Diseña tu ramo» e la tienda tornano com'erano.
@@ -196,11 +199,34 @@ test.describe('marketplace M9-1: «Diseña tu ramo»', () => {
     await block.getByRole('button', { name: 'Un ramo más' }).click();
     await expect(block.getByTestId('checkout-design-bouquets')).toHaveText('2');
     await expectFitsAt320(shopper, 'checkout-design');
-    const number = await sendOrder(shopper, 'PICKUP');
+
+    // La rosa passa a $40 mentre chi compra è nel modulo: l'invio si ferma con il messaggio e la
+    // pagina si rilegge da sola con il prezzo nuovo (revisione M9-1), poi il secondo invio passa.
+    runSystemSql(`UPDATE "CatalogItem" SET "priceMinor" = 4000 WHERE id = '${roseId}'`);
+    await shopper.getByRole('button', { name: 'Continuar' }).click();
+    await shopper.getByRole('radio', { name: 'Recoger en la tienda' }).check();
+    await pickOpenDay(shopper, 'Día para recoger');
+    await shopper.getByRole('button', { name: 'Continuar' }).click();
+    await shopper.getByRole('button', { name: 'Continuar' }).click();
+    await shopper.getByLabel('Tu teléfono').fill('449 555 0188');
+    await shopper.getByRole('button', { name: 'Enviar pedido' }).click();
+    await expect(block.getByText(/^Tu ramo cambió/)).toBeVisible();
+    // 6 × 40 + 25 della carta + 50 di armado; i rami restano 2.
+    await expect(block.getByText('$315.00 por ramo')).toBeVisible();
+    await expect(block.getByTestId('checkout-design-bouquets')).toHaveText('2');
+    for (let index = 0; index < 3; index += 1) {
+      await shopper.getByRole('button', { name: 'Continuar' }).click();
+    }
+    await shopper.getByRole('button', { name: 'Enviar pedido' }).click();
+    await expect(shopper).toHaveURL(/\/pedido\/[\w-]+\?enviado=1$/);
+    const number = /PED-\d+/.exec(
+      (await shopper.getByRole('heading', { level: 1 }).textContent()) ?? '',
+    )?.[0];
+    expect(number).toBeTruthy();
 
     // La fioreria: la riga del ramo con il boceto del cliente, senza il link al Designer.
-    await page.goto(`${SHOP}/orders?when=pending&q=${number}`);
-    await page.getByRole('link', { name: number }).first().click();
+    await page.goto(`${SHOP}/orders?when=pending&q=${number!}`);
+    await page.getByRole('link', { name: number! }).first().click();
     const description = `Ramo personalizado: 6 ${rose}, 1 ${paper} (rosa)`;
     await expect(page.getByText(`2 × ${description}`)).toBeVisible();
     await expect(page.getByTestId('order-line-recipe').first()).toHaveText(
@@ -213,7 +239,7 @@ test.describe('marketplace M9-1: «Diseña tu ramo»', () => {
     expect(lineImageResponse.status()).toBe(200);
     expect(lineImageResponse.headers()['content-type']).toBe('image/png');
     await expect(page.getByRole('link', { name: 'Ver diseño' })).toHaveCount(0);
-    await expect(page.getByText('$570.00').first()).toBeVisible();
+    await expect(page.getByText('$630.00').first()).toBeVisible();
     await page
       .getByTestId('online-pending')
       .getByRole('button', { name: 'Aceptar pedido' })

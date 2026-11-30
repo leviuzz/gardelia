@@ -14,14 +14,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import {
-  PlanRequiredError,
   getOnlineStoreSettings,
   getPlacesProvider,
   getStoreDesignerSettings,
   getStorefrontServicesSettings,
   hasPermission,
   listFeaturedItems,
-  type TenantContext,
 } from '@floral/core';
 import {
   DESIGNER_STEPS,
@@ -67,16 +65,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-/** La scheda «Disegna il tuo ramo» (M9-1) vive con il Designer di bouquet: senza nel piano, niente. */
-async function loadDesignerSettings(ctx: TenantContext) {
-  try {
-    return await getStoreDesignerSettings(ctx);
-  } catch (error) {
-    if (error instanceof PlanRequiredError) return null;
-    throw error;
-  }
-}
-
 /**
  * "Mi tienda en línea" (marketplace, blocco C2, ADR-065): stato della pagina pubblica, cosa manca
  * per pubblicarla, ordini online (C4, ADR-067), presentazione e forme di pagamento.
@@ -91,7 +79,7 @@ export default async function StoreSettingsPage({
     getOnlineStoreSettings(ctx),
     listFeaturedItems(ctx),
     getStorefrontServicesSettings(ctx),
-    loadDesignerSettings(ctx),
+    getStoreDesignerSettings(ctx),
   ]);
   const services = {
     published: [...serviceSettings.presets, ...serviceSettings.custom].filter(
@@ -328,13 +316,14 @@ export default async function StoreSettingsPage({
         </CardContent>
       </Card>
 
-      {/* M9-1: «Disegna il tuo ramo», il ramo composto da chi compra. */}
-      {designer ? (
+      {/* M9-1: «Disegna il tuo ramo», il ramo composto da chi compra. Vive con il Designer di bouquet:
+          senza nel piano la scheda resta solo se l'interruttore è rimasto acceso, per spegnerlo. */}
+      {designer.included || designer.enabled ? (
         <Card id="store-designer" className="scroll-mt-20" data-testid="store-designer">
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-2">
               {t('store.designer.title')}
-              {designer.enabled ? (
+              {designer.enabled && designer.included ? (
                 <Badge variant="success">{t('store.designer.on')}</Badge>
               ) : (
                 <Badge variant="secondary">{t('store.designer.off')}</Badge>
@@ -343,9 +332,16 @@ export default async function StoreSettingsPage({
             <CardDescription>{t('store.designer.subtitle')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {designer.included ? null : (
+              <Alert variant="warning" data-testid="store-designer-plan">
+                <CircleAlert aria-hidden="true" />
+                <AlertDescription>{t('store.designer.planMissing')}</AlertDescription>
+              </Alert>
+            )}
             <StoreDesignerForm
               action={updateStoreDesignerAction.bind(null, slug)}
               enabled={designer.enabled}
+              canEnable={designer.ordersEnabled && designer.included}
               ordersEnabled={designer.ordersEnabled}
             />
             <p className="text-sm text-muted-foreground">

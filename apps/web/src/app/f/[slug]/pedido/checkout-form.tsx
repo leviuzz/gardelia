@@ -10,6 +10,7 @@ import {
   TriangleExclamationPoint,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -90,7 +91,11 @@ export interface CheckoutDesign {
   /** Le righe che valgono (il cookie e il campo `design` si riscrivono con queste). */
   readonly lines: readonly DesignLine[];
   /** «9 × Rosa roja», «1 × Papel coreano (rosa)», con il totale di riga. */
-  readonly components: readonly { readonly label: string; readonly lineTotalMinor: number }[];
+  readonly components: readonly {
+    readonly itemId: string;
+    readonly label: string;
+    readonly lineTotalMinor: number;
+  }[];
   /** Totale per ramo con l'armado, e l'armado; null se così non si può ordinare. */
   readonly unitTotalMinor: number | null;
   readonly laborMinor: number | null;
@@ -286,10 +291,22 @@ export function CheckoutForm({
     design !== null && design.problem === null && design.unitTotalMinor !== null;
   const designInOrder = designOrderable && designBouquets > 0;
   const designSubtotal = designInOrder ? designBouquets * design.unitTotalMinor! : 0;
-  // Il cookie del disegno segue i rami scelti qui, con le righe rifatte dal server.
+  /**
+   * Quanti rami così: il cookie del disegno segue la scelta, con le righe rifatte dal server. Si
+   * scrive solo al clic, mai aprendo la pagina: tornando indietro le props possono essere quelle di
+   * prima e il disegno nuovo non si deve perdere (revisione M9-1).
+   */
+  const changeDesignBouquets = (next: number) => {
+    setDesignBouquets(next);
+    if (design) writeDesignInBrowser(slug, { bouquets: next, lines: design.lines });
+  };
+  // Il ramo è cambiato dall'apertura del modulo (prezzo, un articolo esaurito o tolto) o «Diseña tu
+  // ramo» si è spento: la pagina si rilegge dal server, con i dati di adesso nei campi nascosti.
+  const router = useRouter();
+  const designError = state.status === 'error' ? state.fieldErrors?.design : undefined;
   useEffect(() => {
-    if (design) writeDesignInBrowser(slug, { bouquets: designBouquets, lines: design.lines });
-  }, [design, designBouquets, slug]);
+    if (designError) router.refresh();
+  }, [state, designError, router]);
   const [productsError, setProductsError] = useState(false);
   const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [date, setDate] = useState('');
@@ -640,7 +657,7 @@ export function CheckoutForm({
             <h3 className="text-sm font-semibold">{t('design.title')}</h3>
             <ul className="text-sm text-muted-foreground" data-testid="checkout-design-recipe">
               {design.components.map((component) => (
-                <li key={component.label}>{component.label}</li>
+                <li key={component.itemId}>{component.label}</li>
               ))}
             </ul>
             {design.laborMinor && design.laborMinor > 0 ? (
@@ -680,7 +697,7 @@ export function CheckoutForm({
                 size="icon"
                 aria-label={t('design.less')}
                 disabled={designBouquets <= 1}
-                onClick={() => setDesignBouquets((count) => Math.max(1, count - 1))}
+                onClick={() => changeDesignBouquets(Math.max(1, designBouquets - 1))}
               >
                 <Minus />
               </Button>
@@ -698,20 +715,25 @@ export function CheckoutForm({
                 aria-label={t('design.more')}
                 disabled={designBouquets >= DESIGNER_LIMITS.bouquetsMax}
                 onClick={() =>
-                  setDesignBouquets((count) => Math.min(DESIGNER_LIMITS.bouquetsMax, count + 1))
+                  changeDesignBouquets(Math.min(DESIGNER_LIMITS.bouquetsMax, designBouquets + 1))
                 }
               >
                 <Plus />
               </Button>
             </span>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setDesignBouquets(0)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => changeDesignBouquets(0)}>
               {t('design.remove')}
             </Button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">{t('design.removed')}</span>
-            <Button type="button" variant="outline" size="sm" onClick={() => setDesignBouquets(1)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => changeDesignBouquets(1)}
+            >
               {t('design.addBack')}
             </Button>
           </div>

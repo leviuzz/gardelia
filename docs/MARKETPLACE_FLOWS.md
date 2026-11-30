@@ -706,6 +706,21 @@ dettaglio tecnico va in ADR-090 quando parte.
     boceto, ordine, doppio invio, prezzo cambiato, esaurito, spento, inventario, «Pedir de nuevo»,
     esportazione, filtro del Catalogo, A↔B; la cancellazione della fioreria con un boceto), E2E
     `storefront-designer.spec.ts` a 320 px.
+- **M9-1, dopo la revisione (30/11):**
+  - senza il Designer di bouquet nel piano il ramo disegnato si spegne per chi compra; la scheda
+    delle Impostazioni resta finché l'interruttore è acceso, per spegnerlo (accendere e «Offri»
+    vogliono il piano);
+  - il modulo d'ordine con il solo ramo, anche senza prodotti nel negozio; se all'invio il ramo è
+    cambiato la pagina si rilegge da sola con i prezzi di adesso;
+  - il disegno si legge sempre dal cookie e si scrive solo quando chi compra cambia qualcosa:
+    tornando indietro non si perde;
+  - la chiave d'invio salvata è legata al contenuto: il modulo riaperto con un ordine diverso fa un
+    ordine nuovo;
+  - il boceto è un aiuto: se non si disegna o non si salva, l'ordine parte con la ricetta; la sua
+    rotta ha un tetto di 30 al minuto per persona;
+  - «Pedir de nuevo» anche per un ordine con il solo ramo, solo con il designer acceso (se no il
+    ramo è fra gli «omitidos»), e dice quando sostituisce un ramo in corso;
+  - con tutti i fiori offerti esauriti la scheda e la pagina non si vedono.
 
 ## PROPOSTO (da confermare)
 
