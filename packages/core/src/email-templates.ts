@@ -1763,3 +1763,88 @@ export function deliverySubscriptionCancelledShopEmail(input: {
     ...body,
   };
 }
+
+/**
+ * M7-2, a chi ha il conto: la fioreria propone un cambio dell'abbonamento (voci, prezzi, orario,
+ * consegna o ritiro). Il prezzo di ogni consegna prima e dopo; mai il messaggio della fioreria (si
+ * legge nella pagina). Vale solo se lo accetta; senza risposta l'abbonamento resta com'è.
+ */
+export function deliverySubscriptionChangeProposedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** «$730.00» e «$780.00»: il prezzo di ogni consegna prima e dopo il cambio. */
+  beforeLabel: string;
+  afterLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const price =
+    input.beforeLabel === input.afterLabel
+      ? `El precio por entrega no cambia: ${input.afterLabel}.`
+      : `Precio por entrega: antes ${input.beforeLabel}, ahora ${input.afterLabel}.`;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} te propone un cambio en tu suscripción ${facts.numberLabel}.`,
+      price,
+      'Revisa qué cambia y acéptalo o dile que no desde tu cuenta. Solo vale si lo aceptas, desde la próxima entrega que aún no tiene pedido. Si no respondes, tu suscripción sigue como está.',
+    ],
+    { label: 'Ver el cambio', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Un cambio en tu suscripción',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_change_proposed',
+    subject: `${facts.shopName} te propone un cambio en tu suscripción ${facts.numberLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * M7-2, a proprietari e gerenti: chi compra ha accettato il cambio (vale dalla consegna detta) o ha
+ * detto «No, gracias» (l'abbonamento resta com'era). Mai il motivo scritto da chi compra.
+ */
+export function deliverySubscriptionChangeAnsweredShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: DeliverySubscriptionEmailFacts;
+  accepted: boolean;
+  /** Accettato: la prima consegna con le condizioni nuove («jueves 14 de enero»), o null. */
+  effectiveLabel: string | null;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const lines = input.accepted
+    ? [
+        `${input.buyerName} aceptó el cambio de su suscripción ${facts.numberLabel}.`,
+        input.effectiveLabel
+          ? `Ya está aplicado: vale desde la entrega del ${input.effectiveLabel}. Los pedidos ya creados siguen como estaban.`
+          : 'Ya está aplicado. Los pedidos ya creados siguen como estaban.',
+      ]
+    : [
+        `${input.buyerName} dijo que no al cambio de su suscripción ${facts.numberLabel}: sigue como estaba.`,
+        'Abre la suscripción para dejarla como está o proponer otro cambio.',
+      ];
+  const body = plainAndHtml(
+    'Hola:',
+    lines,
+    { label: 'Ver la suscripción', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    input.accepted ? 'Cambio aceptado' : 'Cambio no aceptado',
+  );
+  return {
+    to: input.to,
+    category: input.accepted
+      ? 'delivery_subscription_change_accepted'
+      : 'delivery_subscription_change_declined',
+    subject: input.accepted
+      ? `${input.buyerName} aceptó el cambio de la suscripción ${facts.numberLabel}`
+      : `${input.buyerName} no aceptó el cambio de la suscripción ${facts.numberLabel}`,
+    ...body,
+  };
+}

@@ -18,6 +18,8 @@ import type { TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
   DELIVERY_SUBSCRIPTION_LIMITS,
+  QUOTE_LIMITS,
+  SUBSCRIPTION_CHANGE_LIMITS,
   addDays,
   buyerCanChangeDelivery,
   buyerChangeDeadline,
@@ -29,10 +31,13 @@ import {
   formatTimeOfDay,
   nextWeeklyDeliveries,
   orderPaymentStatus,
+  parseSubscriptionTerms,
   pauseResumeDate,
   sameDate,
+  subscriptionChangeEffectiveDate,
   subscriptionDeliveries,
   subscriptionDeliveriesDue,
+  subscriptionTermsDiff,
   toIsoDate,
   weeklyDeliveryCount,
   type AcquisitionSource,
@@ -44,16 +49,20 @@ import {
   type FulfillmentMode,
   type OrderPaymentStatus,
   type OrderStatus,
+  type SubscriptionChangeStatus,
   type SubscriptionDeliveryState,
   type SubscriptionDeliveryView,
   type SubscriptionPauseActor,
   type SubscriptionPauseRecord,
   type SubscriptionSkipReason,
   type SubscriptionSkipRecord,
+  type SubscriptionTerms,
+  type SubscriptionTermsDiff,
   type WeeklyScheduleRule,
 } from '@floral/domain';
 import { loadWeeklyRulesTx } from './delivery-calendar';
 import {
+  deliverySubscriptionChangeProposedEmail,
   deliverySubscriptionEndedEmail,
   deliverySubscriptionPausedEmail,
   deliverySubscriptionResumedEmail,
@@ -61,6 +70,7 @@ import {
   subscriptionDeliverySkippedEmail,
   type DeliverySubscriptionEmailFacts,
 } from './email-templates';
+import { ConflictError } from './errors';
 import { logger } from './logger';
 import type { EmailMessage } from './mailer';
 import { subscriptionOrderMailTx, type OrderMailDeps } from './order-mail';
@@ -100,6 +110,7 @@ export const deliverySubscriptionSelect = {
   perDeliveryTaxMinor: true,
   perDeliveryTotalMinor: true,
   acquisitionSource: true,
+  priceVersion: true,
   createdAt: true,
 } as const;
 
@@ -128,6 +139,8 @@ export interface DeliverySubscriptionRow {
   readonly perDeliveryTaxMinor: number;
   readonly perDeliveryTotalMinor: number;
   readonly acquisitionSource: AcquisitionSource;
+  /** M7-2: sale a ogni cambio applicato; un cambio partito da un'altra versione non vale più. */
+  readonly priceVersion: number;
   readonly createdAt: Date;
 }
 
@@ -466,6 +479,8 @@ export interface BuyerDeliverySubscriptionDto {
    * qualcosa (le consegne entro 3 giorni restano come sono).
    */
   readonly canResume: boolean;
+  /** M7-2: il cambio proposto dalla fioreria (in attesa), o l'ultimo a cui ha risposto. */
+  readonly change: (SubscriptionChangeView & { readonly canAnswer: boolean }) | null;
 }
 
 /** Gli ordini dell'abbonamento mostrati a chi compra. */
@@ -514,6 +529,7 @@ export async function readBuyerDeliverySubscriptionTx(
     }),
     open ? await upcomingDeliveriesTx(tx, tenantId, row, today) : [],
   ];
+  const change = await buyerSubscriptionChangeTx(tx, tenantId, row.id, upcoming);
   const window =
     row.windowStartMinutes !== null && row.windowEndMinutes !== null
       ? {
@@ -571,6 +587,9 @@ export async function readBuyerDeliverySubscriptionTx(
     canCancel: open,
     pause: pause ? pauseDto(pause, today) : null,
     canResume: buyerCanResume(pause, today),
+    change: change
+      ? { ...change, canAnswer: row.status === 'ACTIVE' && change.status === 'PENDING' }
+      : null,
   };
 }
 
@@ -747,6 +766,31 @@ export async function resumedSubscriptionMailTx(
 }
 
 /**
+ * M7-2: l'email «{Florería} te propone un cambio en tu suscripción» a chi ha il conto, con il prezzo
+ * di ogni consegna prima e dopo (mai il messaggio), o null per il banco.
+ */
+export async function changeProposedMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  after: SubscriptionTerms,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const buyer = await subscriptionBuyerTx(tx, tenantId, row);
+  if (!buyer) return null;
+  const { replyTo, ...facts } = await emailFactsTx(tx, tenantId, row);
+  return deliverySubscriptionChangeProposedEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts,
+    beforeLabel: perDeliveryLabel(row),
+    afterLabel: formatMoney(after.totalMinor, row.currency as CurrencyCode, LOCALE),
+    url: buyerSubscriptionUrl(row, deps),
+    replyTo,
+  });
+}
+
+/**
  * L'email «Tu suscripción terminó» per chi ha il conto: terminata dalla fioreria (con il suo
  * messaggio) o per la sua durata (il lavoro di ogni giorno). Con «Pedirla otra vez» se il servizio è
  * ancora in vetrina. Null per un cliente del banco o un conto cancellato.
@@ -788,6 +832,340 @@ export async function endedSubscriptionMailTx(
     url: buyerSubscriptionUrl(row, deps),
     replyTo: tenant.contactEmail,
   });
+}
+
+// -----------------------------------------------------------------------------
+// Il cambio (M7-2)
+// -----------------------------------------------------------------------------
+
+/** L'indirizzo della rubrica in una riga («Casa · Av. Madero 120, Centro, Morelia»). */
+export function subscriptionAddressLabel(address: {
+  readonly label: string | null;
+  readonly addressLine1: string;
+  readonly addressLine2: string | null;
+  readonly neighborhood: string | null;
+  readonly city: string;
+}): string {
+  const line = [address.addressLine1, address.addressLine2, address.neighborhood, address.city]
+    .map((part) => part?.trim() ?? '')
+    .filter((part) => part !== '')
+    .join(', ');
+  const name = address.label?.trim() ?? '';
+  return (name ? `${name} · ${line}` : line).slice(0, SUBSCRIPTION_CHANGE_LIMITS.addressLabel);
+}
+
+/** Le colonne dell'indirizzo che servono alla sua riga. */
+export const subscriptionAddressSelect = {
+  id: true,
+  label: true,
+  addressLine1: true,
+  addressLine2: true,
+  neighborhood: true,
+  city: true,
+} as const;
+
+/**
+ * Le condizioni di adesso di ogni consegna: le voci (con il loro ID), i prezzi, la fascia, consegna
+ * o ritiro e l'indirizzo. La descrizione si accorcia al limite delle voci solo in questa copia (la
+ * voce resta com'è).
+ */
+export async function subscriptionTermsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+): Promise<SubscriptionTerms> {
+  const lines = await tx.customerSubscriptionLine.findMany({
+    where: { tenantId, subscriptionId: row.id },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    select: {
+      id: true,
+      kind: true,
+      description: true,
+      quantity: true,
+      unitPriceMinor: true,
+      lineTotalMinor: true,
+    },
+  });
+  const address =
+    row.fulfillmentMode === 'DELIVERY' && row.customerAddressId
+      ? await tx.customerAddress.findFirst({
+          where: { tenantId, id: row.customerAddressId },
+          select: subscriptionAddressSelect,
+        })
+      : null;
+  return {
+    lines: lines.map((line) => ({
+      ref: line.id,
+      kind: line.kind,
+      description: line.description.slice(0, QUOTE_LIMITS.description),
+      quantity: line.quantity,
+      unitPriceMinor: line.unitPriceMinor,
+      lineTotalMinor: line.lineTotalMinor,
+    })),
+    subtotalMinor: row.perDeliverySubtotalMinor,
+    discountMinor: row.perDeliveryDiscountMinor,
+    deliveryFeeMinor: row.perDeliveryFeeMinor,
+    taxMinor: row.perDeliveryTaxMinor,
+    totalMinor: row.perDeliveryTotalMinor,
+    window:
+      row.windowStartMinutes !== null && row.windowEndMinutes !== null
+        ? { start: row.windowStartMinutes, end: row.windowEndMinutes }
+        : null,
+    mode: row.fulfillmentMode,
+    address: address ? { id: address.id, label: subscriptionAddressLabel(address) } : null,
+  };
+}
+
+/**
+ * Applica le condizioni nuove di un cambio (accettato da chi compra, o del banco): le voci (quantità
+ * e prezzo nuovi, le tolte via, le nuove libere in fondo), i prezzi di ogni consegna, la fascia,
+ * consegna o ritiro con l'indirizzo, la versione + 1. Il cambio diventa `APPLIED` con la prima
+ * consegna senza ordine: gli ordini già nati restano come erano, quelli che nascono dopo prendono
+ * le voci nuove. Chi chiama ha bloccato l'abbonamento e controllato stato e versione; una voce o un
+ * indirizzo che non c'è più rendono il cambio vecchio.
+ */
+export async function applySubscriptionChangeTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  change: { readonly id: string; readonly after: SubscriptionTerms },
+  today: CalendarDate,
+  answeredByUserId: string | null,
+): Promise<{ readonly effectiveFrom: CalendarDate | null }> {
+  const { after } = change;
+  const existing = await tx.customerSubscriptionLine.findMany({
+    where: { tenantId, subscriptionId: row.id },
+    select: { id: true },
+  });
+  const existingIds = new Set(existing.map((line) => line.id));
+  const kept = new Set(after.lines.flatMap((line) => (line.ref ? [line.ref] : [])));
+  if ([...kept].some((ref) => !existingIds.has(ref))) {
+    throw new ConflictError('subscription_change_outdated');
+  }
+  if (after.mode === 'DELIVERY') {
+    const address = after.address
+      ? await tx.customerAddress.findFirst({
+          where: { tenantId, id: after.address.id, customerId: row.customerId, status: 'ACTIVE' },
+          select: { id: true },
+        })
+      : null;
+    if (!address) throw new ConflictError('subscription_change_outdated');
+  }
+  const removed = existing.filter((line) => !kept.has(line.id)).map((line) => line.id);
+  if (removed.length > 0) {
+    // Le voci tolte non servono più: gli ordini nati hanno le loro righe, e il cambio tiene il prima.
+    await tx.customerSubscriptionLine.deleteMany({
+      where: { tenantId, subscriptionId: row.id, id: { in: removed } },
+    });
+  }
+  for (const [index, line] of after.lines.entries()) {
+    if (line.ref) {
+      await tx.customerSubscriptionLine.updateMany({
+        where: { tenantId, subscriptionId: row.id, id: line.ref },
+        data: {
+          quantity: line.quantity,
+          unitPriceMinor: line.unitPriceMinor,
+          lineTotalMinor: line.lineTotalMinor,
+          sortOrder: index,
+        },
+      });
+    } else {
+      await tx.customerSubscriptionLine.create({
+        data: {
+          tenantId,
+          subscriptionId: row.id,
+          kind: 'CUSTOM',
+          description: line.description,
+          quantity: line.quantity,
+          unitPriceMinor: line.unitPriceMinor,
+          lineTotalMinor: line.lineTotalMinor,
+          sortOrder: index,
+        },
+      });
+    }
+  }
+  await tx.customerSubscription.update({
+    where: { id: row.id, tenantId },
+    data: {
+      perDeliverySubtotalMinor: after.subtotalMinor,
+      perDeliveryDiscountMinor: after.discountMinor,
+      perDeliveryFeeMinor: after.deliveryFeeMinor,
+      perDeliveryTaxMinor: after.taxMinor,
+      perDeliveryTotalMinor: after.totalMinor,
+      windowStartMinutes: after.window?.start ?? null,
+      windowEndMinutes: after.window?.end ?? null,
+      fulfillmentMode: after.mode,
+      customerAddressId: after.mode === 'DELIVERY' ? (after.address?.id ?? null) : null,
+      priceVersion: { increment: 1 },
+    },
+  });
+  const upcoming = await upcomingDeliveriesTx(tx, tenantId, row, today);
+  const effectiveFrom = subscriptionChangeEffectiveDate(
+    upcoming.map((delivery) => ({ date: delivery.date, ordered: delivery.state === 'ORDERED' })),
+  );
+  const now = new Date();
+  await tx.customerSubscriptionChange.update({
+    where: { id: change.id, tenantId },
+    data: {
+      status: 'APPLIED',
+      appliedAt: now,
+      effectiveFrom: effectiveFrom ? partsToDate(effectiveFrom) : null,
+      ...(answeredByUserId ? { answeredAt: now, answeredByUserId } : {}),
+    },
+  });
+  return { effectiveFrom };
+}
+
+/**
+ * Il cambio in attesa si ritira da solo quando l'abbonamento finisce (dalla fioreria, da chi compra,
+ * con il conto eliminato o per la sua durata): chi compra non può più accettarlo. Dice se c'era.
+ */
+export async function withdrawPendingSubscriptionChangeTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+): Promise<boolean> {
+  const withdrawn = await tx.customerSubscriptionChange.updateMany({
+    where: { tenantId, subscriptionId, status: 'PENDING' },
+    data: { status: 'WITHDRAWN' },
+  });
+  return withdrawn.count > 0;
+}
+
+/** Le colonne di un cambio che servono alle pagine. */
+const subscriptionChangeSelect = {
+  id: true,
+  status: true,
+  fromVersion: true,
+  before: true,
+  after: true,
+  message: true,
+  sentAt: true,
+  answeredAt: true,
+  answeredByUserId: true,
+  declineReason: true,
+  handledAt: true,
+  appliedAt: true,
+  effectiveFrom: true,
+} as const;
+
+/** Un cambio come lo leggono le pagine (fioreria e chi compra). */
+export interface SubscriptionChangeView {
+  readonly id: string;
+  readonly status: SubscriptionChangeStatus;
+  readonly sentAt: Date;
+  readonly answeredAt: Date | null;
+  readonly appliedAt: Date | null;
+  /**
+   * "AAAA-MM-GG". Applicato: la prima consegna con le condizioni nuove. In attesa: quella da cui
+   * varrebbe con un sì di oggi (la prima delle prossime senza ordine). Null: nessuna.
+   */
+  readonly effectiveFrom: string | null;
+  /** Il messaggio della fioreria per chi compra. */
+  readonly message: string | null;
+  readonly before: SubscriptionTerms;
+  readonly after: SubscriptionTerms;
+  readonly diff: SubscriptionTermsDiff;
+}
+
+type SubscriptionChangeRow = Awaited<ReturnType<typeof readSubscriptionChangesTx>>[number];
+
+/** Gli ultimi cambi dell'abbonamento non ritirati, dal più recente. */
+async function readSubscriptionChangesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+) {
+  return tx.customerSubscriptionChange.findMany({
+    where: { tenantId, subscriptionId, status: { not: 'WITHDRAWN' } },
+    orderBy: { sentAt: 'desc' },
+    take: 5,
+    select: subscriptionChangeSelect,
+  });
+}
+
+function changeViewOf(
+  change: SubscriptionChangeRow,
+  upcoming: readonly UpcomingDelivery[],
+): SubscriptionChangeView | null {
+  const before = parseSubscriptionTerms(change.before);
+  const after = parseSubscriptionTerms(change.after);
+  if (!before || !after) return null;
+  const status = change.status as SubscriptionChangeStatus;
+  const pendingFrom =
+    status === 'PENDING'
+      ? subscriptionChangeEffectiveDate(
+          upcoming.map((delivery) => ({
+            date: delivery.date,
+            ordered: delivery.state === 'ORDERED',
+          })),
+        )
+      : null;
+  const applied = dateToParts(change.effectiveFrom);
+  return {
+    id: change.id,
+    status,
+    sentAt: change.sentAt,
+    answeredAt: change.answeredAt,
+    appliedAt: change.appliedAt,
+    effectiveFrom: applied ? toIsoDate(applied) : pendingFrom ? toIsoDate(pendingFrom) : null,
+    message: change.message,
+    before,
+    after,
+    diff: subscriptionTermsDiff(before, after),
+  };
+}
+
+/** Il cambio che vede la fioreria, con il motivo del «no» e se l'ha già gestito. */
+export interface ShopSubscriptionChangeView extends SubscriptionChangeView {
+  readonly declineReason: string | null;
+  /** Il «no» è gestito: tenuto com'era o mandato un altro cambio. */
+  readonly handled: boolean;
+  /** Accettato da chi compra (altrimenti, applicato al banco). */
+  readonly answeredByBuyer: boolean;
+}
+
+/**
+ * Il cambio da mostrare alla fioreria: quello in attesa; se no l'ultimo «no» ancora da gestire; se
+ * no l'ultimo applicato (o null).
+ */
+export async function shopSubscriptionChangeTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  upcoming: readonly UpcomingDelivery[],
+): Promise<ShopSubscriptionChangeView | null> {
+  const changes = await readSubscriptionChangesTx(tx, tenantId, subscriptionId);
+  const chosen =
+    changes.find((change) => change.status === 'PENDING') ??
+    changes.find((change) => change.status === 'DECLINED' && change.handledAt === null) ??
+    changes.find((change) => change.status === 'APPLIED');
+  const view = chosen ? changeViewOf(chosen, upcoming) : null;
+  return view && chosen
+    ? {
+        ...view,
+        declineReason: chosen.declineReason,
+        handled: chosen.handledAt !== null,
+        answeredByBuyer: chosen.answeredByUserId !== null,
+      }
+    : null;
+}
+
+/**
+ * Il cambio da mostrare a chi compra: quello in attesa o l'ultimo a cui ha risposto lui (mai uno
+ * ritirato, mai il motivo del «no» rimandato indietro), o null.
+ */
+export async function buyerSubscriptionChangeTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  upcoming: readonly UpcomingDelivery[],
+): Promise<SubscriptionChangeView | null> {
+  const changes = await readSubscriptionChangesTx(tx, tenantId, subscriptionId);
+  const chosen = changes.find(
+    (change) => change.status === 'PENDING' || change.answeredAt !== null,
+  );
+  return chosen ? changeViewOf(chosen, upcoming) : null;
 }
 
 // -----------------------------------------------------------------------------

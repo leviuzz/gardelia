@@ -81,11 +81,14 @@ import {
   readDeliverySubscriptionTx,
   restoredDeliveryMailTx,
   resumedSubscriptionMailTx,
+  shopSubscriptionChangeTx,
   skippedDeliveryMailTx,
   subscriptionBuyerTx,
   toDeliverySubscriptionRow,
   upcomingDeliveriesTx,
+  withdrawPendingSubscriptionChangeTx,
   type DeliverySubscriptionRow,
+  type ShopSubscriptionChangeView,
   type SubscriptionPauseDto,
 } from '../delivery-subscription-internals';
 import { loadWeeklyRulesTx } from '../delivery-calendar';
@@ -105,6 +108,7 @@ import { memberScope } from '../scope';
 import { loadPausesTx } from '../subscription-pauses';
 import { lockRequestOfQuoteTx } from '../service-request-thread-internals';
 import { requireEntitlement } from './billing';
+import { declinedChangeWhere } from './delivery-subscription-changes';
 import { dateToParts, lockQuote, nextTenantCounter, partsToDate } from './quote-internals';
 import { requestAddressToBookTx } from './service-request-quotes';
 
@@ -528,6 +532,8 @@ export interface DeliverySubscriptionListItemDto {
   readonly nextDelivery: string | null;
   /** M7-2: la pausa in corso o in programma, o null. */
   readonly pause: SubscriptionPauseDto | null;
+  /** M7-2: «Cambio in attesa» o «No al cambio» (un «no» ancora da gestire), o null. */
+  readonly changeSign: 'PENDING' | 'DECLINED' | null;
 }
 
 export interface DeliverySubscriptionListResult {
@@ -536,6 +542,8 @@ export interface DeliverySubscriptionListResult {
   readonly page: number;
   readonly pageCount: number;
   readonly filter: DeliverySubscriptionFilter;
+  /** M7-2: «No al cambio» (`change=declined`): gli attivi con un «no» da gestire. */
+  readonly declinedOnly: boolean;
   readonly counts: { readonly active: number; readonly ended: number };
   readonly canWrite: boolean;
 }
@@ -544,12 +552,17 @@ function filterWhere(
   ctx: TenantContext,
   filter: DeliverySubscriptionFilter,
   q: string,
+  declinedOnly = false,
 ): Prisma.CustomerSubscriptionWhereInput {
   const number = /^(?:sus-?)?0*(\d{1,9})$/i.exec(q)?.[1];
   return {
-    tenantId: ctx.tenantId,
-    kind: 'DELIVERY',
-    status: { in: filter === 'active' ? ['ACTIVE', 'PAUSED'] : ['ENDED', 'CANCELLED'] },
+    ...(declinedOnly
+      ? declinedChangeWhere(ctx.tenantId)
+      : {
+          tenantId: ctx.tenantId,
+          kind: 'DELIVERY',
+          status: { in: filter === 'active' ? ['ACTIVE', 'PAUSED'] : ['ENDED', 'CANCELLED'] },
+        }),
     ...(q
       ? {
           OR: [
@@ -561,6 +574,29 @@ function filterWhere(
   };
 }
 
+/** I segni del cambio delle righe di una pagina: in attesa, o un «no» ancora da gestire. */
+async function changeSignsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionIds: readonly string[],
+): Promise<Map<string, 'PENDING' | 'DECLINED'>> {
+  const signs = new Map<string, 'PENDING' | 'DECLINED'>();
+  if (subscriptionIds.length === 0) return signs;
+  const changes = await tx.customerSubscriptionChange.findMany({
+    where: {
+      tenantId,
+      subscriptionId: { in: [...subscriptionIds] },
+      OR: [{ status: 'PENDING' }, { status: 'DECLINED', handledAt: null }],
+    },
+    select: { subscriptionId: true, status: true },
+  });
+  for (const change of changes) {
+    if (change.status === 'PENDING') signs.set(change.subscriptionId, 'PENDING');
+    else if (!signs.has(change.subscriptionId)) signs.set(change.subscriptionId, 'DECLINED');
+  }
+  return signs;
+}
+
 /** «Attivi» e «Finiti», con la ricerca per cliente o numero (SUS-0012). */
 export async function listDeliverySubscriptions(
   ctx: TenantContext,
@@ -568,7 +604,9 @@ export async function listDeliverySubscriptions(
 ): Promise<DeliverySubscriptionListResult> {
   requirePermission(ctx, 'subscriptions:read');
   const raw = (rawFilters ?? {}) as Record<string, unknown>;
-  const filter = parseDeliverySubscriptionFilter(raw.filter);
+  // «No al cambio» vale solo fra gli attivi (il link di «Da gestire»).
+  const declinedOnly = raw.change === 'declined';
+  const filter = declinedOnly ? 'active' : parseDeliverySubscriptionFilter(raw.filter);
   const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, 100) : '';
   const requestedPage = Number(raw.page);
   const today = todayInTimeZone(ctx.timezone);
@@ -577,8 +615,9 @@ export async function listDeliverySubscriptions(
       active: await tx.customerSubscription.count({ where: filterWhere(ctx, 'active', '') }),
       ended: await tx.customerSubscription.count({ where: filterWhere(ctx, 'ended', '') }),
     };
-    const where = filterWhere(ctx, filter, q);
-    const total = q ? await tx.customerSubscription.count({ where }) : counts[filter];
+    const where = filterWhere(ctx, filter, q, declinedOnly);
+    const total =
+      q || declinedOnly ? await tx.customerSubscription.count({ where }) : counts[filter];
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const page = Math.min(
       Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
@@ -594,12 +633,9 @@ export async function listDeliverySubscriptions(
     });
     const converted = rows.map((selected) => toDeliverySubscriptionRow(selected));
     const next = await nextDeliveriesTx(tx, ctx.tenantId, converted, today);
-    const pauses = await currentPausesTx(
-      tx,
-      ctx.tenantId,
-      converted.filter((row) => isOpen(row.status)).map((row) => row.id),
-      today,
-    );
+    const openIds = converted.filter((row) => isOpen(row.status)).map((row) => row.id);
+    const pauses = await currentPausesTx(tx, ctx.tenantId, openIds, today);
+    const signs = await changeSignsTx(tx, ctx.tenantId, openIds);
     const items = rows.map((selected, index) => {
       const row = converted[index]!;
       const date = next.get(row.id);
@@ -608,6 +644,7 @@ export async function listDeliverySubscriptions(
         ...listItem(row, selected.customer.displayName),
         nextDelivery: date ? toIsoDate(date) : null,
         pause: pause ? pauseDto(pause, today) : null,
+        changeSign: signs.get(row.id) ?? null,
       };
     });
     return {
@@ -616,6 +653,7 @@ export async function listDeliverySubscriptions(
       page,
       pageCount,
       filter,
+      declinedOnly,
       counts,
       canWrite: hasPermission(ctx, 'subscriptions:write'),
     };
@@ -694,7 +732,7 @@ async function nextDeliveriesTx(
 function listItem(
   row: DeliverySubscriptionRow,
   customerName: string,
-): Omit<DeliverySubscriptionListItemDto, 'nextDelivery' | 'pause'> {
+): Omit<DeliverySubscriptionListItemDto, 'nextDelivery' | 'pause' | 'changeSign'> {
   return {
     id: row.id,
     numberLabel: formatSubscriptionNumber(row.number),
@@ -782,6 +820,13 @@ export interface DeliverySubscriptionDetailDto extends DeliverySubscriptionListI
   readonly canWrite: boolean;
   /** M7-2: «Riprendi» (o «Annulla la pausa» se è in programma). */
   readonly canResume: boolean;
+  /**
+   * M7-2: il cambio in attesa, se no il «no» da gestire, se no l'ultimo applicato (o null), con il
+   * motivo del «no» (lo legge solo la fioreria).
+   */
+  readonly change: ShopSubscriptionChangeView | null;
+  /** M7-2: «Cambia l'abbonamento» (nessun cambio in attesa). */
+  readonly canPropose: boolean;
 }
 
 export async function getDeliverySubscription(
@@ -852,27 +897,30 @@ export async function getDeliverySubscription(
       },
     });
     const pause = isOpen(row.status) ? await currentPauseTx(tx, ctx.tenantId, row.id, today) : null;
-    const deliveries: SubscriptionDeliveryDto[] = isOpen(row.status)
-      ? (await upcomingDeliveriesTx(tx, ctx.tenantId, row, today)).map((view) => ({
-          date: toIsoDate(view.date),
-          state: view.state,
-          skipReason: view.skipReason,
-          shopCanSkip: view.shopCanSkip,
-          shopCanUndo: view.shopCanUndo,
-          canPauseFrom: !pause && view.state !== 'ORDERED',
-          order: view.order
-            ? {
-                id: view.order.id,
-                numberLabel: formatOrderNumber(view.order.number),
-                status: view.order.status,
-              }
-            : null,
-        }))
+    const upcoming = isOpen(row.status)
+      ? await upcomingDeliveriesTx(tx, ctx.tenantId, row, today)
       : [];
-    return { row, customer, lines, address, quote, request, orders, deliveries, pause };
+    const deliveries: SubscriptionDeliveryDto[] = upcoming.map((view) => ({
+      date: toIsoDate(view.date),
+      state: view.state,
+      skipReason: view.skipReason,
+      shopCanSkip: view.shopCanSkip,
+      shopCanUndo: view.shopCanUndo,
+      canPauseFrom: !pause && view.state !== 'ORDERED',
+      order: view.order
+        ? {
+            id: view.order.id,
+            numberLabel: formatOrderNumber(view.order.number),
+            status: view.order.status,
+          }
+        : null,
+    }));
+    const change = await shopSubscriptionChangeTx(tx, ctx.tenantId, row.id, upcoming);
+    return { row, customer, lines, address, quote, request, orders, deliveries, pause, change };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
-  const { row, customer, lines, address, quote, request, orders, deliveries, pause } = found;
+  const { row, customer, lines, address, quote, request, orders, deliveries, pause, change } =
+    found;
   const canWrite = hasPermission(ctx, 'subscriptions:write') && isOpen(row.status);
   // La stessa regola dell'elenco (`nextDeliveriesTx`): né saltata, né chiusa, né annullata.
   const next = deliveries.find(
@@ -884,6 +932,12 @@ export async function getDeliverySubscription(
     ...listItem(row, customer.displayName),
     nextDelivery: next?.date ?? null,
     pause: pause ? pauseDto(pause, today) : null,
+    changeSign:
+      change?.status === 'PENDING'
+        ? 'PENDING'
+        : change?.status === 'DECLINED' && !change.handled
+          ? 'DECLINED'
+          : null,
     customer,
     lines,
     subtotalMinor: row.perDeliverySubtotalMinor,
@@ -915,6 +969,8 @@ export async function getDeliverySubscription(
     endMessage: row.endMessage,
     canWrite,
     canResume: canWrite && pause !== null,
+    change,
+    canPropose: canWrite && change?.status !== 'PENDING',
   };
 }
 
@@ -1082,6 +1138,8 @@ export async function endDeliverySubscription(
         endMessage: input.message,
       },
     });
+    // M7-2: un cambio che aspettava la risposta non vale più.
+    const changeWithdrawn = await withdrawPendingSubscriptionChangeTx(tx, ctx.tenantId, row.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.deliverySubscriptionEnded,
       entityType: 'CustomerSubscription',
@@ -1091,6 +1149,7 @@ export async function endDeliverySubscription(
         reason: 'SHOP',
         withMessage: input.message !== null,
         ...(buyer ? {} : { customerNotified: true }),
+        ...(changeWithdrawn ? { changeWithdrawn } : {}),
       },
     });
     const ended = mail

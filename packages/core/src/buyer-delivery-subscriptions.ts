@@ -6,6 +6,9 @@
  *    sulle prossime consegne che vede (le regole sono nel dominio: `subscriptionDeliveries`);
  *  - **«Cancelar suscripción»** quando vuole, senza costi: non nascono più ordini, quello già nato
  *    resta (PROPOSTO 8); proprietari e gerenti ricevono l'email (dopo il commit).
+ *  - **M7-2:** «Pausar mis entregas» e «Reanudar»; il cambio proposto dalla fioreria con «Aceptar
+ *    cambio» (vale subito, dalla prima consegna senza ordine) e «No, gracias» con un motivo
+ *    facoltativo (lo legge solo la fioreria; le email ai gestori non lo portano).
  *
  * Tutto passa da `withBuyerRequest` (la guardia sulla richiesta: l'abbonamento, le sue voci e i suoi
  * salti danno e accettano solo le righe di quella richiesta) con il lock nell'ordine di sempre:
@@ -18,8 +21,11 @@ import {
   isUuid,
   formatSubscriptionNumber,
   nextWeeklyDeliveries,
+  parseSubscriptionTerms,
   pauseResumeDate,
   sameDate,
+  subscriptionChangeAcceptSchema,
+  subscriptionChangeDeclineSchema,
   subscriptionDeliveryDateSchema,
   subscriptionPauseProblem,
   subscriptionPauseSchema,
@@ -28,9 +34,11 @@ import {
   todayInTimeZone,
   type CalendarDate,
 } from '@floral/domain';
+import type { ZodType } from 'zod';
 import type { BuyerContext } from './services/buyer-account';
 import { withBuyerRequest } from './buyer-service-requests';
 import {
+  applySubscriptionChangeTx,
   buyerCanResume,
   currentPauseTx,
   deliveryDateLabelEs,
@@ -39,11 +47,13 @@ import {
   loadDeliveryStateTx,
   lockDeliverySubscriptionTx,
   upcomingDeliveriesTx,
+  withdrawPendingSubscriptionChangeTx,
   type DeliverySubscriptionRow,
   type UpcomingDelivery,
 } from './delivery-subscription-internals';
 import {
   deliverySubscriptionCancelledShopEmail,
+  deliverySubscriptionChangeAnsweredShopEmail,
   deliverySubscriptionPauseShopEmail,
 } from './email-templates';
 import { ConflictError, NotFoundError, ValidationError, type ConflictReason } from './errors';
@@ -52,10 +62,28 @@ import type { EmailMessage } from './mailer';
 import { buyerNameTx, managerEmailsTx, sendOrderMails, type OrderMailDeps } from './order-mail';
 import { partsToDate } from './services/quote-internals';
 
-function parseDate(raw: unknown): CalendarDate {
-  const parsed = subscriptionDeliveryDateSchema.safeParse(raw ?? {});
+function parse<T>(schema: ZodType<T>, raw: unknown): T {
+  const parsed = schema.safeParse(raw ?? {});
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
-  return parsed.data.date;
+  return parsed.data;
+}
+
+function parseDate(raw: unknown): CalendarDate {
+  return parse(subscriptionDeliveryDateSchema, raw).date;
+}
+
+/** La pagina dell'abbonamento per proprietari e gerenti (nelle loro email). */
+function shopSubscriptionUrl(
+  shop: { readonly slug: string },
+  row: DeliverySubscriptionRow,
+  deps: OrderMailDeps,
+): string {
+  return (
+    deps.links.deliverySubscription?.(shop.slug, row.id) ??
+    (row.serviceRequestId && deps.links.serviceRequest
+      ? deps.links.serviceRequest(shop.slug, row.serviceRequestId)
+      : deps.appUrl)
+  );
 }
 
 /** L'abbonamento della richiesta, bloccato (dopo la richiesta), o 404. */
@@ -274,6 +302,8 @@ async function endBuyerSubscription(
         where: { id: row.id, tenantId: shop.tenantId },
         data: { status: 'ENDED', endedAt: new Date(), endReason: reason },
       });
+      // M7-2: un cambio che aspettava la sua risposta non vale più.
+      const changeWithdrawn = await withdrawPendingSubscriptionChangeTx(tx, shop.tenantId, row.id);
       const numberLabel = formatSubscriptionNumber(row.number);
       await tx.auditLog.create({
         data: {
@@ -282,7 +312,11 @@ async function endBuyerSubscription(
           action: AUDIT_ACTIONS.deliverySubscriptionEnded,
           entityType: 'CustomerSubscription',
           entityId: row.id,
-          metadata: { number: numberLabel, reason },
+          metadata: {
+            number: numberLabel,
+            reason,
+            ...(changeWithdrawn ? { changeWithdrawn } : {}),
+          },
         },
       });
       const mails = mail
@@ -313,11 +347,7 @@ async function endedByBuyerMailsTx(
     await managerEmailsTx(tx, shop.tenantId),
     await buyerNameTx(tx, buyerUserId),
   ];
-  const url =
-    deps.links.deliverySubscription?.(shop.slug, row.id) ??
-    (row.serviceRequestId && deps.links.serviceRequest
-      ? deps.links.serviceRequest(shop.slug, row.serviceRequestId)
-      : deps.appUrl);
+  const url = shopSubscriptionUrl(shop, row, deps);
   return emails.map((to) =>
     deliverySubscriptionCancelledShopEmail({
       to,
@@ -344,9 +374,7 @@ export async function pauseBuyerSubscription(
   rawInput: unknown,
   mail: OrderMailDeps | null = null,
 ): Promise<void> {
-  const parsed = subscriptionPauseSchema.safeParse(rawInput ?? {});
-  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
-  const input = parsed.data;
+  const input = parse(subscriptionPauseSchema, rawInput);
   const result = await withBuyerRequest(
     buyer,
     requestId,
@@ -498,13 +526,170 @@ async function pauseShopMailsTx(
     await managerEmailsTx(tx, shop.tenantId),
     await buyerNameTx(tx, buyerUserId),
   ];
-  const url =
-    deps.links.deliverySubscription?.(shop.slug, row.id) ??
-    (row.serviceRequestId && deps.links.serviceRequest
-      ? deps.links.serviceRequest(shop.slug, row.serviceRequestId)
-      : deps.appUrl);
+  const url = shopSubscriptionUrl(shop, row, deps);
   return emails.map((to) =>
     deliverySubscriptionPauseShopEmail({
+      to,
+      buyerName,
+      facts: { shopName: shop.name, numberLabel },
+      ...facts,
+      url,
+    }),
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Il cambio proposto dalla fioreria (M7-2)
+// -----------------------------------------------------------------------------
+
+/** Il cambio visto, ancora in attesa sull'abbonamento attivo della richiesta, o il conflitto. */
+async function pendingChangeTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  changeId: string,
+) {
+  if (row.status !== 'ACTIVE') throw new ConflictError('delivery_subscription_closed');
+  const change = await tx.customerSubscriptionChange.findFirst({
+    where: { tenantId, subscriptionId: row.id, id: changeId },
+    select: { id: true, status: true, fromVersion: true, after: true },
+  });
+  // Ritirato, già risposto o un altro: «Esta propuesta ya no está vigente».
+  if (!change || change.status !== 'PENDING') {
+    throw new ConflictError('subscription_change_not_pending');
+  }
+  return change;
+}
+
+/**
+ * «Aceptar cambio»: le condizioni nuove valgono subito, dalla prima consegna che non ha ancora il
+ * suo ordine (gli ordini già nati restano come erano). Solo il cambio visto e ancora in attesa,
+ * partito dalla versione di adesso. I gestori ricevono l'email.
+ */
+export async function acceptBuyerSubscriptionChange(
+  buyer: BuyerContext,
+  requestId: string,
+  rawInput: unknown,
+  mail: OrderMailDeps | null = null,
+): Promise<void> {
+  const input = parse(subscriptionChangeAcceptSchema, rawInput);
+  const result = await withBuyerRequest(
+    buyer,
+    requestId,
+    async (tx, { shop, request }) => {
+      const row = await lockRequestSubscriptionTx(tx, shop.tenantId, request.id);
+      const change = await pendingChangeTx(tx, shop.tenantId, row, input.changeId);
+      const after = parseSubscriptionTerms(change.after);
+      if (!after || change.fromVersion !== row.priceVersion) {
+        throw new ConflictError('subscription_change_outdated');
+      }
+      const today = await shopTodayTx(tx, shop.tenantId);
+      const applied = await applySubscriptionChangeTx(
+        tx,
+        shop.tenantId,
+        row,
+        { id: change.id, after },
+        today,
+        buyer.userId,
+      );
+      const numberLabel = formatSubscriptionNumber(row.number);
+      await tx.auditLog.create({
+        data: {
+          tenantId: shop.tenantId,
+          actorUserId: buyer.userId,
+          action: AUDIT_ACTIONS.deliverySubscriptionChangeAccepted,
+          entityType: 'CustomerSubscription',
+          entityId: row.id,
+          metadata: {
+            number: numberLabel,
+            totalBefore: row.perDeliveryTotalMinor,
+            totalAfter: after.totalMinor,
+            effectiveFrom: applied.effectiveFrom ? toIsoDate(applied.effectiveFrom) : null,
+          },
+        },
+      });
+      const mails = mail
+        ? await changeAnsweredShopMailsTx(tx, shop, row, numberLabel, buyer.userId, mail, {
+            accepted: true,
+            effectiveLabel: applied.effectiveFrom
+              ? deliveryDateLabelEs(applied.effectiveFrom)
+              : null,
+          })
+        : [];
+      return { mails };
+    },
+    { lock: true },
+  );
+  if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
+}
+
+/**
+ * «No, gracias»: l'abbonamento resta com'era; il motivo (facoltativo) lo legge solo la fioreria,
+ * che vede il «no» in «Da gestire». I gestori ricevono l'email, senza il motivo.
+ */
+export async function declineBuyerSubscriptionChange(
+  buyer: BuyerContext,
+  requestId: string,
+  rawInput: unknown,
+  mail: OrderMailDeps | null = null,
+): Promise<void> {
+  const input = parse(subscriptionChangeDeclineSchema, rawInput);
+  const result = await withBuyerRequest(
+    buyer,
+    requestId,
+    async (tx, { shop, request }) => {
+      const row = await lockRequestSubscriptionTx(tx, shop.tenantId, request.id);
+      const change = await pendingChangeTx(tx, shop.tenantId, row, input.changeId);
+      await tx.customerSubscriptionChange.update({
+        where: { id: change.id, tenantId: shop.tenantId },
+        data: {
+          status: 'DECLINED',
+          answeredAt: new Date(),
+          answeredByUserId: buyer.userId,
+          declineReason: input.reason ?? null,
+        },
+      });
+      const numberLabel = formatSubscriptionNumber(row.number);
+      await tx.auditLog.create({
+        data: {
+          tenantId: shop.tenantId,
+          actorUserId: buyer.userId,
+          action: AUDIT_ACTIONS.deliverySubscriptionChangeDeclined,
+          entityType: 'CustomerSubscription',
+          entityId: row.id,
+          metadata: { number: numberLabel, withReason: Boolean(input.reason) },
+        },
+      });
+      const mails = mail
+        ? await changeAnsweredShopMailsTx(tx, shop, row, numberLabel, buyer.userId, mail, {
+            accepted: false,
+            effectiveLabel: null,
+          })
+        : [];
+      return { mails };
+    },
+    { lock: true },
+  );
+  if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
+}
+
+/** Le email del sì (o del no) al cambio a proprietari e gerenti, senza il motivo. */
+async function changeAnsweredShopMailsTx(
+  tx: TransactionClient,
+  shop: { readonly tenantId: string; readonly slug: string; readonly name: string },
+  row: DeliverySubscriptionRow,
+  numberLabel: string,
+  buyerUserId: string,
+  deps: OrderMailDeps,
+  facts: { readonly accepted: boolean; readonly effectiveLabel: string | null },
+): Promise<EmailMessage[]> {
+  const [emails, buyerName] = [
+    await managerEmailsTx(tx, shop.tenantId),
+    await buyerNameTx(tx, buyerUserId),
+  ];
+  const url = shopSubscriptionUrl(shop, row, deps);
+  return emails.map((to) =>
+    deliverySubscriptionChangeAnsweredShopEmail({
       to,
       buyerName,
       facts: { shopName: shop.name, numberLabel },

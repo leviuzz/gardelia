@@ -6,7 +6,7 @@
  *    l'ordine già confermato con la merce messa da parte, o il salto `CLOSED` per un giorno chiuso
  *    (con l'avviso a chi compra). È `createSubscriptionOrdersTx`, lo stesso pezzo della fioreria.
  *  - **La fine:** un abbonamento la cui ultima consegna è passata finisce (`TERM`), con l'email
- *    «Tu suscripción terminó» a chi ha il conto.
+ *    «Tu suscripción terminó» a chi ha il conto; un cambio in attesa si ritira (M7-2).
  *
  * La funzione SQL `app_delivery_subscriptions_due` dà solo gli ID, fra le fiorerie attive (come gli
  * altri lavori). Ogni abbonamento si lavora nella sua transazione, nel contesto della sua fioreria e
@@ -25,6 +25,7 @@ import {
   createSubscriptionOrdersTx,
   endedSubscriptionMailTx,
   lockDeliverySubscriptionTx,
+  withdrawPendingSubscriptionChangeTx,
 } from '../delivery-subscription-internals';
 import { logger } from '../logger';
 import type { EmailMessage } from '../mailer';
@@ -128,11 +129,17 @@ async function processSubscription(
       where: { id: row.id, tenantId: job.tenantId },
       data: { status: 'ENDED', endedAt: new Date(), endReason: 'TERM' },
     });
+    // M7-2: un cambio che aspettava la risposta non vale più.
+    const changeWithdrawn = await withdrawPendingSubscriptionChangeTx(tx, job.tenantId, row.id);
     await recordJobAudit(tx, job, {
       action: AUDIT_ACTIONS.deliverySubscriptionFinished,
       entityType: 'CustomerSubscription',
       entityId: row.id,
-      metadata: { number: formatSubscriptionNumber(row.number), reason: 'TERM' },
+      metadata: {
+        number: formatSubscriptionNumber(row.number),
+        reason: 'TERM',
+        ...(changeWithdrawn ? { changeWithdrawn } : {}),
+      },
     });
     const ended = mail
       ? await endedSubscriptionMailTx(tx, job.tenantId, row, 'TERM', null, mail)

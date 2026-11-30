@@ -55,6 +55,8 @@ export const SUBSCRIPTION_CHANGE_LIMITS = {
   message: 500,
   /** Il motivo facoltativo del «No, gracias». */
   declineReason: 300,
+  /** L'indirizzo in una riga, salvato nel cambio (prima e dopo). */
+  addressLabel: 400,
 } as const;
 
 // -----------------------------------------------------------------------------
@@ -111,7 +113,9 @@ export const subscriptionTermsSchema = z.object({
     .object({ start: z.number().int().min(0).max(1439), end: z.number().int().min(1).max(1440) })
     .nullable(),
   mode: z.enum(FULFILLMENT_MODES),
-  address: z.object({ id: z.uuid(), label: z.string().min(1).max(400) }).nullable(),
+  address: z
+    .object({ id: z.uuid(), label: z.string().min(1).max(SUBSCRIPTION_CHANGE_LIMITS.addressLabel) })
+    .nullable(),
 });
 
 /** Il JSON del database come condizioni, o null se è rovinato (allora il cambio non vale). */

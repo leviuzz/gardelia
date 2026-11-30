@@ -258,7 +258,9 @@ export {
   type SubmittedServiceRequestDto,
 } from './buyer-service-requests';
 export {
+  acceptBuyerSubscriptionChange,
   cancelBuyerDeliverySubscription,
+  declineBuyerSubscriptionChange,
   endBuyerSubscriptionsForDeletion,
   pauseBuyerSubscription,
   resumeBuyerSubscription,
@@ -268,6 +270,8 @@ export {
 export type {
   BuyerDeliverySubscriptionDto,
   BuyerSubscriptionDeliveryDto,
+  ShopSubscriptionChangeView,
+  SubscriptionChangeView,
   SubscriptionPauseDto,
 } from './delivery-subscription-internals';
 export type { ServiceRequestDetailDto, ServiceRequestPhotoDto } from './service-request-internals';
@@ -648,6 +652,15 @@ export * from './services/public-links';
 export * from './services/quotes';
 export * from './services/quote-weekly-plans';
 export * from './services/delivery-subscriptions';
+export {
+  countDeclinedDeliverySubscriptionChanges,
+  getDeliverySubscriptionChangeForm,
+  keepDeliverySubscriptionAfterDecline,
+  proposeDeliverySubscriptionChange,
+  withdrawDeliverySubscriptionChange,
+  type DeliverySubscriptionChangeFormDto,
+  type ProposedDeliverySubscriptionChange,
+} from './services/delivery-subscription-changes';
 export type { QuoteWeeklyPlanDto } from './quote-weekly-plan-internals';
 export * from './services/recipes';
 export * from './services/team';

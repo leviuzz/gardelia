@@ -451,6 +451,18 @@ async function openDeliverySubscriptionsTx(
   return count > 0;
 }
 
+/** M7-2: un cambio di abbonamento in attesa porta le consegne a quell'indirizzo? */
+async function pendingChangeUsesAddressTx(
+  tx: TransactionClient,
+  tenantId: string,
+  addressId: string,
+): Promise<boolean> {
+  const count = await tx.customerSubscriptionChange.count({
+    where: { tenantId, status: 'PENDING', after: { path: ['address', 'id'], equals: addressId } },
+  });
+  return count > 0;
+}
+
 // -----------------------------------------------------------------------------
 // Indirizzi
 // -----------------------------------------------------------------------------
@@ -572,8 +584,12 @@ export async function archiveCustomerAddress(
       where: { id: addressId, tenantId: ctx.tenantId, customerId, status: 'ACTIVE' },
     });
     if (!address) return false;
-    // M7-1: gli ordini di un abbonamento aperto prendono l'indirizzo da qui a ogni consegna.
-    if (await openDeliverySubscriptionsTx(tx, ctx.tenantId, { customerAddressId: address.id })) {
+    // M7-1: gli ordini di un abbonamento aperto prendono l'indirizzo da qui a ogni consegna; M7-2:
+    // anche un cambio che aspetta la risposta di chi compra (se l'accetta, lo usa).
+    if (
+      (await openDeliverySubscriptionsTx(tx, ctx.tenantId, { customerAddressId: address.id })) ||
+      (await pendingChangeUsesAddressTx(tx, ctx.tenantId, address.id))
+    ) {
       throw new ConflictError('address_has_subscription');
     }
     await tx.customerAddress.update({
