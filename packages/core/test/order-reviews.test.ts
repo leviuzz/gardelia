@@ -24,12 +24,16 @@ import {
   exportBuyerData,
   exportTenantData,
   getBuyerOrder,
+  getOrderInbox,
   getOrderReview,
+  getPublicStoreReviews,
+  getPublicStorefront,
   listOrderReviews,
   placeMarketplaceOrder,
   publishBuyerOrderReview,
   replyToOrderReview,
   reportOrderReview,
+  searchPublicStores,
   setOnlineStorePublished,
   updateDeliverySettings,
   updateOnlineOrderSettings,
@@ -396,6 +400,9 @@ describe('la fioreria risponde e segnala', () => {
     const now = await listOrderReviews(shop.owner, { filtro: 'to_answer' });
     expect(now.counts.to_answer).toBe(await countOrderReviewsToAnswer(shop.owner));
     expect(now.total).toBe(now.counts.to_answer);
+    // «Da gestire» dice lo stesso numero a chi risponde; lo staff non risponde (0).
+    expect((await getOrderInbox(shop.manager)).reviewsToAnswer).toBe(now.counts.to_answer);
+    expect((await getOrderInbox(shop.staff)).reviewsToAnswer).toBe(0);
   });
 
   it('l’elenco: media dalla terza, conti per filtro', async () => {
@@ -547,5 +554,82 @@ describe('isolamento fra fiorerie e fra persone', () => {
       NotFoundError,
     );
     expect(await getOrderReview(other.owner, foreignOrder)).toMatchObject({ rating: 3 });
+  });
+});
+
+describe('le opinioni nella vetrina', () => {
+  it('niente media né elenco prima della terza; poi media, ultime con un commento, nome pubblico', async () => {
+    const quiet = await createTestShop('Florería Opiniones Nueva');
+    await openShop(quiet, 'Florería Opiniones Nueva');
+    const ramo = await createCatalogItem(
+      quiet.owner,
+      itemInput({
+        type: 'BOUQUET',
+        saleUnit: 'PIECE',
+        canonicalFlowerId: null,
+        variety: null,
+        isOnline: true,
+        name: 'Ramo Nuevo',
+        priceMinor: 45000,
+      }),
+    );
+    await setOnlineStorePublished(quiet.owner, true);
+    const people = await Promise.all([
+      buyer('Ana María Torres'),
+      buyer('Beto Ruiz'),
+      buyer('Ceci Luna'),
+      buyer('Dora Paz'),
+    ]);
+    const orders: string[] = [];
+    for (const person of people) orders.push(await pickedUp(person, quiet, ramo));
+    await publishBuyerOrderReview(
+      people[0]!,
+      orders[0]!,
+      { rating: '5', comment: 'Hermoso.' },
+      null,
+    );
+    await publishBuyerOrderReview(people[1]!, orders[1]!, { rating: '4', comment: '' }, null);
+    const early = await getPublicStorefront(quiet.tenant.slug, {});
+    expect(early?.store.reviews).toBeNull();
+    expect(early?.latestReviews).toEqual([]);
+    expect((await getPublicStoreReviews(quiet.tenant.slug))?.items).toEqual([]);
+
+    await publishBuyerOrderReview(people[2]!, orders[2]!, { rating: '3', comment: 'Bien.' }, null);
+    // Una nascosta da Gardelia non si vede e non conta.
+    await publishBuyerOrderReview(
+      people[3]!,
+      orders[3]!,
+      { rating: '1', comment: 'Oculta.' },
+      null,
+    );
+    await withSystemContext(db, { reason: 'test: Gardelia la nasconde' }, (tx) =>
+      tx.orderReview.updateMany({
+        where: { orderId: orders[3]! },
+        data: { status: 'HIDDEN', moderatedAt: new Date() },
+      }),
+    );
+    await replyToOrderReview(quiet.owner, orders[0]!, { reply: '¡Gracias, Ana!' });
+
+    const front = await getPublicStorefront(quiet.tenant.slug, {});
+    expect(front?.store.reviews).toEqual({ count: 3, average: 4 });
+    expect(front?.latestReviews.map((review) => review.comment)).toEqual(['Bien.', 'Hermoso.']);
+    const ana = front?.latestReviews.find((review) => review.comment === 'Hermoso.');
+    // Solo quello che si mostra: mai il nome intero, l'ordine o la segnalazione.
+    expect(Object.keys(ana ?? {}).sort()).toEqual(
+      ['authorLabel', 'comment', 'createdAt', 'id', 'rating', 'reply'].sort(),
+    );
+    expect(ana).toMatchObject({ authorLabel: 'Ana T.', rating: 5, reply: '¡Gracias, Ana!' });
+    expect(JSON.stringify(front)).not.toContain('María');
+    const page = await getPublicStoreReviews(quiet.tenant.slug, { pagina: '7' });
+    expect(page).toMatchObject({ page: 1, pageCount: 1, total: 2 });
+    expect(page?.items.map((review) => review.comment)).toEqual(['Bien.', 'Hermoso.']);
+    // La scheda della ricerca dice lo stesso «★ 4 (3)».
+    const found = await searchPublicStores({ city: 'Aguascalientes' });
+    const card = [...found.nearby, ...found.sameCity].find(
+      (entry) => entry.slug === quiet.tenant.slug,
+    );
+    expect(card?.reviews).toEqual({ count: 3, average: 4 });
+    // Una fioreria non pubblicata non ha la pagina.
+    expect(await getPublicStoreReviews('no-existe-esta-floreria')).toBeNull();
   });
 });

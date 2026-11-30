@@ -48,6 +48,7 @@ import {
   type StorePaymentMethod,
   type StorefrontServiceKind,
   type SupportedLocale,
+  type OrderReviewSummary,
 } from '@floral/domain';
 import { loadOrderDaysTx, nextClosureDto, windowDto, type WindowDto } from './delivery-calendar';
 import { NotFoundError } from './errors';
@@ -62,6 +63,13 @@ import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careFeesOf, loadCareSettings } from './services/care-internals';
 import { careOfferReadyTx } from './services/storefront-services';
 import { designCartSummaryTx, storeDesignerAvailableTx } from './storefront-designer';
+import {
+  latestStoreReviewsTx,
+  readPublicReviewsPageTx,
+  type PublicReviewDto,
+  type PublicReviewsPage,
+} from './public-reviews';
+import { visibleReviewSummaryTx } from './services/order-reviews';
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
@@ -156,6 +164,8 @@ export interface PublicStoreDto {
     readonly cancellations: string | null;
     readonly substitutions: string | null;
   };
+  /** «★ 4,8 · 23 opiniones» (M8-2): dalla terza opinione visibile; null prima. */
+  readonly reviews: OrderReviewSummary | null;
 }
 
 /**
@@ -197,6 +207,8 @@ export interface PublicStorefrontDto {
   readonly services: readonly PublicStoreServiceDto[];
   /** La scheda «Diseña tu ramo» (M9-1): accesa e con almeno un fiore offerto. */
   readonly designerAvailable: boolean;
+  /** Sezione «Opiniones» (M8-2): le ultime con un commento, dalla terza opinione visibile. */
+  readonly latestReviews: readonly PublicReviewDto[];
 }
 
 /** Un servizio in vetrina (M5, ADR-089): la scheda della sezione «Servicios». */
@@ -542,7 +554,7 @@ export async function readStoreHeaderTx(
   tx: TransactionClient,
   tenantId: string,
 ): Promise<PublicStoreDto> {
-  const [tenant, store, location, days, feeTiers, openingHours] = await Promise.all([
+  const [tenant, store, location, days, feeTiers, openingHours, reviews] = await Promise.all([
     tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
       select: {
@@ -576,6 +588,8 @@ export async function readStoreHeaderTx(
       select: { maxMeters: true, feeMinor: true },
     }),
     loadOpeningHours(tx, tenantId),
+    // M8-2: media e numero delle opinioni visibili, dalla terza.
+    visibleReviewSummaryTx(tx, tenantId),
   ]);
   const region = (code: string) => MX_REGIONS.find((item) => item.code === code)?.name ?? code;
   const today = days.rules.today;
@@ -630,6 +644,7 @@ export async function readStoreHeaderTx(
       cancellations: store?.policyCancellations ?? null,
       substitutions: store?.policySubstitutions ?? null,
     },
+    reviews,
   };
 }
 
@@ -703,6 +718,11 @@ export async function readStorefrontTx(
     items: pick(plan.itemIds),
     featured: pick(plan.featuredIds),
     services: await readStoreServicesTx(tx, tenantId),
+    latestReviews: await latestStoreReviewsTx(
+      tx,
+      tenantId,
+      await visibleReviewSummaryTx(tx, tenantId),
+    ),
   };
 }
 
@@ -868,6 +888,22 @@ export async function getPublicStorefront(
       storeDesignerAvailableTx(tx, tenantId),
     ]);
     return { store, query, ...catalog, cart, designerAvailable };
+  });
+}
+
+/** `/f/<slug>/opiniones` (M8-2): la testata e una pagina delle opinioni con un commento. */
+export interface PublicStoreReviewsDto extends PublicReviewsPage {
+  readonly store: PublicStoreDto;
+}
+
+export async function getPublicStoreReviews(
+  slug: unknown,
+  query: { readonly pagina?: unknown } = {},
+): Promise<PublicStoreReviewsDto | null> {
+  return withPublishedStore(slug, async (tx, tenantId) => {
+    const store = await readStoreHeaderTx(tx, tenantId);
+    const page = await readPublicReviewsPageTx(tx, tenantId, store.reviews, query.pagina);
+    return { store, ...page };
   });
 }
 

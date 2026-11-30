@@ -147,8 +147,10 @@ export {
   getPublicStoreImage,
   getPublicStoreItem,
   getPublicStoreItemPhoto,
+  getPublicStoreReviews,
   getPublicStoreService,
   getPublicStoreServicePhoto,
+  type PublicStoreReviewsDto,
   type PublicStoreDto,
   type PublicStorefrontDto,
   type PublicCartSummaryDto,
@@ -157,6 +159,7 @@ export {
   type PublicStoreServiceDetailDto,
   type PublicStoreServiceDto,
 } from './public-store';
+export type { PublicReviewDto } from './public-reviews';
 // M9-1 (ADR-092): «Disegna il tuo ramo» in vetrina.
 export {
   getStoreDesignReview,

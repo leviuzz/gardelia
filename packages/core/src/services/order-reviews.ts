@@ -97,6 +97,20 @@ function toDto(row: ReviewRow): OrderReviewDto {
   };
 }
 
+/**
+ * «Da rispondere»: con un commento, senza la risposta, degli ultimi 30 giorni, visibili. Lo stesso
+ * conto del filtro dell'elenco e di «Da gestire».
+ */
+export function reviewsToAnswerWhere(tenantId: string, now: Date): Prisma.OrderReviewWhereInput {
+  return {
+    tenantId,
+    status: 'VISIBLE',
+    comment: { not: null },
+    reply: null,
+    createdAt: { gte: orderReviewsToAnswerSince(now) },
+  };
+}
+
 /** I filtri dell'elenco: «Da rispondere» è lo stesso conto di «Da gestire». */
 function filterWhere(
   ctx: TenantContext,
@@ -106,13 +120,7 @@ function filterWhere(
   const base = { tenantId: ctx.tenantId };
   switch (filter) {
     case 'to_answer':
-      return {
-        ...base,
-        status: 'VISIBLE',
-        comment: { not: null },
-        reply: null,
-        createdAt: { gte: orderReviewsToAnswerSince(now) },
-      };
+      return reviewsToAnswerWhere(ctx.tenantId, now);
     case 'reported':
       return { ...base, reportedAt: { not: null } };
     case 'all':
