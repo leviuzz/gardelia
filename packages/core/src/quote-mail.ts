@@ -79,6 +79,7 @@ export async function quoteCustomerMailTx(
     numberLabel: formatQuoteNumber(quote.number),
     lines: shown,
     moreLines: Math.max(lines.length - shown.length, 0),
+    subtotalLabel: money(quote.subtotalMinor),
     discountLabel: quote.discountMinor > 0 ? money(quote.discountMinor) : null,
     totalLabel: money(quote.totalMinor),
     validUntilLabel: quote.validUntil ? longDate(quote.validUntil) : null,
@@ -86,6 +87,7 @@ export async function quoteCustomerMailTx(
     weekly: weekly
       ? {
           planSentence: weeklyPlanSentenceEs(weekly),
+          deliveryFeeLabel: weekly.deliveryFeeMinor > 0 ? money(weekly.deliveryFeeMinor) : null,
           perDeliveryLabel: money(weekly.perDeliveryTotalMinor),
         }
       : null,

@@ -35,6 +35,7 @@ import { NotFoundError } from './errors';
 import { followQuoteStatusTx, lockRequestOfQuoteTx } from './service-request-thread-internals';
 import { readQuoteWeeklyPlanTx, type QuoteWeeklyPlanDto } from './quote-weekly-plan-internals';
 import { logger } from './logger';
+import type { EmailMessage } from './mailer';
 import { sendOrderMails, type OrderMailDeps } from './order-mail';
 import { shopQuoteAcceptedMailsTx } from './quote-mail';
 import { shopServiceQuoteAnsweredMailsTx } from './service-request-mail';
@@ -360,18 +361,28 @@ export async function acceptPublicQuote(
       },
     });
     logger.info({ tenantId: scope.tenantId, quoteId: quote.id }, 'preventivo accettato dal link');
-    const messages = !mail
-      ? []
-      : serviceRequest
-        ? await shopServiceQuoteAnsweredMailsTx(
-            tx,
-            scope.tenantId,
-            serviceRequest.id,
-            quote.id,
-            true,
-            mail,
-          )
-        : await shopQuoteAcceptedMailsTx(tx, scope.tenantId, quote.id, mail);
+    // L'accettazione del cliente vale anche se l'email per la fioreria non si prepara (solo
+    // letture): l'errore va nel log, il «sì» resta.
+    let messages: EmailMessage[] = [];
+    if (mail) {
+      try {
+        messages = serviceRequest
+          ? await shopServiceQuoteAnsweredMailsTx(
+              tx,
+              scope.tenantId,
+              serviceRequest.id,
+              quote.id,
+              true,
+              mail,
+            )
+          : await shopQuoteAcceptedMailsTx(tx, scope.tenantId, quote.id, mail);
+      } catch (error) {
+        logger.error(
+          { err: error, tenantId: scope.tenantId, quoteId: quote.id },
+          'email dell’accettazione del preventivo non preparata',
+        );
+      }
+    }
     return { outcome: 'accepted' as const, messages };
   });
   if (result === null || result === 'unavailable') return result;

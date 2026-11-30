@@ -29,6 +29,8 @@ const CODES = [
   'quote_email_limit',
   'quote_email_too_soon',
   'quote_email_failed',
+  // Revisione del blocco: una bozza con la validità già passata non si invia.
+  'quote_valid_until_passed',
 ];
 
 const KEYS = [

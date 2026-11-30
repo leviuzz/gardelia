@@ -488,12 +488,20 @@ export function quoteSentEmail(input: {
   lines: readonly QuoteEmailLine[];
   /** Righe non mostrate (oltre il tetto dell'email): «y 3 conceptos más». */
   moreLines: number;
+  subtotalLabel: string;
   discountLabel: string | null;
   totalLabel: string;
   validUntilLabel: string | null;
   notes: string | null;
-  /** «Cada jueves, de 10:00 a 14:00, desde el 7 de enero de 2027, …» e il prezzo a consegna. */
-  weekly: { readonly planSentence: string; readonly perDeliveryLabel: string } | null;
+  /**
+   * «Cada jueves, de 10:00 a 14:00, desde el 7 de enero de 2027, …», il costo di consegna di ogni
+   * volta (null se è 0) e il prezzo a consegna.
+   */
+  weekly: {
+    readonly planSentence: string;
+    readonly deliveryFeeLabel: string | null;
+    readonly perDeliveryLabel: string;
+  } | null;
   url: string;
   replyTo: string | null;
 }): EmailMessage {
@@ -503,8 +511,14 @@ export function quoteSentEmail(input: {
       ? [`y ${input.moreLines} ${input.moreLines === 1 ? 'concepto más' : 'conceptos más'}`]
       : []),
   ].join('\n');
-  const totals = [
+  // Come la pagina del link: con uno sconto o la consegna, prima il subtotale, così i conti tornano.
+  const adjustments = [
     ...(input.discountLabel ? [`Descuento: −${input.discountLabel}`] : []),
+    ...(input.weekly?.deliveryFeeLabel ? [`Envío: ${input.weekly.deliveryFeeLabel}`] : []),
+  ];
+  const totals = [
+    ...(adjustments.length > 0 ? [`Subtotal: ${input.subtotalLabel}`] : []),
+    ...adjustments,
     input.weekly ? `Por entrega: ${input.weekly.perDeliveryLabel}` : `Total: ${input.totalLabel}`,
   ].join('\n');
   const body = plainAndHtml(

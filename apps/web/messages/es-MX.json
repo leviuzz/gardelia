@@ -252,7 +252,8 @@
       "quote_email_no_address": "Tu cliente no tiene correo: agrégalo en su ficha o mándale el enlace por WhatsApp.",
       "quote_email_limit": "Ya enviaste esta cotización por correo 5 veces.",
       "quote_email_too_soon": "Acabas de enviarla: espera 10 minutos para volver a enviarla.",
-      "quote_email_failed": "El correo no salió. Inténtalo de nuevo en un momento."
+      "quote_email_failed": "El correo no salió. Inténtalo de nuevo en un momento.",
+      "quote_valid_until_passed": "La fecha «Válida hasta» ya pasó: cámbiala antes de enviar la cotización."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",

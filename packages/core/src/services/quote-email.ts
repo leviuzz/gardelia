@@ -99,8 +99,8 @@ async function reserveQuoteEmailTx(
   mail: OrderMailDeps,
 ): Promise<QuoteEmailReservation> {
   const linkId = await ensureQuotePublicLinkTx(tx, ctx, state);
-  await tx.quote.update({
-    where: { id: state.id },
+  await tx.quote.updateMany({
+    where: { id: state.id, tenantId: ctx.tenantId },
     data: { emailCount: state.emailCount + 1, lastEmailedAt: new Date() },
   });
   const message = await quoteCustomerMailTx(tx, ctx.tenantId, state.id, { to, linkId }, mail);
@@ -114,41 +114,53 @@ async function reserveQuoteEmailTx(
 }
 
 /**
- * Manda l'email prenotata. Partita: il registro (senza l'indirizzo). Non partita: il posto torna
- * libero (solo se nessun altro invio l'ha preso nel frattempo) e l'errore resta nel log.
+ * Manda l'email prenotata. Partita: il registro (il numero e quante volte, senza l'indirizzo). Non
+ * partita: il posto torna libero (solo se nessun altro invio l'ha preso nel frattempo) e l'errore
+ * resta nel log. Dopo l'invio il risultato dice sempre com'è andata davvero: se il database non
+ * risponde in quel momento (registro o posto da restituire) l'errore va nel log e non cambia la
+ * risposta, così la fioreria non crede «non partita» un'email arrivata (e non la rimanda).
  */
 async function deliverQuoteEmail(
   ctx: TenantContext,
   reservation: QuoteEmailReservation,
   mail: OrderMailDeps,
 ): Promise<boolean> {
+  const where = { tenantId: ctx.tenantId, quoteId: reservation.quoteId };
   try {
     await mail.mailer.send(reservation.message);
   } catch (error) {
-    logger.error(
-      { err: error, tenantId: ctx.tenantId, quoteId: reservation.quoteId },
-      'email del preventivo non inviata',
-    );
-    await withTenantContext(getDb(), ctx, (tx) =>
-      tx.quote.updateMany({
-        where: {
-          id: reservation.quoteId,
-          tenantId: ctx.tenantId,
-          emailCount: reservation.previousCount + 1,
-        },
-        data: { emailCount: reservation.previousCount, lastEmailedAt: reservation.previousLastAt },
-      }),
-    );
+    logger.error({ err: error, ...where }, 'email del preventivo non inviata');
+    try {
+      await withTenantContext(getDb(), ctx, (tx) =>
+        tx.quote.updateMany({
+          where: {
+            id: reservation.quoteId,
+            tenantId: ctx.tenantId,
+            emailCount: reservation.previousCount + 1,
+          },
+          data: {
+            emailCount: reservation.previousCount,
+            lastEmailedAt: reservation.previousLastAt,
+          },
+        }),
+      );
+    } catch (giveBackError) {
+      logger.error({ err: giveBackError, ...where }, 'posto dell’email del preventivo non reso');
+    }
     return false;
   }
-  await withTenantContext(getDb(), ctx, (tx) =>
-    recordAudit(tx, ctx, {
-      action: AUDIT_ACTIONS.quoteEmailed,
-      entityType: 'Quote',
-      entityId: reservation.quoteId,
-      metadata: { number: reservation.numberLabel },
-    }),
-  );
+  try {
+    await withTenantContext(getDb(), ctx, (tx) =>
+      recordAudit(tx, ctx, {
+        action: AUDIT_ACTIONS.quoteEmailed,
+        entityType: 'Quote',
+        entityId: reservation.quoteId,
+        metadata: { number: reservation.numberLabel, count: reservation.previousCount + 1 },
+      }),
+    );
+  } catch (auditError) {
+    logger.error({ err: auditError, ...where }, 'registro dell’email del preventivo non scritto');
+  }
   return true;
 }
 
@@ -181,6 +193,7 @@ export async function markQuoteSent(
     if (!notice.notifyCustomer) return { sent, reservation: null, problem: null };
     const state = await readQuoteEmailStateTx(tx, ctx, quoteId);
     if (!state) return { sent, reservation: null, problem: null };
+    // Appena inviato e dentro la validità: `applyQuoteTransitionTx` rifiuta una data già passata.
     const problem = quoteEmailProblem({
       kind: 'send',
       effectiveStatus: 'SENT',

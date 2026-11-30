@@ -252,7 +252,8 @@
       "quote_email_no_address": "Your customer has no email: add it to their profile or send them the link on WhatsApp.",
       "quote_email_limit": "You’ve already emailed this quote 5 times.",
       "quote_email_too_soon": "You just sent it: wait 10 minutes to send it again.",
-      "quote_email_failed": "The email didn’t go out. Try again in a moment."
+      "quote_email_failed": "The email didn’t go out. Try again in a moment.",
+      "quote_valid_until_passed": "The “Valid until” date has passed: change it before sending the quote."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",

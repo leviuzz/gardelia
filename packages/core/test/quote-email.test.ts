@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
 import { addDays, dayOfWeek, toIsoDate, todayInTimeZone, type CalendarDate } from '@floral/domain';
@@ -11,6 +11,7 @@ import {
   addCatalogItemToQuote,
   addCustomLineToQuote,
   addDeliveryWindow,
+  changeQuoteStatus,
   createCatalogItem,
   createCustomer,
   createQuote,
@@ -34,6 +35,7 @@ import {
   type OrderMailDeps,
   type TenantContext,
 } from '../src/index';
+import type * as Audit from '../src/audit';
 import { contextFor, createTestShop, itemInput, type TestShop } from '../src/testing';
 
 /**
@@ -44,6 +46,22 @@ import { contextFor, createTestShop, itemInput, type TestShop } from '../src/tes
  * prende; il link è quello di «Condividi il link» e vale fino alla fine della validità. Quando il
  * cliente accetta dal link, un'email a proprietari e gerenti, una volta sola.
  */
+
+// Revisione del blocco: un errore del database DOPO l'invio (il registro) non deve far credere
+// «non partita» un'email arrivata. Qui il registro di `quote.emailed` si può far fallire.
+const audit = vi.hoisted(() => ({ failEmailed: false }));
+vi.mock('../src/audit', async (importOriginal) => {
+  const actual = await importOriginal<typeof Audit>();
+  return {
+    ...actual,
+    recordAudit: async (...args: Parameters<typeof actual.recordAudit>) => {
+      if (audit.failEmailed && args[2].action === 'quote.emailed') {
+        throw new Error('database giù dopo l’invio');
+      }
+      return actual.recordAudit(...args);
+    },
+  };
+});
 
 const db = getDb();
 const TZ = 'America/Mexico_City';
@@ -253,7 +271,7 @@ describe('«Segna come inviato» con la casella', () => {
     expect(row.lastEmailedAt).not.toBeNull();
     // Il registro ricorda l'invio, senza l'indirizzo.
     const audits = await emailedAudits(live, quote.id);
-    expect(audits).toEqual([{ metadata: { number: quote.label } }]);
+    expect(audits).toEqual([{ metadata: { number: quote.label, count: 1 } }]);
     expect(JSON.stringify(audits)).not.toContain('@');
 
     // Subito dopo, «Manda per email» aspetta 10 minuti.
@@ -315,6 +333,46 @@ describe('«Segna come inviato» con la casella', () => {
     expect(mailer.sent.map((message) => message.to)).toEqual([anaEmail]);
     expect(await quoteRow(quote.id)).toMatchObject({ emailCount: 1 });
   });
+  it('una bozza con la validità già passata non si invia: niente email, niente posto preso', async () => {
+    const quote = await draftQuote(live, anaId, rose);
+    await withSystemContext(db, { reason: 'test: validità passata' }, (tx) =>
+      tx.quote.update({ where: { id: quote.id }, data: { validUntil: new Date('2020-01-01') } }),
+    );
+    mailer.sent.length = 0;
+    expect(await conflictOf(markQuoteSent(live, quote.id, { notifyCustomer: 'on' }, deps()))).toBe(
+      'quote_valid_until_passed',
+    );
+    // Lo stesso con «Cambia stato» (prima diventava subito scaduto).
+    expect(await conflictOf(changeQuoteStatus(live, quote.id, 'SENT'))).toBe(
+      'quote_valid_until_passed',
+    );
+    expect(mailer.sent).toHaveLength(0);
+    expect(await quoteRow(quote.id)).toEqual({
+      status: 'DRAFT',
+      emailCount: 0,
+      lastEmailedAt: null,
+    });
+    expect(await activeLinks(live, quote.id)).toEqual([]);
+  });
+
+  it('il registro non si scrive dopo l’invio: l’email resta partita e la risposta lo dice', async () => {
+    const quote = await draftQuote(live, anaId, rose);
+    mailer.sent.length = 0;
+    audit.failEmailed = true;
+    try {
+      expect(await markQuoteSent(live, quote.id, { notifyCustomer: 'on' }, deps())).toEqual({
+        customerNotified: true,
+        emailProblem: null,
+      });
+      await setLastEmailedAt(quote.id, new Date(Date.now() - 11 * 60_000));
+      await expect(emailQuoteToCustomer(live, quote.id, deps())).resolves.toBeUndefined();
+    } finally {
+      audit.failEmailed = false;
+    }
+    expect(mailer.sent.map((message) => message.to)).toEqual([anaEmail, anaEmail]);
+    expect(await quoteRow(quote.id)).toMatchObject({ status: 'SENT', emailCount: 2 });
+    expect(await emailedAudits(live, quote.id)).toEqual([]);
+  });
 });
 
 describe('«Manda per email» su un preventivo inviato', () => {
@@ -375,6 +433,30 @@ describe('«Manda per email» su un preventivo inviato', () => {
     expect(mailer.lastTo(anaEmail)?.text).toContain('Válida hasta el');
   });
 
+  it('un link condiviso tanto tempo fa vale ancora come uno nuovo da quando parte l’email', async () => {
+    const quote = await draftQuote(live, anaId, rose);
+    await updateQuoteDetails(live, quote.id, {
+      title: '',
+      notes: '',
+      discount: '',
+      validUntil: '',
+    });
+    await markQuoteSent(live, quote.id, {}, deps());
+    const shared = await sharePublicLink(live, SECRET, { kind: 'QUOTE', id: quote.id });
+    // Il link condiviso 59 giorni fa scade domani.
+    await withSystemContext(db, { reason: 'test: link quasi scaduto' }, (tx) =>
+      tx.publicLink.updateMany({
+        where: { quoteId: quote.id, revokedAt: null },
+        data: { expiresAt: new Date(Date.now() + DAY) },
+      }),
+    );
+    mailer.sent.length = 0;
+    await emailQuoteToCustomer(live, quote.id, deps());
+    expect(quoteToken(mailer.lastTo(anaEmail))).toBe(shared.token);
+    const [link] = await activeLinks(live, quote.id);
+    expect(link?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 59 * DAY);
+  });
+
   it('lo staff non manda i preventivi', async () => {
     const quote = await draftQuote(live, anaId, rose);
     await expect(
@@ -420,6 +502,25 @@ describe('il cliente accetta dal link', () => {
     // Un secondo «Aceptar» non vale e non manda altro.
     mailer.sent.length = 0;
     expect(await acceptPublicQuote(SECRET, token, {}, deps())).toBe('unavailable');
+    expect(mailer.sent).toHaveLength(0);
+  });
+
+  it('se l’email per la fioreria non si prepara, l’accettazione del cliente resta', async () => {
+    const quote = await draftQuote(live, anaId, rose);
+    await markQuoteSent(live, quote.id, { notifyCustomer: 'on' }, deps());
+    const token = quoteToken(mailer.lastTo(anaEmail));
+    const broken: OrderMailDeps = {
+      ...deps(),
+      links: {
+        ...deps().links,
+        quote: () => {
+          throw new Error('link della fioreria non disponibile');
+        },
+      },
+    };
+    mailer.sent.length = 0;
+    expect(await acceptPublicQuote(SECRET, token, {}, broken)).toBe('accepted');
+    expect(await quoteRow(quote.id)).toMatchObject({ status: 'ACCEPTED' });
     expect(mailer.sent).toHaveLength(0);
   });
 

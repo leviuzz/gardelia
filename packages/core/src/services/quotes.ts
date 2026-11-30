@@ -785,6 +785,14 @@ export async function applyQuoteTransitionTx(
   );
   if (!canTransitionQuote(current, target)) throw new ConflictError('invalid_status_transition');
   if (target === 'SENT') {
+    // Una bozza con la validità già passata scadrebbe appena inviata: il cliente non la potrebbe
+    // accettare e l'email (ADR-096) partirebbe con un link che dice «scaduto». Prima la data.
+    if (
+      effectiveQuoteStatus('SENT', dateToParts(quote.validUntil), todayInTimeZone(ctx.timezone)) ===
+      'EXPIRED'
+    ) {
+      throw new ConflictError('quote_valid_until_passed');
+    }
     const lines = await tx.quoteLine.count({ where: { tenantId: ctx.tenantId, quoteId } });
     if (lines === 0) throw new ConflictError('quote_empty');
     // La richiesta chiusa (rifiutata, annullata, chiusa) non riceve più preventivi.

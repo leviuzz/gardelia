@@ -252,7 +252,8 @@
       "quote_email_no_address": "Il cliente non ha un’email: aggiungila nella sua scheda o mandagli il link su WhatsApp.",
       "quote_email_limit": "Hai già mandato questo preventivo per email 5 volte.",
       "quote_email_too_soon": "L’hai appena mandato: aspetta 10 minuti per rimandarlo.",
-      "quote_email_failed": "L’email non è partita. Riprova fra poco."
+      "quote_email_failed": "L’email non è partita. Riprova fra poco.",
+      "quote_valid_until_passed": "La data «Valido fino al» è già passata: cambiala prima di inviare il preventivo."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
