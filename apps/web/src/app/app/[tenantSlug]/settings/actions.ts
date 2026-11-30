@@ -23,6 +23,8 @@ import {
   updateBuilderSettings,
   updateDeliverySettings,
   updateDeliveryWindow,
+  saveDeliveryDayPlan,
+  removeDeliveryDayPlan,
   updateOnlineOrderSettings,
   updateOnlineStore,
   updateStoreArrange,
@@ -36,6 +38,7 @@ import {
 } from '@floral/core';
 import {
   OPENING_HOURS_FORM_KEYS,
+  deliveryDayPlanFromForm,
   storeArrangeFormSchema,
   storeDesignerFormSchema,
 } from '@floral/domain';
@@ -207,8 +210,8 @@ export async function addDeliveryWindowAction(
   });
 }
 
-/** «Cambia giorni» di una fascia (M4-1). */
-export async function updateDeliveryWindowDaysAction(
+/** «Cambia» di una fascia: i giorni (M4-1) e gli ordini al massimo (M4-2). */
+export async function updateDeliveryWindowAction(
   slug: string,
   windowId: string,
   _prev: ActionState,
@@ -218,7 +221,37 @@ export async function updateDeliveryWindowDaysAction(
     await updateDeliveryWindow(ctx, windowId, formDataToObject(formData, ['weekdays']));
     return {
       revalidate: [routes.settings.general, section(routes.orders.list())],
-      success: 'settings.delivery.daysSaved',
+      success: 'settings.delivery.windowSaved',
+    };
+  });
+}
+
+/** «Prepara il giorno» (M4-2): la data, gli ordini al giorno e quelli di ogni fascia. */
+export async function saveDeliveryDayPlanAction(
+  slug: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const { created } = await saveDeliveryDayPlan(ctx, deliveryDayPlanFromForm(formData.entries()));
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: created ? 'settings.delivery.dayPlanSaved' : 'settings.delivery.dayPlanUpdated',
+    };
+  });
+}
+
+export async function removeDeliveryDayPlanAction(
+  slug: string,
+  planId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeDeliveryDayPlan(ctx, planId);
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: 'settings.delivery.dayPlanRemoved',
     };
   });
 }

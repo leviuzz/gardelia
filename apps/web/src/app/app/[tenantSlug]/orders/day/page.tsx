@@ -88,7 +88,12 @@ export default async function OrdersDayPage({
   const isDone = (order: DayOrder) => order.status === 'DELIVERED' || order.status === 'PICKED_UP';
   // Da fare per fascia; quelli già usciti in fondo, chiusi.
   const openGroups = view.groups
-    .map((group) => ({ ...group, orders: group.orders.filter((order) => !isDone(order)) }))
+    .map((group) => ({
+      ...group,
+      // M4-2: per «5 su 6» contano anche gli ordini già usciti o consegnati.
+      total: group.orders.length,
+      orders: group.orders.filter((order) => !isDone(order)),
+    }))
     .filter((group) => group.orders.length > 0);
   const doneOrders = view.groups.flatMap((group) => group.orders.filter(isDone));
   const renderOrder = (order: DayOrder) => (
@@ -260,6 +265,25 @@ export default async function OrdersDayPage({
               pending: view.counts.pending,
             })}
           </p>
+          {/* M4-2: gli ordini al massimo di quel giorno (di sempre o del giorno preparato). */}
+          {view.capacity.daily !== null || view.capacity.planned ? (
+            <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="day-capacity">
+              {view.capacity.planned ? (
+                <Badge variant="secondary">{t('orders.day.planned')}</Badge>
+              ) : null}
+              {view.capacity.daily !== null ? (
+                <span className="tabular-nums">
+                  {t('orders.day.dayLoad', {
+                    count: view.counts.total,
+                    capacity: view.capacity.daily,
+                  })}
+                </span>
+              ) : null}
+              {view.capacity.daily !== null && view.counts.total >= view.capacity.daily ? (
+                <Badge variant="warning">{t('orders.day.full')}</Badge>
+              ) : null}
+            </p>
+          ) : null}
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="min-w-0 space-y-6">
@@ -270,11 +294,25 @@ export default async function OrdersDayPage({
               ) : null}
               {openGroups.map((group) => (
                 <section key={`${group.start ?? 'all'}-${group.end ?? ''}`} className="space-y-3">
-                  <h2 className="font-display text-lg font-semibold tabular-nums">
-                    {group.start && group.end
-                      ? t('orders.window', { start: group.start, end: group.end })
-                      : t('orders.allDay')}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h2 className="font-display text-lg font-semibold tabular-nums">
+                      {group.start && group.end
+                        ? t('orders.window', { start: group.start, end: group.end })
+                        : t('orders.allDay')}
+                    </h2>
+                    {/* M4-2: «5 su 6» quando la fascia ha un limite quel giorno. */}
+                    {group.capacity !== null ? (
+                      <span className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
+                        {t('orders.day.windowLoad', {
+                          count: group.total,
+                          capacity: group.capacity,
+                        })}
+                        {group.total >= group.capacity ? (
+                          <Badge variant="warning">{t('orders.day.full')}</Badge>
+                        ) : null}
+                      </span>
+                    ) : null}
+                  </div>
                   <ul className="grid gap-3">
                     {group.orders.map((order) => (
                       <li key={order.id}>{renderOrder(order)}</li>

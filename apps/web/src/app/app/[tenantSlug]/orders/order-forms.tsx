@@ -20,12 +20,16 @@ import {
   ORDER_LIMITS,
   ORDER_PAYMENT_INPUT_KINDS,
   PAYMENT_METHODS,
+  capacityWarning,
   isClosedOn,
   isCurrencyCode,
   minorToDecimalString,
   quoteDeliveryFee,
+  parseIsoDate,
+  parseTimeInput,
   readCoordinates,
   weekdayOf,
+  type CapacityState,
   type Coordinates,
   type DeliveryFeeTier,
   type FulfillmentMode,
@@ -143,6 +147,7 @@ function ScheduleFields({
   windows,
   closedWeekdays,
   closures,
+  load,
   error,
 }: {
   readonly idPrefix: string;
@@ -155,6 +160,8 @@ function ScheduleFields({
   readonly windows: readonly WindowOption[];
   readonly closedWeekdays: readonly number[];
   readonly closures: readonly ClosureOption[];
+  /** M4-2: limiti e conti degli ordini (senza l'ordine che si cambia), per l'avviso. */
+  readonly load: CapacityState;
   readonly error: (field: string) => string | undefined;
 }) {
   const t = useTranslations('orders');
@@ -172,6 +179,23 @@ function ScheduleFields({
   // M4-1: la fascia scelta quel giorno della settimana di solito non c'è (avviso, non blocco).
   const windowOffDay =
     chosenWindow !== undefined && weekday !== null && !chosenWindow.weekdays.includes(weekday);
+  // M4-2: quel giorno (o quella fascia) ha già gli ordini al massimo: solo un avviso.
+  const day = parseIsoDate(date);
+  const windowMinutes = chosenWindow
+    ? {
+        startMinutes: parseTimeInput(chosenWindow.start),
+        endMinutes: parseTimeInput(chosenWindow.end),
+      }
+    : null;
+  const full = day
+    ? capacityWarning(
+        load,
+        day,
+        windowMinutes && windowMinutes.startMinutes !== null && windowMinutes.endMinutes !== null
+          ? { startMinutes: windowMinutes.startMinutes, endMinutes: windowMinutes.endMinutes }
+          : null,
+      )
+    : null;
   // M4-1: una chiusura per data (ferie, festivi) vale più del giorno della settimana.
   const closedDate =
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
@@ -231,6 +255,17 @@ function ScheduleFields({
             </>
           )}
         </fieldset>
+      ) : null}
+
+      {full ? (
+        <Alert variant="warning" data-testid={`${idPrefix}-capacity-warning`}>
+          <TriangleExclamationPoint aria-hidden="true" />
+          <AlertDescription>
+            {full.kind === 'day'
+              ? t('form.dayFull', { count: full.count, capacity: full.capacity })
+              : t('form.windowFull', { count: full.count, capacity: full.capacity })}
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {windowOffDay ? (
@@ -296,6 +331,7 @@ export function FulfillmentForm({
   windows,
   closedWeekdays,
   closures,
+  load,
   distance = null,
   customerNotice = null,
   notifyBuyer = false,
@@ -315,6 +351,8 @@ export function FulfillmentForm({
   readonly closedWeekdays: readonly number[];
   /** Chiusure per data (M4-1): avviso, non blocco. */
   readonly closures: readonly ClosureOption[];
+  /** Limiti e conti degli ordini (M4-2): avviso, non blocco. */
+  readonly load: CapacityState;
   /** Con le fasce di distanza: pulsante che propone il costo (si può sempre cambiare). */
   readonly distance?: DistancePricing | null;
   /** Casella "Enviar la confirmación" (non nella modifica di un ordine già confermato). */
@@ -368,6 +406,7 @@ export function FulfillmentForm({
         windows={windows}
         closedWeekdays={closedWeekdays}
         closures={closures}
+        load={load}
         error={err}
       />
 
@@ -952,6 +991,7 @@ export function ProposeOrderDateDialog({
   windows,
   closedWeekdays,
   closures,
+  load,
   freeDelivery,
 }: {
   readonly action: Action;
@@ -964,6 +1004,7 @@ export function ProposeOrderDateDialog({
   readonly windows: readonly WindowOption[];
   readonly closedWeekdays: readonly number[];
   readonly closures: readonly ClosureOption[];
+  readonly load: CapacityState;
   readonly freeDelivery: boolean;
 }) {
   const t = useTranslations('orders.changes');
@@ -992,6 +1033,7 @@ export function ProposeOrderDateDialog({
             windows={windows}
             closedWeekdays={closedWeekdays}
             closures={closures}
+            load={load}
             error={err}
           />
           {freeDelivery ? (

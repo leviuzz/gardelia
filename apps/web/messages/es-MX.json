@@ -1904,10 +1904,6 @@
       "windowDays": "Días",
       "windowDaysHint": "En qué días se ofrece.",
       "everyDay": "Todos los días",
-      "changeDays": "Cambiar días",
-      "changeDaysOf": "Cambiar los días de la franja {window}",
-      "saveDays": "Guardar días",
-      "daysSaved": "Días de la franja guardados.",
       "closuresTitle": "Cierres",
       "closuresHint": "Vacaciones y días festivos: en esos días tus clientes no pueden elegir ni entrega ni recolección en la tienda en línea. Los pedidos que ya tienes no cambian; en la florería solo te lo avisamos.",
       "noClosures": "No hay cierres programados.",
@@ -1922,7 +1918,41 @@
       "closureRemoved": "Cierre quitado: esos días se pueden elegir otra vez.",
       "removeClosure": "Quitar el cierre {range}",
       "closureOrders": "{count, plural, one {# pedido en esos días} other {# pedidos en esos días}}",
-      "closureLimit": "Ya tienes {max} cierres programados: quita alguno para agregar otro."
+      "closureLimit": "Ya tienes {max} cierres programados: quita alguno para agregar otro.",
+      "editWindow": "Cambiar",
+      "editWindowOf": "Cambiar la franja {window}",
+      "saveWindow": "Guardar franja",
+      "windowSaved": "Franja guardada.",
+      "windowCapacity": "Pedidos como máximo",
+      "windowCapacityHint": "Al día, en esta franja. Vacío = sin límite.",
+      "windowCapacityLabel": "hasta {count, plural, one {# pedido} other {# pedidos}}",
+      "dailyCapacity": "Pedidos al día como máximo",
+      "dailyCapacityHint": "Cuentan todos los pedidos del día, también «A cualquier hora». En tu tienda en línea un día lleno ya no se puede elegir; en la florería solo te lo avisamos. Vacío = sin límite.",
+      "dayPlansTitle": "Días especiales",
+      "dayPlansHint": "Para los días de más trabajo (como el 14 de febrero), prepara el día con sus propios límites de pedidos: valen en lugar de los de siempre.",
+      "noDayPlans": "Aún no preparaste ningún día.",
+      "peaksTitle": "Próximos días de mucho trabajo",
+      "prepareDay": "Preparar el día",
+      "prepareDayOf": "Preparar el día {date}",
+      "prepareOtherDay": "Preparar otro día",
+      "editDayPlanOf": "Cambiar el día {date}",
+      "removeDayPlan": "Quitar el día {date}",
+      "dayPlanTitle": "Preparar el {date}",
+      "dayPlanTitleFree": "Preparar un día",
+      "dayPlanBody": "Los límites de ese día, en lugar de los de siempre. Vacío = sin límite.",
+      "dayPlanDate": "Día",
+      "dayPlanDaily": "Pedidos ese día como máximo",
+      "dayPlanWindows": "Pedidos como máximo por franja",
+      "dayPlanNoWindows": "Ese día no ofreces franjas: cuenta solo el límite del día.",
+      "saveDayPlan": "Guardar el día",
+      "dayPlanSaved": "Día preparado.",
+      "dayPlanUpdated": "Día actualizado.",
+      "dayPlanRemoved": "Día quitado: vuelven los límites de siempre.",
+      "dayPlanDailyLabel": "{count, plural, one {# pedido} other {# pedidos}} como máximo",
+      "dayPlanNoLimit": "Sin límite de pedidos",
+      "dayPlanWindowsLabel": "{count, plural, one {límite en # franja} other {límite en # franjas}}",
+      "dayPlanOrders": "{count, plural, one {# pedido ya tomado} other {# pedidos ya tomados}}",
+      "dayPlanLimit": "Ya tienes {max} días especiales programados."
     },
     "locationOnMap": "Tu tienda está en el mapa: quien busca su dirección la encuentra y las distancias se miden desde aquí.",
     "locationOffMap": "Tu tienda no está en el mapa: elige la dirección en las sugerencias. Si no, quien busca por dirección no la encuentra y el costo por distancia no se calcula.",
@@ -2646,7 +2676,9 @@
       "notifyBuyerHint": "Solo si cambia algo que el cliente ve: día, horario, dirección, quién recibe, tarjeta o costo de envío. Le mandamos el pedido como queda.",
       "fromRequest": "El pedido es de la solicitud {number}: el cliente lo sigue en su cuenta y le llega el correo de confirmación con cómo pagar.",
       "closedDate": "Ese día tienes un cierre (Ajustes → Entregas → Cierres): tus clientes en línea no lo pueden elegir. En mostrador puedes registrarlo igual.",
-      "windowNotThatDay": "Normalmente no ofreces esta franja ese día de la semana (Ajustes → Entregas). Puedes registrarlo igual."
+      "windowNotThatDay": "Normalmente no ofreces esta franja ese día de la semana (Ajustes → Entregas). Puedes registrarlo igual.",
+      "dayFull": "Ese día ya tienes {count, plural, one {# pedido} other {# pedidos}} de {capacity} como máximo. Puedes registrarlo igual.",
+      "windowFull": "En esa franja ya tienes {count, plural, one {# pedido} other {# pedidos}} de {capacity} como máximo. Puedes registrarlo igual."
     },
     "whatsapp": {
       "greeting": "Hola {name}, te confirmamos tu pedido {number} de {shop}.",
@@ -2734,7 +2766,11 @@
       "closureTitle": "Entregas cerradas: {range}",
       "closureBody": "En la tienda en línea tus clientes no pueden elegir este día, ni para entrega ni para recoger. Los pedidos que ya tienes se quedan como están.",
       "closureNote": "Nota: {note}",
-      "closureManage": "Administrar cierres"
+      "closureManage": "Administrar cierres",
+      "planned": "Día especial",
+      "dayLoad": "{count} de {capacity, plural, one {# pedido} other {# pedidos}} del día",
+      "windowLoad": "{count} de {capacity}",
+      "full": "Llena"
     },
     "production": {
       "title": "Producción del día",
@@ -2762,7 +2798,11 @@
       "next": "Mes siguiente",
       "dayLabel": "{date}: {deliveries} a domicilio, {pickups} en tienda",
       "closedDayLabel": "{label}, entregas cerradas",
-      "closedLegend": "Entregas cerradas: sin pedidos en línea"
+      "closedLegend": "Entregas cerradas: sin pedidos en línea",
+      "fullDay": "lleno",
+      "plannedDay": "día especial",
+      "fullLegend": "Lleno: ya no hay pedidos en línea",
+      "plannedLegend": "Día especial"
     },
     "route": {
       "title": "Ruta del día",
@@ -4251,7 +4291,8 @@
       "sameDayCutoff": "Pedidos para hoy hasta las {time}."
     },
     "onlyDelivery": "Esta florería solo entrega a domicilio.",
-    "onlyPickup": "Esta florería solo entrega en la tienda: lo recoges tú."
+    "onlyPickup": "Esta florería solo entrega en la tienda: lo recoges tú.",
+    "windowFull": "{window} · Sin lugar"
   },
   "legal": {
     "linksLabel": "Documentos legales",

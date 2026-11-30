@@ -153,7 +153,12 @@ export function CheckoutForm({
     readonly closedWeekdays: readonly number[];
     /** M4-1: i 60 giorni con lo stato e le fasce di ciascuno (il server ricontrolla all'invio). */
     readonly calendar: readonly (CalendarDayView & {
-      readonly windows: readonly { readonly start: string; readonly end: string }[];
+      /** `full` (M4-2): la fascia quel giorno non ha più posto; si vede spenta. */
+      readonly windows: readonly {
+        readonly start: string;
+        readonly end: string;
+        readonly full: boolean;
+      }[];
     })[];
     readonly offersDelivery: boolean;
     readonly offersPickup: boolean;
@@ -165,6 +170,8 @@ export function CheckoutForm({
     /** Costo per distanza (ADR-069) e posizione della tienda: lo stesso calcolo del server. */
     readonly feeTiers: readonly { readonly maxKm: number; readonly feeMinor: number }[];
     readonly origin: Coordinates | null;
+    /** M4-2: senza fasce di costo, il raggio della sede (km): oltre, solo ritiro. */
+    readonly radiusKm: number | null;
     readonly minDate: string;
     readonly maxDate: string;
   };
@@ -393,11 +400,11 @@ export function CheckoutForm({
   function onDateChange(value: string) {
     setDate(value);
     setDateError(null);
-    // Una fascia che quel giorno non c'è si toglie (il server lo rifiuta comunque).
+    // Una fascia che quel giorno non c'è, o che è piena (M4-2), si toglie (il server lo rifiuta).
     const windows = delivery.calendar.find((day) => day.date === value)?.windows ?? [];
     if (
       windowChoice &&
-      !windows.some((window) => `${window.start}-${window.end}` === windowChoice)
+      !windows.some((window) => `${window.start}-${window.end}` === windowChoice && !window.full)
     ) {
       setWindowChoice('');
     }
@@ -458,6 +465,8 @@ export function CheckoutForm({
         defaultFeeMinor: delivery.feeMinor,
         from: delivery.origin,
         to: destination(),
+        // M4-2: la stessa zona dell'invio (senza fasce, il raggio della sede).
+        radiusKm: delivery.radiusKm,
       });
       setFeeQuote(quote);
       if (quote.kind === 'out_of_zone') {
@@ -987,11 +996,15 @@ export function CheckoutForm({
                 <legend className="mb-2 text-sm font-medium">{t('window')}</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {[
-                    { key: '', label: t('anyTime') },
-                    ...dayWindows.map((window) => ({
-                      key: `${window.start}-${window.end}`,
-                      label: t('windowRange', { start: window.start, end: window.end }),
-                    })),
+                    { key: '', label: t('anyTime'), full: false },
+                    ...dayWindows.map((window) => {
+                      const range = t('windowRange', { start: window.start, end: window.end });
+                      return {
+                        key: `${window.start}-${window.end}`,
+                        label: window.full ? t('windowFull', { window: range }) : range,
+                        full: window.full,
+                      };
+                    }),
                   ].map((option) => (
                     <RadioCard
                       key={option.key || 'any'}
@@ -999,6 +1012,7 @@ export function CheckoutForm({
                       value={option.key}
                       checked={windowChoice === option.key}
                       onChange={() => setWindowChoice(option.key)}
+                      disabled={option.full}
                     >
                       <span className="tabular-nums">{option.label}</span>
                     </RadioCard>

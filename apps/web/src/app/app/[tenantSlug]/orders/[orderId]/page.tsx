@@ -281,7 +281,9 @@ export default async function OrderPage({
     })),
   }));
   const customer = order.editable ? await getCustomer(ctx, order.customer.id) : null;
-  const deliveryOptions = order.editable ? await deliveryFormOptions(ctx) : null;
+  const deliveryOptions = order.editable
+    ? await deliveryFormOptions(ctx, { excludeOrderId: order.id })
+    : null;
   const delivery = order.deliveryAddress;
 
   return (
@@ -537,6 +539,7 @@ export default async function OrderPage({
                     windows={deliveryOptions.windows}
                     closedWeekdays={deliveryOptions.closedWeekdays}
                     closures={deliveryOptions.closures}
+                    load={deliveryOptions.load}
                     freeDelivery={onlineOrderNeedsFreeDeliveryConfirmation(order)}
                   />
                 ) : null}
@@ -811,6 +814,7 @@ export default async function OrderPage({
                     windows={deliveryOptions.windows}
                     closedWeekdays={deliveryOptions.closedWeekdays}
                     closures={deliveryOptions.closures}
+                    load={deliveryOptions.load}
                     distance={deliveryOptions.distance}
                     notifyBuyer={order.canNotifyCustomer}
                     addresses={savedAddressOptions(customer.addresses)}

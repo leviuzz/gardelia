@@ -1904,10 +1904,6 @@
       "windowDays": "Days",
       "windowDaysHint": "On which days it’s offered.",
       "everyDay": "Every day",
-      "changeDays": "Change days",
-      "changeDaysOf": "Change the days of the time window {window}",
-      "saveDays": "Save days",
-      "daysSaved": "Time window days saved.",
       "closuresTitle": "Closures",
       "closuresHint": "Vacations and holidays: on those days your customers can’t choose delivery or pickup in the online store. Orders you already have don’t change; in the shop we only point it out.",
       "noClosures": "No closures planned.",
@@ -1922,7 +1918,41 @@
       "closureRemoved": "Closure removed: those days can be chosen again.",
       "removeClosure": "Remove the closure {range}",
       "closureOrders": "{count, plural, one {# order on those days} other {# orders on those days}}",
-      "closureLimit": "You already have {max} closures planned: remove one to add another."
+      "closureLimit": "You already have {max} closures planned: remove one to add another.",
+      "editWindow": "Change",
+      "editWindowOf": "Change the window {window}",
+      "saveWindow": "Save window",
+      "windowSaved": "Window saved.",
+      "windowCapacity": "Orders at most",
+      "windowCapacityHint": "Per day, in this window. Empty = no limit.",
+      "windowCapacityLabel": "up to {count, plural, one {# order} other {# orders}}",
+      "dailyCapacity": "Orders per day at most",
+      "dailyCapacityHint": "All of the day's orders count, «Any time» too. In your online shop a full day can't be chosen; at the counter we only warn you. Empty = no limit.",
+      "dayPlansTitle": "Special days",
+      "dayPlansHint": "For your busiest days (like February 14) prepare the day with its own order limits: they replace the usual ones.",
+      "noDayPlans": "You haven't prepared any day yet.",
+      "peaksTitle": "Upcoming busy days",
+      "prepareDay": "Prepare the day",
+      "prepareDayOf": "Prepare the day {date}",
+      "prepareOtherDay": "Prepare another day",
+      "editDayPlanOf": "Edit the day {date}",
+      "removeDayPlan": "Remove the day {date}",
+      "dayPlanTitle": "Prepare {date}",
+      "dayPlanTitleFree": "Prepare a day",
+      "dayPlanBody": "That day's limits, in place of the usual ones. Empty = no limit.",
+      "dayPlanDate": "Day",
+      "dayPlanDaily": "Orders that day at most",
+      "dayPlanWindows": "Orders at most per window",
+      "dayPlanNoWindows": "You offer no windows that day: only the day's limit counts.",
+      "saveDayPlan": "Save the day",
+      "dayPlanSaved": "Day prepared.",
+      "dayPlanUpdated": "Day updated.",
+      "dayPlanRemoved": "Day removed: the usual limits are back.",
+      "dayPlanDailyLabel": "{count, plural, one {# order} other {# orders}} at most",
+      "dayPlanNoLimit": "No order limit",
+      "dayPlanWindowsLabel": "{count, plural, one {limit in # window} other {limit in # windows}}",
+      "dayPlanOrders": "{count, plural, one {# order already taken} other {# orders already taken}}",
+      "dayPlanLimit": "You already have {max} special days planned."
     },
     "locationOnMap": "Your store is on the map: buyers who search their address find it, and distances are measured from here.",
     "locationOffMap": "Your store isn’t on the map: pick the address from the suggestions. Otherwise buyers searching by address won’t find it and distance fees can’t be calculated.",
@@ -2646,7 +2676,9 @@
       "notifyBuyerHint": "Only if something the customer sees changes: day, time window, address, recipient, card or delivery fee. We send them the order as it is now.",
       "fromRequest": "The order is for request {number}: the customer follows it in their account and gets the confirmation email with how to pay.",
       "closedDate": "You have a closure that day (Settings → Deliveries → Closures): online customers can't choose it. At the counter you can still record it.",
-      "windowNotThatDay": "You don't usually offer this window on that day of the week (Settings → Deliveries). You can still record it."
+      "windowNotThatDay": "You don't usually offer this window on that day of the week (Settings → Deliveries). You can still record it.",
+      "dayFull": "That day you already have {count, plural, one {# order} other {# orders}} of at most {capacity}. You can still record it.",
+      "windowFull": "In that window you already have {count, plural, one {# order} other {# orders}} of at most {capacity}. You can still record it."
     },
     "whatsapp": {
       "greeting": "Hi {name}, we confirm your order {number} from {shop}.",
@@ -2734,7 +2766,11 @@
       "closureTitle": "Deliveries closed: {range}",
       "closureBody": "In the online shop your customers can't choose this day, for delivery or pickup. The orders you already have stay as they are.",
       "closureNote": "Note: {note}",
-      "closureManage": "Manage closures"
+      "closureManage": "Manage closures",
+      "planned": "Special day",
+      "dayLoad": "{count} of {capacity, plural, one {# order} other {# orders}} for the day",
+      "windowLoad": "{count} of {capacity}",
+      "full": "Full"
     },
     "production": {
       "title": "Production for the day",
@@ -2762,7 +2798,11 @@
       "next": "Next month",
       "dayLabel": "{date}: {deliveries} to deliver, {pickups} in store",
       "closedDayLabel": "{label}, deliveries closed",
-      "closedLegend": "Deliveries closed: no online orders"
+      "closedLegend": "Deliveries closed: no online orders",
+      "fullDay": "full",
+      "plannedDay": "special day",
+      "fullLegend": "Full: no more online orders",
+      "plannedLegend": "Special day"
     },
     "route": {
       "title": "Route for the day",
@@ -4251,7 +4291,8 @@
       "sameDayCutoff": "Same-day orders until {time}."
     },
     "onlyDelivery": "This shop only delivers.",
-    "onlyPickup": "This shop only hands orders over in store: you pick it up."
+    "onlyPickup": "This shop only hands orders over in store: you pick it up.",
+    "windowFull": "{window} · Full"
   },
   "legal": {
     "linksLabel": "Legal documents",

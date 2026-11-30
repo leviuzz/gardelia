@@ -1904,10 +1904,6 @@
       "windowDays": "Giorni",
       "windowDaysHint": "In quali giorni si propone.",
       "everyDay": "Tutti i giorni",
-      "changeDays": "Cambia giorni",
-      "changeDaysOf": "Cambia i giorni della fascia {window}",
-      "saveDays": "Salva i giorni",
-      "daysSaved": "Giorni della fascia salvati.",
       "closuresTitle": "Chiusure",
       "closuresHint": "Ferie e festivi: in quei giorni i tuoi clienti non possono scegliere né consegna né ritiro nel negozio online. Gli ordini che hai già restano come sono; al banco te lo segnaliamo soltanto.",
       "noClosures": "Nessuna chiusura in programma.",
@@ -1922,7 +1918,41 @@
       "closureRemoved": "Chiusura tolta: quei giorni si possono scegliere di nuovo.",
       "removeClosure": "Togli la chiusura {range}",
       "closureOrders": "{count, plural, one {# ordine in quei giorni} other {# ordini in quei giorni}}",
-      "closureLimit": "Hai già {max} chiusure in programma: togline una per aggiungerne un’altra."
+      "closureLimit": "Hai già {max} chiusure in programma: togline una per aggiungerne un’altra.",
+      "editWindow": "Cambia",
+      "editWindowOf": "Cambia la fascia {window}",
+      "saveWindow": "Salva la fascia",
+      "windowSaved": "Fascia salvata.",
+      "windowCapacity": "Ordini al massimo",
+      "windowCapacityHint": "Al giorno, in questa fascia. Vuoto = senza limite.",
+      "windowCapacityLabel": "fino a {count, plural, one {# ordine} other {# ordini}}",
+      "dailyCapacity": "Ordini al giorno al massimo",
+      "dailyCapacityHint": "Contano tutti gli ordini del giorno, anche «A qualsiasi ora». Nel negozio online un giorno pieno non si sceglie più; al banco te lo segnaliamo soltanto. Vuoto = senza limite.",
+      "dayPlansTitle": "Giorni speciali",
+      "dayPlansHint": "Per i giorni di più lavoro (come il 14 febbraio) prepara il giorno con i suoi limiti di ordini: valgono al posto di quelli di sempre.",
+      "noDayPlans": "Non hai ancora preparato nessun giorno.",
+      "peaksTitle": "Prossimi giorni di punta",
+      "prepareDay": "Prepara il giorno",
+      "prepareDayOf": "Prepara il giorno {date}",
+      "prepareOtherDay": "Prepara un altro giorno",
+      "editDayPlanOf": "Modifica il giorno {date}",
+      "removeDayPlan": "Togli il giorno {date}",
+      "dayPlanTitle": "Prepara {date}",
+      "dayPlanTitleFree": "Prepara un giorno",
+      "dayPlanBody": "I limiti di quel giorno, al posto di quelli di sempre. Vuoto = senza limite.",
+      "dayPlanDate": "Giorno",
+      "dayPlanDaily": "Ordini quel giorno al massimo",
+      "dayPlanWindows": "Ordini al massimo per fascia",
+      "dayPlanNoWindows": "Quel giorno non offri fasce: conta solo il limite del giorno.",
+      "saveDayPlan": "Salva il giorno",
+      "dayPlanSaved": "Giorno preparato.",
+      "dayPlanUpdated": "Giorno aggiornato.",
+      "dayPlanRemoved": "Giorno tolto: tornano i limiti di sempre.",
+      "dayPlanDailyLabel": "{count, plural, one {# ordine} other {# ordini}} al massimo",
+      "dayPlanNoLimit": "Senza limite di ordini",
+      "dayPlanWindowsLabel": "{count, plural, one {limite in # fascia} other {limite in # fasce}}",
+      "dayPlanOrders": "{count, plural, one {# ordine già preso} other {# ordini già presi}}",
+      "dayPlanLimit": "Hai già {max} giorni speciali in programma."
     },
     "locationOnMap": "Il tuo negozio è sulla mappa: chi cerca il proprio indirizzo lo trova e le distanze si misurano da qui.",
     "locationOffMap": "Il tuo negozio non è sulla mappa: scegli l’indirizzo tra i suggerimenti. Altrimenti chi cerca per indirizzo non lo trova e il costo per distanza non si calcola.",
@@ -2646,7 +2676,9 @@
       "notifyBuyerHint": "Solo se cambia qualcosa che il cliente vede: giorno, fascia, indirizzo, chi riceve, biglietto o costo di consegna. Gli mandiamo l'ordine com'è adesso.",
       "fromRequest": "L'ordine è della richiesta {number}: il cliente lo segue nel suo conto e riceve l'email di conferma con come pagare.",
       "closedDate": "Quel giorno hai una chiusura (Impostazioni → Consegne → Chiusure): i clienti online non lo possono scegliere. Al banco puoi registrarlo lo stesso.",
-      "windowNotThatDay": "Questa fascia di solito non la offri in quel giorno della settimana (Impostazioni → Consegne). Puoi registrarlo lo stesso."
+      "windowNotThatDay": "Questa fascia di solito non la offri in quel giorno della settimana (Impostazioni → Consegne). Puoi registrarlo lo stesso.",
+      "dayFull": "Quel giorno hai già {count, plural, one {# ordine} other {# ordini}} su {capacity} al massimo. Puoi registrarlo lo stesso.",
+      "windowFull": "In quella fascia hai già {count, plural, one {# ordine} other {# ordini}} su {capacity} al massimo. Puoi registrarlo lo stesso."
     },
     "whatsapp": {
       "greeting": "Ciao {name}, ti confermiamo l’ordine {number} di {shop}.",
@@ -2734,7 +2766,11 @@
       "closureTitle": "Consegne chiuse: {range}",
       "closureBody": "Nel negozio online i clienti non possono scegliere questo giorno, né per la consegna né per il ritiro. Gli ordini che hai già restano come sono.",
       "closureNote": "Nota: {note}",
-      "closureManage": "Gestisci le chiusure"
+      "closureManage": "Gestisci le chiusure",
+      "planned": "Giorno speciale",
+      "dayLoad": "{count} su {capacity, plural, one {# ordine} other {# ordini}} del giorno",
+      "windowLoad": "{count} su {capacity}",
+      "full": "Piena"
     },
     "production": {
       "title": "Produzione del giorno",
@@ -2762,7 +2798,11 @@
       "next": "Mese successivo",
       "dayLabel": "{date}: {deliveries} a domicilio, {pickups} in negozio",
       "closedDayLabel": "{label}, consegne chiuse",
-      "closedLegend": "Consegne chiuse: niente ordini online"
+      "closedLegend": "Consegne chiuse: niente ordini online",
+      "fullDay": "pieno",
+      "plannedDay": "giorno speciale",
+      "fullLegend": "Pieno: niente più ordini online",
+      "plannedLegend": "Giorno speciale"
     },
     "route": {
       "title": "Percorso del giorno",
@@ -4251,7 +4291,8 @@
       "sameDayCutoff": "Ordini per oggi fino alle {time}."
     },
     "onlyDelivery": "Questa fioreria consegna solo a domicilio.",
-    "onlyPickup": "Questa fioreria consegna solo in negozio: lo ritiri tu."
+    "onlyPickup": "Questa fioreria consegna solo in negozio: lo ritiri tu.",
+    "windowFull": "{window} · Senza posto"
   },
   "legal": {
     "linksLabel": "Documenti legali",

@@ -13,7 +13,9 @@ import {
   hasPermission,
 } from '@floral/core';
 import {
+  DELIVERY_CAPACITY_LIMITS,
   DELIVERY_CLOSURE_LIMITS,
+  addDays,
   DELIVERY_LIMITS,
   MX_REGIONS,
   MX_TIMEZONES,
@@ -43,7 +45,9 @@ import {
   removeDeliveryClosureAction,
   removeDeliveryFeeTierAction,
   removeDeliveryWindowAction,
-  updateDeliveryWindowDaysAction,
+  updateDeliveryWindowAction,
+  saveDeliveryDayPlanAction,
+  removeDeliveryDayPlanAction,
   removeStoreImageAction,
   updateBuilderSettingsAction,
   updateDeliverySettingsAction,
@@ -56,6 +60,7 @@ import {
 } from './actions';
 import {
   DeliveryClosuresEditor,
+  DeliveryDayPlansEditor,
   DeliveryDefaultsForm,
   DeliveryFeeTiersEditor,
   DeliveryWindowsEditor,
@@ -116,6 +121,14 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
           .join(', ');
   // Le date delle chiusure come giorni di calendario (mezzogiorno UTC: nessun fuso le sposta).
   const calendarDay = (iso: string) => new Date(`${iso}T12:00:00Z`);
+  // M4-2: un giorno preparato o di punta («sábado 14 de febrero»).
+  const dayLabel = (iso: string) =>
+    format.dateTime(calendarDay(iso), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    });
   const rangeLabel = (startDate: string, endDate: string) =>
     startDate === endDate
       ? format.dateTime(calendarDay(startDate), {
@@ -308,6 +321,7 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
                 delivery.defaultFeeMinor > 0 && isCurrencyCode(tenant.currency)
                   ? minorToDecimalString(delivery.defaultFeeMinor, tenant.currency)
                   : '',
+              dailyCapacity: delivery.dailyCapacity === null ? '' : String(delivery.dailyCapacity),
             }}
           />
           <section className="grid gap-3 border-t pt-6">
@@ -356,8 +370,9 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
                 label: t('orders.window', { start: window.start, end: window.end }),
                 weekdays: window.weekdays,
                 daysLabel: daysLabel(window.weekdays),
+                capacity: window.capacity,
                 removeAction: removeDeliveryWindowAction.bind(null, slug, window.id),
-                daysAction: updateDeliveryWindowDaysAction.bind(null, slug, window.id),
+                editAction: updateDeliveryWindowAction.bind(null, slug, window.id),
               }))}
             />
           </section>
@@ -378,6 +393,44 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
                 note: closure.note,
                 openOrders: closure.openOrders,
                 removeAction: removeDeliveryClosureAction.bind(null, slug, closure.id),
+              }))}
+            />
+          </section>
+          <section id="special-days" className="grid scroll-mt-24 gap-3 border-t pt-6">
+            <div>
+              <h3 className="text-sm font-medium">{t('settings.delivery.dayPlansTitle')}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t('settings.delivery.dayPlansHint')}
+              </p>
+            </div>
+            <DeliveryDayPlansEditor
+              saveAction={saveDeliveryDayPlanAction.bind(null, slug)}
+              max={DELIVERY_CAPACITY_LIMITS.upcomingPlans}
+              today={toIsoDate(todayInTimeZone(ctx.timezone))}
+              lastDay={toIsoDate(
+                addDays(todayInTimeZone(ctx.timezone), DELIVERY_CAPACITY_LIMITS.horizonDays),
+              )}
+              usualDaily={delivery.dailyCapacity}
+              windows={delivery.windows.map((window) => ({
+                id: window.id,
+                label: t('orders.window', { start: window.start, end: window.end }),
+                weekdays: window.weekdays,
+                capacity: window.capacity,
+              }))}
+              plans={delivery.dayPlans.map((plan) => ({
+                id: plan.id,
+                date: plan.date,
+                dateLabel: dayLabel(plan.date),
+                peakLabel: plan.peak ? t(`care.blocks.peakDays.${plan.peak}`) : null,
+                dailyCapacity: plan.dailyCapacity,
+                windows: plan.windows,
+                orders: plan.orders,
+                removeAction: removeDeliveryDayPlanAction.bind(null, slug, plan.id),
+              }))}
+              peaks={delivery.peakDays.map((peak) => ({
+                date: peak.date,
+                dateLabel: dayLabel(peak.date),
+                label: t(`care.blocks.peakDays.${peak.key}`),
               }))}
             />
           </section>
