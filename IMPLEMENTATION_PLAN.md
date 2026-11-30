@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — sul ramo di lavoro
+### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — su staging
 
 - **Perché:** il passo 7 di `docs/V1_SCOPE.md` §5 («Impostazioni della fioreria ed email ai clienti
   e al team»); restavano le due voci della riga 13: il preventivo per email al cliente (prima solo
@@ -1806,9 +1806,20 @@ SKIPPED` e la RLS, `app_daily_summaries_due` con l'ordine che cambia ogni giorno
   giorno (una fioreria che il giro non raggiunge salta quel giorno); `DailySummaryEmail` senza
   pulizia; il link del preventivo allungato solo dall'email.
 - **PROPOSTO e DA VALIDARE:** in ADR-096 (niente di nuovo da validare).
-- **Prossimo:** la revisione di tutto il blocco (`/code-review xhigh` e l'elenco fisso), le
-  correzioni con un test ciascuna, i controlli completi ed E2E completo, CI, staging, la nota del
-  rilascio e il recap al founder.
+- **Revisione del blocco** (`/code-review xhigh` e l'elenco fisso): 11 punti, tutti corretti con un
+  test ciascuno (ADR-096, «Revisione del blocco»). I più importanti: una bozza con «Valido fino al»
+  già passato non si invia più; un riassunto fallito si riprova subito nello stesso giro; la
+  giornata si legge tutta (prima con dei tetti) e le date speciali si filtrano nel database; il link
+  dell'email vale come uno nuovo; un errore dopo l'invio non fa più dire «non partita» a un'email
+  arrivata; l'accettazione dal link resta anche se l'email alla fioreria non si prepara; l'email di
+  un preventivo settimanale ha il subtotale e la consegna. Commit `44593b5` (preventivi) e `819b2f1`
+  (riassunto).
+- **Controlli della chiusura:** lint, formato, tipi, 2215 test, migrazioni uguali allo schema,
+  build; E2E completo in locale 144 su 144. CI run 430 verde su `819b2f1`, E2E compreso.
+- **Staging:** merge `69d2f57` su `staging` (autore il founder, ADR-041), CI run 431 verde. La
+  migrazione `quote_email_daily_summary` la applica il deploy di Vercel; nessuna variabile nuova.
+- **Prossimo:** la pausa dei contratti di Floral Care (V1 righe 4 e 9), con il suo piano di
+  dettaglio (ADR-097).
 
 ### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — su staging
 

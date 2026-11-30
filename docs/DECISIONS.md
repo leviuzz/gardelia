@@ -3294,8 +3294,8 @@ niente codice nuovo»):**
   revisione di tutto il blocco) su staging il 30/11; M7 «Fiori ogni settimana» (ADR-095: M7-1
   «L'abbonamento e gli ordini automatici», M7-2 «Cambi, pausa e numeri» e la revisione di tutto il
   blocco) su staging il 30/11. Dopo il giro del marketplace, il passo 7 della V1 «Email e
-  promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra) sul ramo
-  di lavoro il 30/11.
+  promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra e la
+  revisione del blocco) su staging il 30/11.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4792,7 +4792,7 @@ Corretti, ognuno con il suo test:
      Resta com'è, per scelta scritta qui sopra: gestire un abbonamento già nato non chiede il piano
      (CLAUDE.md §4.10 vale per creare).
 
-### ADR-096 — Email e promemoria: il preventivo per email e il riassunto del giorno per la squadra — SUL RAMO DI LAVORO (30/11/2026)
+### ADR-096 — Email e promemoria: il preventivo per email e il riassunto del giorno per la squadra — SU STAGING (30/11/2026)
 
 - **Contesto:** passo 7 di `docs/V1_SCOPE.md` §5 («Impostazioni della fioreria complete ed email
   agli utenti»): restavano le due voci della riga 13, il preventivo per email al cliente (prima solo
@@ -4914,7 +4914,8 @@ Corretti, ognuno con il suo test:
      link» resta di 60 giorni.
 - **Commit:** `ef73a75` (dominio), `0026c79` (migrazione con i test RLS), `ecace7f` (servizi,
   lavoro, email e test di integrazione), `94a9e37` (pagine, testi nelle tre lingue ed E2E
-  `email-reminders.spec.ts` a 320 px), `dae2abc` (documenti).
+  `email-reminders.spec.ts` a 320 px), `dae2abc` (documenti), poi la revisione `44593b5` e
+  `819b2f1` (CI run 430 verde); su staging con il merge `69d2f57` (CI run 431 verde).
 - **Revisione del blocco (30/11, `/code-review xhigh` più l'elenco fisso), corretto con un test
   ciascuno:**
   1. una bozza con la data «Valido fino al» già passata si poteva inviare (e mandare per email):
