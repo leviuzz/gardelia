@@ -193,7 +193,8 @@
       "recipe_color_choices_full": "Il cliente sceglie già il colore in 3 ingredienti di questa ricetta, il massimo.",
       "designer_needs_orders": "Prima accendi gli ordini online: senza, nessuno può ordinare il suo ramo.",
       "designer_offered_limit": "Offri già 150 articoli in «Disegna il tuo ramo»: togline qualcuno prima di aggiungerne altri.",
-      "delivery_closure_limit": "Hai già 30 chiusure in programma: togline una per aggiungerne un'altra."
+      "delivery_closure_limit": "Hai già 30 chiusure in programma: togline una per aggiungerne un'altra.",
+      "order_expired": "Il tempo per rispondere a questo ordine è finito: si è annullato e lo abbiamo scritto per email."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",

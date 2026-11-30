@@ -33,6 +33,7 @@ import {
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
+import { shopAcceptDaysTx } from '../delivery-calendar';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { logger } from '../logger';
 import type { EmailMessage } from '../mailer';
@@ -480,6 +481,8 @@ export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> 
       orderBy: { createdAt: 'asc' },
       take: 200,
     });
+    // M4-1: con i giorni per accettare della fioreria.
+    const acceptDays = await shopAcceptDaysTx(tx, ctx.tenantId);
     const deadlines = pending
       .map((order) =>
         pendingOrderDeadline(
@@ -490,6 +493,7 @@ export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> 
             changeAnsweredAt: order.changeRequest?.answeredAt ?? null,
           },
           ctx.timezone,
+          acceptDays,
         ),
       )
       .sort((a, b) => a.getTime() - b.getTime());

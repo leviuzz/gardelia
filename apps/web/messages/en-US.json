@@ -193,7 +193,8 @@
       "recipe_color_choices_full": "The customer already picks the colour on 3 ingredients of this recipe, the maximum.",
       "designer_needs_orders": "Turn on online orders first: without them nobody can order their bouquet.",
       "designer_offered_limit": "You already offer 150 items in «Design your bouquet»: remove some before adding more.",
-      "delivery_closure_limit": "You already have 30 upcoming closures: remove one to add another."
+      "delivery_closure_limit": "You already have 30 upcoming closures: remove one to add another.",
+      "order_expired": "The time to answer this order is over: it was cancelled and we sent an email."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",

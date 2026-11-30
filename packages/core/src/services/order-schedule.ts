@@ -23,7 +23,7 @@ import {
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { allowedOrderSteps } from './orders';
-import { formatDateParts, partsToDate, type DateParts } from './quote-internals';
+import { dateToParts, formatDateParts, partsToDate, type DateParts } from './quote-internals';
 
 /** Stati che contano nell'agenda: niente borradores né annullati. */
 const SCHEDULED: readonly OrderStatus[] = [
@@ -68,10 +68,19 @@ export interface DayWindowGroup {
   readonly orders: readonly DayOrderDto[];
 }
 
+/** Una chiusura per data (M4-1) come la vede la squadra: le date e la nota. */
+export interface ScheduleClosureDto {
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly note: string;
+}
+
 export interface OrdersDayDto {
   /** "AAAA-MM-GG" nel calendario della fioreria. */
   readonly date: string;
   readonly isToday: boolean;
+  /** M4-1: la chiusura per data che comprende il giorno, o null (gli ordini già presi restano). */
+  readonly closure: ScheduleClosureDto | null;
   readonly groups: readonly DayWindowGroup[];
   readonly counts: {
     readonly total: number;
@@ -108,6 +117,16 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
   const day = parseDay(ctx, rawDate);
   const today = todayInTimeZone(ctx.timezone);
   const rows = await withTenantContext(getDb(), ctx, async (tx) => {
+    // M4-1: la chiusura per data che comprende il giorno (gli ordini già presi restano).
+    const closure = await tx.deliveryClosure.findFirst({
+      where: {
+        tenantId: ctx.tenantId,
+        startDate: { lte: partsToDate(day) },
+        endDate: { gte: partsToDate(day) },
+      },
+      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+      select: { startDate: true, endDate: true, note: true },
+    });
     const orders = await tx.order.findMany({
       where: {
         tenantId: ctx.tenantId,
@@ -138,7 +157,7 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
       where: { tenantId: ctx.tenantId, id: { in: itemIds }, prepMinutes: { not: null } },
       select: { id: true, prepMinutes: true },
     });
-    return { orders, lines, prepTimes };
+    return { orders, lines, prepTimes, closure };
   });
 
   const linesByOrder = new Map<string, typeof rows.lines>();
@@ -211,6 +230,7 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
   return {
     date: formatDateParts(day) ?? '',
     isToday: formatDateParts(day) === formatDateParts(today),
+    closure: rows.closure ? closureDto(rows.closure) : null,
     groups,
     counts: {
       total: rows.orders.length,
@@ -232,6 +252,20 @@ export interface OrdersMonthDto {
     readonly deliveries: number;
     readonly pickups: number;
   }[];
+  /** M4-1: le chiusure per data che toccano il mese, in ordine. */
+  readonly closures: readonly ScheduleClosureDto[];
+}
+
+function closureDto(closure: {
+  readonly startDate: Date;
+  readonly endDate: Date;
+  readonly note: string;
+}): ScheduleClosureDto {
+  return {
+    startDate: formatDateParts(dateToParts(closure.startDate)) ?? '',
+    endDate: formatDateParts(dateToParts(closure.endDate)) ?? '',
+    note: closure.note,
+  };
 }
 
 /** `rawMonth` = "AAAA-MM"; senza (o non valido) il mese di oggi. */
@@ -249,8 +283,8 @@ export async function getOrdersMonth(
   const first = partsToDate({ ...target, day: 1 });
   const last = partsToDate({ ...target, day: daysInMonth(target.year, target.month) });
 
-  const grouped = await withTenantContext(getDb(), ctx, (tx) =>
-    tx.order.groupBy({
+  const [grouped, closures] = await withTenantContext(getDb(), ctx, async (tx) => [
+    await tx.order.groupBy({
       by: ['scheduledDate', 'fulfillmentMode'],
       where: {
         tenantId: ctx.tenantId,
@@ -259,7 +293,12 @@ export async function getOrdersMonth(
       },
       _count: { _all: true },
     }),
-  );
+    await tx.deliveryClosure.findMany({
+      where: { tenantId: ctx.tenantId, endDate: { gte: first }, startDate: { lte: last } },
+      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+      select: { startDate: true, endDate: true, note: true },
+    }),
+  ]);
   const days = new Map<string, { date: string; deliveries: number; pickups: number }>();
   for (const row of grouped) {
     if (!row.scheduledDate) continue;
@@ -273,6 +312,7 @@ export async function getOrdersMonth(
     year: target.year,
     month: target.month,
     days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    closures: closures.map(closureDto),
   };
 }
 

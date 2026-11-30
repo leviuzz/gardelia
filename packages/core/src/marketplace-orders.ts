@@ -27,9 +27,7 @@ import {
   LEGAL_VERSION,
   MARKETPLACE_DATE_ERRORS,
   MARKETPLACE_WINDOW_ERRORS,
-  MARKETPLACE_EXPIRED_REASON,
   MARKETPLACE_ORDER_LIMITS,
-  MARKETPLACE_UNCONFIRMED_REASON,
   MARKETPLACE_WITHDRAWN_REASON,
   addDays,
   arrangeLineDescription,
@@ -44,7 +42,6 @@ import {
   formatOrderNumber,
   freshCoordinates,
   formatTimeOfDay,
-  isPendingOrderExpired,
   isUuid,
   isWeekday,
   marketplaceDateProblem,
@@ -90,7 +87,6 @@ import { deleteUnusedFiles, storeOptionalFile } from './media/stored-files';
 import {
   buyerOrderMail,
   changeReminderMailTx,
-  expiredOrderMailsForShop,
   newOrderMailsForShop,
   pendingReminderMailsForShop,
   sendOrderMails,
@@ -107,6 +103,7 @@ import {
   type WindowDto,
 } from './delivery-calendar';
 import { withBuyerOrder } from './buyer-orders';
+import { expirePendingOrderIfDueTx } from './order-expiry';
 import { claimReminderNoticeTx } from './order-message-internals';
 import { createPublicLinkToken, publicLinkUrl } from './public-links';
 import {
@@ -1237,90 +1234,13 @@ export async function expireUnacceptedOrders(deps: OrderMailDeps | null): Promis
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${candidate.order_id}::uuid
             AND "tenantId" = ${candidate.tenant_id}::uuid FOR UPDATE`;
-          const [order, tenant, change, acceptDays] = await Promise.all([
-            tx.order.findFirst({
-              where: { tenantId: candidate.tenant_id, id: candidate.order_id },
-            }),
-            tx.tenant.findUniqueOrThrow({
-              where: { id: candidate.tenant_id },
-              select: { timezone: true },
-            }),
-            tx.orderChangeRequest.findUnique({
-              where: {
-                tenantId_orderId: { tenantId: candidate.tenant_id, orderId: candidate.order_id },
-              },
-              select: { status: true, askedAt: true, answeredAt: true },
-            }),
-            // M4-1: i giorni per accettare della fioreria, come la funzione SQL.
-            shopAcceptDaysTx(tx, candidate.tenant_id),
-          ]);
-          if (!order || order.status !== 'PENDING_ACCEPTANCE') return { done: false, mails: [] };
-          const scheduledDate = order.scheduledDate ? dateToParts(order.scheduledDate) : null;
-          if (
-            !isPendingOrderExpired(
-              {
-                createdAt: order.createdAt,
-                scheduledDate,
-                changeAskedAt: change?.askedAt ?? null,
-                changeAnsweredAt: change?.answeredAt ?? null,
-              },
-              new Date(),
-              tenant.timezone,
-              acceptDays,
-            )
-          ) {
-            return { done: false, mails: [] };
-          }
-          // M3-2: mentre aspettava la conferma di chi compra, il motivo è suo, non della fioreria.
-          const unconfirmed = orderWaitsForBuyer(
-            (change?.status ?? null) as OrderChangeStatus | null,
+          // La stessa regola di «Accetta l'ordine» e della conferma di chi compra (M4-1).
+          const result = await expirePendingOrderIfDueTx(
+            tx,
+            { tenantId: candidate.tenant_id, orderId: candidate.order_id, trigger: 'job' },
+            deps,
           );
-          const reason = unconfirmed ? MARKETPLACE_UNCONFIRMED_REASON : MARKETPLACE_EXPIRED_REASON;
-          await tx.order.update({
-            where: { id: order.id },
-            data: {
-              status: 'CANCELLED',
-              statusChangedAt: new Date(),
-              cancelReason: reason,
-            },
-          });
-          await tx.orderStatusEvent.create({
-            data: {
-              tenantId: order.tenantId,
-              orderId: order.id,
-              fromStatus: order.status,
-              toStatus: 'CANCELLED',
-            },
-          });
-          await tx.auditLog.create({
-            data: {
-              tenantId: order.tenantId,
-              actorUserId: null,
-              action: AUDIT_ACTIONS.orderExpired,
-              entityType: 'Order',
-              entityId: order.id,
-              metadata: {
-                number: formatOrderNumber(order.number),
-                ...(unconfirmed ? { unconfirmed: true } : {}),
-              },
-            },
-          });
-          const mails = deps
-            ? [
-                await buyerOrderMail(
-                  tx,
-                  order.tenantId,
-                  order.id,
-                  unconfirmed ? 'unconfirmed' : 'expired',
-                  deps,
-                ),
-                // M3: lo sa anche la fioreria, non solo chi compra.
-                ...(await expiredOrderMailsForShop(tx, order.tenantId, order.id, deps, {
-                  unconfirmed,
-                })),
-              ].filter((message) => message !== null)
-            : [];
-          return { done: true, mails };
+          return { done: result.expired, mails: result.mails };
         },
       );
       if (mail.done) expired += 1;

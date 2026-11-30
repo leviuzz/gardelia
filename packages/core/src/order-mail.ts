@@ -50,6 +50,7 @@ import {
 import { logger } from './logger';
 import type { EmailMessage, Mailer } from './mailer';
 import { createPublicLinkToken, publicLinkUrl } from './public-links';
+import { shopAcceptDaysTx } from './delivery-calendar';
 import { careUpsellTx } from './public-store';
 import { dateToParts } from './services/quote-internals';
 
@@ -242,7 +243,7 @@ export async function buyerOrderMail(
     }),
     tx.onlineStore.findUnique({
       where: { tenantId },
-      select: { paymentMethods: true, paymentInstructions: true },
+      select: { paymentMethods: true, paymentInstructions: true, acceptDays: true },
     }),
   ]);
   if (!buyer) return null;
@@ -270,7 +271,8 @@ export async function buyerOrderMail(
     case 'received':
       return onlineOrderReceivedEmail({
         ...common,
-        acceptDays: MARKETPLACE_ORDER_LIMITS.acceptDays,
+        // M4-1: i giorni per accettare della fioreria.
+        acceptDays: store?.acceptDays ?? MARKETPLACE_ORDER_LIMITS.acceptDays,
       });
     case 'accepted': {
       // «¿Tienes plantas?» (M2-2): solo se la fioreria offre Floral Care in vetrina.
@@ -382,7 +384,7 @@ export async function newOrderMailsForShop(
   input: { readonly buyerName: string },
   deps: OrderMailDeps,
 ): Promise<EmailMessage[]> {
-  const [order, tenant, emails, lines] = await Promise.all([
+  const [order, tenant, emails, lines, acceptDays] = await Promise.all([
     tx.order.findFirstOrThrow({ where: { tenantId, id: orderId } }),
     tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
@@ -390,6 +392,7 @@ export async function newOrderMailsForShop(
     }),
     managerEmailsTx(tx, tenantId),
     lineLabelsTx(tx, tenantId, orderId),
+    shopAcceptDaysTx(tx, tenantId),
   ]);
   const facts = orderFacts(tenant.displayName, order);
   const url = deps.links.order(tenant.slug, order.id);
@@ -403,6 +406,7 @@ export async function newOrderMailsForShop(
       scheduledDate: order.scheduledDate ? dateToParts(order.scheduledDate) : null,
     },
     tenant.timezone,
+    acceptDays,
   );
   return emails.map((to) =>
     newOnlineOrderEmail({
@@ -666,7 +670,7 @@ function buyerChangesUrl(orderId: string, deps: OrderMailDeps): string {
 async function changeContextTx(tx: TransactionClient, tenantId: string, orderId: string) {
   const order = await tx.order.findFirst({ where: { tenantId, id: orderId } });
   if (!order?.placedOnline || !order.buyerUserId) return null;
-  const [buyer, tenant, change] = await Promise.all([
+  const [buyer, tenant, change, acceptDays] = await Promise.all([
     tx.user.findUnique({ where: { id: order.buyerUserId }, select: { name: true, email: true } }),
     tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
@@ -676,6 +680,7 @@ async function changeContextTx(tx: TransactionClient, tenantId: string, orderId:
       where: { tenantId_orderId: { tenantId, orderId } },
       select: { askedAt: true, answeredAt: true },
     }),
+    shopAcceptDaysTx(tx, tenantId),
   ]);
   if (!buyer) return null;
   const deadline = pendingOrderDeadline(
@@ -686,6 +691,7 @@ async function changeContextTx(tx: TransactionClient, tenantId: string, orderId:
       changeAnsweredAt: change?.answeredAt ?? null,
     },
     tenant.timezone,
+    acceptDays,
   );
   return { order, buyer, tenant, deadline };
 }

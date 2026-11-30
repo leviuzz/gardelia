@@ -261,7 +261,7 @@ export function onlineOrderReceivedEmail(input: {
     [
       `${facts.shopName} recibió tu pedido ${facts.numberLabel}: ${modeLine(facts)}. Total: ${facts.totalLabel}.`,
       'La florería lo revisa y te escribimos en cuanto lo acepte, con las instrucciones para pagar. Todavía no pagues nada.',
-      `Si la florería no responde en ${input.acceptDays} días, cancelamos el pedido y te avisamos.`,
+      `Si la florería no responde en ${input.acceptDays === 1 ? '1 día' : `${input.acceptDays} días`}, cancelamos el pedido y te avisamos.`,
     ],
     { label: 'Ver mi pedido', url: input.url },
     `Recibiste este correo porque hiciste un pedido en ${BRAND.productName}.`,

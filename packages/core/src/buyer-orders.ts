@@ -265,7 +265,8 @@ export async function getBuyerOrder(
       }),
       tx.onlineStore.findUnique({
         where: { tenantId: shop.tenantId },
-        select: { publishedAt: true, ordersEnabled: true },
+        // M4-1: i giorni per accettare, per la scadenza mostrata.
+        select: { publishedAt: true, ordersEnabled: true, acceptDays: true },
       }),
       tx.orderLine.count({
         where: { tenantId: shop.tenantId, orderId: order.id, catalogItemId: { not: null } },
@@ -349,6 +350,7 @@ export async function getBuyerOrder(
               changeAnsweredAt: change?.answeredAt ?? null,
             },
             publicShop.timezone,
+            store?.acceptDays,
           )
         : null,
       change:

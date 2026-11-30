@@ -109,6 +109,8 @@ export type ConflictReason =
   | 'delivery_fee_tier_limit'
   /** M4-1: troppe chiusure future (`DELIVERY_CLOSURE_LIMITS.upcoming`). */
   | 'delivery_closure_limit'
+  /** M4-1: «Accetta» o «Confirmar cambios» dopo la scadenza: l'ordine si è appena annullato. */
+  | 'order_expired'
   | 'public_link_unavailable'
   | 'order_not_delivery'
   | 'order_not_ready'

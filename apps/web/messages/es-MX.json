@@ -193,7 +193,8 @@
       "recipe_color_choices_full": "El cliente ya elige el color en 3 ingredientes de esta receta, el máximo.",
       "designer_needs_orders": "Primero activa los pedidos en línea: sin ellos nadie puede pedir su ramo.",
       "designer_offered_limit": "Ya ofreces 150 artículos en «Diseña tu ramo»: quita alguno antes de agregar más.",
-      "delivery_closure_limit": "Ya tienes 30 cierres por venir: quita alguno para agregar otro."
+      "delivery_closure_limit": "Ya tienes 30 cierres por venir: quita alguno para agregar otro.",
+      "order_expired": "El tiempo para responder a este pedido ya pasó: se canceló y avisamos por correo."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",

@@ -2,10 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
 import {
+  MARKETPLACE_EXPIRED_REASON,
+  MARKETPLACE_UNCONFIRMED_REASON,
   addDays,
   compareDates,
   dayOfWeek,
   firstOrderableDate,
+  pendingOrderDeadline,
   toIsoDate,
   todayInTimeZone,
   zonedClock,
@@ -17,9 +20,18 @@ import {
   MemoryMailer,
   NotFoundError,
   ValidationError,
+  acceptOnlineOrder,
   addDeliveryClosure,
   addDeliveryWindow,
+  askOrderChange,
+  confirmBuyerOrderChange,
   createCatalogItem,
+  getBuyerOrder,
+  getOrder,
+  getOrderInbox,
+  getOrdersDay,
+  getOrdersMonth,
+  updateOrderLineQuantity,
   getCheckoutForm,
   getDeliverySettings,
   getOnlineStoreSettings,
@@ -47,8 +59,9 @@ import { createTestShop, itemInput, type TestShop } from '../src/testing';
 
 const db = getDb();
 const TZ = 'America/Mexico_City';
+const mailer = new MemoryMailer();
 const deps: OrderMailDeps = {
-  mailer: new MemoryMailer(),
+  mailer,
   appUrl: 'http://localhost:3000',
   secret: 'segreto-di-prova-per-i-link-pubblici-0123456789',
   links: {
@@ -670,5 +683,183 @@ describe('chi compra: il calendario del modulo d’ordine e l’invio', () => {
       offersPickup: true,
       ordersOnline: true,
     });
+  });
+});
+
+describe('i giorni per accettare della fioreria', () => {
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
+  let quick: TestShop;
+  let quickItem: CatalogItemDto;
+  const far = () => openDay(20);
+
+  async function buyerWithEmail(name: string) {
+    const user = await createTestUser(db, { name });
+    return { userId: user.id, country: 'MX' as const, email: user.email };
+  }
+  async function placeAt(who: BuyerContext, day: CalendarDate = far()): Promise<string> {
+    const placed = await placeMarketplaceOrder(
+      who,
+      quick.tenant.slug,
+      {
+        [`qty.${quickItem.id}`]: '2',
+        fulfillmentMode: 'PICKUP',
+        scheduledDate: toIsoDate(day),
+        window: '09:00-12:00',
+        buyerAddressId: '',
+        contactPhone: '449 555 0101',
+      },
+      { fromSearch: false },
+      deps,
+    );
+    return placed.orderId;
+  }
+  async function backdate(orderId: string, createdAt: Date): Promise<void> {
+    await withTenantContext(db, quick.owner, (tx) =>
+      tx.order.updateMany({
+        where: { tenantId: quick.owner.tenantId, id: orderId },
+        data: { createdAt },
+      }),
+    );
+  }
+  async function orderRow(orderId: string) {
+    return withTenantContext(db, quick.owner, (tx) =>
+      tx.order.findFirst({
+        where: { tenantId: quick.owner.tenantId, id: orderId },
+        select: { status: true, cancelReason: true, createdAt: true },
+      }),
+    );
+  }
+
+  beforeAll(async () => {
+    quick = await createTestShop('Florería Responde Rápido');
+    await openShop(quick, 'Florería Responde Rápido');
+    quickItem = await createCatalogItem(
+      quick.owner,
+      itemInput({
+        name: 'Ramo Rápido',
+        type: 'BOUQUET',
+        saleUnit: 'PIECE',
+        canonicalFlowerId: null,
+        variety: null,
+        priceMinor: 40000,
+        isOnline: true,
+      }),
+    );
+    await setOnlineStorePublished(quick.owner, true);
+    await updateOnlineOrderSettings(quick.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '1',
+      acceptDays: '1',
+    });
+  });
+
+  it('la scadenza con un giorno: email a chi compra, pagina del cliente, ordine e «Da gestire»', async () => {
+    const who = await buyerWithEmail('Cliente Un Día');
+    mailer.sent.splice(0);
+    const orderId = await placeAt(who);
+    const received = mailer.sent.find(
+      (mail) => mail.category === 'online_order_received' && mail.to === who.email,
+    );
+    expect(received?.text).toContain('no responde en 1 día,');
+    const row = (await orderRow(orderId))!;
+    const expected = pendingOrderDeadline(
+      { createdAt: row.createdAt, scheduledDate: far() },
+      TZ,
+      1,
+    );
+    expect(expected.getTime() - row.createdAt.getTime()).toBe(DAY);
+    expect((await getOrder(quick.owner, orderId)).onlineDeadline).toEqual(expected);
+    expect((await getBuyerOrder(who, orderId, { secret: deps.secret })).deadline).toEqual(expected);
+    const inbox = await getOrderInbox(quick.owner);
+    expect(inbox.firstDeadline!.getTime()).toBeLessThanOrEqual(expected.getTime());
+  });
+
+  it('«Accetta l’ordine» dopo la scadenza: l’ordine si annulla adesso, con le email del lavoro', async () => {
+    const who = await buyerWithEmail('Cliente Tarde');
+    const late = await placeAt(who);
+    await backdate(late, new Date(Date.now() - 1.5 * DAY));
+    mailer.sent.splice(0);
+    await expect(acceptOnlineOrder(quick.owner, late, deps)).rejects.toSatisfy(
+      (error) => error instanceof ConflictError && error.reason === 'order_expired',
+    );
+    expect(await orderRow(late)).toMatchObject({
+      status: 'CANCELLED',
+      cancelReason: MARKETPLACE_EXPIRED_REASON,
+    });
+    expect(mailer.sent.some((mail) => mail.to === who.email)).toBe(true);
+    expect(mailer.sent.some((mail) => mail.category === 'online_order_expired_shop')).toBe(true);
+    const [expiry] = await auditOf(late, 'order.expired');
+    expect(expiry!.actorUserId).toBeNull();
+    expect(expiry!.metadata).toMatchObject({ foundOn: 'accept' });
+    // Di nuovo: non c'è più niente da accettare.
+    await expect(acceptOnlineOrder(quick.owner, late, deps)).rejects.toSatisfy(
+      (error) => error instanceof ConflictError && error.reason === 'order_not_pending',
+    );
+
+    // Dentro il giorno della fioreria si accetta come sempre.
+    const fresh = await placeAt(await buyerWithEmail('Cliente A Tiempo'));
+    await backdate(fresh, new Date(Date.now() - 0.5 * DAY));
+    await acceptOnlineOrder(quick.owner, fresh, deps);
+    expect((await orderRow(fresh))!.status).toBe('CONFIRMED');
+  });
+
+  it('chi compra conferma i cambi dopo la scadenza: l’ordine si annulla («No confirmaste»)', async () => {
+    const who = await buyerWithEmail('Cliente Confirma Tarde');
+    const orderId = await placeAt(who);
+    const order = await getOrder(quick.owner, orderId);
+    await updateOrderLineQuantity(quick.owner, orderId, order.lines[0]!.id, '3');
+    await askOrderChange(quick.owner, orderId, {}, deps);
+    // Il conto parte dalla più recente fra l'invio e la richiesta: tutte e due prima di ieri.
+    await backdate(orderId, new Date(Date.now() - 2 * DAY));
+    await withTenantContext(db, quick.owner, (tx) =>
+      tx.orderChangeRequest.updateMany({
+        where: { tenantId: quick.owner.tenantId, orderId },
+        data: { askedAt: new Date(Date.now() - 1.5 * DAY) },
+      }),
+    );
+    mailer.sent.splice(0);
+    await expect(confirmBuyerOrderChange(who, orderId, { round: '1' }, deps)).rejects.toSatisfy(
+      (error) => error instanceof ConflictError && error.reason === 'order_expired',
+    );
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'CANCELLED',
+      cancelReason: MARKETPLACE_UNCONFIRMED_REASON,
+    });
+    expect(mailer.sent.some((mail) => mail.to === who.email)).toBe(true);
+    expect((await auditOf(orderId, 'order.expired'))[0]!.metadata).toMatchObject({
+      unconfirmed: true,
+      foundOn: 'buyer_answer',
+    });
+  });
+});
+
+describe('Ordini → Giorno e Calendario con le chiusure', () => {
+  it('il giorno chiuso dice la chiusura con la nota; il mese le elenca; mai quelle di altri', async () => {
+    const day = openDay(30);
+    const closure = await addDeliveryClosure(shop.owner, {
+      startDate: toIsoDate(day),
+      endDate: toIsoDate(addDays(day, 1)),
+      note: 'Boda de mi hija',
+    });
+    try {
+      expect((await getOrdersDay(shop.staff, toIsoDate(day))).closure).toEqual({
+        startDate: toIsoDate(day),
+        endDate: toIsoDate(addDays(day, 1)),
+        note: 'Boda de mi hija',
+      });
+      expect((await getOrdersDay(shop.staff, toIsoDate(addDays(day, 1)))).closure).not.toBeNull();
+      expect((await getOrdersDay(shop.staff, toIsoDate(addDays(day, 2)))).closure).toBeNull();
+      const month = `${day.year}-${String(day.month).padStart(2, '0')}`;
+      expect((await getOrdersMonth(shop.staff, month)).closures).toContainEqual({
+        startDate: toIsoDate(day),
+        endDate: toIsoDate(addDays(day, 1)),
+        note: 'Boda de mi hija',
+      });
+      expect((await getOrdersDay(other.staff, toIsoDate(day))).closure).toBeNull();
+      expect((await getOrdersMonth(other.staff, month)).closures).toEqual([]);
+    } finally {
+      await removeDeliveryClosure(shop.owner, closure.id);
+    }
   });
 });
