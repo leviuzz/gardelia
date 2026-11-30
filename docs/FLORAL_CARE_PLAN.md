@@ -439,6 +439,12 @@ rilascio su staging) e lascia qualcosa di usabile.
    ordini creati 2 giorni prima e mai doppi (indice unico), salti, etichetta e filtro negli ordini,
    la pagina dell'abbonamento; apartados e inventario portati sullo scope senza utente
    (`WriteScope`). M7-2: la pausa e i cambi accettati da chi compra.
+8. **Pausa dei contratti (fatto, ADR-097, PROPOSTO):** «Metti in pausa» dal giorno scelto fino a
+   un giorno compreso o finché la fioreria non la riprende; le visite di quei giorni si annullano
+   «in pausa» e non si pagano (credito il mese dopo se erano già nel cargo); nessuna visita va nei
+   giorni di pausa; «Riprendi» o «Annulla la pausa» le rimettono con le regole del contratto; il
+   cliente la vede in Mi Floral Care; la cronologia del cliente ha conferma, pausa, ripresa e fine
+   dei contratti. Il contratto resta attivo e la sua fine non si sposta.
 
 ## 8. Punti tecnici delicati
 

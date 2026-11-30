@@ -3295,7 +3295,8 @@ niente codice nuovo»):**
   «L'abbonamento e gli ordini automatici», M7-2 «Cambi, pausa e numeri» e la revisione di tutto il
   blocco) su staging il 30/11. Dopo il giro del marketplace, il passo 7 della V1 «Email e
   promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra e la
-  revisione del blocco) su staging il 30/11.
+  revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097) sul
+  ramo di lavoro il 30/11.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4937,6 +4938,60 @@ Corretti, ognuno con il suo test:
      subtotale e la consegna, come la pagina del link.
      Piccole: `quote.emailed` con quante volte; il contatore filtra anche per fioreria; i test delle
      righe ferme con l'ora in UTC (non dipendono dal fuso del database).
+
+### ADR-097 — La pausa dei contratti di Floral Care — SUL RAMO DI LAVORO (30/11/2026)
+
+- **Contesto:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): spec SUB-01 P0 «pausa/riattivazione/chiusura»,
+  FLORAL_CARE_PLAN §6 «inizio, fine, pausa»; la cronologia del cliente non aveva inizio, fine né
+  pause dei contratti di Floral Care. Lo stato `PAUSED` c'era ma nessuno lo scriveva; le consegne
+  periodiche hanno la pausa come periodo (M7-2, ADR-095).
+- **Decisione:** la pausa è un periodo nella stessa tabella delle consegne
+  (`CustomerSubscriptionPause`: dal primo giorno compreso al giorno della ripresa escluso; senza
+  ripresa = finché la fioreria non la riprende). Il contratto resta `ACTIVE` e la sua fine non si
+  sposta.
+- **Il fiorista (it-IT), nella pagina del contratto:** «Metti in pausa» con «Dal» (da oggi, o dal
+  giorno dopo una visita già fatta) e «Fino al (compreso)» o vuoto; il dialogo dice quante visite
+  in programma saltano e che non si pagano; «Sì, ho avvisato il cliente» sempre. L'avviso «Pausa in
+  programma dal … al …» con «Annulla la pausa», o «In pausa dal …» con «Riprendi». I segni «In
+  pausa» e «Pausa in programma» nell'elenco dei contratti e nella scheda del cliente. Nei giorni di
+  pausa nessuna visita: né spostando, né con una visita extra, né con «Aggiungi date» (il
+  calendario lo dice), né con un blocco che sposta o una fascia con meno posti.
+- **Il cliente (es-MX), in Mi Floral Care:** «Tus visitas están en pausa del … al …» (o «hasta que
+  {florería} las reanude»); «Cambiar fecha» non propone i giorni di pausa.
+- **Database:** migrazione `care_pause_enum` (`PAUSE` in `CareVisitCancelReason` e in
+  `CareCreditReason`), poi `care_pauses`: la chiave unica delle visite generate
+  (`CareVisit_generation_key`) non conta le righe annullate dalla pausa (una data torna con
+  «Riprendi») e la policy `portal_read` sulla tabella delle pause per il contratto del portale.
+- **Servizi:** dominio `floral-care-pause.ts` (schema, problemi, giorno della ripresa, vista); core
+  `services/care-pauses.ts` (`pauseCareContract`, `resumeCareContract`: `subscriptions:write`,
+  Floral Care nel piano, lock del contratto e poi delle fasce, una pausa alla volta, registro
+  `customer_subscription.care_paused` e `.care_resumed` senza testi); i giorni di pausa evitati con
+  `pausedDays` e `pausedOnTx` in ogni posto che cerca un giorno; la pagina del contratto (`pause`,
+  `pauseForm`, `canResume`), l'elenco, Mi Floral Care, il calendario delle date, la cronologia
+  (`care_contract`: conferma, pausa, ripresa, pausa annullata, fine) e l'esportazione
+  (`floral_care_pausas.csv`; `suscripciones_pausas.csv` solo con le consegne).
+- **PROPOSTO (da confermare in staging):**
+  1. la pausa è un periodo (come le consegne): il contratto resta attivo e la fine non si sposta;
+  2. la mette e la toglie la fioreria (proprietario e gerente), sempre con «Sì, ho avvisato il
+     cliente»; il cliente la chiede con i messaggi; nessuna email automatica (come il cambio di
+     calendario e la fine);
+  3. una pausa alla volta, in corso o in programma; da oggi a 12 mesi, lunga al massimo 12 mesi o
+     senza fine;
+  4. le visite dei giorni di pausa si annullano «in pausa» e non si pagano (credito il mese dopo se
+     erano nel cargo del mese); una visita fatta o in corso ferma la pausa a quel giorno (si
+     sceglie il giorno dopo);
+  5. «Riprendi» rimette le visite dal giorno stesso con le regole del contratto (anche le date
+     scelte a mano e quelle da riprogrammare); le visite extra annullate dalla pausa non tornano
+     da sole: si rimettono a mano;
+  6. l'Asistente de plantas e il suo canone continuano (si tolgono a parte); prezzo nuovo,
+     pacchetti e messaggi non cambiano.
+- **DA VALIDARE:** niente di nuovo: è un accordo fra la fioreria e il suo cliente (i termini di
+  Floral Care della fioreria).
+- **Commit:** `7f0c5ca` (dominio), `7d38a64` (migrazioni con i test RLS), `dd7ceaa` (servizi e
+  `care-pause.test.ts`: pausa e ripresa, pausa in corso, regole, posti fuori dalla pausa, blocchi e
+  fasce, date a mano, credito nel cargo, Mi Floral Care, staff, A↔B con l'evento, cronologia,
+  esportazione), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px), poi i
+  documenti.
 
 ## 3. Proposte da approvare
 

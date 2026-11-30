@@ -1771,6 +1771,31 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Pausa dei contratti di Floral Care (30/11, ADR-097) — sul ramo di lavoro
+
+- **Perché:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): la pausa dei contratti di Floral Care (spec
+  SUB-01 P0) e l'inizio e la fine dei contratti nella cronologia del cliente.
+- **Il fiorista (it-IT):** nella pagina del contratto «Metti in pausa» (dal giorno scelto, fino a un
+  giorno compreso o finché non lo riprende; il dialogo dice quante visite saltano; «Sì, ho avvisato
+  il cliente»), l'avviso della pausa con «Riprendi» o «Annulla la pausa»; i segni «In pausa» e
+  «Pausa in programma» nell'elenco e nella scheda del cliente; nei giorni di pausa nessuna visita
+  (spostare, visita extra, «Aggiungi date», blocchi, fasce con meno posti); la cronologia del cliente
+  con conferma, pausa, ripresa e fine dei contratti.
+- **Il cliente (es-MX):** in Mi Floral Care «Tus visitas están en pausa del … al …»; «Cambiar fecha»
+  non propone i giorni di pausa.
+- **Sotto:** migrazioni `care_pause_enum` (`PAUSE` fra i motivi di annullamento e di credito) e
+  `care_pauses` (la chiave delle visite generate senza le righe della pausa, `portal_read` sulla
+  tabella delle pause); il dominio `floral-care-pause.ts`; i servizi `care-pauses.ts` con i giorni
+  di pausa evitati in ogni posto che cerca un giorno; `floral_care_pausas.csv` nell'esportazione.
+  Commit `7f0c5ca` (dominio), `7d38a64` (migrazioni), `dd7ceaa` (servizi e
+  `care-pause.test.ts`), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px),
+  poi i documenti (ADR-097, V1_SCOPE righe 4 e 9, FLORAL_CARE_PLAN, ARCHITECTURE, CLAUDE.md §4.3).
+- **PROPOSTO e DA VALIDARE:** in ADR-097 (niente di nuovo da validare).
+- **Prossimo:** la revisione del blocco (`/code-review xhigh` e l'elenco fisso), le correzioni con
+  un test ciascuna, i controlli completi ed E2E completo, CI, staging, la nota del rilascio e il
+  recap al founder; poi il piano di dettaglio del blocco dopo (Diseñador: vasi e misura nel boceto,
+  foto di copertina, storico delle immagini).
+
 ### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — su staging
 
 - **Perché:** il passo 7 di `docs/V1_SCOPE.md` §5 («Impostazioni della fioreria ed email ai clienti

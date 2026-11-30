@@ -282,6 +282,17 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   (`core/src/services/my-notifications.ts`, solo `ctx.membershipId`) o dal link firmato dell'email
   (`core/src/daily-summary-off.ts`: pagina `/avisos/[token]` e POST con un clic su
   `/api/avisos/[token]`, nel contesto della fioreria senza utente).
+  **La pausa dei contratti di Floral Care (ADR-097)** usa la stessa tabella delle pause delle
+  consegne (`CustomerSubscriptionPause`, un periodo con la ripresa esclusa): `pauseCareContract` e
+  `resumeCareContract` (`core/src/services/care-pauses.ts`, lock del contratto e poi delle fasce)
+  annullano le visite aperte dei giorni di pausa con il motivo `PAUSE` (`cancelOpenVisitsTx`) e le
+  rimettono con la generazione (`generatedUntil` riportato al giorno prima della ripresa) o, con le
+  date scelte a mano, ricreando le date annullate. La chiave unica delle visite generate
+  (`CareVisit_generation_key`) non conta le righe annullate dalla pausa, così una data torna. I
+  giorni di pausa (`pausedDays` e `pausedOnTx` in `core/src/services/care-generation.ts`) entrano nei
+  giorni da evitare di `SlotBook` in ogni posto che si cerca (generazione, date a mano, spostamenti,
+  visite extra, blocchi con «Mover», fasce con meno posti, «Cambiar fecha»); il portale legge la
+  propria pausa con una policy `portal_read` sulla tabella.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel
