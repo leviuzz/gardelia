@@ -1217,6 +1217,8 @@ export interface BuyerOrderDto {
   readonly newMessages: number;
   /** La fioreria chiede di confermare dei cambi (M3-2): «Confirma los cambios» sulla riga. */
   readonly changesToConfirm: boolean;
+  /** «Pedir de nuevo» sulla riga (M8-2): chiuso, con la tienda che prende ancora ordini online. */
+  readonly canReorder: boolean;
 }
 
 /**
@@ -1249,6 +1251,7 @@ export async function listBuyerOrders(
           link_id: string | null;
           new_messages: number;
           changes_to_confirm: boolean;
+          can_reorder: boolean;
         }[]
       >`SELECT * FROM app_buyer_orders()`,
   );
@@ -1275,6 +1278,7 @@ export async function listBuyerOrders(
         : null,
       newMessages: row.new_messages,
       changesToConfirm: row.changes_to_confirm,
+      canReorder: row.can_reorder,
     }));
 }
 

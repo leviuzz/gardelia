@@ -15,6 +15,7 @@ import {
   formatOrderNumber,
   isOrderClosed,
   isUuid,
+  matchingSavedAddressId,
   newId,
   orderMessageDayStart,
   orderMessagePages,
@@ -29,6 +30,7 @@ import {
   toFieldErrors,
   type CartArrange,
   type ColorChoice,
+  type FulfillmentMode,
   type MoneyReviewStatus,
   type OrderChangeDiff,
   type OrderChangeStatus,
@@ -657,6 +659,100 @@ export async function buyerReorderLines(
       skipped: lines.length - catalog.length - arrangementLines - (design ? 1 : 0),
     };
   });
+}
+
+/** I dati di consegna dell'ordine di prima, per il modulo d'ordine di «Pedir de nuevo» (M8-2). */
+export interface BuyerReorderDeliveryDto {
+  readonly shopSlug: string;
+  readonly fulfillmentMode: FulfillmentMode;
+  /** La dirección guardada uguale a quella dell'ordine (null: nessuna uguale, o ritiro). */
+  readonly buyerAddressId: string | null;
+  /** L'indirizzo dell'ordine, già scritto da confermare, se nessuna dirección guardada è uguale. */
+  readonly address: {
+    readonly line1: string;
+    readonly line2: string | null;
+    readonly neighborhood: string | null;
+    readonly city: string;
+    readonly region: string;
+    readonly postalCode: string;
+  } | null;
+  readonly recipientName: string | null;
+  /** E.164, come lo salva l'ordine. */
+  readonly recipientPhone: string | null;
+}
+
+/**
+ * «Pedir de nuevo» con gli stessi dati di consegna (M8-2, ADR-094): il modo, l'indirizzo (quello
+ * salvato uguale, se c'è; se no quello dell'ordine, da confermare), chi riceve e il suo telefono. Il
+ * giorno e il biglietto si scelgono di nuovo. Solo per un ordine chiuso di chi l'ha fatto (dall'ingresso
+ * unico `withBuyerOrder`); il modulo d'ordine lo usa solo se il modo è ancora offerto.
+ */
+export async function getBuyerReorderDelivery(
+  buyer: BuyerContext,
+  orderId: string,
+): Promise<BuyerReorderDeliveryDto> {
+  const found = await withBuyerOrder(buyer, orderId, async (tx, { shop, order }) => {
+    if (!isOrderClosed(order.status)) throw new ConflictError('order_not_reorderable');
+    const row = await tx.order.findFirstOrThrow({
+      where: { tenantId: shop.tenantId, id: order.id },
+      select: {
+        fulfillmentMode: true,
+        deliveryAddressLine1: true,
+        deliveryAddressLine2: true,
+        deliveryNeighborhood: true,
+        deliveryCity: true,
+        deliveryRegion: true,
+        deliveryPostalCode: true,
+        recipientName: true,
+        recipientPhone: true,
+      },
+    });
+    return { shopSlug: shop.slug, row };
+  });
+  const { row } = found;
+  const address =
+    row.fulfillmentMode === 'DELIVERY' &&
+    row.deliveryAddressLine1 &&
+    row.deliveryCity &&
+    row.deliveryRegion &&
+    row.deliveryPostalCode
+      ? {
+          line1: row.deliveryAddressLine1,
+          line2: row.deliveryAddressLine2,
+          neighborhood: row.deliveryNeighborhood,
+          city: row.deliveryCity,
+          region: row.deliveryRegion,
+          postalCode: row.deliveryPostalCode,
+        }
+      : null;
+  // Le direcciones guardadas sono dati della persona: si leggono con il suo contesto.
+  const saved = address
+    ? await withUserContext(getDb(), buyer.userId, (tx) =>
+        tx.buyerAddress.findMany({
+          where: { userId: buyer.userId, status: 'ACTIVE' },
+          orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+          select: { id: true, addressLine1: true, addressLine2: true, postalCode: true },
+        }),
+      )
+    : [];
+  const buyerAddressId = address
+    ? matchingSavedAddressId(
+        {
+          addressLine1: address.line1,
+          addressLine2: address.line2,
+          postalCode: address.postalCode,
+        },
+        saved,
+      )
+    : null;
+  return {
+    shopSlug: found.shopSlug,
+    fulfillmentMode: row.fulfillmentMode,
+    buyerAddressId,
+    address: buyerAddressId ? null : address,
+    recipientName: row.recipientName,
+    recipientPhone: row.recipientPhone,
+  };
 }
 
 // -----------------------------------------------------------------------------

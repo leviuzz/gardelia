@@ -101,6 +101,7 @@ export {
   getBuyerOrderMessagePhoto,
   getBuyerOrderPhoto,
   getBuyerOrderShopLogo,
+  getBuyerReorderDelivery,
   markBuyerOrderRead,
   postBuyerOrderMessage,
   type BuyerOrderDetailDto,
@@ -108,6 +109,7 @@ export {
   type BuyerOrderShop,
   type BuyerOrderThreadDto,
   type BuyerReorderDto,
+  type BuyerReorderDeliveryDto,
   type BuyerOrderChangeDto,
   type BuyerOrderMoneyDto,
   type BuyerPaymentProofDto,
@@ -631,5 +633,6 @@ export * from './services/letterhead';
 export * from './services/opening-hours';
 export * from './services/reports';
 export * from './services/online-report';
+export * from './services/order-repeat';
 export * from './services/tenant-export';
 export * from './services/tenants';
