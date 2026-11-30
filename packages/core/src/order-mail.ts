@@ -82,6 +82,8 @@ export interface OrderMailDeps {
     readonly buyerServiceRequest?: (requestId: string) => string;
     /** M2-2: la pagina pubblica di un servizio della vetrina (l'invito a Floral Care). */
     readonly storeService?: (shopSlug: string, serviceId: string) => string;
+    /** M7-1: la pagina dell'abbonamento di consegne nel gestionale (Ordini → «Abbonamenti»). */
+    readonly deliverySubscription?: (tenantSlug: string, subscriptionId: string) => string;
   };
 }
 

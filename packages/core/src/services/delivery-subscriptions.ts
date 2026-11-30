@@ -38,7 +38,6 @@ import {
   parseDeliverySubscriptionFilter,
   priceOrder,
   sameDate,
-  subscriptionDeliveries,
   subscriptionDeliveryDateSchema,
   subscriptionShopSkipSchema,
   toFieldErrors,
@@ -66,6 +65,8 @@ import {
   deliveryDateLabelEs,
   deliveryScheduleOf,
   deliverySubscriptionSelect,
+  endedSubscriptionMailTx,
+  isDeliverySubscriptionOpen,
   loadDeliveryStateTx,
   lockDeliverySubscriptionTx,
   perDeliveryLabel,
@@ -74,13 +75,11 @@ import {
   skippedDeliveryMailTx,
   subscriptionBuyerTx,
   toDeliverySubscriptionRow,
+  upcomingDeliveriesTx,
   type DeliverySubscriptionRow,
 } from '../delivery-subscription-internals';
 import { loadWeeklyRulesTx } from '../delivery-calendar';
-import {
-  deliverySubscriptionEndedEmail,
-  deliverySubscriptionStartedEmail,
-} from '../email-templates';
+import { deliverySubscriptionStartedEmail } from '../email-templates';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { weeklyPlanSentenceEs } from '../export/labels-es';
 import { logger } from '../logger';
@@ -126,9 +125,7 @@ function windowLabels(row: {
 }
 
 /** Attivo: si consegna e si cambia; finito o annullato: si legge. */
-function isOpen(status: CustomerSubscriptionStatus): boolean {
-  return status === 'ACTIVE' || status === 'PAUSED';
-}
+const isOpen = isDeliverySubscriptionOpen;
 
 // -----------------------------------------------------------------------------
 // «Trasforma in abbonamento»: l'anteprima del modulo
@@ -776,30 +773,22 @@ export async function getDeliverySubscription(
         totalMinor: true,
       },
     });
-    let deliveries: SubscriptionDeliveryDto[] = [];
-    if (isOpen(row.status)) {
-      const horizon = addDays(today, 7 * (DELIVERY_SUBSCRIPTION_LIMITS.upcoming + 1));
-      const state = await loadDeliveryStateTx(tx, ctx.tenantId, row.id, today, horizon);
-      deliveries = subscriptionDeliveries({
-        schedule: deliveryScheduleOf(row),
-        today,
-        skips: state.skips,
-        orderedDates: state.orderedDates,
-        closed: state.closed,
-      }).map((view) => {
-        const order = state.orders.find((candidate) => sameDate(candidate.date, view.date));
-        return {
+    const deliveries: SubscriptionDeliveryDto[] = isOpen(row.status)
+      ? (await upcomingDeliveriesTx(tx, ctx.tenantId, row, today)).map((view) => ({
           date: toIsoDate(view.date),
           state: view.state,
           skipReason: view.skipReason,
           shopCanSkip: view.shopCanSkip,
           shopCanUndo: view.shopCanUndo,
-          order: order
-            ? { id: order.id, numberLabel: formatOrderNumber(order.number), status: order.status }
+          order: view.order
+            ? {
+                id: view.order.id,
+                numberLabel: formatOrderNumber(view.order.number),
+                status: view.order.status,
+              }
             : null,
-        };
-      });
-    }
+        }))
+      : [];
     return { row, customer, lines, address, quote, request, orders, deliveries };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
@@ -1012,51 +1001,10 @@ export async function endDeliverySubscription(
         ...(buyer ? {} : { customerNotified: true }),
       },
     });
-    if (!mail || !buyer) return { mails: [] as EmailMessage[] };
-    const [tenant, request] = [
-      await tx.tenant.findUniqueOrThrow({
-        where: { id: ctx.tenantId },
-        select: { displayName: true, contactEmail: true, slug: true },
-      }),
-      row.serviceRequestId
-        ? await tx.serviceRequest.findFirst({
-            where: { tenantId: ctx.tenantId, id: row.serviceRequestId },
-            select: { serviceId: true },
-          })
-        : null,
-    ];
-    // «Pedirla otra vez»: solo se il servizio è ancora in vetrina.
-    const service = request
-      ? await tx.storefrontService.findFirst({
-          where: {
-            tenantId: ctx.tenantId,
-            id: request.serviceId,
-            isPublished: true,
-            status: 'ACTIVE',
-          },
-          select: { id: true },
-        })
+    const ended = mail
+      ? await endedSubscriptionMailTx(tx, ctx.tenantId, row, 'SHOP', input.message, mail)
       : null;
-    return {
-      mails: [
-        deliverySubscriptionEndedEmail({
-          to: buyer.email,
-          name: buyer.name,
-          facts: {
-            shopName: tenant.displayName,
-            numberLabel: formatSubscriptionNumber(row.number),
-          },
-          reason: 'SHOP',
-          message: input.message,
-          againUrl:
-            service && mail.links.storeService
-              ? mail.links.storeService(tenant.slug, service.id)
-              : null,
-          url: buyerSubscriptionUrl(row, mail),
-          replyTo: tenant.contactEmail,
-        }),
-      ],
-    };
+    return { mails: ended ? [ended] : [] };
   });
   if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);

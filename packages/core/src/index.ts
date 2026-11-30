@@ -257,6 +257,15 @@ export {
   type ServiceRequestFormDto,
   type SubmittedServiceRequestDto,
 } from './buyer-service-requests';
+export {
+  cancelBuyerDeliverySubscription,
+  skipBuyerSubscriptionDelivery,
+  undoBuyerSubscriptionSkip,
+} from './buyer-delivery-subscriptions';
+export type {
+  BuyerDeliverySubscriptionDto,
+  BuyerSubscriptionDeliveryDto,
+} from './delivery-subscription-internals';
 export type { ServiceRequestDetailDto, ServiceRequestPhotoDto } from './service-request-internals';
 export {
   getStorePreview,
@@ -627,6 +636,10 @@ export {
   type RouteVisitStopDto,
 } from './services/day-route';
 export { runCareMaintenance, type CareMaintenanceResult } from './jobs/care';
+export {
+  runDeliverySubscriptions,
+  type DeliverySubscriptionsJobResult,
+} from './jobs/delivery-subscriptions';
 export * from './services/public-links';
 export * from './services/quotes';
 export * from './services/quote-weekly-plans';

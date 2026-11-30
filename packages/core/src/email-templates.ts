@@ -1609,3 +1609,32 @@ export function deliverySubscriptionEndedEmail(input: {
     ...body,
   };
 }
+
+/**
+ * A proprietari e gerenti: chi compra ha annullato il suo abbonamento dal conto. Non nascono più
+ * ordini; quello già nato della settimana resta (lo si guarda nell'app).
+ */
+export function deliverySubscriptionCancelledShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: DeliverySubscriptionEmailFacts;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    'Hola:',
+    [
+      `${input.buyerName} canceló su suscripción ${facts.numberLabel}: ya no se crean más pedidos.`,
+      'Si ya se creó el pedido de esta semana, sigue en pie: revisa con el cliente si lo quiere.',
+    ],
+    { label: 'Ver la suscripción', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    'Suscripción cancelada',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_cancelled',
+    subject: `Se canceló la suscripción ${facts.numberLabel}`,
+    ...body,
+  };
+}

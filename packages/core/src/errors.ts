@@ -134,6 +134,13 @@ export type ConflictReason =
   | 'subscription_delivery_ordered'
   | 'subscription_delivery_skipped'
   | 'subscription_delivery_not_skipped'
+  /**
+   * M7-1, chi compra: salta o rimette fino a 3 giorni prima, non salta un giorno chiuso, rimette
+   * solo un salto suo.
+   */
+  | 'subscription_delivery_too_late'
+  | 'subscription_delivery_closed_day'
+  | 'subscription_skip_not_yours'
   // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
   | 'review_hidden_reply'
   | 'review_already_reported'

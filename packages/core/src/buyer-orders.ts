@@ -13,6 +13,7 @@ import {
   ORDER_MESSAGE_LIMITS,
   designFromOrderSnapshot,
   formatOrderNumber,
+  formatSubscriptionNumber,
   isOrderClosed,
   isUuid,
   matchingSavedAddressId,
@@ -86,6 +87,8 @@ interface BuyerOrderRow {
   readonly scheduledDate: Date | null;
   /** I giorni per accettare copiati all'invio (M4); null per gli ordini di prima. */
   readonly acceptDays: number | null;
+  /** M7-1: l'abbonamento di cui l'ordine è una consegna, o null. */
+  readonly subscriptionId: string | null;
 }
 
 export interface BuyerOrderScope {
@@ -103,6 +106,8 @@ const buyerOrderSelect = {
   createdAt: true,
   scheduledDate: true,
   acceptDays: true,
+  /** M7-1: l'ordine di una consegna di «Flores cada semana». */
+  subscriptionId: true,
 } as const;
 
 /**
@@ -225,6 +230,14 @@ export interface BuyerOrderDetailDto {
   readonly money: BuyerOrderMoneyDto;
   /** «¿Cómo te fue?» (M8-2): la sua opinione e se la può scrivere. */
   readonly review: BuyerOrderReviewStateDto;
+  /**
+   * M7-1: l'ordine di una consegna di «Flores cada semana» («Es una entrega de tu suscripción»),
+   * con la richiesta dove si vede l'abbonamento («Ver mi suscripción»); null per gli altri ordini.
+   */
+  readonly subscription: {
+    readonly numberLabel: string;
+    readonly requestId: string | null;
+  } | null;
 }
 
 /** Quante prove mostra la pagina dell'ordine (le più recenti). */
@@ -337,9 +350,18 @@ export async function getBuyerOrder(
     });
     // La tienda pubblicata è `isPublished`: ritirarla lascia `publishedAt` com'era (revisione di M8).
     const storeOpen = Boolean(store?.isPublished && store.ordersEnabled);
+    // M7-1: l'ordine di una consegna dell'abbonamento (il suo legame con la richiesta).
+    const subscription = order.subscriptionId
+      ? await tx.customerSubscription.findFirst({
+          where: { tenantId: shop.tenantId, id: order.subscriptionId, kind: 'DELIVERY' },
+          select: { number: true, serviceRequestId: true },
+        })
+      : null;
     // «Pedir de nuevo» anche per un ordine con il solo ramo disegnato (M9-1), con le stesse regole
-    // di `buyerReorderLines` e di `app_buyer_orders()` (le righe di «Mis pedidos»).
+    // di `buyerReorderLines` e di `app_buyer_orders()` (le righe di «Mis pedidos»); mai per un
+    // ordine di un abbonamento (M7-1: lo rifà l'abbonamento).
     const reorderable =
+      order.subscriptionId === null &&
       isOrderClosed(order.status) &&
       storeOpen &&
       (catalogLines > 0 || (await reorderDesignTx(tx, shop.tenantId, builderLines)) !== null);
@@ -407,6 +429,12 @@ export async function getBuyerOrder(
         refundedMinor: Math.max(0, -(refunds._sum.amountMinor ?? 0)),
       },
       review: await readBuyerOrderReviewTx(tx, shop.tenantId, order),
+      subscription: subscription
+        ? {
+            numberLabel: formatSubscriptionNumber(subscription.number),
+            requestId: subscription.serviceRequestId,
+          }
+        : null,
     };
   });
 }
@@ -622,7 +650,10 @@ export async function buyerReorderLines(
   orderId: string,
 ): Promise<BuyerReorderDto> {
   return withBuyerOrder(buyer, orderId, async (tx, { shop, order }) => {
-    if (!isOrderClosed(order.status)) throw new ConflictError('order_not_reorderable');
+    // M7-1: l'ordine di un abbonamento lo rifà l'abbonamento (come la pagina dell'ordine).
+    if (!isOrderClosed(order.status) || order.subscriptionId !== null) {
+      throw new ConflictError('order_not_reorderable');
+    }
     const store = await tx.onlineStore.findUnique({
       where: { tenantId: shop.tenantId },
       select: { isPublished: true, ordersEnabled: true },
@@ -706,7 +737,9 @@ export async function getBuyerReorderDelivery(
   orderId: string,
 ): Promise<BuyerReorderDeliveryDto> {
   const found = await withBuyerOrder(buyer, orderId, async (tx, { shop, order }) => {
-    if (!isOrderClosed(order.status)) throw new ConflictError('order_not_reorderable');
+    if (!isOrderClosed(order.status) || order.subscriptionId !== null) {
+      throw new ConflictError('order_not_reorderable');
+    }
     const row = await tx.order.findFirstOrThrow({
       where: { tenantId: shop.tenantId, id: order.id },
       select: {

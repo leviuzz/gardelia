@@ -6,7 +6,8 @@
  * clienti dimenticate da più di un giorno e ne cancella il file (`app_close_stale_customer_imports`,
  * ADR-070); annulla gli ordini online che nessuna fioreria ha accettato in tempo e lo scrive a chi
  * compra (ADR-067); cancella le foto dei messaggi e delle prove di pagamento degli ordini 30 giorni
- * dopo la chiusura (M3); chiede «¿Cómo te fue?» il giorno dopo la consegna (M8-2); emette i cargos
+ * dopo la chiusura (M3); chiede «¿Cómo te fue?» il giorno dopo la consegna (M8-2); crea gli ordini
+ * della settimana degli abbonamenti di consegne e chiude quelli finiti (M7-1); emette i cargos
  * del mese di Floral Care (ADR-082), allunga le visite, chiude i contratti finiti (ADR-075), ne
  * cancella le foto 30 giorni dopo e riprova i resoconti rimasti indietro (ADR-078). Le pagine
  * mostrano già lo stato effettivo calcolato in lettura: questo lavoro rende il dato salvato coerente
@@ -28,6 +29,7 @@ import type { OrderMailDeps } from '../order-mail';
 import { refreshStoreCoordinates } from '../public-directory';
 import { closeStaleCustomerImports } from '../services/customer-import';
 import { runCareMaintenance } from './care';
+import { runDeliverySubscriptions } from './delivery-subscriptions';
 import { askForOrderReviews } from './review-ask';
 
 export interface MaintenanceResult {
@@ -73,6 +75,13 @@ export interface MaintenanceResult {
   readonly serviceRequestMessagePhotosDeleted: number;
   /** M8-2: email «¿Cómo te fue?» a chi ha ricevuto o ritirato un ordine online. */
   readonly orderReviewsAsked: number;
+  /**
+   * M7-1: abbonamenti di consegne («Flores cada semana»): ordini nati, consegne saltate per un
+   * giorno chiuso, abbonamenti finiti per la loro durata.
+   */
+  readonly subscriptionOrdersCreated: number;
+  readonly subscriptionDeliveriesClosed: number;
+  readonly subscriptionsFinished: number;
 }
 
 /** `mail`: per scrivere a chi compra quando il suo ordine scade (null nei test senza email). */
@@ -99,6 +108,8 @@ export async function runDailyMaintenance(
   const customerImportsClosed = await closeStaleCustomerImports();
   const onlineOrdersExpired = await expireUnacceptedOrders(mail);
   const onlineOrdersReminded = await remindPendingOrders(mail);
+  // M7-1: gli ordini della settimana degli abbonamenti, prima degli altri lavori lunghi.
+  const subscriptions = await runDeliverySubscriptions(mail);
   const orderReviewsAsked = await askForOrderReviews(mail);
   const orderMessagePhotosDeleted = await purgeOrderMessagePhotos();
   const paymentProofPhotosDeleted = await purgeOrderPaymentProofPhotos();
@@ -136,6 +147,9 @@ export async function runDailyMaintenance(
     serviceRequestPhotosDeleted,
     serviceRequestMessagePhotosDeleted,
     orderReviewsAsked,
+    subscriptionOrdersCreated: subscriptions.ordersCreated,
+    subscriptionDeliveriesClosed: subscriptions.deliveriesClosed,
+    subscriptionsFinished: subscriptions.subscriptionsFinished,
   };
   logger.info(result, 'manutenzione giornaliera completata');
   return result;

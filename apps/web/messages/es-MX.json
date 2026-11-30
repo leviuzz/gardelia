@@ -226,7 +226,10 @@
       "subscription_delivery_not_scheduled": "Ese día no hay una entrega programada.",
       "subscription_delivery_ordered": "El pedido de esa entrega ya está creado: si no se necesita, cancela el pedido.",
       "subscription_delivery_skipped": "Esa entrega ya está saltada.",
-      "subscription_delivery_not_skipped": "Esa entrega no está saltada."
+      "subscription_delivery_not_skipped": "Esa entrega no está saltada.",
+      "subscription_delivery_too_late": "Esa entrega ya no se puede cambiar: se salta o se recupera hasta 3 días antes. Escríbele a la florería.",
+      "subscription_delivery_closed_day": "Ese día la florería está cerrada: esa entrega ya no se hace.",
+      "subscription_skip_not_yours": "Esa entrega la saltó la florería: escríbele si la quieres."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",

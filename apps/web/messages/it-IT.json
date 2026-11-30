@@ -226,7 +226,10 @@
       "subscription_delivery_not_scheduled": "Quel giorno non c'è una consegna in programma.",
       "subscription_delivery_ordered": "L'ordine di quella consegna c'è già: se non serve, annulla l'ordine.",
       "subscription_delivery_skipped": "Quella consegna è già saltata.",
-      "subscription_delivery_not_skipped": "Quella consegna non è saltata."
+      "subscription_delivery_not_skipped": "Quella consegna non è saltata.",
+      "subscription_delivery_too_late": "Quella consegna non si cambia più: si salta o si rimette fino a 3 giorni prima. Scrivi alla fioreria.",
+      "subscription_delivery_closed_day": "Quel giorno la fioreria è chiusa: quella consegna salta già.",
+      "subscription_skip_not_yours": "Quella consegna l'ha saltata la fioreria: scrivile se la vuoi."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",

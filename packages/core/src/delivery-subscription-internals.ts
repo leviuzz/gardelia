@@ -19,26 +19,35 @@ import {
   AUDIT_ACTIONS,
   DELIVERY_SUBSCRIPTION_LIMITS,
   addDays,
+  buyerChangeDeadline,
   formatMoney,
   formatOrderNumber,
   formatSubscriptionNumber,
+  formatTimeOfDay,
   orderPaymentStatus,
+  sameDate,
+  subscriptionDeliveries,
   subscriptionDeliveriesDue,
   toIsoDate,
+  weeklyDeliveryCount,
   type AcquisitionSource,
   type CalendarDate,
   type CurrencyCode,
   type CustomerSubscriptionStatus,
   type DeliveryClosedRules,
+  type DeliverySubscriptionEndReason,
   type FulfillmentMode,
   type OrderPaymentStatus,
   type OrderStatus,
+  type SubscriptionDeliveryState,
+  type SubscriptionDeliveryView,
   type SubscriptionSkipReason,
   type SubscriptionSkipRecord,
   type WeeklyScheduleRule,
 } from '@floral/domain';
 import { loadWeeklyRulesTx } from './delivery-calendar';
 import {
+  deliverySubscriptionEndedEmail,
   subscriptionDeliveryRestoredEmail,
   subscriptionDeliverySkippedEmail,
   type DeliverySubscriptionEmailFacts,
@@ -251,6 +260,201 @@ export async function loadDeliveryStateTx(
   };
 }
 
+/** Una delle prossime consegne, con il suo ordine se è già nato. */
+export type UpcomingDelivery = SubscriptionDeliveryView & {
+  readonly order: SubscriptionOrderRow | null;
+};
+
+/**
+ * Le prossime consegne (le 8 mostrate, da oggi) con lo stato, quello che si può fare e l'ordine di
+ * ognuna: le stesse per la fioreria e per chi compra (le regole sono nel dominio).
+ */
+export async function upcomingDeliveriesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  today: CalendarDate,
+): Promise<UpcomingDelivery[]> {
+  const horizon = addDays(today, 7 * (DELIVERY_SUBSCRIPTION_LIMITS.upcoming + 1));
+  const state = await loadDeliveryStateTx(tx, tenantId, row.id, today, horizon);
+  return subscriptionDeliveries({
+    schedule: deliveryScheduleOf(row),
+    today,
+    skips: state.skips,
+    orderedDates: state.orderedDates,
+    closed: state.closed,
+  }).map((view) => ({
+    ...view,
+    order: state.orders.find((candidate) => sameDate(candidate.date, view.date)) ?? null,
+  }));
+}
+
+// -----------------------------------------------------------------------------
+// «Tu suscripción» nel conto di chi compra
+// -----------------------------------------------------------------------------
+
+export interface BuyerSubscriptionDeliveryDto {
+  /** "AAAA-MM-GG". */
+  readonly date: string;
+  readonly state: SubscriptionDeliveryState;
+  readonly skipReason: SubscriptionSkipReason | null;
+  /** «Saltar esta entrega»: fino a 3 giorni prima. */
+  readonly canSkip: boolean;
+  /** «Quiero recibirla»: solo un salto suo, fino a 3 giorni prima. */
+  readonly canUndo: boolean;
+  /** L'ultimo giorno per saltarla o rimetterla ("AAAA-MM-GG"). */
+  readonly changeUntil: string;
+  /** L'ordine nato per questa consegna («Ver pedido»), o null. */
+  readonly order: {
+    readonly id: string;
+    readonly numberLabel: string;
+    readonly status: OrderStatus;
+  } | null;
+}
+
+export interface BuyerDeliverySubscriptionDto {
+  readonly id: string;
+  readonly numberLabel: string;
+  readonly status: CustomerSubscriptionStatus;
+  readonly endReason: DeliverySubscriptionEndReason | null;
+  /** Il messaggio della fioreria, se l'ha terminato lei e l'ha scritto. */
+  readonly endMessage: string | null;
+  readonly endedAt: Date | null;
+  /** 0 = domenica … 6 = sabato. */
+  readonly weekday: number;
+  readonly windowStart: string | null;
+  readonly windowEnd: string | null;
+  readonly fulfillmentMode: FulfillmentMode;
+  /** "AAAA-MM-GG". */
+  readonly startDate: string;
+  readonly endDate: string | null;
+  /** Le consegne del piano (null: senza fine). */
+  readonly deliveryCount: number | null;
+  readonly currency: string;
+  /** Il prezzo di ogni consegna (dal preventivo accettato). */
+  readonly perDelivery: {
+    readonly subtotalMinor: number;
+    readonly discountMinor: number;
+    readonly deliveryFeeMinor: number;
+    readonly totalMinor: number;
+  };
+  readonly lines: readonly {
+    readonly description: string;
+    readonly quantity: number;
+    readonly lineTotalMinor: number;
+  }[];
+  /** Le prossime consegne (vuote se l'abbonamento è finito). */
+  readonly upcoming: readonly BuyerSubscriptionDeliveryDto[];
+  /** Gli ordini nati, dal più recente (gli ultimi 10). */
+  readonly orders: readonly {
+    readonly id: string;
+    readonly numberLabel: string;
+    /** "AAAA-MM-GG". */
+    readonly date: string;
+    readonly status: OrderStatus;
+  }[];
+  /** «Cancelar suscripción». */
+  readonly canCancel: boolean;
+}
+
+/** Gli ordini dell'abbonamento mostrati a chi compra. */
+const BUYER_ORDERS_SHOWN = 10;
+
+function isoOf(date: Date | null): string | null {
+  const parts = dateToParts(date);
+  return parts ? toIsoDate(parts) : null;
+}
+
+/** Attivo (o in pausa, M7-2): si consegna e si cambia; finito o annullato: si legge. */
+export function isDeliverySubscriptionOpen(status: CustomerSubscriptionStatus): boolean {
+  return status === 'ACTIVE' || status === 'PAUSED';
+}
+
+/**
+ * L'abbonamento nato dalla richiesta, come lo vede chi l'ha chiesto (dentro `withBuyerRequest`), o
+ * null. Mai la nota dei salti della fioreria, mai l'indirizzo (è nella richiesta).
+ */
+export async function readBuyerDeliverySubscriptionTx(
+  tx: TransactionClient,
+  tenantId: string,
+  requestId: string,
+  buyerUserId: string,
+  today: CalendarDate,
+): Promise<BuyerDeliverySubscriptionDto | null> {
+  const found = await tx.customerSubscription.findFirst({
+    where: { tenantId, serviceRequestId: requestId, kind: 'DELIVERY' },
+    select: deliverySubscriptionSelect,
+  });
+  if (!found) return null;
+  const row = toDeliverySubscriptionRow(found);
+  const open = isDeliverySubscriptionOpen(row.status);
+  const [lines, orders, upcoming] = [
+    await tx.customerSubscriptionLine.findMany({
+      where: { tenantId, subscriptionId: row.id },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: { description: true, quantity: true, lineTotalMinor: true },
+    }),
+    await tx.order.findMany({
+      where: { tenantId, subscriptionId: row.id, buyerUserId },
+      orderBy: { subscriptionDate: 'desc' },
+      take: BUYER_ORDERS_SHOWN,
+      select: { id: true, number: true, subscriptionDate: true, status: true },
+    }),
+    open ? await upcomingDeliveriesTx(tx, tenantId, row, today) : [],
+  ];
+  const window =
+    row.windowStartMinutes !== null && row.windowEndMinutes !== null
+      ? {
+          windowStart: formatTimeOfDay(row.windowStartMinutes),
+          windowEnd: formatTimeOfDay(row.windowEndMinutes),
+        }
+      : { windowStart: null, windowEnd: null };
+  return {
+    id: row.id,
+    numberLabel: formatSubscriptionNumber(row.number),
+    status: row.status,
+    endReason: row.endReason as DeliverySubscriptionEndReason | null,
+    endMessage: row.endReason === 'SHOP' ? row.endMessage : null,
+    endedAt: row.endedAt,
+    weekday: row.weekday,
+    ...window,
+    fulfillmentMode: row.fulfillmentMode,
+    startDate: isoOf(row.startDate)!,
+    endDate: isoOf(row.endDate),
+    deliveryCount: weeklyDeliveryCount(deliveryScheduleOf(row)),
+    currency: row.currency.trim(),
+    perDelivery: {
+      subtotalMinor: row.perDeliverySubtotalMinor,
+      discountMinor: row.perDeliveryDiscountMinor,
+      deliveryFeeMinor: row.perDeliveryFeeMinor,
+      totalMinor: row.perDeliveryTotalMinor,
+    },
+    lines,
+    upcoming: upcoming.map((delivery) => ({
+      date: toIsoDate(delivery.date),
+      state: delivery.state,
+      skipReason: delivery.skipReason,
+      canSkip: row.status === 'ACTIVE' && delivery.buyerCanSkip,
+      canUndo: row.status === 'ACTIVE' && delivery.buyerCanUndo,
+      changeUntil: toIsoDate(buyerChangeDeadline(delivery.date)),
+      order: delivery.order
+        ? {
+            id: delivery.order.id,
+            numberLabel: formatOrderNumber(delivery.order.number),
+            status: delivery.order.status,
+          }
+        : null,
+    })),
+    orders: orders.map((order) => ({
+      id: order.id,
+      numberLabel: formatOrderNumber(order.number),
+      date: isoOf(order.subscriptionDate) ?? '',
+      status: order.status,
+    })),
+    canCancel: open,
+  };
+}
+
 // -----------------------------------------------------------------------------
 // Chi ha l'abbonamento dal suo conto (per le email)
 // -----------------------------------------------------------------------------
@@ -359,6 +563,50 @@ export async function restoredDeliveryMailTx(
     dateLabel: deliveryDateLabelEs(date),
     url: buyerSubscriptionUrl(row, deps),
     replyTo,
+  });
+}
+
+/**
+ * L'email «Tu suscripción terminó» per chi ha il conto: terminata dalla fioreria (con il suo
+ * messaggio) o per la sua durata (il lavoro di ogni giorno). Con «Pedirla otra vez» se il servizio è
+ * ancora in vetrina. Null per un cliente del banco o un conto cancellato.
+ */
+export async function endedSubscriptionMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  reason: 'SHOP' | 'TERM',
+  message: string | null,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const buyer = await subscriptionBuyerTx(tx, tenantId, row);
+  if (!buyer) return null;
+  const tenant = await tx.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { displayName: true, contactEmail: true, slug: true },
+  });
+  const request = row.serviceRequestId
+    ? await tx.serviceRequest.findFirst({
+        where: { tenantId, id: row.serviceRequestId },
+        select: { serviceId: true },
+      })
+    : null;
+  const service = request
+    ? await tx.storefrontService.findFirst({
+        where: { tenantId, id: request.serviceId, isPublished: true, status: 'ACTIVE' },
+        select: { id: true },
+      })
+    : null;
+  return deliverySubscriptionEndedEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts: { shopName: tenant.displayName, numberLabel: formatSubscriptionNumber(row.number) },
+    reason,
+    message,
+    againUrl:
+      service && deps.links.storeService ? deps.links.storeService(tenant.slug, service.id) : null,
+    url: buyerSubscriptionUrl(row, deps),
+    replyTo: tenant.contactEmail,
   });
 }
 

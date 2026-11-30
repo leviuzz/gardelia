@@ -45,6 +45,9 @@ const CODES = [
   'subscription_delivery_ordered',
   'subscription_delivery_skipped',
   'subscription_delivery_not_skipped',
+  'subscription_delivery_too_late',
+  'subscription_delivery_closed_day',
+  'subscription_skip_not_yours',
 ];
 
 describe('i testi di M7', () => {

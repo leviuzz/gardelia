@@ -43,6 +43,7 @@ import {
   type CalendarDate,
   type CareFrequency,
   type CurrencyCode,
+  type CustomerSubscriptionStatus,
   type ServiceRequestAddressInput,
   type ServiceRequestStatus,
   type StorefrontServiceKind,
@@ -58,6 +59,10 @@ import {
 } from './buyer-care-bookings';
 import { linkBuyerCustomerTx } from './buyer-customer';
 import { loadWeeklyRulesTx, windowDto, type WindowDto } from './delivery-calendar';
+import {
+  readBuyerDeliverySubscriptionTx,
+  type BuyerDeliverySubscriptionDto,
+} from './delivery-subscription-internals';
 import type { RequestMeta } from './context';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
@@ -721,6 +726,8 @@ export interface BuyerServiceRequestDto {
   readonly createdAt: Date;
   /** M5-2: messaggi della fioreria ancora da leggere. */
   readonly newMessages: number;
+  /** M7-1: lo stato dell'abbonamento nato dalla richiesta («Suscripción activa»), o null. */
+  readonly subscriptionStatus: CustomerSubscriptionStatus | null;
 }
 
 /** Le richieste della persona in tutte le fiorerie (le 100 più recenti). */
@@ -745,6 +752,7 @@ export async function listBuyerServiceRequests(
           preferred_date: Date | null;
           created_at: Date;
           new_messages: number;
+          subscription_status: string | null;
         }[]
       >`SELECT * FROM app_buyer_service_requests()`,
   );
@@ -758,6 +766,7 @@ export async function listBuyerServiceRequests(
     preferredDate: isoDate(row.preferred_date),
     createdAt: row.created_at,
     newMessages: row.new_messages,
+    subscriptionStatus: row.subscription_status as CustomerSubscriptionStatus | null,
   }));
 }
 
@@ -777,6 +786,8 @@ export interface BuyerServiceRequestDetailDto {
   readonly timeZone: string;
   /** M6-1: la prenotazione di Floral Care (piante, fasce, prezzo visto, proposta). */
   readonly booking: BuyerCareBookingDto | null;
+  /** M7-1: l'abbonamento nato dalla richiesta «Flores cada semana» («Tu suscripción»). */
+  readonly subscription: BuyerDeliverySubscriptionDto | null;
 }
 
 /** La pagina della richiesta nel conto di chi l'ha fatta. */
@@ -794,7 +805,7 @@ export async function getBuyerServiceRequest(
       tx.tenant.findUniqueOrThrow({ where: { id: shop.tenantId }, select: { timezone: true } }),
     ]);
     const dto = toServiceRequestDto(row);
-    const [quote, order, thread, booking] = await Promise.all([
+    const [quote, order, thread, booking, subscription] = await Promise.all([
       readBuyerServiceQuoteTx(tx, shop.tenantId, request, tenant.timezone),
       tx.order.findFirst({
         where: {
@@ -807,6 +818,15 @@ export async function getBuyerServiceRequest(
       }),
       readBuyerRequestThreadTx(tx, shop.tenantId, request, buyer.userId, options.messagePages ?? 1),
       dtoIsCare(row.kind) ? readBuyerCareBookingTx(tx, shop.tenantId, request) : null,
+      row.kind === 'WEEKLY'
+        ? readBuyerDeliverySubscriptionTx(
+            tx,
+            shop.tenantId,
+            request.id,
+            buyer.userId,
+            todayInTimeZone(tenant.timezone),
+          )
+        : null,
     ]);
     return {
       shop,
@@ -821,6 +841,7 @@ export async function getBuyerServiceRequest(
       thread,
       timeZone: tenant.timezone,
       booking,
+      subscription,
     };
   });
 }

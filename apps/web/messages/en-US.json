@@ -226,7 +226,10 @@
       "subscription_delivery_not_scheduled": "There's no delivery scheduled that day.",
       "subscription_delivery_ordered": "That delivery's order already exists: cancel the order if it isn't needed.",
       "subscription_delivery_skipped": "That delivery is already skipped.",
-      "subscription_delivery_not_skipped": "That delivery isn't skipped."
+      "subscription_delivery_not_skipped": "That delivery isn't skipped.",
+      "subscription_delivery_too_late": "That delivery can't be changed any more: you can skip or restore it until 3 days before. Write to the shop.",
+      "subscription_delivery_closed_day": "The shop is closed that day: that delivery is already skipped.",
+      "subscription_skip_not_yours": "The shop skipped that delivery: write to them if you want it."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",

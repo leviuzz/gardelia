@@ -1484,9 +1484,12 @@ export async function changeOrderStatus(
       metadata: { number: formatOrderNumber(order.number), from: order.status, to: target },
     });
     // M3: a chi ha fatto l'ordine online un'email per il passo, solo la prima volta che ci arriva.
+    // M7-1: per l'ordine di un abbonamento solo «Entregado» (o «Listo» per il ritiro).
     const step =
       order.placedOnline && order.buyerUserId
-        ? orderStepNotice(target, order.fulfillmentMode)
+        ? orderStepNotice(target, order.fulfillmentMode, {
+            subscription: order.subscriptionId !== null,
+          })
         : null;
     const mail = options.mail ?? null;
     const message =
