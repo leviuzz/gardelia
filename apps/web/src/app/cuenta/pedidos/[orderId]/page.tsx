@@ -132,14 +132,14 @@ export default async function BuyerOrderPage({
       </div>
 
       {/* M7-1: una consegna dell'abbonamento «Flores cada semana»: la suscripción sta nella richiesta. */}
-      {order.subscription ? (
+      {detail.subscription ? (
         <Alert variant="info" data-testid="buyer-order-subscription">
           <Repeat aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {t('account.subscription.orderFrom', { number: order.subscription.numberLabel })}
-            {order.subscription.requestId ? (
+            {t('account.subscription.orderFrom', { number: detail.subscription.numberLabel })}
+            {detail.subscription.requestId ? (
               <Link
-                href={accountRoutes.requests.detail(order.subscription.requestId)}
+                href={accountRoutes.requests.detail(detail.subscription.requestId)}
                 className="font-medium underline-offset-4 hover:underline"
               >
                 {t('account.subscription.orderOpen')}
