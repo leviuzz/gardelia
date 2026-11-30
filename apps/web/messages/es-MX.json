@@ -80,7 +80,12 @@
     "arrange_min_stems": "Para armarlo en ramo elige al menos 3 tallos.",
     "arrange_not_flowers": "Este producto no se arma en ramo: quita «Ármalo en ramo».",
     "designer_unavailable": "La florería ya no recibe ramos diseñados en línea: quita tu ramo del pedido.",
-    "designer_changed": "Tu ramo cambió (un precio, o una flor que ya no está disponible): revísalo y vuelve a enviar el pedido."
+    "designer_changed": "Tu ramo cambió (un precio, o una flor que ya no está disponible): revísalo y vuelve a enviar el pedido.",
+    "delivery_closure_range": "La fecha final va el mismo día o después de la inicial.",
+    "delivery_closure_too_long": "Un cierre dura hasta 92 días: divídelo en dos.",
+    "delivery_closure_past": "Elige una fecha de hoy en adelante.",
+    "delivery_closure_too_far": "Elige una fecha dentro del próximo año.",
+    "store_pickup_needs_address": "Para la recolección en tienda, primero escribe la dirección en Ajustes → Tienda principal."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -187,7 +192,8 @@
       "recipe_color_needs_colors": "El ingrediente necesita al menos dos colores para que el cliente elija.",
       "recipe_color_choices_full": "El cliente ya elige el color en 3 ingredientes de esta receta, el máximo.",
       "designer_needs_orders": "Primero activa los pedidos en línea: sin ellos nadie puede pedir su ramo.",
-      "designer_offered_limit": "Ya ofreces 150 artículos en «Diseña tu ramo»: quita alguno antes de agregar más."
+      "designer_offered_limit": "Ya ofreces 150 artículos en «Diseña tu ramo»: quita alguno antes de agregar más.",
+      "delivery_closure_limit": "Ya tienes 30 cierres por venir: quita alguno para agregar otro."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -1396,7 +1402,8 @@
     },
     "delivery_window": {
       "added": "{actor} agregó una franja de entrega",
-      "removed": "{actor} quitó una franja de entrega"
+      "removed": "{actor} quitó una franja de entrega",
+      "updated": "{actor} cambió los días de una franja de entrega"
     },
     "public_link": {
       "created": "{actor} compartió el enlace de {number}",
@@ -1448,6 +1455,10 @@
       "withdrawn": "{actor} retiró el precio nuevo del contrato {number}",
       "applied": "{actor} aplicó el precio nuevo del contrato {number}",
       "kept": "{actor} mantuvo el precio anterior del contrato {number}"
+    },
+    "delivery_closure": {
+      "added": "{actor} agregó un cierre de entregas",
+      "removed": "{actor} quitó un cierre de entregas"
     }
   },
   "catalog": {

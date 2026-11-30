@@ -87,6 +87,7 @@ type ProbeableEntity =
   | 'OrderPayment'
   | 'DeliveryWindow'
   | 'DeliveryFeeTier'
+  | 'DeliveryClosure'
   | 'InventoryItem'
   | 'InventoryEntry'
   | 'Supplier'
@@ -176,6 +177,8 @@ async function findOwningTenant(entity: ProbeableEntity, id: string): Promise<st
           return (await tx.deliveryWindow.findUnique({ where: { id }, select }))?.tenantId ?? null;
         case 'DeliveryFeeTier':
           return (await tx.deliveryFeeTier.findUnique({ where: { id }, select }))?.tenantId ?? null;
+        case 'DeliveryClosure':
+          return (await tx.deliveryClosure.findUnique({ where: { id }, select }))?.tenantId ?? null;
         case 'InventoryItem':
           return (await tx.inventoryItem.findUnique({ where: { id }, select }))?.tenantId ?? null;
         case 'InventoryEntry':

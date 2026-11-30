@@ -6,8 +6,13 @@
 import { getDb, isUniqueViolation, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  DELIVERY_CLOSURE_LIMITS,
   DELIVERY_LIMITS,
+  compareDates,
+  deliveryClosureProblem,
+  deliveryClosureSchema,
   deliverySettingsSchema,
+  deliveryWindowDaysSchema,
   deliveryWindowSchema,
   deliveryFeeTierSchema,
   formatTimeOfDay,
@@ -16,6 +21,9 @@ import {
   sortFeeTiers,
   isWeekday,
   toFieldErrors,
+  toIsoDate,
+  todayInTimeZone,
+  type CalendarDate,
   type Coordinates,
   type DeliveryFeeTier,
   type Weekday,
@@ -24,12 +32,30 @@ import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { dateToParts, partsToDate } from './quote-internals';
 
 export interface DeliveryWindowDto {
   readonly id: string;
   /** "HH:MM" nel fuso della fioreria. */
   readonly start: string;
   readonly end: string;
+  /** I giorni in cui vale (M4-1), in ordine: 0 = domenica … 6 = sabato. */
+  readonly weekdays: readonly Weekday[];
+}
+
+/** Una chiusura per data (M4-1, ADR-093): ferie, festivi. */
+export interface DeliveryClosureDto {
+  readonly id: string;
+  /** "AAAA-MM-GG", il primo e l'ultimo giorno compresi. */
+  readonly startDate: string;
+  readonly endDate: string;
+  /** La nota della fioreria: chi compra non la vede. */
+  readonly note: string;
+  /**
+   * Ordini ancora da fare in quei giorni (da accettare, confermati, in preparazione, pronti, in
+   * consegna): la chiusura non li tocca, la fioreria decide che cosa farne.
+   */
+  readonly openOrders: number;
 }
 
 export interface DeliverySettingsDto {
@@ -37,6 +63,8 @@ export interface DeliverySettingsDto {
   readonly windows: readonly DeliveryWindowDto[];
   /** 0 = domenica … 6 = sabato. */
   readonly closedWeekdays: readonly Weekday[];
+  /** Le chiusure di oggi e dei giorni dopo (M4-1), in ordine di inizio. */
+  readonly closures: readonly DeliveryClosureDto[];
   readonly defaultFeeMinor: number;
   /** Costo per distanza (ADR-069), dalla fascia più vicina. */
   readonly feeTiers: readonly DeliveryFeeTierDto[];
@@ -97,7 +125,7 @@ export async function getDeliverySettings(ctx: TenantContext): Promise<DeliveryS
   return withTenantContext(getDb(), ctx, async (tx) => {
     const tenant = await tx.tenant.findUniqueOrThrow({
       where: { id: ctx.tenantId },
-      select: { deliveryClosedWeekdays: true, defaultDeliveryFeeMinor: true },
+      select: { deliveryClosedWeekdays: true, defaultDeliveryFeeMinor: true, timezone: true },
     });
     const windows = await tx.deliveryWindow.findMany({
       where: { tenantId: ctx.tenantId },
@@ -111,13 +139,16 @@ export async function getDeliverySettings(ctx: TenantContext): Promise<DeliveryS
       }),
       loadDeliveryPricing(tx, ctx.tenantId),
     ]);
+    const closures = await currentClosuresTx(tx, ctx.tenantId, todayInTimeZone(tenant.timezone));
     return {
       windows: windows.map((window) => ({
         id: window.id,
         start: formatTimeOfDay(window.startMinutes),
         end: formatTimeOfDay(window.endMinutes),
+        weekdays: window.weekdays.filter(isWeekday),
       })),
       closedWeekdays: tenant.deliveryClosedWeekdays.filter(isWeekday),
+      closures,
       defaultFeeMinor: tenant.defaultDeliveryFeeMinor,
       feeTiers: tiers.map((tier) => ({
         id: tier.id,
@@ -183,7 +214,7 @@ export async function addDeliveryWindow(
   requirePermission(ctx, 'tenant:settings:update');
   const parsed = deliveryWindowSchema.safeParse(rawInput);
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
-  const { start, end } = parsed.data;
+  const { start, end, weekdays } = parsed.data;
   try {
     return await withTenantContext(getDb(), ctx, async (tx) => {
       // Una fascia alla volta per fioreria: il conteggio e l'inserimento non si sovrappongono.
@@ -199,13 +230,13 @@ export async function addDeliveryWindow(
         throw new ConflictError('delivery_window_limit');
       }
       const created = await tx.deliveryWindow.create({
-        data: { tenantId: ctx.tenantId, startMinutes: start, endMinutes: end },
+        data: { tenantId: ctx.tenantId, startMinutes: start, endMinutes: end, weekdays },
       });
       await recordAudit(tx, ctx, {
         action: AUDIT_ACTIONS.deliveryWindowAdded,
         entityType: 'DeliveryWindow',
         entityId: created.id,
-        metadata: { start: formatTimeOfDay(start), end: formatTimeOfDay(end) },
+        metadata: { start: formatTimeOfDay(start), end: formatTimeOfDay(end), weekdays },
       });
       return { id: created.id };
     });
@@ -213,6 +244,49 @@ export async function addDeliveryWindow(
     if (isUniqueViolation(error)) throw new ConflictError('delivery_window_exists');
     throw error;
   }
+}
+
+/**
+ * «Cambia giorni» di una fascia (M4-1): in quali giorni della settimana si propone. Gli ordini già
+ * fatti tengono la loro fascia: il cambio vale per i prossimi.
+ */
+export async function updateDeliveryWindowDays(
+  ctx: TenantContext,
+  windowId: string,
+  rawInput: unknown,
+): Promise<void> {
+  requirePermission(ctx, 'tenant:settings:update');
+  if (!isUuid(windowId)) throw new NotFoundError('DeliveryWindow');
+  const parsed = deliveryWindowDaysSchema.safeParse(rawInput);
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const { weekdays } = parsed.data;
+  const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    const window = await tx.deliveryWindow.findFirst({
+      where: { id: windowId, tenantId: ctx.tenantId },
+      select: { id: true, startMinutes: true, endMinutes: true, weekdays: true },
+    });
+    if (!window) return false;
+    const before = window.weekdays.filter(isWeekday);
+    if (before.length === weekdays.length && before.every((day, i) => day === weekdays[i])) {
+      return true;
+    }
+    await tx.deliveryWindow.updateMany({
+      where: { id: window.id, tenantId: ctx.tenantId },
+      data: { weekdays },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.deliveryWindowUpdated,
+      entityType: 'DeliveryWindow',
+      entityId: window.id,
+      metadata: {
+        start: formatTimeOfDay(window.startMinutes),
+        end: formatTimeOfDay(window.endMinutes),
+        changes: { weekdays: { from: before, to: weekdays } },
+      },
+    });
+    return true;
+  });
+  if (!found) await notFound(ctx, 'DeliveryWindow', windowId);
 }
 
 /** Gli ordini copiano i propri minuti: togliere una fascia non cambia gli ordini già fatti. */
@@ -237,6 +311,172 @@ export async function removeDeliveryWindow(ctx: TenantContext, windowId: string)
     return true;
   });
   if (!removed) await notFound(ctx, 'DeliveryWindow', windowId);
+}
+
+// -----------------------------------------------------------------------------
+// Chiusure per data (M4-1, ADR-093)
+// -----------------------------------------------------------------------------
+
+/** Gli stati di un ordine ancora da fare (non una bozza del banco, non finito né annullato). */
+const OPEN_ORDER_STATUSES = [
+  'PENDING_ACCEPTANCE',
+  'CONFIRMED',
+  'IN_PREPARATION',
+  'READY',
+  'OUT_FOR_DELIVERY',
+] as const;
+
+/** Le chiusure che finiscono oggi o dopo, con gli ordini ancora da fare nei loro giorni. */
+async function currentClosuresTx(
+  tx: TransactionClient,
+  tenantId: string,
+  today: CalendarDate,
+): Promise<DeliveryClosureDto[]> {
+  const closures = await tx.deliveryClosure.findMany({
+    where: { tenantId, endDate: { gte: partsToDate(today) } },
+    orderBy: [{ startDate: 'asc' }, { endDate: 'asc' }, { id: 'asc' }],
+    select: { id: true, startDate: true, endDate: true, note: true },
+  });
+  if (closures.length === 0) return [];
+  const from = closures.reduce(
+    (min, c) => (c.startDate < min ? c.startDate : min),
+    closures[0]!.startDate,
+  );
+  const to = closures.reduce((max, c) => (c.endDate > max ? c.endDate : max), closures[0]!.endDate);
+  const orders = await tx.order.groupBy({
+    by: ['scheduledDate'],
+    where: {
+      tenantId,
+      status: { in: [...OPEN_ORDER_STATUSES] },
+      scheduledDate: { gte: from, lte: to },
+    },
+    _count: { _all: true },
+  });
+  return closures.map((closure) => ({
+    id: closure.id,
+    startDate: toIsoDate(dateToParts(closure.startDate)!),
+    endDate: toIsoDate(dateToParts(closure.endDate)!),
+    note: closure.note,
+    openOrders: orders
+      .filter(
+        (row) =>
+          row.scheduledDate !== null &&
+          row.scheduledDate >= closure.startDate &&
+          row.scheduledDate <= closure.endDate,
+      )
+      .reduce((sum, row) => sum + row._count._all, 0),
+  }));
+}
+
+/**
+ * Le chiusure che toccano i giorni da `from` a `to` compresi (Ordini → Giorno e Calendario, gli
+ * avvisi al banco): solo le date, la nota per chi gestisce la fioreria.
+ */
+export async function listDeliveryClosures(
+  ctx: TenantContext,
+  range: { readonly from: CalendarDate; readonly to: CalendarDate },
+): Promise<{ readonly startDate: string; readonly endDate: string; readonly note: string }[]> {
+  requirePermission(ctx, 'tenant:read');
+  if (compareDates(range.to, range.from) < 0) return [];
+  return withTenantContext(getDb(), ctx, async (tx) => {
+    const closures = await tx.deliveryClosure.findMany({
+      where: {
+        tenantId: ctx.tenantId,
+        endDate: { gte: partsToDate(range.from) },
+        startDate: { lte: partsToDate(range.to) },
+      },
+      orderBy: [{ startDate: 'asc' }, { endDate: 'asc' }, { id: 'asc' }],
+      select: { startDate: true, endDate: true, note: true },
+    });
+    return closures.map((closure) => ({
+      startDate: toIsoDate(dateToParts(closure.startDate)!),
+      endDate: toIsoDate(dateToParts(closure.endDate)!),
+      note: closure.note,
+    }));
+  });
+}
+
+/**
+ * «Aggiungi chiusura» (M4-1): dal–al, da oggi ed entro un anno, al massimo 92 giorni, fino a 30
+ * chiusure future. Chi compra non sceglie quei giorni, né per la consegna né per il ritiro; gli
+ * ordini già presi restano come sono (la risposta dice quanti ce ne sono, per gestirli). Il registro
+ * tiene le date, mai la nota.
+ */
+export async function addDeliveryClosure(
+  ctx: TenantContext,
+  rawInput: unknown,
+): Promise<{ readonly id: string; readonly openOrders: number }> {
+  requirePermission(ctx, 'tenant:settings:update');
+  const parsed = deliveryClosureSchema.safeParse(rawInput);
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const input = parsed.data;
+  return withTenantContext(getDb(), ctx, async (tx) => {
+    // Una modifica alla volta per fioreria: il conteggio e l'inserimento non si sovrappongono.
+    const [tenant] = await tx.$queryRaw<{ timezone: string }[]>`
+      SELECT timezone FROM "Tenant" WHERE "id" = ${ctx.tenantId}::uuid FOR UPDATE`;
+    const today = todayInTimeZone(tenant!.timezone);
+    const problem = deliveryClosureProblem(input, today);
+    if (problem) throw new ValidationError({ [problem.field]: problem.code });
+    const upcoming = await tx.deliveryClosure.count({
+      where: { tenantId: ctx.tenantId, endDate: { gte: partsToDate(today) } },
+    });
+    if (upcoming >= DELIVERY_CLOSURE_LIMITS.upcoming) {
+      throw new ConflictError('delivery_closure_limit');
+    }
+    const created = await tx.deliveryClosure.create({
+      data: {
+        tenantId: ctx.tenantId,
+        startDate: partsToDate(input.startDate),
+        endDate: partsToDate(input.endDate),
+        note: input.note,
+        createdById: ctx.userId,
+      },
+      select: { id: true },
+    });
+    const openOrders = await tx.order.count({
+      where: {
+        tenantId: ctx.tenantId,
+        status: { in: [...OPEN_ORDER_STATUSES] },
+        scheduledDate: { gte: partsToDate(input.startDate), lte: partsToDate(input.endDate) },
+      },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.deliveryClosureAdded,
+      entityType: 'DeliveryClosure',
+      entityId: created.id,
+      metadata: {
+        startDate: toIsoDate(input.startDate),
+        endDate: toIsoDate(input.endDate),
+        openOrders,
+      },
+    });
+    return { id: created.id, openOrders };
+  });
+}
+
+/** Togliere una chiusura riapre quei giorni agli ordini online (si toglie davvero: un'impostazione). */
+export async function removeDeliveryClosure(ctx: TenantContext, closureId: string): Promise<void> {
+  requirePermission(ctx, 'tenant:settings:update');
+  if (!isUuid(closureId)) throw new NotFoundError('DeliveryClosure');
+  const removed = await withTenantContext(getDb(), ctx, async (tx) => {
+    const closure = await tx.deliveryClosure.findFirst({
+      where: { id: closureId, tenantId: ctx.tenantId },
+      select: { id: true, startDate: true, endDate: true },
+    });
+    if (!closure) return false;
+    await tx.deliveryClosure.deleteMany({ where: { id: closure.id, tenantId: ctx.tenantId } });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.deliveryClosureRemoved,
+      entityType: 'DeliveryClosure',
+      entityId: closure.id,
+      metadata: {
+        startDate: toIsoDate(dateToParts(closure.startDate)!),
+        endDate: toIsoDate(dateToParts(closure.endDate)!),
+      },
+    });
+    return true;
+  });
+  if (!removed) await notFound(ctx, 'DeliveryClosure', closureId);
 }
 
 // -----------------------------------------------------------------------------

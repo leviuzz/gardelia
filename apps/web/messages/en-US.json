@@ -80,7 +80,12 @@
     "arrange_min_stems": "Choose at least 3 stems for the arrangement.",
     "arrange_not_flowers": "This product can't be arranged: remove the arrangement.",
     "designer_unavailable": "The shop no longer takes designed bouquets online: remove your bouquet from the order.",
-    "designer_changed": "Your bouquet changed (a price, or a flower no longer available): check it and send the order again."
+    "designer_changed": "Your bouquet changed (a price, or a flower no longer available): check it and send the order again.",
+    "delivery_closure_range": "The end date must be on or after the start date.",
+    "delivery_closure_too_long": "A closure lasts up to 92 days: split it in two.",
+    "delivery_closure_past": "Choose a date from today on.",
+    "delivery_closure_too_far": "Choose a date within the next year.",
+    "store_pickup_needs_address": "For in-store pickup, first enter the address in Settings → Main store."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -187,7 +192,8 @@
       "recipe_color_needs_colors": "The ingredient needs at least two colours for the customer to choose.",
       "recipe_color_choices_full": "The customer already picks the colour on 3 ingredients of this recipe, the maximum.",
       "designer_needs_orders": "Turn on online orders first: without them nobody can order their bouquet.",
-      "designer_offered_limit": "You already offer 150 items in «Design your bouquet»: remove some before adding more."
+      "designer_offered_limit": "You already offer 150 items in «Design your bouquet»: remove some before adding more.",
+      "delivery_closure_limit": "You already have 30 upcoming closures: remove one to add another."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -1396,7 +1402,8 @@
     },
     "delivery_window": {
       "added": "{actor} added a delivery time window",
-      "removed": "{actor} removed a delivery time window"
+      "removed": "{actor} removed a delivery time window",
+      "updated": "{actor} changed the days of a delivery window"
     },
     "public_link": {
       "created": "{actor} shared the link for {number}",
@@ -1448,6 +1455,10 @@
       "withdrawn": "{actor} withdrew the new price of contract {number}",
       "applied": "{actor} applied the new price of contract {number}",
       "kept": "{actor} kept the previous price of contract {number}"
+    },
+    "delivery_closure": {
+      "added": "{actor} added a delivery closure",
+      "removed": "{actor} removed a delivery closure"
     }
   },
   "catalog": {

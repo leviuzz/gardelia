@@ -80,7 +80,12 @@
     "arrange_min_stems": "Per la confezione a mazzo scegli almeno 3 steli.",
     "arrange_not_flowers": "Questo prodotto non si confeziona a mazzo: togli la confezione.",
     "designer_unavailable": "Il negozio non prende più rami disegnati online: togli il tuo ramo dall'ordine.",
-    "designer_changed": "Il tuo ramo è cambiato (un prezzo, o un fiore non più disponibile): controllalo e invia di nuovo l'ordine."
+    "designer_changed": "Il tuo ramo è cambiato (un prezzo, o un fiore non più disponibile): controllalo e invia di nuovo l'ordine.",
+    "delivery_closure_range": "La data di fine va lo stesso giorno o dopo quella di inizio.",
+    "delivery_closure_too_long": "Una chiusura dura al massimo 92 giorni: dividila in due.",
+    "delivery_closure_past": "Scegli una data da oggi in poi.",
+    "delivery_closure_too_far": "Scegli una data entro il prossimo anno.",
+    "store_pickup_needs_address": "Per il ritiro in negozio, prima scrivi l'indirizzo in Impostazioni → Negozio principale."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -187,7 +192,8 @@
       "recipe_color_needs_colors": "L'ingrediente deve avere almeno due colori perché il cliente scelga.",
       "recipe_color_choices_full": "Il cliente sceglie già il colore in 3 ingredienti di questa ricetta, il massimo.",
       "designer_needs_orders": "Prima accendi gli ordini online: senza, nessuno può ordinare il suo ramo.",
-      "designer_offered_limit": "Offri già 150 articoli in «Disegna il tuo ramo»: togline qualcuno prima di aggiungerne altri."
+      "designer_offered_limit": "Offri già 150 articoli in «Disegna il tuo ramo»: togline qualcuno prima di aggiungerne altri.",
+      "delivery_closure_limit": "Hai già 30 chiusure in programma: togline una per aggiungerne un'altra."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -1396,7 +1402,8 @@
     },
     "delivery_window": {
       "added": "{actor} ha aggiunto una fascia di consegna",
-      "removed": "{actor} ha tolto una fascia di consegna"
+      "removed": "{actor} ha tolto una fascia di consegna",
+      "updated": "{actor} ha cambiato i giorni di una fascia di consegna"
     },
     "public_link": {
       "created": "{actor} ha condiviso il link di {number}",
@@ -1448,6 +1455,10 @@
       "withdrawn": "{actor} ha ritirato il prezzo nuovo del contratto {number}",
       "applied": "{actor} ha applicato il prezzo nuovo del contratto {number}",
       "kept": "{actor} ha tenuto il prezzo di prima del contratto {number}"
+    },
+    "delivery_closure": {
+      "added": "{actor} ha aggiunto una chiusura delle consegne",
+      "removed": "{actor} ha tolto una chiusura delle consegne"
     }
   },
   "catalog": {
