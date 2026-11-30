@@ -99,13 +99,7 @@
     "pause_not_a_delivery": "Choose the day of a delivery.",
     "pause_too_late": "That delivery can no longer be paused.",
     "pause_after_end": "The subscription ends before that day.",
-    "pause_resume_before_start": "The return must be after the pause starts.",
-    "care_pause_past": "The pause starts today or later.",
-    "care_pause_too_far": "The pause starts within the next 12 months.",
-    "care_pause_after_end": "The contract has already ended by that day.",
-    "care_pause_after_visit": "There is already a visit done or in progress on that day or later: choose a later day.",
-    "care_pause_until_before_start": "The last day of the pause can’t be before the first.",
-    "care_pause_too_long": "A pause lasts at most 12 months (or leave it without an end date)."
+    "pause_resume_before_start": "The return must be after the pause starts."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -2546,6 +2540,13 @@
         "ENDED": "Subscription {number} ended",
         "byBuyerPaused": "The customer paused it from their account",
         "byBuyerResumed": "The customer resumed it from their account"
+      },
+      "careContract": {
+        "STARTED": "Floral Care contract {number} confirmed",
+        "PAUSED": "Floral Care contract {number} paused from {date}",
+        "RESUMED": "Floral Care contract {number} resumed: visits are back from {date}",
+        "PAUSE_CANCELLED": "Pause of Floral Care contract {number} cancelled before it started",
+        "ENDED": "Floral Care contract {number} ended"
       }
     },
     "filters": {
@@ -5290,7 +5291,14 @@
       "date_after_end": "That date is after the contract's last day.",
       "custom_no_slots": "With hand-picked dates each date has its own time slot.",
       "booking_date_unavailable": "One of the dates has no place left: pick another.",
-      "booking_assistant_unavailable": "The shop no longer offers the Plant assistant: remove it to send your booking."
+      "booking_assistant_unavailable": "The shop no longer offers the Plant assistant: remove it to send your booking.",
+      "pause_past": "The pause starts today or later.",
+      "pause_too_far": "The pause starts within the next 12 months.",
+      "pause_after_end": "The contract has already ended by that day.",
+      "pause_after_visit": "There is already a visit done or in progress on that day or later: choose a later day.",
+      "pause_until_before_start": "The last day of the pause can’t be before the first.",
+      "pause_too_long": "A pause lasts at most 12 months (or leave it without an end date).",
+      "date_paused": "The contract is paused on that day: choose another day."
     },
     "conflict": {
       "not_configured": "Save your Floral Care rates first (Settings → Floral Care).",
@@ -5358,7 +5366,9 @@
       "draft_date_past": "One of the draft's dates has passed: change it before confirming.",
       "contract_not_custom": "This contract isn't on hand-picked dates.",
       "booking_assistant_unavailable": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
-      "booking_proposal_declined": "The customer didn't accept your proposal: propose another slot or decline the booking."
+      "booking_proposal_declined": "The customer didn't accept your proposal: propose another slot or decline the booking.",
+      "pause_exists": "This contract already has a pause: resume it or cancel that pause before adding another.",
+      "pause_none": "This contract has no current or scheduled pause."
     },
     "contracts": {
       "title": "Floral Care",

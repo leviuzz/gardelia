@@ -40,6 +40,7 @@ import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { requireEntitlement } from './billing';
 import { openSlotBook } from './care-booking';
+import { pausedDays, pausedOnTx } from './care-generation';
 import { countOpenCareFollowUpsTx } from './care-follow-ups';
 import {
   dbDate,
@@ -485,9 +486,15 @@ export async function getCareVisitMoveOptions(
     const visit = toAgendaVisit(ctx, row, plants, today);
     if (compareDates(from, until) > 0) return { visit, options: [], freeTime: row.isExtra };
     const book = await openSlotBook(tx, ctx.tenantId, { from, until }, { lock: false });
+    // ADR-097: nessuna visita va in un giorno di pausa del contratto.
+    const paused =
+      (await pausedDays(tx, ctx.tenantId, [row.subscriptionId], { from, until })).get(
+        row.subscriptionId,
+      ) ?? new Set<string>();
     const current = dateToParts(row.scheduledDate);
     const options: CareMoveOptionDto[] = [];
     for (let day = from; compareDates(day, until) <= 0; day = addDays(day, 1)) {
+      if (paused.has(toIsoDate(day))) continue;
       for (const slot of book.activeSlots()) {
         if (slot.weekday !== dayOfWeek(day)) continue;
         const own = current && row.slotId === slot.id && compareDates(current, day) === 0;
@@ -554,6 +561,9 @@ export async function moveCareVisit(
       (end && compareDates(input.date, end) > 0)
     ) {
       throw new ValidationError({ date: 'care_move_out_of_range' });
+    }
+    if (await pausedOnTx(tx, ctx.tenantId, visit.subscriptionId, input.date)) {
+      throw new ValidationError({ date: 'care_date_paused' });
     }
     const current = dateToParts(visit.scheduledDate);
     const sameDay =

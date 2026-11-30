@@ -76,6 +76,7 @@ import type { CareSettings } from '@floral/db';
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
+import { currentPausesTx } from '../delivery-subscription-internals';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
@@ -86,8 +87,16 @@ import {
   cancelOpenVisitsTx,
   createCareDateVisitsTx,
   extendCareVisitsTx,
+  pausedDays,
+  pausedOnTx,
   type CareGenerationResult,
 } from './care-generation';
+import {
+  carePauseDtoTx,
+  carePauseFormTx,
+  type CarePauseDto,
+  type CarePauseFormDto,
+} from './care-pauses';
 import {
   addressLineOf,
   dbDate,
@@ -296,6 +305,12 @@ export interface CareContractDetailDto {
   /** Le date ammesse da «Aggiungi date» e dal modulo: da oggi a 12 mesi (`AAAA-MM-GG`). */
   readonly datesMin: string;
   readonly datesMax: string;
+  /** ADR-097: la pausa in corso o in programma di un contratto attivo, o null. */
+  readonly pause: CarePauseDto | null;
+  /** «Metti in pausa» (contratto attivo senza pausa, per chi può scrivere), o null. */
+  readonly pauseForm: CarePauseFormDto | null;
+  /** «Riprendi» o, prima che cominci, «Annulla la pausa». */
+  readonly canResume: boolean;
 }
 
 export interface CareContractListItemDto {
@@ -318,6 +333,8 @@ export interface CareContractListItemDto {
   readonly priceDeclined: boolean;
   /** Il cliente ha chiesto un pacchetto dell'assistente, ancora da approvare (M6-3b). */
   readonly packRequested: boolean;
+  /** ADR-097: «In pausa» (già cominciata) o «Pausa in programma»; null senza pausa. */
+  readonly pause: 'RUNNING' | 'SCHEDULED' | null;
 }
 
 export interface CareContractListResult {
@@ -1665,6 +1682,17 @@ export async function addCareContractDates(
     if (end && input.customDates.some((item) => compareDates(item.date, end) > 0)) {
       throw new ValidationError({ customDates: 'care_date_after_end' });
     }
+    // ADR-097: nessuna data nei giorni di pausa del contratto.
+    const paused =
+      (
+        await pausedDays(tx, ctx.tenantId, [subscription.id], {
+          from: input.customDates[0]!.date,
+          until: input.customDates[input.customDates.length - 1]!.date,
+        })
+      ).get(subscription.id) ?? new Set<string>();
+    if (input.customDates.some((item) => paused.has(toIsoDate(item.date)))) {
+      throw new ValidationError({ customDates: 'care_date_paused' });
+    }
     const days = input.customDates.map((item) => dbDate(item.date));
     const used = await tx.careVisit.count({
       where: {
@@ -1725,6 +1753,8 @@ export interface CareDateSlotsDto {
   readonly closed: boolean;
   /** Il contratto ha già una visita quel giorno (o la data è già stata usata). */
   readonly used: boolean;
+  /** ADR-097: quel giorno il contratto è in pausa (nessuna visita). */
+  readonly paused: boolean;
 }
 
 /**
@@ -1762,6 +1792,7 @@ export async function previewCareDateSlots(
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'floralCare', tx);
     let used = false;
+    let paused = false;
     let contractSeats = seats;
     if (subscriptionId) {
       const subscription = await tx.customerSubscription.findFirst({
@@ -1784,6 +1815,7 @@ export async function previewCareDateSlots(
         },
       });
       used = Boolean(busy.get(subscription.id)?.has(toIsoDate(date.data))) || sameDay > 0;
+      paused = await pausedOnTx(tx, ctx.tenantId, subscription.id, date.data);
     }
     const book = await openSlotBook(
       tx,
@@ -1802,7 +1834,7 @@ export async function previewCareDateSlots(
         available:
           !book.blockFor(slot.id, date.data) && book.free(slot.id, date.data) >= contractSeats,
       }));
-    return { slots, closed: book.dayBlock(date.data) !== null, used };
+    return { slots, closed: book.dayBlock(date.data) !== null, used, paused };
   });
   if (found === null) {
     return subscriptionId ? notFound(ctx, 'CustomerSubscription', subscriptionId) : null;
@@ -2068,6 +2100,19 @@ export async function getCareContract(
           })
         : Promise.resolve([]),
     ]);
+    // ADR-097: la pausa di un contratto attivo; il modulo solo senza pausa e per chi può scrivere.
+    const active = subscription.status === 'ACTIVE';
+    const pause = active ? await carePauseDtoTx(tx, ctx.tenantId, subscriptionId, today) : null;
+    const pauseForm =
+      active && pause === null && hasPermission(ctx, 'subscriptions:write')
+        ? await carePauseFormTx(
+            tx,
+            ctx.tenantId,
+            subscriptionId,
+            today,
+            dateToParts(subscription.endDate),
+          )
+        : null;
     return {
       subscription,
       plants,
@@ -2082,6 +2127,8 @@ export async function getCareContract(
       priceRecipients,
       draftDates,
       dateVisits,
+      pause,
+      pauseForm,
     };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
@@ -2249,6 +2296,12 @@ export async function getCareContract(
     assistantEnabled: subscription.assistantEnabled,
     datesMin: toIsoDate(datesBounds.min),
     datesMax: toIsoDate(datesBounds.max),
+    pause: found.pause,
+    pauseForm: found.pauseForm,
+    canResume:
+      hasPermission(ctx, 'subscriptions:write') &&
+      subscription.status === 'ACTIVE' &&
+      found.pause !== null,
   };
 }
 
@@ -2295,7 +2348,8 @@ async function toListItems(
 ): Promise<CareContractListItemDto[]> {
   const ids = rows.map((row) => row.id);
   const today = todayInTimeZone(ctx.timezone);
-  const [next, pending, plants, overdue, declined, packs] = await Promise.all([
+  const activeIds = rows.filter((row) => row.status === 'ACTIVE').map((row) => row.id);
+  const [next, pending, plants, overdue, declined, packs, pauses] = await Promise.all([
     tx.careVisit.groupBy({
       by: ['subscriptionId'],
       where: {
@@ -2330,6 +2384,7 @@ async function toListItems(
       where: { tenantId: ctx.tenantId, subscriptionId: { in: ids }, status: 'PENDING' },
       select: { subscriptionId: true },
     }),
+    currentPausesTx(tx, ctx.tenantId, activeIds, today),
   ]);
   const declinedIds = new Set(declined.map((row) => row.subscriptionId));
   const packIds = new Set(packs.map((row) => row.subscriptionId));
@@ -2352,7 +2407,17 @@ async function toListItems(
     overdue: overdue.has(row.id),
     priceDeclined: declinedIds.has(row.id),
     packRequested: packIds.has(row.id),
+    pause: pauseState(pauses.get(row.id), today),
   }));
+}
+
+/** ADR-097: il segno della pausa nell'elenco (una pausa vuota o finita non c'è già più). */
+function pauseState(
+  pause: { readonly startDate: CalendarDate } | undefined,
+  today: CalendarDate,
+): CareContractListItemDto['pause'] {
+  if (!pause) return null;
+  return compareDates(pause.startDate, today) <= 0 ? 'RUNNING' : 'SCHEDULED';
 }
 
 const listInclude = {

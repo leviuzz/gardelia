@@ -485,6 +485,8 @@ export async function exportTenantData(
   const contractNumber = new Map(
     data.contracts.map((row) => [row.id, formatSubscriptionNumber(row.number)]),
   );
+  // La tabella delle pause serve alle consegne (M7-2) e a Floral Care (ADR-097): un file per tipo.
+  const contractKind = new Map(data.contracts.map((row) => [row.id, row.kind]));
   const stockItem = new Map(data.stock.map((row) => [row.id, row.catalogItemId]));
   const chargeNumber = new Map(
     data.charges.map((row) => [row.id, formatCareChargeNumber(row.number)]),
@@ -983,7 +985,7 @@ export async function exportTenantData(
               : null,
         },
       ],
-      data.subscriptionPauses,
+      data.subscriptionPauses.filter((row) => contractKind.get(row.subscriptionId) === 'DELIVERY'),
     ),
     section<SubscriptionChange>(
       'suscripciones_cambios.csv',
@@ -1045,6 +1047,19 @@ export async function exportTenantData(
         { header: 'Estado', value: (r) => LABELS.record[r.status] },
       ],
       data.plants,
+    ),
+    // ADR-097: le pause dei contratti (giorni e date; l'ultimo giorno è il giorno prima della ripresa).
+    section<SubscriptionPause>(
+      'floral_care_pausas.csv',
+      'pausas de los contratos de Floral Care',
+      [
+        { header: 'Contrato', value: (r) => contractNumber.get(r.subscriptionId) },
+        { header: 'Primer día en pausa', value: (r) => day(r.startDate) },
+        { header: 'Vuelven las visitas el', value: (r) => day(r.resumeDate) },
+        { header: 'Pausada el', value: (r) => dateTime(r.createdAt) },
+        { header: 'Reanudada o cancelada el', value: (r) => dateTime(r.endedAt) },
+      ],
+      data.subscriptionPauses.filter((row) => contractKind.get(row.subscriptionId) === 'CARE'),
     ),
     // Cargos e pagamenti di Floral Care (ADR-082): lo stato si calcola nel giorno della fioreria,
     // come in "Cobros".

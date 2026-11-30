@@ -55,7 +55,7 @@ import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { requireEntitlement } from './billing';
 import { lockCareSlots, openSlotBook, type SlotBook } from './care-booking';
-import { busyDays } from './care-generation';
+import { busyDays, pausedDays } from './care-generation';
 import { dbDate, isoOf, laterDate, requiredParts } from './care-internals';
 import { deliverCareEmail, deliverCareEmailsWithin, type CareMailDeps } from './care-visit-work';
 import { dateToParts } from './quote-internals';
@@ -363,12 +363,15 @@ async function planChanges(
     return visits.map((visit) => ({ visit, outcome: 'CANCELLED', to: null }));
   }
   const tomorrow = addDays(today, 1);
-  const busy = await busyDays(
-    tx,
-    ctx.tenantId,
-    [...new Set(visits.map((visit) => visit.subscriptionId))],
-    { from: firstOfMonth(input.startDate), until: lastOfMonth(input.endDate) },
-  );
+  const contracts = [...new Set(visits.map((visit) => visit.subscriptionId))];
+  const range = { from: firstOfMonth(input.startDate), until: lastOfMonth(input.endDate) };
+  const busy = await busyDays(tx, ctx.tenantId, contracts, range);
+  // ADR-097: nessuna visita si sposta in un giorno di pausa del suo contratto.
+  for (const [id, days] of await pausedDays(tx, ctx.tenantId, contracts, range)) {
+    const set = busy.get(id) ?? new Set<string>();
+    for (const day of days) set.add(day);
+    busy.set(id, set);
+  }
   const changes: PlannedChange[] = [];
   for (const visit of visits) {
     const date = requiredParts(visit.scheduledDate ?? new Date(0));
