@@ -863,7 +863,7 @@ dettaglio tecnico va in ADR-090 quando parte.
   giorni; l'ora limite per gli ordini di oggi; quanti ordini la fioreria prende per giorno e per
   fascia).
 
-## 12. M8, clienti che tornano (piano di dettaglio del 30/11; M8-1 e M8-2 fatti sul ramo di lavoro; ADR-094)
+## 12. M8, clienti che tornano (M8-1, M8-2 e la revisione su staging il 30/11; ADR-094)
 
 - **Perché:** chi ha comprato una volta deve tornare (C4, C5, C6, C9, F11, F12). Oggi chi compra
   online entra nel CRM senza poter dire sì alle promozioni; le sue date speciali restano a lui; i
@@ -953,7 +953,7 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **registro:** `customer.consent_given` (da dove e versione del testo), `customer.unsubscribed`
     anche da «Mi cuenta», `order.promo_code_removed`; in `order.placed_online` il codice usato e la
     data condivisa (sì o no). Mai email, telefoni, codici o testi.
-- **M8-1, fatto (30/11, sul ramo di lavoro):** dominio, migrazioni `buyer_marketing` e
+- **M8-1, fatto (30/11, su staging con M8-2):** dominio, migrazioni `buyer_marketing` e
   `buyer_occasion_shops`, servizi (`buyer-marketing.test.ts`, `online-promo-codes.test.ts`, con due
   invii insieme sullo stesso codice) e pagine con l'E2E `marketplace-loyalty.spec.ts` a 320 px: chi
   compra, con il codice arrivato per email, prima ne prova uno sbagliato, poi applica il suo (lo
@@ -1019,7 +1019,7 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **DA VALIDARE (M8-2):** opinioni pubblicate con nome e iniziale, le loro regole, la risposta
     pubblica e la moderazione (PROFECO, LFPDPPP; termini per chi compra e per le fiorerie); l'email
     del giorno dopo come finalità necessaria.
-  - **Fatto (30/11, sul ramo di lavoro), con le differenze dal piano:**
+  - **Fatto (30/11, su staging), con le differenze dal piano:**
     - la bozza di «Ripeti l'ordine» ricorda da quale ordine nasce (`Order.repeatedFromOrderId`,
       migrazione `order_repeat_source`): una bozza nuova nasce «ritiro» senza dati, quindi senza la
       colonna il modulo non avrebbe potuto ripartire dal ritiro; la bozza e poi l'ordine dicono
@@ -1077,6 +1077,54 @@ dettaglio tecnico va in ADR-090 quando parte.
      sempre l'origine del cliente: le allineiamo? Intanto resta com'è;
   4. i codici generali per tutti («MAYO10», a pagamento per O-11): li vuoi, e quando? Non sono in
      M8.
+
+## 13. M7, fiori ogni settimana (piano di dettaglio del 30/11)
+
+- **Perché:** «Flores cada semana» c'è in vetrina da M5, ma il preventivo accettato diventa un ordine
+  solo e gli altri si fanno a mano. M7 lo trasforma in un abbonamento con un ordine che nasce da solo
+  ogni settimana (C7, F9; SUB-01 P0 della spec; il blocco 7 di FLORAL_CARE_PLAN).
+- **Due rilasci:** M7-1 «L'abbonamento e gli ordini automatici»; M7-2 «Cambi, pausa e numeri» (il
+  cambio accettato da chi compra come il prezzo nuovo di M6-2a, la pausa, «Mi cuenta → Flores cada
+  semana», il report «Abbonamenti»), con il suo piano dopo M7-1.
+- **M7-1, chi compra (es-MX):**
+  - nel modulo l'indirizzo con Google e solo le fasce del giorno scelto (oggi le offre tutte: lo
+    correggo);
+  - «Tu cotización» con il piano: «Cada jueves, de 10:00 a 14:00 · desde el 7 de enero · por 3 meses
+    (13 entregas)», «Por entrega: flores $650 + envío $80 = $730», «Pagas cada entrega directo a
+    {florería}. No se cobra nada por adelantado.»;
+  - creato l'abbonamento: «Tu suscripción · Activa» con le prossime 8 consegne, «Saltar esta
+    entrega» fino a 3 giorni prima, «Cancelar suscripción» quando vuole, senza costi;
+  - ogni settimana l'email «Tu pedido de esta semana: PED-0123» con il totale e come pagare; l'ordine
+    in «Mis pedidos» con il segno «Flores cada semana»; fra le email dei passi solo «Entregado»;
+    l'opinione una volta sola, dopo la prima consegna;
+  - le email della settimana chiusa, della consegna saltata dalla fioreria e della fine.
+- **M7-1, il fiorista (it-IT):**
+  - nel preventivo nato da «Fiori ogni settimana» la scheda «Ogni settimana» già compilata (giorno,
+    fascia, dal, per quanto, consegna o ritiro, costo di consegna); negli altri l'interruttore «Si
+    ripete ogni settimana» per i clienti del banco;
+  - con il preventivo accettato, «Crea l'abbonamento»: le prime 8 consegne con gli avvisi del banco,
+    poi «Conferma l'abbonamento»;
+  - Ordini → «Abbonamenti» e la pagina «Abbonamento SUS-0012» (prossime consegne, «Salta questa
+    consegna», gli ordini nati, «Termina l'abbonamento»);
+  - ogni ordine nasce da solo 2 giorni prima, già confermato e con la merce da parte; un giorno chiuso
+    fa saltare la settimana e lo diciamo al cliente; le consegne in programma contano nella capienza
+    (Giorno, Calendario, «Chiusure»).
+- **PROPOSTO (M7-1):** gli abbonamenti come contratti di tipo «consegne» (numero SUS-); il piano nel
+  preventivo; il prezzo vale per una consegna; l'ordine 2 giorni prima, il salto fino a 3 giorni
+  prima; ogni consegna si paga come un ordine; il giorno chiuso salta; le consegne in programma nella
+  capienza; annullamento libero e senza rinnovo tacito; la richiesta si chiude quando parte; solo
+  «Entregado» fra le email dei passi e un'opinione sola; anche per il banco (senza email, con «Sì, ho
+  avvisato il cliente»); il canale «Abbonamenti» nei Report; l'entitlement Floral Care per crearli.
+- **DA VALIDARE:** PROFECO (cosa dire prima di accettare, annullamento, niente rinnovo tacito,
+  consegne saltate, prezzi cambiati solo se accettati); il contador (CFDI per consegna o al mese, IVA,
+  fee D-24 per consegna); l'aviso (indirizzo e chi riceve tenuti per la durata).
+- **Domande al founder** (intanto vado avanti con il primo):
+  1. chi compra paga per consegna, come un ordine, o con un conto al mese come Floral Care? (per
+     consegna);
+  2. prezzo dal preventivo, o subito da una lista di misure («Chico $450 · Mediano $650 por entrega»)?
+     (preventivo, la lista dopo);
+  3. solo ogni settimana, o anche ogni 15 giorni? (ogni settimana; il resto è un passo piccolo dopo);
+  4. con quale piano? (con Floral Care; oggi è tutto acceso).
 
 ## PROPOSTO (da confermare)
 

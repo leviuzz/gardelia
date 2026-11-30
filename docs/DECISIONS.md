@@ -3289,9 +3289,10 @@ niente codice nuovo»):**
   il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» con la revisione su staging
   il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; M4
   «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
-  e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094): M8-1
-  «Consenso, date speciali e codici online» e M8-2 «Opinioni, ordina di nuovo e report online» sul
-  ramo di lavoro, poi la revisione di tutto il blocco e staging; poi M7.
+  e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094: M8-1
+  «Consenso, date speciali e codici online», M8-2 «Opinioni, ordina di nuovo e report online» e la
+  revisione di tutto il blocco) su staging il 30/11; poi M7 «Fiori ogni settimana» (piano in
+  `docs/MARKETPLACE_FLOWS.md` §13).
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4282,7 +4283,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   tutto M4 (`df3892b`, `118f367`, `a31408f`) su staging: merge `189ba64`, CI run 370 sul ramo e
   371 su `staging`.
 
-### ADR-094 — Marketplace M8: clienti che tornano — M8-1 E M8-2 SUL RAMO DI LAVORO (30/11/2026)
+### ADR-094 — Marketplace M8: clienti che tornano — SU STAGING (M8-1, M8-2 e la revisione, 30/11/2026)
 
 - **Contesto:** blocco M8 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §12): chi
   ha comprato una volta deve tornare. Prima di M8 chi compra online entrava nel CRM senza poter dire
@@ -4506,9 +4507,10 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
 - **DA VALIDARE** (`docs/legal/README.md`): opinioni pubblicate con nome e iniziale, le regole, la
   risposta pubblica e la moderazione (PROFECO, LFPDPPP; termini per chi compra e per le fiorerie);
   l'email del giorno dopo è una finalità necessaria o in più (aviso de privacidad).
-- **Stato:** M8-1 sul ramo di lavoro (S1 `defc543` dominio, S2 `812aeaa` migrazione `buyer_marketing`,
-  S3 `49eeb08` servizi con `20261130200000_buyer_occasion_shops`, S4 `2b666ad` pagine ed E2E
-  `marketplace-loyalty.spec.ts` a 320 px); M8-2 dopo (sotto), poi la revisione di tutto M8.
+- **Stato:** M8-1 (S1 `defc543` dominio, S2 `812aeaa` migrazione `buyer_marketing`, S3 `49eeb08`
+  servizi con `20261130200000_buyer_occasion_shops`, S4 `2b666ad` pagine ed E2E
+  `marketplace-loyalty.spec.ts` a 320 px), M8-2 (sotto) e la revisione di tutto M8 (sotto) su staging:
+  merge `c82893a` (CI run 397 sul ramo, 398 su `staging`).
 
 #### Revisione di tutto M8 (30/11/2026)
 

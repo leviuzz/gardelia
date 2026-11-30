@@ -1770,7 +1770,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — sul ramo di lavoro
+### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — su staging
 
 - **Chi compra:** nella pagina dell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te
   fue?» con le stelle e un commento facoltativo, poi «Eliminar mi opinión»; l'email «¿Cómo te fue con
@@ -1815,10 +1815,19 @@ founder il 26/11, in cinque passi come M3-1.
   «+55 …» messicani e +1 di 11 cifre; nessuna risposta a un'opinione nascosta; il dialogo di
   «Eliminar mi opinión» senza date passate; il riepilogo delle opinioni letto una volta; CLAUDE.md
   §4.3 e §5 allineati. Due lasciati come sono, con il perché (ADR-094).
-- **Prossimo:** i controlli completi e l'E2E completo, la CI, staging, la nota e il recap; poi il piano
-  di dettaglio di M7.
+- **Controlli della chiusura:** lint, formato, tipi, 2004 test (190 file), migrazioni uguali allo
+  schema, build; E2E completo in locale 141 su 142 al primo giro (`marketplace-services.spec.ts` si
+  fermava ai massimi di 20 servizi e 6 foto lasciati dalle esecuzioni di prima nel database locale:
+  ora li archivia prima di partire, `018cf8e`), poi verde. CI run 397 verde su `018cf8e`,
+  E2E compreso.
+- **Staging:** merge `c82893a` su `staging` (autore il founder, ADR-041), CI run 398 verde. Le
+  migrazioni nuove (`buyer_marketing`, `buyer_occasion_shops`, `order_reviews`,
+  `buyer_orders_reorder`, `order_repeat_source`, `buyer_orders_reorder_rule`,
+  `order_first_response_backfill`) le applica il deploy di Vercel; nessuna variabile nuova.
+- **Prossimo:** M7 «Fiori ogni settimana», con il piano di dettaglio in `docs/MARKETPLACE_FLOWS.md`
+  §13; M9-2 aspetta le tre risposte del founder sui costi.
 
-### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — sul ramo di lavoro
+### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — su staging
 
 - **Chi compra:** nel modulo d'ordine «Código de descuento» con «Aplicar» (il codice personale della
   promo arrivato per email vale online, lo sconto lo calcola il server), «¿Es para una fecha
