@@ -350,14 +350,16 @@ export const CARE_VISIT_HOLDING_STATUSES: readonly CareVisitStatus[] = [
 
 /**
  * Perché una visita è cancellata. Le prime due le mette il sistema (calendario cambiato, contratto
- * finito: la visita è sostituita o non più dovuta); le altre le sceglie la fioreria. Ai cargos
- * (blocco 3) serve sapere chi l'ha tolta: se è la fioreria, è un credito.
+ * finito: la visita è sostituita o non più dovuta); `SHOP` e `CUSTOMER` le sceglie la fioreria;
+ * `PAUSE` la mette la pausa del contratto (ADR-097: la visita non si paga). Ai cargos (blocco 3)
+ * serve sapere chi l'ha tolta: se non è il cliente, è un credito.
  */
 export const CARE_VISIT_CANCEL_REASONS = [
   'SCHEDULE_CHANGE',
   'CONTRACT_END',
   'SHOP',
   'CUSTOMER',
+  'PAUSE',
 ] as const;
 export type CareVisitCancelReason = (typeof CARE_VISIT_CANCEL_REASONS)[number];
 

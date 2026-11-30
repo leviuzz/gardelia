@@ -99,7 +99,13 @@
     "pause_not_a_delivery": "Elige el día de una entrega.",
     "pause_too_late": "Esa entrega ya no se puede pausar.",
     "pause_after_end": "La suscripción termina antes de ese día.",
-    "pause_resume_before_start": "La vuelta tiene que ser después del inicio de la pausa."
+    "pause_resume_before_start": "La vuelta tiene que ser después del inicio de la pausa.",
+    "care_pause_past": "La pausa empieza hoy o después.",
+    "care_pause_too_far": "La pausa empieza dentro de los próximos 12 meses.",
+    "care_pause_after_end": "Ese día el contrato ya terminó.",
+    "care_pause_after_visit": "Ya hay una visita hecha o en curso ese día o después: elige un día posterior.",
+    "care_pause_until_before_start": "El último día de la pausa no puede ser antes del primero.",
+    "care_pause_too_long": "Una pausa dura como máximo 12 meses (o déjala sin fecha de fin)."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -1741,7 +1747,9 @@
       "delivery_change_withdrawn": "{actor} retiró el cambio de la suscripción {number}",
       "delivery_change_accepted": "{actor} aceptó el cambio de la suscripción {number}",
       "delivery_change_declined": "{actor} dijo que no al cambio de la suscripción {number}",
-      "delivery_change_kept": "{actor} dejó la suscripción {number} como estaba"
+      "delivery_change_kept": "{actor} dejó la suscripción {number} como estaba",
+      "care_paused": "{actor} pausó el contrato {number}",
+      "care_resumed": "{actor} reanudó el contrato {number}"
     },
     "storefront_service": {
       "saved": "{actor} actualizó un servicio de la tienda en línea",
@@ -5417,7 +5425,8 @@
       "SCHEDULE_CHANGE": "Cambio de calendario",
       "CONTRACT_END": "Fin del contrato",
       "SHOP": "La quitó la florería",
-      "CUSTOMER": "La pidió el cliente"
+      "CUSTOMER": "La pidió el cliente",
+      "PAUSE": "Contrato en pausa"
     },
     "contractForm": {
       "newTitle": "Nuevo contrato de Floral Care",
@@ -6011,7 +6020,8 @@
         "SCHEDULE_CHANGE": "cambio de horario",
         "CONTRACT_END": "fin del contrato",
         "NOT_DONE": "no pudimos ir",
-        "CUSTOMER": "el cliente avisó a tiempo"
+        "CUSTOMER": "el cliente avisó a tiempo",
+        "PAUSE": "contrato en pausa"
       },
       "total": "Total",
       "paid": "Pagado",

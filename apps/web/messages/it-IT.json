@@ -99,7 +99,13 @@
     "pause_not_a_delivery": "Scegli il giorno di una consegna.",
     "pause_too_late": "Quella consegna non si può più mettere in pausa.",
     "pause_after_end": "L’abbonamento finisce prima di quel giorno.",
-    "pause_resume_before_start": "Il ritorno deve essere dopo l’inizio della pausa."
+    "pause_resume_before_start": "Il ritorno deve essere dopo l’inizio della pausa.",
+    "care_pause_past": "La pausa comincia oggi o dopo.",
+    "care_pause_too_far": "La pausa comincia entro i prossimi 12 mesi.",
+    "care_pause_after_end": "Quel giorno il contratto è già finito.",
+    "care_pause_after_visit": "C’è già una visita fatta o in corso quel giorno o dopo: scegli un giorno successivo.",
+    "care_pause_until_before_start": "L’ultimo giorno della pausa non può venire prima del primo.",
+    "care_pause_too_long": "Una pausa dura al massimo 12 mesi (oppure lasciala senza fine)."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -1741,7 +1747,9 @@
       "delivery_change_withdrawn": "{actor} ha ritirato il cambio dell’abbonamento {number}",
       "delivery_change_accepted": "{actor} ha accettato il cambio dell’abbonamento {number}",
       "delivery_change_declined": "{actor} ha detto no al cambio dell’abbonamento {number}",
-      "delivery_change_kept": "{actor} ha tenuto l’abbonamento {number} com’era"
+      "delivery_change_kept": "{actor} ha tenuto l’abbonamento {number} com’era",
+      "care_paused": "{actor} ha messo in pausa il contratto {number}",
+      "care_resumed": "{actor} ha ripreso il contratto {number}"
     },
     "storefront_service": {
       "saved": "{actor} ha aggiornato un servizio in vetrina",
@@ -5417,7 +5425,8 @@
       "SCHEDULE_CHANGE": "Cambio di calendario",
       "CONTRACT_END": "Fine del contratto",
       "SHOP": "L’ha tolta la fioreria",
-      "CUSTOMER": "L’ha chiesto il cliente"
+      "CUSTOMER": "L’ha chiesto il cliente",
+      "PAUSE": "Contratto in pausa"
     },
     "contractForm": {
       "newTitle": "Nuovo contratto di Floral Care",
@@ -6011,7 +6020,8 @@
         "SCHEDULE_CHANGE": "cambio di orario",
         "CONTRACT_END": "fine del contratto",
         "NOT_DONE": "non siamo potuti andare",
-        "CUSTOMER": "il cliente ha avvisato in tempo"
+        "CUSTOMER": "il cliente ha avvisato in tempo",
+        "PAUSE": "contratto in pausa"
       },
       "total": "Totale",
       "paid": "Pagato",

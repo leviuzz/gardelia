@@ -123,6 +123,8 @@ export const CARE_CREDIT_REASONS = [
   'NOT_DONE',
   /** Il cliente l'ha cancellata in tempo (o la fioreria non la cobra, "No cobrar esta vez"). */
   'CUSTOMER',
+  /** Il contratto era in pausa quel giorno (ADR-097). */
+  'PAUSE',
 ] as const;
 export type CareCreditReason = (typeof CARE_CREDIT_REASONS)[number];
 
@@ -345,6 +347,7 @@ export function careCreditReason(visit: {
   if (visit.cancelReason === 'SCHEDULE_CHANGE') return 'SCHEDULE_CHANGE';
   if (visit.cancelReason === 'CONTRACT_END') return 'CONTRACT_END';
   if (visit.cancelReason === 'CUSTOMER') return 'CUSTOMER';
+  if (visit.cancelReason === 'PAUSE') return 'PAUSE';
   return 'SHOP';
 }
 

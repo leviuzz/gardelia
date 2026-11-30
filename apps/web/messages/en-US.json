@@ -99,7 +99,13 @@
     "pause_not_a_delivery": "Choose the day of a delivery.",
     "pause_too_late": "That delivery can no longer be paused.",
     "pause_after_end": "The subscription ends before that day.",
-    "pause_resume_before_start": "The return must be after the pause starts."
+    "pause_resume_before_start": "The return must be after the pause starts.",
+    "care_pause_past": "The pause starts today or later.",
+    "care_pause_too_far": "The pause starts within the next 12 months.",
+    "care_pause_after_end": "The contract has already ended by that day.",
+    "care_pause_after_visit": "There is already a visit done or in progress on that day or later: choose a later day.",
+    "care_pause_until_before_start": "The last day of the pause can’t be before the first.",
+    "care_pause_too_long": "A pause lasts at most 12 months (or leave it without an end date)."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -1741,7 +1747,9 @@
       "delivery_change_withdrawn": "{actor} withdrew the change to subscription {number}",
       "delivery_change_accepted": "{actor} accepted the change to subscription {number}",
       "delivery_change_declined": "{actor} declined the change to subscription {number}",
-      "delivery_change_kept": "{actor} kept subscription {number} as it was"
+      "delivery_change_kept": "{actor} kept subscription {number} as it was",
+      "care_paused": "{actor} paused contract {number}",
+      "care_resumed": "{actor} resumed contract {number}"
     },
     "storefront_service": {
       "saved": "{actor} updated a service in the online store",
@@ -5417,7 +5425,8 @@
       "SCHEDULE_CHANGE": "Schedule change",
       "CONTRACT_END": "Contract ended",
       "SHOP": "Removed by the shop",
-      "CUSTOMER": "Customer’s request"
+      "CUSTOMER": "Customer’s request",
+      "PAUSE": "Contract paused"
     },
     "contractForm": {
       "newTitle": "New Floral Care contract",
@@ -6011,7 +6020,8 @@
         "SCHEDULE_CHANGE": "schedule change",
         "CONTRACT_END": "contract ended",
         "NOT_DONE": "we couldn’t go",
-        "CUSTOMER": "the customer cancelled in time"
+        "CUSTOMER": "the customer cancelled in time",
+        "PAUSE": "contract paused"
       },
       "total": "Total",
       "paid": "Paid",

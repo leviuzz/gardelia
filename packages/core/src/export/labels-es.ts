@@ -257,6 +257,7 @@ export const LABELS = {
     CONTRACT_END: 'Fin del contrato',
     NOT_DONE: 'No pudimos ir',
     CUSTOMER: 'El cliente avisó a tiempo',
+    PAUSE: 'Contrato en pausa',
   } satisfies Record<CareCreditReason, string>,
   careBlockAction: {
     MOVE: 'Se mueven a otro día',
