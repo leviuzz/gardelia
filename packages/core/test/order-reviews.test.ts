@@ -1,7 +1,15 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
-import { addDays, dayOfWeek, toIsoDate, todayInTimeZone, type CalendarDate } from '@floral/domain';
+import {
+  addDays,
+  dayOfWeek,
+  parseCsv,
+  toIsoDate,
+  todayInTimeZone,
+  type CalendarDate,
+} from '@floral/domain';
 import {
   ForbiddenError,
   MemoryMailer,
@@ -13,6 +21,8 @@ import {
   countOrderReviewsToAnswer,
   createCatalogItem,
   deleteBuyerOrderReview,
+  exportBuyerData,
+  exportTenantData,
   getBuyerOrder,
   getOrderReview,
   listOrderReviews,
@@ -461,6 +471,53 @@ describe('Gardelia decide sulle segnalate (operazioni di piattaforma)', () => {
       moderateReview({ operatorEmail: operator.email, reviewId: review!.id, decision: 'KEEP' }),
     ).resolves.toMatchObject({ status: 'VISIBLE' });
     expect((await getOrderReview(shop.owner, orderId))?.status).toBe('VISIBLE');
+  });
+});
+
+describe('le opinioni nei dati', () => {
+  it('lo ZIP della fioreria ha `pedidos_opiniones.csv` con le sue; «Descargar mis datos» le tue', async () => {
+    const sol = await buyer('Sol Datos Pérez');
+    const orderId = await pickedUp(sol);
+    await publishBuyerOrderReview(sol, orderId, { rating: '4', comment: 'Muy lindo.' }, null);
+    await replyToOrderReview(shop.owner, orderId, { reply: '¡Gracias, Sol!' });
+    const foreigner = await buyer('Fede Ajeno');
+    const foreignOrder = await pickedUp(foreigner, other, foreignBouquet);
+    await publishBuyerOrderReview(
+      foreigner,
+      foreignOrder,
+      { rating: '2', comment: 'Ajeno.' },
+      null,
+    );
+
+    const rowsOf = async (target: TestShop) => {
+      const entries = unzipSync((await exportTenantData(target.owner)).bytes);
+      const [header, ...rows] = parseCsv(
+        strFromU8(entries['pedidos_opiniones.csv']!).replace(/^\uFEFF/, ''),
+        ',',
+      );
+      return rows.map((row) => Object.fromEntries(header!.map((k, i) => [k, row[i] ?? ''])));
+    };
+    const rows = await rowsOf(shop);
+    expect(rows.find((row) => row.Comentario === 'Muy lindo.')).toMatchObject({
+      Cliente: 'Sol P.',
+      Estrellas: '4',
+      'Respuesta de la florería': '¡Gracias, Sol!',
+      Estado: 'Visible',
+    });
+    expect(rows.some((row) => row.Comentario === 'Ajeno.')).toBe(false);
+    expect((await rowsOf(other)).map((row) => row.Comentario)).toEqual(['Ajeno.']);
+
+    const mine = await exportBuyerData(sol);
+    expect(mine.orderReviews).toEqual([
+      expect.objectContaining({
+        shop: 'Florería Opiniones',
+        rating: 4,
+        comment: 'Muy lindo.',
+        reply: '¡Gracias, Sol!',
+        status: 'VISIBLE',
+      }),
+    ]);
+    expect((await exportBuyerData(await buyer('Sin Opiniones'))).orderReviews).toEqual([]);
   });
 });
 

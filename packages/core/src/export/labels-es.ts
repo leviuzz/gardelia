@@ -273,6 +273,15 @@ export const LABELS = {
   /** M3-3: prove di pagamento e contanti di chi consegna. */
   moneyReviewStatus: { PENDING: 'En revisión', CONFIRMED: 'Confirmado', REJECTED: 'Rechazado' },
   proofPhotoDeleted: 'borrada',
+  /** M8-2: le opinioni sugli ordini online. */
+  reviewAnonymousAuthor: 'Cliente',
+  orderReviewStatus: { VISIBLE: 'Visible', HIDDEN: 'Oculta por Gardelia' },
+  orderReviewReportReason: {
+    OFFENSIVE: 'Lenguaje ofensivo',
+    PERSONAL_DATA: 'Datos personales',
+    NOT_ABOUT_ORDER: 'No habla de este pedido',
+    OTHER: 'Otro motivo',
+  },
   /** M5: servizi in vetrina e richieste. */
   storefrontServiceKind: {
     ...STOREFRONT_SERVICE_PRESET_NAMES_ES,

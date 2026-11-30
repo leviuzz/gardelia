@@ -380,6 +380,17 @@ export interface BuyerDataExport {
     readonly status: string;
     readonly rejectReason: string | null;
   }[];
+  /** M8-2: le opinioni scritte dalla persona sugli ordini online, con la risposta della fioreria. */
+  readonly orderReviews: readonly {
+    readonly shop: string;
+    readonly order: string;
+    readonly writtenAt: string;
+    readonly rating: number;
+    readonly comment: string | null;
+    readonly reply: string | null;
+    /** `VISIBLE` o `HIDDEN` (nascosta da Gardelia). */
+    readonly status: string;
+  }[];
   /** M5: le richieste di servizi della vetrina (senza ID interni né foto). */
   readonly serviceRequests: readonly {
     readonly shop: string;
@@ -512,6 +523,7 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       specialDates,
       occasionShops,
       shopConsents,
+      orderReviews,
     ] = await Promise.all([
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
@@ -682,6 +694,18 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
         SELECT occasion_id, shop_name FROM app_buyer_occasion_shops()`,
       tx.$queryRaw<{ shop_name: string; consent_at: Date | null }[]>`
         SELECT shop_name, consent_at FROM app_buyer_shop_consents()`,
+      // M8-2: le opinioni sugli ordini online, in tutte le fiorerie.
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          order_number: number;
+          created_at: Date;
+          rating: number;
+          comment: string | null;
+          reply: string | null;
+          status: string;
+        }[]
+      >`SELECT * FROM app_buyer_order_reviews()`,
     ]);
     const shopOf = new Map(occasionShops.map((row) => [row.occasion_id, row.shop_name]));
     return {
@@ -734,6 +758,15 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
         note: row.note,
         status: row.status,
         rejectReason: row.reject_reason,
+      })),
+      orderReviews: orderReviews.map((row) => ({
+        shop: row.shop_name,
+        order: formatOrderNumber(row.order_number),
+        writtenAt: row.created_at.toISOString(),
+        rating: row.rating,
+        comment: row.comment,
+        reply: row.reply,
+        status: row.status,
       })),
       serviceRequests: serviceRequests.map((row) => ({
         shop: row.shop_name,

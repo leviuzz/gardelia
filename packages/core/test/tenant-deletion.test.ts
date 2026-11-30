@@ -312,6 +312,22 @@ describe('cancellazione definitiva (manutenzione)', () => {
       await tx.orderChangeRequest.create({
         data: { tenantId: shop.owner.tenantId, orderId, before: {} },
       });
+      // M8-2: un'opinione con la risposta e la segnalazione va via con la fioreria.
+      await tx.orderReview.create({
+        data: {
+          tenantId: shop.owner.tenantId,
+          orderId,
+          rating: 5,
+          comment: 'Muy bonito',
+          reply: 'Gracias',
+          repliedAt: new Date(),
+          repliedById: shop.owner.userId,
+          reportReason: 'OTHER',
+          reportNote: 'Prueba de eliminación',
+          reportedAt: new Date(),
+          reportedById: shop.owner.userId,
+        },
+      });
     });
     // M3-3: una prova di pagamento confermata (con la foto) e dei contanti confermati vanno via con
     // la fioreria, anche se puntano a un pagamento e a un membro.

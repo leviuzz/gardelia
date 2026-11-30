@@ -21,6 +21,7 @@ import {
   formatTimeOfDay,
   minorToDecimalString,
   parseCarePriceSnapshot,
+  reviewAuthorLabel,
   toCsv,
   todayInTimeZone,
   type CsvColumn,
@@ -127,6 +128,7 @@ export async function exportTenantData(
       assistantCredits,
       assistantRequests,
       catalogExtras,
+      orderReviews,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -373,6 +375,26 @@ export async function exportTenantData(
         orderBy: [{ itemId: 'asc' }, { sortOrder: 'asc' }],
         select: { itemId: true, extraItemId: true, sortOrder: true },
       }),
+      // M8-2: le opinioni sugli ordini online (la nota interna di Gardelia no).
+      tx.orderReview.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          orderId: true,
+          rating: true,
+          comment: true,
+          createdAt: true,
+          reply: true,
+          repliedAt: true,
+          reportReason: true,
+          reportNote: true,
+          reportedAt: true,
+          status: true,
+          moderatedAt: true,
+          buyer: { select: { name: true } },
+        },
+      }),
     ]);
     return {
       customers,
@@ -410,6 +432,7 @@ export async function exportTenantData(
       assistantCredits,
       assistantRequests,
       catalogExtras,
+      orderReviews,
     };
   });
 
@@ -466,6 +489,7 @@ export async function exportTenantData(
   type OrderChangeRow = (typeof data.orderChanges)[number];
   type PaymentProofRow = (typeof data.paymentProofs)[number];
   type CashCollectionRow = (typeof data.cashCollections)[number];
+  type OrderReviewRow = (typeof data.orderReviews)[number];
   type StorefrontServiceRow = (typeof data.storefrontServices)[number];
   type ServiceRequestRow = (typeof data.serviceRequests)[number];
   type RequestMessageRow = (typeof data.requestMessages)[number];
@@ -1191,6 +1215,42 @@ export async function exportTenantData(
         { header: 'Revisado', value: (r) => dateTime(r.reviewedAt) },
       ],
       data.cashCollections,
+    ),
+    section<OrderReviewRow>(
+      'pedidos_opiniones.csv',
+      'opiniones de los clientes sobre sus pedidos en línea, con la respuesta de la florería',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Fecha', value: (r) => dateTime(r.createdAt) },
+        { header: 'Pedido', value: (r) => orderNumber.get(r.orderId) },
+        {
+          header: 'Cliente',
+          // Il nome pubblico, come nella tienda; senza il conto «Cliente».
+          value: (r) => reviewAuthorLabel(r.buyer?.name) ?? LABELS.reviewAnonymousAuthor,
+        },
+        { header: 'Estrellas', value: (r) => r.rating, numeric: true },
+        { header: 'Comentario', value: (r) => r.comment },
+        { header: 'Respuesta de la florería', value: (r) => r.reply },
+        { header: 'Respondida', value: (r) => dateTime(r.repliedAt) },
+        { header: 'Reportada a Gardelia', value: (r) => dateTime(r.reportedAt) },
+        {
+          header: 'Motivo del reporte',
+          value: (r) =>
+            r.reportReason
+              ? (LABELS.orderReviewReportReason[
+                  r.reportReason as keyof typeof LABELS.orderReviewReportReason
+                ] ?? r.reportReason)
+              : null,
+        },
+        { header: 'Nota del reporte', value: (r) => r.reportNote },
+        {
+          header: 'Estado',
+          value: (r) =>
+            LABELS.orderReviewStatus[r.status as keyof typeof LABELS.orderReviewStatus] ?? r.status,
+        },
+        { header: 'Revisada por Gardelia', value: (r) => dateTime(r.moderatedAt) },
+      ],
+      data.orderReviews,
     ),
     section<StorefrontServiceRow>(
       'servicios_tienda.csv',
