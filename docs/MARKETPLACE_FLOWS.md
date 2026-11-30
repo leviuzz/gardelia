@@ -1129,6 +1129,29 @@ dettaglio tecnico va in ADR-090 quando parte.
      (preventivo, la lista dopo);
   3. solo ogni settimana, o anche ogni 15 giorni? (ogni settimana; il resto è un passo piccolo dopo);
   4. con quale piano? (con Floral Care; oggi è tutto acceso).
+- **M7-2 «Cambi, pausa e numeri» (piano di dettaglio del 30/11):**
+  - **la pausa:** il fiorista, dalla pagina dell'abbonamento, «Metti in pausa» dalla consegna del …
+    fino al … (o «finché non la riprendo») e poi «Riprendi»; chi compra fa lo stesso da «Tu
+    suscripción» («Pausar mis entregas», «Reanudar») fino a 3 giorni prima di una consegna. In
+    pausa non nascono ordini; l'abbonamento resta attivo e la fine non si sposta;
+  - **il cambio:** «Cambia l'abbonamento» (voci, quantità, prezzi, sconto, costo di consegna, fascia
+    dello stesso giorno, consegna o ritiro e indirizzo, un messaggio). Con chi ha il conto parte la
+    proposta: «{Florería} te propone un cambio» con prima e dopo, «Aceptar cambio» o «No, gracias»;
+    vale dalla prima consegna che non ha ancora l'ordine. Con il cliente del banco vale subito, con
+    «Sì, ho avvisato il cliente». Il giorno della settimana non si cambia (si termina e se ne crea uno
+    nuovo). Un «no» va in «Da gestire»;
+  - **i numeri:** Report → «Abbonamenti»: attivi e in pausa, nuovi e finiti per motivo, le consegne
+    del periodo (consegnate, annullate, saltate, in pausa), le vendite, i cambi e la stima dei
+    prossimi 30 giorni;
+  - **chi compra:** «Mi cuenta → Flores cada semana» con la prossima consegna, la pausa e il cambio
+    da guardare;
+  - **la cronologia del cliente** con inizio, pause, cambi e fine;
+  - **PROPOSTO:** la pausa come periodo; il preavviso di 3 giorni per chi compra; una pausa e un
+    cambio in attesa alla volta; il giorno fisso; il cambio dalla prima consegna senza ordine; le
+    email (a chi compra la pausa e la ripresa della fioreria e la proposta; ai gestori la pausa, la
+    ripresa e la risposta di chi compra); la stima dei 30 giorni al prezzo di oggi;
+  - **DA VALIDARE:** PROFECO (cambi di prezzo solo accettati, pausa e ripresa); l'aviso (il motivo
+    del «no» al cambio).
 
 ## PROPOSTO (da confermare)
 
