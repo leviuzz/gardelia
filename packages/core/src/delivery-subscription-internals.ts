@@ -24,6 +24,7 @@ import {
   formatOrderNumber,
   formatSubscriptionNumber,
   formatTimeOfDay,
+  nextWeeklyDeliveries,
   orderPaymentStatus,
   sameDate,
   subscriptionDeliveries,
@@ -275,7 +276,13 @@ export async function upcomingDeliveriesTx(
   row: DeliverySubscriptionRow,
   today: CalendarDate,
 ): Promise<UpcomingDelivery[]> {
-  const horizon = addDays(today, 7 * (DELIVERY_SUBSCRIPTION_LIMITS.upcoming + 1));
+  // Fino all'ultima delle prossime consegne mostrate (anche se il piano parte fra mesi).
+  const shown = nextWeeklyDeliveries(
+    deliveryScheduleOf(row),
+    today,
+    DELIVERY_SUBSCRIPTION_LIMITS.upcoming,
+  );
+  const horizon = shown.at(-1) ?? today;
   const state = await loadDeliveryStateTx(tx, tenantId, row.id, today, horizon);
   return subscriptionDeliveries({
     schedule: deliveryScheduleOf(row),

@@ -21,7 +21,6 @@ import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@
 import {
   AUDIT_ACTIONS,
   DELIVERY_SUBSCRIPTION_LIMITS,
-  addDays,
   compareDates,
   deliveryDayClosed,
   deliverySubscriptionCreateSchema,
@@ -38,6 +37,7 @@ import {
   parseDeliverySubscriptionFilter,
   priceOrder,
   sameDate,
+  subscriptionDeliveries,
   subscriptionDeliveryDateSchema,
   subscriptionShopSkipSchema,
   toFieldErrors,
@@ -579,30 +579,18 @@ export async function listDeliverySubscriptions(
       take: PAGE_SIZE,
       select: { ...deliverySubscriptionSelect, customer: { select: { displayName: true } } },
     });
-    // I salti validi delle prossime settimane, per la «prossima consegna» di ogni riga.
-    const horizon = addDays(today, 7 * (DELIVERY_SUBSCRIPTION_LIMITS.upcoming + 1));
-    const skips = await tx.customerSubscriptionSkip.findMany({
-      where: {
-        tenantId: ctx.tenantId,
-        subscriptionId: { in: rows.map((row) => row.id) },
-        undoneAt: null,
-        date: { gte: partsToDate(today), lte: partsToDate(horizon) },
-      },
-      select: { subscriptionId: true, date: true },
-    });
+    const next = await nextDeliveriesTx(
+      tx,
+      ctx.tenantId,
+      rows.map((selected) => toDeliverySubscriptionRow(selected)),
+      today,
+    );
     const items = rows.map((selected) => {
       const row = toDeliverySubscriptionRow(selected);
-      const skipped = skips
-        .filter((skip) => skip.subscriptionId === row.id)
-        .map((skip) => dateToParts(skip.date)!);
-      const next = isOpen(row.status)
-        ? weeklyOccurrences(deliveryScheduleOf(row), { from: today, to: horizon }).find(
-            (date) => !skipped.some((skip) => sameDate(skip, date)),
-          )
-        : undefined;
+      const date = next.get(row.id);
       return {
         ...listItem(row, selected.customer.displayName),
-        nextDelivery: next ? toIsoDate(next) : null,
+        nextDelivery: date ? toIsoDate(date) : null,
       };
     });
     return {
@@ -615,6 +603,72 @@ export async function listDeliverySubscriptions(
       canWrite: hasPermission(ctx, 'subscriptions:write'),
     };
   });
+}
+
+/**
+ * La «prossima consegna» di ogni abbonamento aperto, con le regole della sua pagina: la prima delle
+ * prossime consegne (contate dalla prima, anche per un piano che parte fra mesi) che non è saltata,
+ * non cade in un giorno chiuso e non ha l'ordine annullato. Quattro query per tutta la pagina.
+ */
+async function nextDeliveriesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  rows: readonly DeliverySubscriptionRow[],
+  today: CalendarDate,
+): Promise<Map<string, CalendarDate>> {
+  const shown = rows
+    .filter((row) => isOpen(row.status))
+    .map((row) => ({
+      row,
+      dates: nextWeeklyDeliveries(
+        deliveryScheduleOf(row),
+        today,
+        DELIVERY_SUBSCRIPTION_LIMITS.upcoming,
+      ),
+    }))
+    .filter((entry) => entry.dates.length > 0);
+  const result = new Map<string, CalendarDate>();
+  if (shown.length === 0) return result;
+  const horizon = shown
+    .map((entry) => entry.dates.at(-1)!)
+    .reduce((latest, date) => (compareDates(date, latest) > 0 ? date : latest));
+  const ids = shown.map((entry) => entry.row.id);
+  const range = { gte: partsToDate(today), lte: partsToDate(horizon) };
+  const skips = await tx.customerSubscriptionSkip.findMany({
+    where: { tenantId, subscriptionId: { in: ids }, date: range },
+    select: { subscriptionId: true, date: true, reason: true, undoneAt: true },
+  });
+  const orders = await tx.order.findMany({
+    where: { tenantId, subscriptionId: { in: ids }, subscriptionDate: range },
+    select: { subscriptionId: true, subscriptionDate: true, status: true },
+  });
+  const rules = await loadWeeklyRulesTx(tx, tenantId, today, horizon);
+  for (const { row } of shown) {
+    const own = orders.filter((order) => order.subscriptionId === row.id);
+    const cancelled = own
+      .filter((order) => order.status === 'CANCELLED')
+      .map((order) => dateToParts(order.subscriptionDate)!);
+    const views = subscriptionDeliveries({
+      schedule: deliveryScheduleOf(row),
+      today,
+      skips: skips
+        .filter((skip) => skip.subscriptionId === row.id)
+        .map((skip) => ({
+          date: dateToParts(skip.date)!,
+          reason: skip.reason as SubscriptionSkipReason,
+          undone: skip.undoneAt !== null,
+        })),
+      orderedDates: own.map((order) => dateToParts(order.subscriptionDate)!),
+      closed: rules,
+    });
+    const next = views.find(
+      (view) =>
+        view.state === 'SCHEDULED' ||
+        (view.state === 'ORDERED' && !cancelled.some((date) => sameDate(date, view.date))),
+    );
+    if (next) result.set(row.id, next.date);
+  }
+  return result;
 }
 
 function listItem(
@@ -794,10 +848,15 @@ export async function getDeliverySubscription(
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   const { row, customer, lines, address, quote, request, orders, deliveries } = found;
   const canWrite = hasPermission(ctx, 'subscriptions:write') && isOpen(row.status);
-  const next = deliveries.find((delivery) => delivery.state !== 'SKIPPED');
+  // La stessa regola dell'elenco (`nextDeliveriesTx`): né saltata, né chiusa, né annullata.
+  const next = deliveries.find(
+    (delivery) =>
+      delivery.state === 'SCHEDULED' ||
+      (delivery.state === 'ORDERED' && delivery.order?.status !== 'CANCELLED'),
+  );
   return {
     ...listItem(row, customer.displayName),
-    nextDelivery: next && next.state !== 'CLOSED' ? next.date : null,
+    nextDelivery: next?.date ?? null,
     customer,
     lines,
     subtotalMinor: row.perDeliverySubtotalMinor,

@@ -145,6 +145,26 @@ describe('le date di ogni settimana', () => {
     ]);
   });
 
+  it('con il piano che parte fra mesi, le prossime 8 si contano dalla prima consegna', () => {
+    // Oggi è il 30 novembre 2026; il piano parte giovedì 7 gennaio 2027 (più di 5 settimane dopo).
+    const dates = nextWeeklyDeliveries(thursdays(), d('2026-11-30'), 8);
+    expect(dates).toHaveLength(8);
+    expect(toIsoDate(dates[0]!)).toBe('2027-01-07');
+    expect(toIsoDate(dates[7]!)).toBe('2027-02-25');
+    // Con una partenza a metà settimana, la prima è il primo giovedì dalla partenza.
+    const fromMonday = nextWeeklyDeliveries(
+      thursdays({ startDate: d('2027-01-04') }),
+      d('2026-11-30'),
+      8,
+    );
+    expect(fromMonday).toHaveLength(8);
+    expect(toIsoDate(fromMonday[0]!)).toBe('2027-01-07');
+    // La fine resta un limite: un piano di 3 settimane ne ha 3, anche se parte lontano.
+    expect(
+      iso(nextWeeklyDeliveries(thursdays({ endDate: d('2027-01-21') }), d('2026-11-30'), 8)),
+    ).toEqual(['2027-01-07', '2027-01-14', '2027-01-21']);
+  });
+
   it('l’abbonamento parte dal giorno del piano, o da oggi se è passato, con la durata intera', () => {
     // Creato prima della partenza: le date del piano.
     expect(

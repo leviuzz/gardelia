@@ -551,6 +551,50 @@ describe('salti, giorni chiusi e fine', () => {
     const ended2 = await listDeliverySubscriptions(shop.owner, { filter: 'ended' });
     expect(ended2.items.map((item) => item.id)).toContain(created.id);
   });
+  it('un piano che parte fra mesi: 8 consegne dalla prima; l’elenco salta chiusura e salto', async () => {
+    // Fra 10 settimane: le «prossime 8» non stanno nelle prossime 8 settimane da oggi.
+    const start = openFrom(addDays(today(), 70));
+    const { quoteId } = await acceptedCounterQuote(shop, 'Restaurante Lejano', start, {
+      mode: 'PICKUP',
+    });
+    const created = await createDeliverySubscription(
+      shop.owner,
+      quoteId,
+      { customerNotified: 'on' },
+      deps,
+    );
+    const detail = await getDeliverySubscription(shop.owner, created.id);
+    expect(detail.deliveries.map((delivery) => delivery.date)).toEqual(
+      Array.from({ length: 8 }, (_, week) => toIsoDate(addDays(start, 7 * week))),
+    );
+    expect(detail.nextDelivery).toBe(toIsoDate(start));
+    const nextInList = async () =>
+      (await listDeliverySubscriptions(shop.owner, { q: 'Restaurante Lejano' })).items[0]
+        ?.nextDelivery;
+    expect(await nextInList()).toBe(toIsoDate(start));
+
+    // La fioreria chiude il giorno della prima: la pagina dice «Chiusa», l'elenco la seconda.
+    await addDeliveryClosure(shop.owner, {
+      startDate: toIsoDate(start),
+      endDate: toIsoDate(start),
+      note: 'Vacaciones',
+    });
+    const closed = await getDeliverySubscription(shop.owner, created.id);
+    expect(closed.deliveries[0]?.state).toBe('CLOSED');
+    const second = addDays(start, 7);
+    expect(closed.nextDelivery).toBe(toIsoDate(second));
+    expect(await nextInList()).toBe(toIsoDate(second));
+    // Saltata anche la seconda: la terza.
+    await skipSubscriptionDelivery(
+      shop.owner,
+      created.id,
+      { date: toIsoDate(second), customerNotified: 'on' },
+      deps,
+    );
+    expect(await nextInList()).toBe(toIsoDate(addDays(start, 14)));
+    drain();
+  });
+
   it('la prima consegna in un giorno chiuso salta da sola; «Annulla il salto» fa nascere l’ordine', async () => {
     const who = await buyer('Ceci Cerrado');
     // Ultimo dei test che usano i prossimi giorni: la chiusura non disturba gli altri.

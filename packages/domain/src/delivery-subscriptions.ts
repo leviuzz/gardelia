@@ -157,14 +157,19 @@ export function weeklyOccurrences(
   return dates;
 }
 
-/** Le prossime `count` consegne da quel giorno (compreso). */
+/**
+ * Le prossime `count` consegne da quel giorno (compreso). Se il piano parte più avanti, si contano
+ * dalla prima consegna: «le prossime 8» sono sempre 8 (meno solo se il piano finisce prima).
+ */
 export function nextWeeklyDeliveries(
   schedule: WeeklyScheduleRule,
   from: CalendarDate,
   count: number,
 ): CalendarDate[] {
   if (count <= 0) return [];
-  const to = addDays(from, count * stepDays(schedule));
+  const first = firstWeeklyDelivery(schedule.weekday, schedule.startDate);
+  const start = compareDates(first, from) > 0 ? first : from;
+  const to = addDays(start, count * stepDays(schedule));
   return weeklyOccurrences(schedule, { from, to }).slice(0, count);
 }
 
