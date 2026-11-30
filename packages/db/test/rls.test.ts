@@ -1367,6 +1367,8 @@ const PORTAL_READ_TABLES = [
   'Customer',
   'CustomerAddress',
   'CustomerSubscription',
+  // ADR-097: la pausa del proprio contratto (Mi Floral Care la dice al cliente).
+  'CustomerSubscriptionPause',
   'CustomerSubscriptionService',
   'CustomerSubscriptionSlot',
   'CareCharge',
@@ -3506,6 +3508,121 @@ describe('M6-2b: le date scelte a mano dei contratti (ADR-090)', () => {
     const ids = rows.map((row) => row.subscription_id);
     expect(ids).toContain(monthly.subscriptionId);
     expect(ids).not.toContain(dated.subscriptionId);
+  });
+});
+
+describe('la pausa dei contratti di Floral Care (ADR-097)', () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+  async function visit(contract: { tenantId: string; subscriptionId: string }, iso: string) {
+    return withSystemContext(db, { reason: 'test fixture: visita' }, async (tx) => {
+      const slot =
+        (await tx.careSlot.findFirst({
+          where: { tenantId: contract.tenantId, weekday: day(iso).getUTCDay() },
+          select: { id: true },
+        })) ??
+        (await tx.careSlot.create({
+          data: {
+            tenantId: contract.tenantId,
+            weekday: day(iso).getUTCDay(),
+            startMinutes: 540,
+            endMinutes: 660,
+            capacity: 9,
+          },
+          select: { id: true },
+        }));
+      return tx.careVisit.create({
+        data: {
+          tenantId: contract.tenantId,
+          subscriptionId: contract.subscriptionId,
+          scheduleVersion: 1,
+          originalDate: day(iso),
+          scheduledDate: day(iso),
+          slotId: slot.id,
+          startMinutes: 540,
+          endMinutes: 660,
+          status: 'SCHEDULED',
+        },
+        select: { id: true },
+      });
+    });
+  }
+
+  function cancel(id: string, cancelReason: 'PAUSE' | 'SHOP') {
+    return withSystemContext(db, { reason: 'test fixture: visita annullata' }, (tx) =>
+      tx.careVisit.update({ where: { id }, data: { status: 'CANCELLED', cancelReason } }),
+    );
+  }
+
+  it('una data annullata dalla pausa torna con la stessa versione; una tolta dalla fioreria no', async () => {
+    const contract = await careContract(tenantA.tenantId, 'Cliente in pausa');
+    const first = await visit(contract, '2027-01-14');
+    // Due volte la stessa data e versione: no.
+    await expect(visit(contract, '2027-01-14')).rejects.toThrow();
+    // Annullata dalla pausa: la data è di nuovo libera, e la nuova visita la occupa.
+    await cancel(first.id, 'PAUSE');
+    const again = await visit(contract, '2027-01-14');
+    expect(again.id).not.toBe(first.id);
+    await expect(visit(contract, '2027-01-14')).rejects.toThrow();
+    // Annullata dalla fioreria: la data resta occupata (non si rigenera da sola).
+    const other = await visit(contract, '2027-01-21');
+    await cancel(other.id, 'SHOP');
+    await expect(visit(contract, '2027-01-21')).rejects.toThrow();
+  });
+
+  it('il portale legge le pause del proprio contratto, non quelle di un altro', async () => {
+    const person = await createTestUser(db, { name: 'Cliente della pausa' });
+    const own = await careContract(tenantA.tenantId, 'Cliente pausa portale');
+    const sibling = await careContract(tenantA.tenantId, 'Altro cliente pausa portale');
+    await grantPortal(own, person, { onlyContract: true });
+    await withSystemContext(db, { reason: 'test fixture: pause' }, (tx) =>
+      tx.customerSubscriptionPause.createMany({
+        data: [
+          {
+            tenantId: own.tenantId,
+            subscriptionId: own.subscriptionId,
+            startDate: day('2027-01-14'),
+            resumeDate: day('2027-02-04'),
+            createdByKind: 'SHOP',
+          },
+          {
+            tenantId: own.tenantId,
+            subscriptionId: sibling.subscriptionId,
+            startDate: day('2027-01-14'),
+            resumeDate: null,
+            createdByKind: 'SHOP',
+          },
+        ],
+      }),
+    );
+    const seen = await withPortalContext(
+      db,
+      { userId: person.id, subscriptionId: own.subscriptionId },
+      (tx) =>
+        tx.customerSubscriptionPause.findMany({
+          select: { subscriptionId: true, startDate: true, resumeDate: true },
+        }),
+    );
+    expect(seen).toEqual([
+      {
+        subscriptionId: own.subscriptionId,
+        startDate: day('2027-01-14'),
+        resumeDate: day('2027-02-04'),
+      },
+    ]);
+    // Il portale non scrive pause (nessuna policy di inserimento).
+    await expect(
+      withPortalContext(db, { userId: person.id, subscriptionId: own.subscriptionId }, (tx) =>
+        tx.customerSubscriptionPause.create({
+          data: {
+            tenantId: own.tenantId,
+            subscriptionId: own.subscriptionId,
+            startDate: day('2027-03-01'),
+            createdByKind: 'SHOP',
+          },
+        }),
+      ),
+    ).rejects.toThrow();
   });
 });
 
