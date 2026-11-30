@@ -1354,7 +1354,8 @@
       "unsubscribed": "Un cliente se dio de baja de las promociones",
       "tags_added": "{actor} agregó una etiqueta a {count, plural, one {# cliente} other {# clientes}}",
       "tags_removed": "{actor} quitó una etiqueta a {count, plural, one {# cliente} other {# clientes}}",
-      "imported": "{actor} importó {count, plural, one {# cliente} other {# clientes}}"
+      "imported": "{actor} importó {count, plural, one {# cliente} other {# clientes}}",
+      "consent_given": "Un cliente aceptó recibir promociones desde la tienda en línea"
     },
     "quote": {
       "created": "{actor} creó la cotización {number}",
@@ -1422,7 +1423,8 @@
       "payment_proof_rejected": "{actor} no encontró un pago de {number}",
       "cash_collected": "{actor} cobró en efectivo el pedido {number}",
       "cash_confirmed": "{actor} confirmó el efectivo de {number}",
-      "cash_rejected": "{actor} rechazó el efectivo de {number}"
+      "cash_rejected": "{actor} rechazó el efectivo de {number}",
+      "promo_code_removed": "{actor} quitó el código de descuento del pedido {number}"
     },
     "delivery_settings": {
       "updated": "{actor} cambió los ajustes de entrega"

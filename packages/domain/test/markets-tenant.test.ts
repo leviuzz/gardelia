@@ -22,6 +22,29 @@ describe('mercati', () => {
     expect(normalizePhone('', 'MX')).toBeNull();
   });
 
+  it.each([
+    ['+1 (512) 555-0134', '+15125550134'],
+    ['+34 612 34 56 78', '+34612345678'],
+    ['0034 612 345 678', '+34612345678'],
+    ['00 52 449 123 4567', '+524491234567'],
+  ])('con «+» o «00» vale anche il telefono di un altro paese: %s (M8-1)', (input, expected) => {
+    expect(normalizePhone(input, 'MX')).toBe(expected);
+  });
+
+  it('con il prefisso del Messico valgono sempre le regole del Messico', () => {
+    expect(normalizePhone('+52 449 123 456', 'MX')).toBeNull();
+    expect(normalizePhone('+52 1 449 123 4567', 'MX')).toBe('+524491234567');
+  });
+
+  it('rifiuta i numeri con «+» troppo corti, troppo lunghi o che iniziano con 0', () => {
+    expect(normalizePhone('+1 555 01', 'MX')).toBeNull();
+    expect(normalizePhone('+1 5125 5501 3412 3456', 'MX')).toBeNull();
+    expect(normalizePhone('+0 512 555 0134', 'MX')).toBeNull();
+    expect(normalizePhone('00', 'MX')).toBeNull();
+    // Senza «+» o «00» un numero di 11 cifre non è messicano: si rifiuta come oggi.
+    expect(normalizePhone('1 512 555 0134', 'MX')).toBeNull();
+  });
+
   it('valida la sintassi dell’RFC', () => {
     expect(isValidMexicanRfc('FLC190312AB1')).toBe(true); // persona moral
     expect(isValidMexicanRfc('LOPM850101XY2')).toBe(true); // persona física

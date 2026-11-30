@@ -191,6 +191,104 @@ export function promoDiscountStatus(
   return compareDates(today, discount.validUntil) <= 0 ? 'VALID' : 'EXPIRED';
 }
 
+/**
+ * L'ordine online non annullato che ha il codice (M8-1): da accettare o già accettato. Lo stato del
+ * codice si deduce dall'ordine, così annullandolo il codice torna libero da solo.
+ */
+export interface PromoCodeOrder {
+  readonly id: string;
+  readonly pending: boolean;
+}
+
+// -----------------------------------------------------------------------------
+// Codici usati nel negozio online (M8-1, ADR-094)
+// -----------------------------------------------------------------------------
+
+/**
+ * Lo sconto di un codice sui prodotti di un ordine: la percentuale arrotondata all'unità minima,
+ * l'importo al massimo pari ai prodotti; mai sulla consegna. Si ricalcola quando cambiano i
+ * prodotti, così una percentuale segue l'ordine.
+ */
+export function promoCodeDiscountMinor(discount: Discount, subtotalMinor: number): number {
+  if (!Number.isSafeInteger(subtotalMinor) || subtotalMinor <= 0) return 0;
+  const raw =
+    discount.kind === 'PERCENT'
+      ? Math.round((subtotalMinor * discount.value) / 100)
+      : discount.value;
+  return Math.min(Math.max(raw, 0), subtotalMinor);
+}
+
+/** Perché un codice non vale per un ordine online (testi in `checkout.validation.*`). */
+export type OnlinePromoCodeProblem =
+  | 'checkout_promo_invalid'
+  | 'checkout_promo_expired'
+  | 'checkout_promo_used'
+  | 'checkout_promo_in_order';
+
+/** Il codice trovato nella fioreria, con quello che serve per decidere (letto sotto lock). */
+export interface OnlinePromoCode {
+  /** L'email è partita (`SENT`): un codice in invio o fallito non vale. */
+  readonly sent: boolean;
+  readonly customerActive: boolean;
+  readonly customerEmail: string | null;
+  readonly currency: string;
+  /** Giorno della data speciale: il codice vale fino a quel giorno compreso. */
+  readonly validUntil: CalendarDate;
+  /** Segnato come usato al banco. */
+  readonly redeemed: boolean;
+  readonly order: PromoCodeOrder | null;
+}
+
+/**
+ * Il codice vale per questo ordine? Solo per il conto con l'email del cliente a cui è arrivato
+ * (un codice di un altro risponde come uno che non esiste), nella valuta della fioreria, non usato,
+ * non in un altro ordine e fino al giorno della data (conta l'invio dell'ordine, nell'ora della
+ * fioreria). `orderId` è l'ordine che lo ha già (ricalcolo dei cambi): non conta come «altro».
+ */
+export function onlinePromoCodeProblem(
+  code: OnlinePromoCode | null,
+  input: {
+    readonly buyerEmail: string;
+    readonly currency: string;
+    readonly today: CalendarDate;
+    readonly orderId?: string | null;
+  },
+): OnlinePromoCodeProblem | null {
+  if (
+    !code ||
+    !code.sent ||
+    !code.customerActive ||
+    code.customerEmail === null ||
+    code.customerEmail.trim().toLowerCase() !== input.buyerEmail.trim().toLowerCase() ||
+    code.currency !== input.currency
+  ) {
+    return 'checkout_promo_invalid';
+  }
+  if (code.redeemed) return 'checkout_promo_used';
+  if (code.order && code.order.id !== input.orderId) {
+    return code.order.pending ? 'checkout_promo_in_order' : 'checkout_promo_used';
+  }
+  if (compareDates(input.today, code.validUntil) > 0) return 'checkout_promo_expired';
+  return null;
+}
+
+/**
+ * Il codice scritto nel modulo d'ordine: vuoto = nessuno; uno che non può essere un codice è un
+ * errore del campo (lo stesso di un codice che non vale, senza dire se esiste).
+ */
+export const checkoutPromoCodeField = z.preprocess(
+  toTrimmedString,
+  z.string().transform((value, ctx) => {
+    if (value === '') return null;
+    const code = normalizePromoCode(value);
+    if (code === null) {
+      ctx.addIssue({ code: 'custom', message: 'checkout_promo_invalid' });
+      return z.NEVER;
+    }
+    return code;
+  }),
+);
+
 export const PROMO_DISCOUNT_PAGE_SIZE = 20;
 
 /** Filtri dell'elenco degli sconti inviati (`?q=…&status=…&page=…`). */

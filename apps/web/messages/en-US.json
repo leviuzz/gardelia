@@ -1354,7 +1354,8 @@
       "unsubscribed": "A customer unsubscribed from promotions",
       "tags_added": "{actor} added a tag to {count, plural, one {# customer} other {# customers}}",
       "tags_removed": "{actor} removed a tag from {count, plural, one {# customer} other {# customers}}",
-      "imported": "{actor} imported {count, plural, one {# customer} other {# customers}}"
+      "imported": "{actor} imported {count, plural, one {# customer} other {# customers}}",
+      "consent_given": "A customer agreed to promotions from the online store"
     },
     "quote": {
       "created": "{actor} created quote {number}",
@@ -1422,7 +1423,8 @@
       "payment_proof_rejected": "{actor} could not find a payment for {number}",
       "cash_collected": "{actor} collected cash for order {number}",
       "cash_confirmed": "{actor} confirmed the cash for {number}",
-      "cash_rejected": "{actor} rejected the cash for {number}"
+      "cash_rejected": "{actor} rejected the cash for {number}",
+      "promo_code_removed": "{actor} removed the discount code from order {number}"
     },
     "delivery_settings": {
       "updated": "{actor} changed the delivery settings"

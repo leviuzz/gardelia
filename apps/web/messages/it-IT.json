@@ -1354,7 +1354,8 @@
       "unsubscribed": "Un cliente ha smesso di ricevere le promozioni",
       "tags_added": "{actor} ha aggiunto un'etichetta a {count, plural, one {# cliente} other {# clienti}}",
       "tags_removed": "{actor} ha tolto un'etichetta a {count, plural, one {# cliente} other {# clienti}}",
-      "imported": "{actor} ha importato {count, plural, one {# cliente} other {# clienti}}"
+      "imported": "{actor} ha importato {count, plural, one {# cliente} other {# clienti}}",
+      "consent_given": "Un cliente ha accettato le promozioni dal negozio online"
     },
     "quote": {
       "created": "{actor} ha creato il preventivo {number}",
@@ -1422,7 +1423,8 @@
       "payment_proof_rejected": "{actor} non ha trovato un pagamento di {number}",
       "cash_collected": "{actor} ha incassato in contanti l’ordine {number}",
       "cash_confirmed": "{actor} ha confermato i contanti di {number}",
-      "cash_rejected": "{actor} ha rifiutato i contanti di {number}"
+      "cash_rejected": "{actor} ha rifiutato i contanti di {number}",
+      "promo_code_removed": "{actor} ha tolto il codice sconto dall’ordine {number}"
     },
     "delivery_settings": {
       "updated": "{actor} ha cambiato le impostazioni di consegna"

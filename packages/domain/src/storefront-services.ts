@@ -257,6 +257,11 @@ function commonFields(country: MarketCountry, messageRequired: boolean) {
     contactPhone: requiredPhoneField(country),
     /** La chiave del modulo: lo stesso invio due volte non scrive due richieste. */
     submitKey: z.preprocess(toTrimmedString, z.uuid({ error: 'required' })),
+    /**
+     * «Quiero recibir promociones de {florería} por correo» (M8-1), spenta di default: anche nella
+     * prenotazione di Floral Care, che è una richiesta.
+     */
+    marketingConsent: checkboxField(),
   };
 }
 

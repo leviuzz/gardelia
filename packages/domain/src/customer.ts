@@ -265,17 +265,33 @@ function boundedInt(min: number, max: number) {
     .max(max, { error: 'out_of_range' });
 }
 
-/** Regole comuni a una data speciale: giorno esistente nel mese, nome per le date personalizzate. */
-function occasionRules(
+/**
+ * Regole comuni a una data speciale: giorno esistente nel mese, nome per le date personalizzate (anche
+ * per le date di chi compra, M8-1).
+ */
+export function occasionRules(
   value: { readonly type: OccasionType; readonly label: string | null; month: number; day: number },
   ctx: z.RefinementCtx,
 ): void {
-  if (!isValidMonthDay(value.month, value.day)) {
-    ctx.addIssue({ code: 'custom', path: ['day'], message: 'invalid_date' });
+  for (const problem of occasionProblems(value)) {
+    ctx.addIssue({ code: 'custom', path: [problem.field], message: problem.code });
   }
+}
+
+/** Gli stessi controlli come elenco (il modulo d'ordine li mette sui suoi campi, M8-1). */
+export function occasionProblems(value: {
+  readonly type: OccasionType;
+  readonly label: string | null;
+  readonly month: number;
+  readonly day: number;
+}): { readonly field: 'day' | 'label'; readonly code: 'invalid_date' | 'required' }[] {
+  const problems: { field: 'day' | 'label'; code: 'invalid_date' | 'required' }[] = [];
+  if (!isValidMonthDay(value.month, value.day))
+    problems.push({ field: 'day', code: 'invalid_date' });
   if (value.type === 'CUSTOM' && value.label === null) {
-    ctx.addIssue({ code: 'custom', path: ['label'], message: 'required' });
+    problems.push({ field: 'label', code: 'required' });
   }
+  return problems;
 }
 
 /** Data speciale con valori già tipizzati (i servizi la ricontrollano sempre). */

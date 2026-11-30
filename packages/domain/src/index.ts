@@ -1,6 +1,7 @@
 export * from './brand';
 export * from './builder';
 export * from './buyer';
+export * from './buyer-occasions';
 export * from './calendar';
 export * from './ai';
 export * from './arrange';
@@ -30,6 +31,7 @@ export * from './i18n';
 export * from './ids';
 export * from './inventory';
 export * from './legal';
+export * from './marketing-consent';
 export * from './markets';
 export * from './marketplace-order';
 export * from './occasions';

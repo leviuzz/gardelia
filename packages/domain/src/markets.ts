@@ -116,17 +116,32 @@ export function isValidPostalCode(country: MarketCountry, postalCode: string): b
   return MARKETS[country].postalCodePattern.test(postalCode.trim());
 }
 
+/** E.164 senza «+»: il prefisso del paese e il numero, da 8 a 15 cifre in tutto. */
+const E164_DIGITS = /^[1-9]\d{7,14}$/;
+
 /**
  * Normalizza un numero di telefono in E.164 per il Paese indicato.
  * Messico: 10 cifre nazionali; accetta prefissi +52 / 52 e il vecchio "1" dei cellulari.
- * Restituisce null se il numero non è riconoscibile.
+ * Con «+» o «00» davanti vale anche il numero di un altro paese (M8-1: chi ordina dagli Stati
+ * Uniti o dalla Spagna per la mamma in Messico); il prefisso del mercato segue sempre le regole del
+ * mercato. Restituisce null se il numero non è riconoscibile.
  */
 export function normalizePhone(input: string, country: MarketCountry): string | null {
   const market = MARKETS[country];
-  const digits = input.replace(/\D/g, '');
+  const trimmed = input.trim();
+  const digits = trimmed.replace(/\D/g, '');
   if (digits.length === 0) return null;
 
-  let national = digits;
+  const international = trimmed.startsWith('+')
+    ? digits
+    : trimmed.startsWith('00')
+      ? digits.slice(2)
+      : null;
+  if (international !== null && !international.startsWith(market.phoneCountryCode)) {
+    return E164_DIGITS.test(international) ? `+${international}` : null;
+  }
+
+  let national = international ?? digits;
   if (national.startsWith(market.phoneCountryCode)) {
     const rest = national.slice(market.phoneCountryCode.length);
     if (rest.length === market.nationalPhoneDigits) national = rest;

@@ -97,8 +97,13 @@ export const AUDIT_ACTIONS = {
   customerAddressArchived: 'customer.address_archived',
   customerOccasionAdded: 'customer.occasion_added',
   customerOccasionRemoved: 'customer.occasion_removed',
-  /** Il cliente ha tolto il consenso alle promozioni dal link dell'email. */
+  /** Il cliente ha tolto il consenso alle promozioni: dal link dell'email o da «Mi cuenta» (M8-1). */
   customerUnsubscribed: 'customer.unsubscribed',
+  /**
+   * Il cliente ha accettato le promozioni online (M8-1): nel modulo d'ordine, in una richiesta o
+   * nella prenotazione di Floral Care. Nei metadati da dove e la versione del testo, mai l'email.
+   */
+  customerConsentGiven: 'customer.consent_given',
   /** Sconto della promo segnato come usato, o tolto il segno (ADR-048). */
   promoRedeemed: 'promo.redeemed',
   promoRedemptionUndone: 'promo.redemption_undone',
@@ -129,6 +134,8 @@ export const AUDIT_ACTIONS = {
   orderCancelled: 'order.cancelled',
   /** Ordine del cliente dalla tienda en línea (ADR-067): fatto, accettato, scaduto senza risposta. */
   orderPlacedOnline: 'order.placed_online',
+  /** «Togli il codice»: lo sconto del codice della promo tolto da un ordine (M8-1). */
+  orderPromoCodeRemoved: 'order.promo_code_removed',
   orderAccepted: 'order.accepted',
   orderExpired: 'order.expired',
   /** Chi compra annulla da "Mis pedidos" un ordine online ancora da accettare. */
