@@ -1800,9 +1800,9 @@ founder il 26/11, in cinque passi come M3-1.
   - le due prove delle richieste dei servizi hanno trovato un errore vero: l'aiuto delle caselle nuove
     stava dentro l'etichetta e ne allungava il nome (anche per i lettori di schermo); ora è una
     descrizione collegata (`CheckboxField`, `34168f4`);
-  - i messaggi di Floral Care: un'attesa a tempo, passa da sola.
-    Rifatte le 6 prove toccate (conto, richieste, messaggi, ordine online, prenotazione, M8-1): 10 su
-  10.
+  - i messaggi di Floral Care: un'attesa a tempo, passa da sola;
+  - dopo le correzioni, rifatte le 6 prove toccate (conto, richieste, messaggi, ordine online,
+    prenotazione, M8-1): 10 su 10.
 - **PROPOSTO e DA VALIDARE:** in ADR-094 (con quattro scostamenti dal piano: niente «Quitar» per il
   codice nel modulo, niente limite di prove su «Aplicar», i promemoria falliti riprovati al giro
   dopo, la data dell'ordine già scritta); aviso de privacidad e termini per chi compra aggiornati.
