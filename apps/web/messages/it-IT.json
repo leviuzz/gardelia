@@ -1408,7 +1408,7 @@
       "cashLink": "Vedi gli ordini",
       "serviceRequests": "{count, plural, one {# richiesta di servizio nuova} other {# richieste di servizio nuove}}",
       "serviceRequestsLink": "Vedi le richieste",
-      "acceptedRequests": "{count, plural, one {# preventivo accettato: crea l'ordine} other {# preventivi accettati: crea gli ordini}}",
+      "acceptedRequests": "{count, plural, one {# preventivo accettato: crea l'ordine o l'abbonamento} other {# preventivi accettati: crea gli ordini o gli abbonamenti}}",
       "acceptedRequestsLink": "Vedi le richieste",
       "requestMessages": "{unread, plural, one {# messaggio da leggere} other {# messaggi da leggere}} in {requests, plural, one {# richiesta} other {# richieste}}",
       "requestMessagesLink": "Vedi le richieste",
@@ -2096,7 +2096,8 @@
       "dayPlanNoLimit": "Senza limite di ordini",
       "dayPlanWindowsLabel": "{count, plural, one {limite in # fascia} other {limite in # fasce}}",
       "dayPlanOrders": "{count, plural, one {# ordine già preso} other {# ordini già presi}}",
-      "dayPlanLimit": "Hai già {max} giorni speciali in programma."
+      "dayPlanLimit": "Hai già {max} giorni speciali in programma.",
+      "closureSubscriptions": "{count, plural, one {# consegna di un abbonamento in quei giorni: salta (chi ha il conto riceve l’avviso)} other {# consegne di abbonamenti in quei giorni: saltano (chi ha il conto riceve l’avviso)}}"
     },
     "locationOnMap": "Il tuo negozio è sulla mappa: chi cerca il proprio indirizzo lo trova e le distanze si misurano da qui.",
     "locationOffMap": "Il tuo negozio non è sulla mappa: scegli l’indirizzo tra i suggerimenti. Altrimenti chi cerca per indirizzo non lo trova e il costo per distanza non si calcola.",
@@ -2118,7 +2119,8 @@
       "confirmLabel": "Nome della fioreria: {name}",
       "submit": "Elimina fioreria",
       "exportFirst": "Prima di eliminarla, <link>scarica i dati della tua fioreria</link>: dopo la cancellazione definitiva non si possono più recuperare.",
-      "blockedSubscriptions": "{count, plural, one {Hai # abbonamento attivo} other {Hai # abbonamenti attivi}}: terminalo prima di eliminare la fioreria; i clienti ricevono un avviso."
+      "blockedSubscriptions": "{count, plural, one {Hai # abbonamento attivo} other {Hai # abbonamenti attivi}}: terminalo prima di eliminare la fioreria; i clienti ricevono un avviso.",
+      "goToSubscriptions": "Vai agli abbonamenti"
     },
     "quotes": {
       "title": "Preventivi",
@@ -2644,7 +2646,42 @@
     },
     "designRamo": "Componi bouquet",
     "fromRequest": "Questo preventivo è della richiesta {number} («{service}»): quando lo invii, il cliente lo vede nel suo conto e lo accetta da lì.",
-    "fromRequestOpen": "Vedi la richiesta"
+    "fromRequestOpen": "Vedi la richiesta",
+    "weekly": {
+      "title": "Ogni settimana",
+      "oneDeliveryNote": "Il preventivo vale per una consegna: si ripete uguale ogni settimana.",
+      "problem": "Da correggere prima di inviare: {problem}",
+      "periodEnd": "Dal {first} al {to} ({count, plural, one {# consegna} other {# consegne}})",
+      "periodOpen": "Dal {first}, senza fine",
+      "perDeliveryWithFee": "{total} a consegna (consegna di {fee} compresa)",
+      "offer": "Si ripete ogni settimana",
+      "offerHint": "Per un cliente che vuole fiori ogni settimana: accettato, il preventivo diventa un abbonamento con un ordine per ogni consegna.",
+      "formHint": "Giorno, fascia, da quando e per quanto. Le voci del preventivo sono quelle di ogni consegna.",
+      "weekday": "Giorno",
+      "closedDay": "{day} (chiuso)",
+      "window": "Fascia",
+      "anyTime": "A qualsiasi ora",
+      "noWindows": "Quel giorno non hai fasce: si consegna a qualsiasi ora.",
+      "startDate": "Da quando",
+      "firstDelivery": "Prima consegna: {date}",
+      "duration": "Per quanto",
+      "mode": "Consegna o ritiro",
+      "deliveryFee": "Costo di consegna a volta ({currency})",
+      "deliveryFeeHint": "Si somma alle voci a ogni consegna.",
+      "save": "Salva il piano",
+      "remove": "Togli",
+      "removeTitle": "Togliere il piano «Ogni settimana»?",
+      "removeBody": "Il preventivo torna a valere per un ordine solo.",
+      "removeConfirm": "Togli il piano",
+      "cancel": "Annulla",
+      "saved": "Piano salvato",
+      "removed": "Piano tolto",
+      "subscriptionTitle": "Abbonamento",
+      "subscriptionHint": "Il cliente ha accettato: crea l’abbonamento, che fa da solo un ordine ogni settimana.",
+      "subscriptionDone": "Hai creato l’abbonamento {number}.",
+      "viewSubscription": "Vedi l’abbonamento {number}",
+      "createSubscription": "Crea l’abbonamento"
+    }
   },
   "orders": {
     "title": "Ordini",
@@ -2894,7 +2931,8 @@
       "day": "Giorno",
       "calendar": "Calendario",
       "route": "Percorso",
-      "reviews": "Opinioni"
+      "reviews": "Opinioni",
+      "subscriptions": "Abbonamenti"
     },
     "day": {
       "title": "Ordini del giorno",
@@ -2918,7 +2956,9 @@
       "planned": "Giorno speciale",
       "dayLoad": "{count} su {capacity, plural, one {# ordine} other {# ordini}} del giorno",
       "windowLoad": "{count} su {capacity}",
-      "full": "Piena"
+      "full": "Piena",
+      "plannedSubscriptions": "{count, plural, one {E # consegna di un abbonamento in programma (il suo ordine nasce 2 giorni prima).} other {E # consegne di abbonamenti in programma (i loro ordini nascono 2 giorni prima).}}",
+      "plannedBadge": "In programma"
     },
     "production": {
       "title": "Produzione del giorno",
@@ -2950,7 +2990,9 @@
       "fullDay": "pieno",
       "plannedDay": "giorno speciale",
       "fullLegend": "Pieno: niente più ordini online",
-      "plannedLegend": "Giorno speciale"
+      "plannedLegend": "Giorno speciale",
+      "subscriptionDeliveries": "{count, plural, one {# consegna di un abbonamento in programma} other {# consegne di abbonamenti in programma}}",
+      "subscriptionsLegend": "Consegne di abbonamenti in programma"
     },
     "route": {
       "title": "Percorso del giorno",
@@ -3304,6 +3346,125 @@
       "reportedBadge": "Segnalata",
       "repliedBadge": "Con risposta",
       "toAnswerBadge": "Da rispondere"
+    },
+    "subscriptionOnly": "Solo abbonamenti",
+    "subscriptionBadge": "Abbonamento",
+    "fromSubscription": "Dall'abbonamento {number}",
+    "subscriptions": {
+      "title": "Abbonamenti",
+      "subtitle": "I clienti di «Fiori ogni settimana»: l’ordine di ogni consegna nasce da solo 2 giorni prima.",
+      "filtersLabel": "Filtri degli abbonamenti",
+      "filterCount": "{label} ({count})",
+      "filters": {
+        "active": "Attivi",
+        "ended": "Finiti"
+      },
+      "searchPlaceholder": "Cerca per cliente o numero (SUS-0012)",
+      "noResults": "Nessun abbonamento trovato",
+      "empty": {
+        "active": "Nessun abbonamento attivo",
+        "ended": "Nessun abbonamento finito"
+      },
+      "emptyBody": "Un abbonamento nasce da un preventivo che si ripete ogni settimana: quando il cliente lo accetta, premi «Crea l’abbonamento».",
+      "every": "Ogni {weekday}",
+      "perDelivery": "{amount} a consegna",
+      "next": "Prossima: {date}",
+      "noNext": "Nessuna consegna in programma",
+      "endReasons": {
+        "TERM": "Durata finita",
+        "BUYER": "Annullato dal cliente",
+        "SHOP": "Terminato da te",
+        "ACCOUNT_DELETED": "Il cliente ha eliminato il conto"
+      },
+      "backToList": "Abbonamenti",
+      "statusActive": "Attivo",
+      "statusEnded": "Finito",
+      "fromQuote": "Dal preventivo {number}",
+      "fromRequest": "Dalla richiesta {number}",
+      "endedBy": {
+        "TERM": "Finito il {date}: la durata è finita.",
+        "BUYER": "Il cliente l’ha annullato il {date}.",
+        "SHOP": "L’hai terminato il {date}.",
+        "ACCOUNT_DELETED": "Finito il {date}: il cliente ha eliminato il suo conto."
+      },
+      "endMessage": "Il tuo messaggio al cliente: «{message}»",
+      "upcomingTitle": "Prossime consegne",
+      "upcomingHintOnline": "L’ordine di ogni consegna nasce 2 giorni prima, già confermato. Il cliente salta o rimette una consegna dal suo conto fino a 3 giorni prima.",
+      "upcomingHintCounter": "L’ordine di ogni consegna nasce 2 giorni prima, già confermato. Il cliente non ha il conto: se salti una consegna, avvisalo tu.",
+      "states": {
+        "SCHEDULED": "In programma",
+        "ORDERED": "Ordine creato",
+        "SKIPPED": "Saltata",
+        "CLOSED": "Giorno chiuso: salterà"
+      },
+      "skippedBy": {
+        "BUYER": "Saltata dal cliente",
+        "SHOP": "Saltata da te",
+        "CLOSED": "Saltata: giorno chiuso"
+      },
+      "undo": {
+        "open": "Annulla il salto",
+        "title": "Rimettere la consegna di {date}?",
+        "bodyOnline": "La consegna torna in programma e il cliente riceve un’email. Se manca poco, il suo ordine nasce subito.",
+        "bodyCounter": "La consegna torna in programma: avvisa il cliente. Se manca poco, il suo ordine nasce subito.",
+        "bodyClosed": "Quel giorno la fioreria è chiusa, ma questa consegna si fa lo stesso: torna in programma.",
+        "submit": "Rimetti la consegna"
+      },
+      "ordersTitle": "Ordini nati",
+      "ordersHint": "Ogni ordine si gestisce come gli altri: preparazione, consegna e pagamento.",
+      "noOrders": "Ancora nessun ordine: il primo nasce 2 giorni prima della prima consegna.",
+      "planTitle": "Il piano",
+      "fromTo": "Dal {from} al {to}",
+      "fromOpen": "Dal {from}, senza fine",
+      "deliveryFee": "Consegna",
+      "perDeliveryTotal": "A consegna",
+      "priceNote": "Il prezzo di ogni consegna è quello del preventivo accettato. Il cliente paga ogni consegna come un ordine.",
+      "pickupHint": "Il cliente ritira in negozio.",
+      "recipient": "Riceve: {name}",
+      "addressHint": "Chi riceve e l’indirizzo vengono dalla rubrica del cliente quando nasce ogni ordine.",
+      "noAddress": "L’indirizzo non c’è più nella rubrica del cliente: controlla la sua scheda.",
+      "counterNote": "Cliente del banco: non riceve email, avvisalo tu dei cambi.",
+      "skipDialog": {
+        "open": "Salta questa consegna",
+        "title": "Saltare la consegna di {date}?",
+        "bodyOnline": "Per quel giorno non nasce l’ordine. Il cliente riceve un’email.",
+        "bodyCounter": "Per quel giorno non nasce l’ordine. Il cliente non ha il conto: avvisalo tu.",
+        "note": "Nota per te (facoltativa)",
+        "noteHint": "Il cliente non la vede. Fino a {max} caratteri.",
+        "submit": "Salta la consegna"
+      },
+      "endDialog": {
+        "open": "Termina l’abbonamento",
+        "title": "Terminare l’abbonamento?",
+        "body": "Non nascono più ordini. Quelli già nati restano: se non servono, annullali dalla loro pagina.",
+        "message": "Messaggio per il cliente (facoltativo)",
+        "messageHint": "Lo legge nell’email della fine. Fino a {max} caratteri.",
+        "submit": "Termina l’abbonamento"
+      },
+      "create": {
+        "title": "Trasforma in abbonamento",
+        "subtitle": "Dal preventivo {quote} per {customer}",
+        "backToQuote": "Torna al preventivo",
+        "periodEnd": "Dal {from} al {to} ({count, plural, one {# consegna} other {# consegne}})",
+        "periodOpen": "Dal {from}, senza fine: finché tu o il cliente lo terminate.",
+        "firstDeliveries": "Le prime consegne",
+        "closedHint": "Nei giorni chiusi la consegna salta: non si sposta.",
+        "howItWorks": "L’ordine di ogni consegna nasce da solo 2 giorni prima, già confermato, con le voci e i prezzi del preventivo. Il cliente paga ogni consegna come un ordine.",
+        "confirmTitle": "Conferma",
+        "address": "Dove consegniamo",
+        "requestAddressHint": "L’indirizzo della richiesta: entra nella rubrica del cliente.",
+        "recipient": "Riceve: {name}",
+        "noAddress": "Il cliente non ha un indirizzo in rubrica: aggiungilo dalla sua scheda, poi torna qui.",
+        "addressHint": "Chi riceve e il suo telefono vengono dall’indirizzo, a ogni ordine.",
+        "onlineHint": "Il cliente ha il conto: riceve l’email con la prima consegna e vede l’abbonamento nel suo conto.",
+        "counterHint": "Cliente del banco: non riceve email. Digli tu il piano, il prezzo e la prima consegna.",
+        "submit": "Conferma l’abbonamento"
+      },
+      "created": "Abbonamento creato",
+      "alreadyCreated": "L’abbonamento c’era già: eccolo.",
+      "skipped": "Consegna saltata",
+      "skipUndone": "La consegna è di nuovo in programma",
+      "ended": "Abbonamento terminato"
     }
   },
   "plans": {
@@ -6925,6 +7086,13 @@
       "assistantSeen": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}, come l'ha visto il cliente",
       "assistantGone": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care.",
       "proposalDeclinedNext": "Proponi un'altra fascia o rifiuta la prenotazione."
+    },
+    "subscription": {
+      "title": "Abbonamento",
+      "subtitle": "Il cliente ha accettato il preventivo che si ripete ogni settimana.",
+      "create": "Crea l’abbonamento",
+      "created": "Abbonamento {number} creato.",
+      "open": "Apri l’abbonamento"
     }
   },
   "storeDesigner": {

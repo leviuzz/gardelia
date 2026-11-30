@@ -8,6 +8,7 @@ import {
   MessageCircle,
   MessageSquare,
   Printer,
+  Repeat,
   RotateCcw,
   TriangleExclamationPoint,
 } from 'lucide-react';
@@ -306,7 +307,19 @@ export default async function OrderPage({
           <span className="flex flex-wrap items-center gap-3">
             <span className="tabular-nums">{order.numberLabel}</span>
             <OrderStatusBadge status={order.status} className="font-sans" />
-            {order.placedOnline ? (
+            {order.subscription ? (
+              // M7-1: un ordine nato da un abbonamento «Fiori ogni settimana» porta all'abbonamento.
+              <Link
+                href={routes.orders.subscription(order.subscription.id)}
+                className="font-sans print:hidden"
+                data-testid="order-subscription-link"
+              >
+                <Badge variant="secondary">
+                  <Repeat aria-hidden="true" />
+                  {t('orders.fromSubscription', { number: order.subscription.numberLabel })}
+                </Badge>
+              </Link>
+            ) : order.placedOnline ? (
               <Badge variant="secondary" className="font-sans">
                 <Globe aria-hidden="true" />
                 {t('orders.online.badge')}

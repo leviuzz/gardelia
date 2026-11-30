@@ -9,6 +9,7 @@ import {
   deliveryDayClosed,
   deliverySubscriptionCreateSchema,
   deliverySubscriptionEndSchema,
+  deliveriesInClosure,
   firstWeeklyDelivery,
   isSubscriptionOrderDue,
   nextWeeklyDeliveries,
@@ -514,6 +515,31 @@ describe('le consegne in programma nella capienza', () => {
     });
     expect(planned.map((delivery) => toIsoDate(delivery.date))).toEqual(['2027-01-28']);
     expect(planned[0]?.window).toEqual({ startMinutes: 600, endMinutes: 840 });
+  });
+
+  it('l’avviso delle chiusure: le consegne che salteranno, non quelle già decise', () => {
+    // La chiusura dal 7 al 31 gennaio: 4 giovedì. Il 7 ha l'ordine, il 14 è saltato da chi compra,
+    // il 21 la fioreria l'ha rimesso a mano: salta solo il 28.
+    const dates = deliveriesInClosure({
+      schedule: thursdays(),
+      from: JAN_7,
+      to: d('2027-01-31'),
+      skips: [skip('2027-01-14', 'BUYER'), skip('2027-01-21', 'CLOSED', true)],
+      orderedDates: [JAN_7],
+    });
+    expect(iso(dates)).toEqual(['2027-01-28']);
+    // Un salto annullato da chi compra torna fra quelle che salteranno.
+    expect(
+      iso(
+        deliveriesInClosure({
+          schedule: thursdays({ endDate: d('2027-01-20') }),
+          from: JAN_7,
+          to: d('2027-01-31'),
+          skips: [skip('2027-01-14', 'BUYER', true)],
+          orderedDates: [],
+        }),
+      ),
+    ).toEqual(['2027-01-07', '2027-01-14']);
   });
 
   it('si sommano ai conti dei giorni: il giorno e la fascia (a qualsiasi ora solo il giorno)', () => {

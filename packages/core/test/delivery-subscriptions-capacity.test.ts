@@ -14,6 +14,7 @@ import {
   createQuote,
   getCheckoutForm,
   getDeliveryLoad,
+  getDeliverySettings,
   getOrder,
   getOrdersDay,
   getOrdersMonth,
@@ -236,12 +237,18 @@ describe('le consegne in programma nei conti dei posti', () => {
     // La settimana dopo è in programma; con una chiusura quel giorno salta (non conta).
     const next = addDays(tomorrow, 7);
     expect((await getOrdersDay(shop.staff, toIsoDate(next))).counts.subscriptionDeliveries).toBe(1);
-    await addDeliveryClosure(shop.owner, {
+    const closure = await addDeliveryClosure(shop.owner, {
       startDate: toIsoDate(next),
       endDate: toIsoDate(next),
       note: 'Inventario',
     });
     expect((await getOrdersDay(shop.staff, toIsoDate(next))).counts.subscriptionDeliveries).toBe(0);
+    // Impostazioni → Consegne: la chiusura dice quante consegne di abbonamenti saltano.
+    const closures = (await getDeliverySettings(shop.owner)).closures;
+    expect(closures.find((entry) => entry.id === closure.id)).toMatchObject({
+      openOrders: 0,
+      subscriptionDeliveries: 1,
+    });
 
     // Un'altra fioreria non vede le consegne di questa.
     expect((await getDeliveryLoad(other.owner)).loads).toEqual([]);

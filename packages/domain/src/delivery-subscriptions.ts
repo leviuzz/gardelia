@@ -539,6 +539,25 @@ export function plannedSubscriptionDeliveries(
     .map((date) => ({ date, window: context.window }));
 }
 
+/**
+ * Le consegne di un abbonamento che cadono in una chiusura e salteranno (l'avviso «N consegne di
+ * abbonamenti in quei giorni» di Impostazioni → Consegne): fra `from` e `to`, senza quelle già
+ * saltate, quelle con l'ordine (la fioreria decide che cosa farne) e quelle rimesse a mano.
+ */
+export function deliveriesInClosure(
+  context: Pick<SubscriptionDeliveryContext, 'schedule' | 'skips' | 'orderedDates'> & {
+    readonly from: CalendarDate;
+    readonly to: CalendarDate;
+  },
+): CalendarDate[] {
+  return weeklyOccurrences(context.schedule, { from: context.from, to: context.to }).filter(
+    (date) =>
+      !hasDate(context.orderedDates, date) &&
+      !validSkipOn(context.skips, date) &&
+      !closureOverridden(context.skips, date),
+  );
+}
+
 /** I conti dei giorni con in più le consegne in programma (un posto ciascuna). */
 export function addPlannedLoads(
   loads: readonly DayLoad[],

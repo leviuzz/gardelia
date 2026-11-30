@@ -182,6 +182,14 @@ export function tenantRoutes(slug: string) {
       /** M8-2: Ordini → «Opinioni» (`filtro`: all, to_answer, reported; `pagina`). */
       reviews: (query?: { readonly filtro?: string; readonly pagina?: string }) =>
         withQuery(`${orders}/reviews`, query),
+      /** M7-1: Ordini → «Abbonamenti» (`filter`: active, ended; `q`; `page`). */
+      subscriptions: (query?: QueryValues) => withQuery(`${orders}/subscriptions`, query),
+      /** M7-1: la pagina «Abbonamento SUS-0012» (prossime consegne, salti, ordini nati). */
+      subscription: (subscriptionId: string) =>
+        `${orders}/subscriptions/${segment(subscriptionId)}`,
+      /** M7-1: «Trasforma in abbonamento» dal preventivo accettato con il piano della settimana. */
+      newSubscription: (quoteId: string) =>
+        withQuery(`${orders}/subscriptions/new`, { quote: quoteId }),
     },
     /** Inventario (ADR-060): existencias, prodotti da controllare, scheda e movimenti. */
     inventory: {

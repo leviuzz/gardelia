@@ -12,7 +12,9 @@ import {
   createQuote,
   createQuoteFromConfiguration,
   removeQuoteLine,
+  removeQuoteWeeklyPlan,
   revokePublicLink,
+  saveQuoteWeeklyPlan,
   sharePublicLink,
   updateQuoteDetails,
   updateQuoteLineQuantity,
@@ -99,6 +101,35 @@ export async function updateDetailsAction(
   return runTenantAction(slug, async ({ ctx, routes }) => {
     await updateQuoteDetails(ctx, quoteId, formDataToObject(formData));
     return { revalidate: routes.quotes.detail(quoteId), success: 'quotes.editor.detailsSaved' };
+  });
+}
+
+/**
+ * M7-1 la scheda «Ogni settimana»: giorno, fascia, da quando, per quanto, consegna o ritiro e il
+ * costo di ogni consegna. Le regole di oggi della fioreria le ricontrolla il servizio.
+ */
+export async function saveWeeklyPlanAction(
+  slug: string,
+  quoteId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await saveQuoteWeeklyPlan(ctx, quoteId, formDataToObject(formData));
+    return { revalidate: routes.quotes.detail(quoteId), success: 'quotes.weekly.saved' };
+  });
+}
+
+/** M7-1 «Togli»: il preventivo torna a valere per un ordine solo. */
+export async function removeWeeklyPlanAction(
+  slug: string,
+  quoteId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeQuoteWeeklyPlan(ctx, quoteId);
+    return { revalidate: routes.quotes.detail(quoteId), success: 'quotes.weekly.removed' };
   });
 }
 

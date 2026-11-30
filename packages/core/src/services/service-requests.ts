@@ -18,6 +18,7 @@ import {
   formatOrderNumber,
   formatQuoteNumber,
   formatServiceRequestNumber,
+  formatSubscriptionNumber,
   isUuid,
   serviceDeclineReasonText,
   serviceDeclineSchema,
@@ -184,6 +185,8 @@ export interface ShopServiceRequestDto {
     readonly totalMinor: number;
     readonly currency: string;
     readonly validUntil: string | null;
+    /** M7-1: si ripete ogni settimana (accettato diventa un abbonamento, non un ordine). */
+    readonly weekly: boolean;
   } | null;
   /** M5-2: il «No, gracias» di chi compra all'ultimo preventivo, con il motivo facoltativo. */
   readonly quoteDeclined: { readonly at: Date; readonly reason: string | null } | null;
@@ -191,8 +194,12 @@ export interface ShopServiceRequestDto {
   readonly order: { readonly id: string; readonly numberLabel: string } | null;
   /** «Prepara preventivo» (o «Prepara un altro preventivo» dopo un no o una scadenza). */
   readonly canPrepareQuote: boolean;
-  /** «Crea l'ordine»: preventivo accettato e ordine ancora da fare. */
+  /** «Crea l'ordine»: preventivo accettato (senza il piano della settimana) e ordine ancora da fare. */
   readonly canCreateOrder: boolean;
+  /** M7-1: l'abbonamento «Fiori ogni settimana» nato dal preventivo della richiesta. */
+  readonly subscription: { readonly id: string; readonly numberLabel: string } | null;
+  /** M7-1 «Crea l'abbonamento»: preventivo accettato con il piano e abbonamento ancora da fare. */
+  readonly canCreateSubscription: boolean;
   /** «Crea il contratto» per una richiesta di Floral Care. */
   readonly canCreateContract: boolean;
   /** «Chiudi la richiesta». */
@@ -232,6 +239,8 @@ export async function getServiceRequest(
         currency: true,
         validUntil: true,
         order: { select: { id: true, number: true } },
+        weeklyPlan: { select: { quoteId: true } },
+        deliverySubscription: { select: { id: true, number: true } },
       },
     });
     // «Crea il contratto» solo se Floral Care è nel piano (il servizio lo richiede comunque).
@@ -260,9 +269,13 @@ export async function getServiceRequest(
         totalMinor: shown.totalMinor,
         currency: shown.currency,
         validUntil: isoDate(shown.validUntil),
+        weekly: shown.weeklyPlan !== null,
       }
     : null;
   const ordered = quotes.find((candidate) => candidate.order !== null)?.order ?? null;
+  const subscribed =
+    quotes.find((candidate) => candidate.deliverySubscription !== null)?.deliverySubscription ??
+    null;
   const canWrite = hasPermission(ctx, 'requests:write');
   const openQuote = quote && ['DRAFT', 'SENT', 'ACCEPTED'].includes(quote.status);
   return {
@@ -287,7 +300,18 @@ export async function getServiceRequest(
       hasPermission(ctx, 'orders:write') &&
       request.status === 'ACCEPTED' &&
       quote?.status === 'ACCEPTED' &&
+      !quote.weekly &&
       ordered === null,
+    subscription: subscribed
+      ? { id: subscribed.id, numberLabel: formatSubscriptionNumber(subscribed.number) }
+      : null,
+    canCreateSubscription:
+      hasPermission(ctx, 'subscriptions:write') &&
+      hasPermission(ctx, 'orders:write') &&
+      request.status === 'ACCEPTED' &&
+      quote?.status === 'ACCEPTED' &&
+      quote.weekly &&
+      subscribed === null,
     canCreateContract:
       canWrite &&
       hasPermission(ctx, 'subscriptions:write') &&

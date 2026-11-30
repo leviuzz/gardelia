@@ -6,6 +6,7 @@ import {
   Mail,
   Package,
   Phone,
+  Repeat,
   UserRound,
 } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -67,8 +68,10 @@ export default async function ServiceRequestPage({
     quote,
     quoteDeclined,
     order,
+    subscription,
     canPrepareQuote,
     canCreateOrder,
+    canCreateSubscription,
     canCreateContract,
     canClose,
     booking,
@@ -269,6 +272,38 @@ export default async function ServiceRequestPage({
             </Button>
           </CardContent>
         </Card>
+      ) : null}
+      {canCreateSubscription && quote ? (
+        <Card data-testid="request-create-subscription">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Repeat className="size-4 text-muted-foreground" aria-hidden="true" />
+              {t('requests.subscription.title')}
+            </CardTitle>
+            <CardDescription>{t('requests.subscription.subtitle')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href={routes.orders.newSubscription(quote.id)}>
+                {t('requests.subscription.create')}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+      {subscription ? (
+        <Alert variant="success" data-testid="request-subscription">
+          <Repeat aria-hidden="true" />
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            {t('requests.subscription.created', { number: subscription.numberLabel })}
+            <Link
+              href={routes.orders.subscription(subscription.id)}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              {t('requests.subscription.open')}
+            </Link>
+          </AlertDescription>
+        </Alert>
       ) : null}
       {order ? (
         <Alert variant="success" data-testid="request-order">

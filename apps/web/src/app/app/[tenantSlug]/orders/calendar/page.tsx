@@ -1,4 +1,13 @@
-import { Ban, CalendarOff, ChevronLeft, ChevronRight, Sparkles, Store, Truck } from 'lucide-react';
+import {
+  Ban,
+  CalendarOff,
+  ChevronLeft,
+  ChevronRight,
+  Repeat,
+  Sparkles,
+  Store,
+  Truck,
+} from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
@@ -146,6 +155,11 @@ export default async function OrdersCalendarPage({
                   href={routes.orders.day({ date: iso })}
                   aria-label={[
                     closed ? t('orders.calendar.closedDayLabel', { label: dayLabel }) : dayLabel,
+                    counts && counts.subscriptionDeliveries > 0
+                      ? t('orders.calendar.subscriptionDeliveries', {
+                          count: counts.subscriptionDeliveries,
+                        })
+                      : null,
                     full ? t('orders.calendar.fullDay') : null,
                     planned ? t('orders.calendar.plannedDay') : null,
                   ]
@@ -188,6 +202,17 @@ export default async function OrdersCalendarPage({
                       {counts.pickups}
                     </span>
                   ) : null}
+                  {/* M7-1: le consegne degli abbonamenti in programma (ancora senza ordine). */}
+                  {counts && counts.subscriptionDeliveries > 0 ? (
+                    <span
+                      className="flex items-center gap-1 text-muted-foreground"
+                      aria-hidden="true"
+                      data-testid="calendar-subscriptions"
+                    >
+                      <Repeat className="size-3.5" />
+                      {counts.subscriptionDeliveries}
+                    </span>
+                  ) : null}
                 </Link>
               </li>
             );
@@ -219,6 +244,12 @@ export default async function OrdersCalendarPage({
           <span className="flex items-center gap-1">
             <Sparkles className="size-3.5" aria-hidden="true" />
             {t('orders.calendar.plannedLegend')}
+          </span>
+        ) : null}
+        {month.days.some((day) => day.subscriptionDeliveries > 0) ? (
+          <span className="flex items-center gap-1">
+            <Repeat className="size-3.5" aria-hidden="true" />
+            {t('orders.calendar.subscriptionsLegend')}
           </span>
         ) : null}
       </p>

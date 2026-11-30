@@ -231,6 +231,15 @@ describe('percorsi della fioreria (routes.ts)', () => {
     expect(routes.reportsOnline({ mes: '2026-11' })).toBe(
       '/app/las-camelias/reports/online?mes=2026-11',
     );
+    // M7-1: Ordini → «Abbonamenti», la pagina dell'abbonamento, «Trasforma in abbonamento».
+    expect(routes.orders.subscriptions()).toBe('/app/las-camelias/orders/subscriptions');
+    expect(routes.orders.subscriptions({ filter: 'ended', q: 'SUS-12', page: 2 })).toBe(
+      '/app/las-camelias/orders/subscriptions?filter=ended&q=SUS-12&page=2',
+    );
+    expect(routes.orders.subscription('s/1')).toBe('/app/las-camelias/orders/subscriptions/s%2F1');
+    expect(routes.orders.newSubscription('q1')).toBe(
+      '/app/las-camelias/orders/subscriptions/new?quote=q1',
+    );
     expect(routes.orders.thread('o1', { mensajes: 2 })).toBe(
       '/app/las-camelias/orders/o1?mensajes=2#mensajes',
     );

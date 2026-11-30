@@ -173,6 +173,11 @@ export interface QuoteDetailDto extends QuoteSummaryDto {
    * fascia della richiesta che la fioreria non ha più), da correggere prima di inviare; o null.
    */
   readonly weeklyPlanProblem: string | null;
+  /**
+   * M7-1: il preventivo è un extra di un contratto di Floral Care (ADR-078): non si ripete ogni
+   * settimana (la scheda «Ogni settimana» non c'è).
+   */
+  readonly fromCareContract: boolean;
   /** M7-1: l'abbonamento nato dal preventivo accettato (il link «Abbonamento SUS-0012»). */
   readonly deliverySubscription: {
     readonly id: string;
@@ -443,6 +448,7 @@ export async function getQuote(ctx: TenantContext, quoteId: string): Promise<Quo
       : null,
     weeklyPlan: weeklyPlan ? toQuoteWeeklyPlanDto(weeklyPlan, quote) : null,
     weeklyPlanProblem: weeklyPlanProblem?.code ?? null,
+    fromCareContract: quote.subscriptionId !== null,
     deliverySubscription: deliverySubscription
       ? {
           id: deliverySubscription.id,

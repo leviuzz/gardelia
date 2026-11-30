@@ -7,6 +7,7 @@ import {
   MessageSquare,
   Plus,
   Receipt,
+  Repeat,
   Store,
   Truck,
   X,
@@ -61,6 +62,8 @@ export default async function OrdersPage({
     messages: single(raw.messages),
     changes: single(raw.changes),
     money: single(raw.money),
+    // M7-1: solo gli ordini degli abbonamenti «Fiori ogni settimana».
+    subscription: single(raw.subscription),
     page: single(raw.page),
   };
   const filters = orderListFiltersSchema.parse(query);
@@ -75,7 +78,8 @@ export default async function OrdersPage({
     filters.unpaid ||
     filters.messages ||
     filters.changes ||
-    filters.money,
+    filters.money ||
+    filters.subscription,
   );
   const date = (value: string) =>
     format.dateTime(calendarDate(value), {
@@ -98,6 +102,8 @@ export default async function OrdersPage({
       changes: next.changes ?? undefined,
       // M3-3: «Prove da controllare» e «Contanti da confermare».
       money: next.money ?? undefined,
+      // M7-1: «Solo abbonamenti».
+      subscription: next.subscription,
       page: next.page > 1 ? next.page : undefined,
     });
   }
@@ -273,7 +279,7 @@ export default async function OrdersPage({
         action={routes.orders.list()}
         search={{ defaultValue: filters.q, placeholder: t('searchPlaceholder') }}
         hasFilters={hasFilters}
-        className="sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto_auto] sm:items-center"
+        className="sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto_auto_auto] sm:items-center"
       >
         <input type="hidden" name="when" value={filters.when} />
         {filters.messages ? <input type="hidden" name="messages" value="unread" /> : null}
@@ -291,6 +297,15 @@ export default async function OrdersPage({
         <label className="flex items-center gap-2 text-sm whitespace-nowrap">
           <Checkbox name="unpaid" value="1" defaultChecked={filters.unpaid} />
           {t('unpaidOnly')}
+        </label>
+        <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+          <Checkbox
+            name="subscription"
+            value="1"
+            defaultChecked={filters.subscription}
+            data-testid="filter-subscription"
+          />
+          {t('subscriptionOnly')}
         </label>
       </FilterBar>
 
@@ -368,7 +383,12 @@ export default async function OrdersPage({
                   {order.status === 'CANCELLED' || order.status === 'DRAFT' ? null : (
                     <PaymentStatusBadge status={order.paymentStatus} />
                   )}
-                  {order.placedOnline ? (
+                  {order.fromSubscription ? (
+                    <Badge variant="secondary" data-testid="row-subscription">
+                      <Repeat aria-hidden="true" />
+                      {t('subscriptionBadge')}
+                    </Badge>
+                  ) : order.placedOnline ? (
                     <Badge variant="secondary">
                       <Globe aria-hidden="true" />
                       {t('online.badge')}

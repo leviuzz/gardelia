@@ -108,7 +108,15 @@ export default async function DeleteShopPage({
             ) : null}
             {/* M7-1: gli abbonamenti di consegne attivi bloccano come gli ordini in corso. */}
             {overview.openSubscriptions > 0 ? (
-              <p>{t('deleteShop.blockedSubscriptions', { count: overview.openSubscriptions })}</p>
+              <>
+                <p>{t('deleteShop.blockedSubscriptions', { count: overview.openSubscriptions })}</p>
+                <Link
+                  href={routes.orders.subscriptions()}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {t('deleteShop.goToSubscriptions')}
+                </Link>
+              </>
             ) : null}
           </AlertDescription>
         </Alert>

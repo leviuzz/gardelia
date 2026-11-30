@@ -24,6 +24,7 @@ import {
   getCareContract,
   getDeliverySubscription,
   getQuote,
+  getServiceRequest,
   listDeliverySubscriptions,
   previewDeliverySubscription,
   quoteFromServiceRequest,
@@ -295,6 +296,15 @@ describe('«Crea l’abbonamento» dal preventivo accettato', () => {
     });
     expect(draft.deliveries).toHaveLength(8);
     expect(draft.deliveries[0]).toEqual({ date: toIsoDate(start), closed: false });
+    // La richiesta offre «Crea l'abbonamento» (mai «Crea l'ordine»), solo a chi può crearlo.
+    expect(await getServiceRequest(shop.owner, requestId)).toMatchObject({
+      quote: { id: quoteId, status: 'ACCEPTED', weekly: true },
+      canCreateOrder: false,
+      canCreateSubscription: true,
+      subscription: null,
+    });
+    expect((await getServiceRequest(shop.staff, requestId)).canCreateSubscription).toBe(false);
+    expect((await getQuote(shop.owner, quoteId)).fromCareContract).toBe(false);
 
     // Chi ha il conto riceve le email: niente «Sì, ho avvisato il cliente».
     const created = await createDeliverySubscription(shop.manager, quoteId, {}, deps);
@@ -348,6 +358,10 @@ describe('«Crea l’abbonamento» dal preventivo accettato', () => {
     expect((await getQuote(shop.owner, quoteId)).deliverySubscription).toMatchObject({
       id: created.id,
       status: 'ACTIVE',
+    });
+    expect(await getServiceRequest(shop.owner, requestId)).toMatchObject({
+      canCreateSubscription: false,
+      subscription: { id: created.id, numberLabel: expect.stringMatching(/^SUS-\d+$/) },
     });
 
     // Due volte: lo stesso abbonamento, niente ordini nuovi; un ordine dal preventivo mai.

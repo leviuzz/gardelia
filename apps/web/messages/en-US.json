@@ -1408,7 +1408,7 @@
       "cashLink": "See orders",
       "serviceRequests": "{count, plural, one {# new service request} other {# new service requests}}",
       "serviceRequestsLink": "See requests",
-      "acceptedRequests": "{count, plural, one {# accepted quote: create the order} other {# accepted quotes: create the orders}}",
+      "acceptedRequests": "{count, plural, one {# accepted quote: create the order or the subscription} other {# accepted quotes: create the orders or the subscriptions}}",
       "acceptedRequestsLink": "See the requests",
       "requestMessages": "{unread, plural, one {# unread message} other {# unread messages}} in {requests, plural, one {# request} other {# requests}}",
       "requestMessagesLink": "See the requests",
@@ -2096,7 +2096,8 @@
       "dayPlanNoLimit": "No order limit",
       "dayPlanWindowsLabel": "{count, plural, one {limit in # window} other {limit in # windows}}",
       "dayPlanOrders": "{count, plural, one {# order already taken} other {# orders already taken}}",
-      "dayPlanLimit": "You already have {max} special days planned."
+      "dayPlanLimit": "You already have {max} special days planned.",
+      "closureSubscriptions": "{count, plural, one {# subscription delivery on those days: it is skipped (customers with an account get a notice)} other {# subscription deliveries on those days: they are skipped (customers with an account get a notice)}}"
     },
     "locationOnMap": "Your store is on the map: buyers who search their address find it, and distances are measured from here.",
     "locationOffMap": "Your store isn’t on the map: pick the address from the suggestions. Otherwise buyers searching by address won’t find it and distance fees can’t be calculated.",
@@ -2118,7 +2119,8 @@
       "confirmLabel": "Shop name: {name}",
       "submit": "Delete shop",
       "exportFirst": "Before deleting it, <link>download your shop’s data</link>: after the final deletion it can no longer be recovered.",
-      "blockedSubscriptions": "{count, plural, one {You have # active subscription} other {You have # active subscriptions}}: end it before deleting the shop; your customers get a notice."
+      "blockedSubscriptions": "{count, plural, one {You have # active subscription} other {You have # active subscriptions}}: end it before deleting the shop; your customers get a notice.",
+      "goToSubscriptions": "Go to subscriptions"
     },
     "quotes": {
       "title": "Quotes",
@@ -2644,7 +2646,42 @@
     },
     "designRamo": "Design a bouquet",
     "fromRequest": "This quote is for request {number} («{service}»): once you send it, the customer sees it in their account and accepts it there.",
-    "fromRequestOpen": "View the request"
+    "fromRequestOpen": "View the request",
+    "weekly": {
+      "title": "Every week",
+      "oneDeliveryNote": "The quote covers one delivery: it repeats the same every week.",
+      "problem": "Fix this before sending: {problem}",
+      "periodEnd": "From {first} to {to} ({count, plural, one {# delivery} other {# deliveries}})",
+      "periodOpen": "From {first}, no end date",
+      "perDeliveryWithFee": "{total} per delivery ({fee} delivery included)",
+      "offer": "Repeats every week",
+      "offerHint": "For a customer who wants flowers every week: once accepted, the quote becomes a subscription with one order per delivery.",
+      "formHint": "Day, time window, start and length. The quote’s items are those of each delivery.",
+      "weekday": "Day",
+      "closedDay": "{day} (closed)",
+      "window": "Time window",
+      "anyTime": "Any time",
+      "noWindows": "You have no time windows that day: delivery at any time.",
+      "startDate": "Starting",
+      "firstDelivery": "First delivery: {date}",
+      "duration": "For how long",
+      "mode": "Delivery or pickup",
+      "deliveryFee": "Delivery fee each time ({currency})",
+      "deliveryFeeHint": "Added to the items on each delivery.",
+      "save": "Save plan",
+      "remove": "Remove",
+      "removeTitle": "Remove the «Every week» plan?",
+      "removeBody": "The quote goes back to covering a single order.",
+      "removeConfirm": "Remove plan",
+      "cancel": "Cancel",
+      "saved": "Plan saved",
+      "removed": "Plan removed",
+      "subscriptionTitle": "Subscription",
+      "subscriptionHint": "The customer accepted: create the subscription, which makes an order every week on its own.",
+      "subscriptionDone": "You created subscription {number}.",
+      "viewSubscription": "View subscription {number}",
+      "createSubscription": "Create subscription"
+    }
   },
   "orders": {
     "title": "Orders",
@@ -2894,7 +2931,8 @@
       "day": "Day",
       "calendar": "Calendar",
       "route": "Route",
-      "reviews": "Reviews"
+      "reviews": "Reviews",
+      "subscriptions": "Subscriptions"
     },
     "day": {
       "title": "Orders for the day",
@@ -2918,7 +2956,9 @@
       "planned": "Special day",
       "dayLoad": "{count} of {capacity, plural, one {# order} other {# orders}} for the day",
       "windowLoad": "{count} of {capacity}",
-      "full": "Full"
+      "full": "Full",
+      "plannedSubscriptions": "{count, plural, one {Plus # scheduled subscription delivery (its order is created 2 days before).} other {Plus # scheduled subscription deliveries (their orders are created 2 days before).}}",
+      "plannedBadge": "Scheduled"
     },
     "production": {
       "title": "Production for the day",
@@ -2950,7 +2990,9 @@
       "fullDay": "full",
       "plannedDay": "special day",
       "fullLegend": "Full: no more online orders",
-      "plannedLegend": "Special day"
+      "plannedLegend": "Special day",
+      "subscriptionDeliveries": "{count, plural, one {# scheduled subscription delivery} other {# scheduled subscription deliveries}}",
+      "subscriptionsLegend": "Scheduled subscription deliveries"
     },
     "route": {
       "title": "Route for the day",
@@ -3304,6 +3346,125 @@
       "reportedBadge": "Reported",
       "repliedBadge": "Replied",
       "toAnswerBadge": "To answer"
+    },
+    "subscriptionOnly": "Subscriptions only",
+    "subscriptionBadge": "Subscription",
+    "fromSubscription": "From subscription {number}",
+    "subscriptions": {
+      "title": "Subscriptions",
+      "subtitle": "Your «Weekly flowers» customers: the order for each delivery is created automatically 2 days before.",
+      "filtersLabel": "Subscription filters",
+      "filterCount": "{label} ({count})",
+      "filters": {
+        "active": "Active",
+        "ended": "Ended"
+      },
+      "searchPlaceholder": "Search by customer or number (SUS-0012)",
+      "noResults": "No subscriptions found",
+      "empty": {
+        "active": "No active subscriptions",
+        "ended": "No ended subscriptions"
+      },
+      "emptyBody": "A subscription comes from a quote that repeats every week: once the customer accepts it, tap «Create subscription».",
+      "every": "Every {weekday}",
+      "perDelivery": "{amount} per delivery",
+      "next": "Next: {date}",
+      "noNext": "No deliveries scheduled",
+      "endReasons": {
+        "TERM": "Term ended",
+        "BUYER": "Cancelled by the customer",
+        "SHOP": "Ended by you",
+        "ACCOUNT_DELETED": "The customer deleted their account"
+      },
+      "backToList": "Subscriptions",
+      "statusActive": "Active",
+      "statusEnded": "Ended",
+      "fromQuote": "From quote {number}",
+      "fromRequest": "From request {number}",
+      "endedBy": {
+        "TERM": "Ended on {date}: the term is over.",
+        "BUYER": "The customer cancelled it on {date}.",
+        "SHOP": "You ended it on {date}.",
+        "ACCOUNT_DELETED": "Ended on {date}: the customer deleted their account."
+      },
+      "endMessage": "Your message to the customer: “{message}”",
+      "upcomingTitle": "Upcoming deliveries",
+      "upcomingHintOnline": "Each delivery’s order is created 2 days before, already confirmed. The customer can skip or restore a delivery from their account up to 3 days before.",
+      "upcomingHintCounter": "Each delivery’s order is created 2 days before, already confirmed. The customer has no account: if you skip a delivery, let them know yourself.",
+      "states": {
+        "SCHEDULED": "Scheduled",
+        "ORDERED": "Order created",
+        "SKIPPED": "Skipped",
+        "CLOSED": "Closed day: will be skipped"
+      },
+      "skippedBy": {
+        "BUYER": "Skipped by the customer",
+        "SHOP": "Skipped by you",
+        "CLOSED": "Skipped: closed day"
+      },
+      "undo": {
+        "open": "Undo skip",
+        "title": "Restore the delivery on {date}?",
+        "bodyOnline": "The delivery is scheduled again and the customer gets an email. If it is soon, its order is created right away.",
+        "bodyCounter": "The delivery is scheduled again: let the customer know. If it is soon, its order is created right away.",
+        "bodyClosed": "The shop is closed that day, but this delivery happens anyway: it is scheduled again.",
+        "submit": "Restore delivery"
+      },
+      "ordersTitle": "Orders created",
+      "ordersHint": "Each order is handled like any other: preparation, delivery and payment.",
+      "noOrders": "No orders yet: the first one is created 2 days before the first delivery.",
+      "planTitle": "The plan",
+      "fromTo": "From {from} to {to}",
+      "fromOpen": "From {from}, no end date",
+      "deliveryFee": "Delivery",
+      "perDeliveryTotal": "Per delivery",
+      "priceNote": "Each delivery costs what the accepted quote says. The customer pays for each delivery like an order.",
+      "pickupHint": "The customer picks up in store.",
+      "recipient": "Recipient: {name}",
+      "addressHint": "The recipient and the address come from the customer’s address book when each order is created.",
+      "noAddress": "The address is no longer in the customer’s address book: check their card.",
+      "counterNote": "Counter customer: they get no emails, tell them about changes yourself.",
+      "skipDialog": {
+        "open": "Skip this delivery",
+        "title": "Skip the delivery on {date}?",
+        "bodyOnline": "No order is created for that day. The customer gets an email.",
+        "bodyCounter": "No order is created for that day. The customer has no account: let them know yourself.",
+        "note": "Note for you (optional)",
+        "noteHint": "The customer doesn’t see it. Up to {max} characters.",
+        "submit": "Skip delivery"
+      },
+      "endDialog": {
+        "open": "End subscription",
+        "title": "End the subscription?",
+        "body": "No more orders are created. The ones already created stay: cancel them from their page if they are not needed.",
+        "message": "Message for the customer (optional)",
+        "messageHint": "They read it in the closing email. Up to {max} characters.",
+        "submit": "End subscription"
+      },
+      "create": {
+        "title": "Turn into a subscription",
+        "subtitle": "From quote {quote} for {customer}",
+        "backToQuote": "Back to the quote",
+        "periodEnd": "From {from} to {to} ({count, plural, one {# delivery} other {# deliveries}})",
+        "periodOpen": "From {from}, no end date: until you or the customer end it.",
+        "firstDeliveries": "The first deliveries",
+        "closedHint": "On closed days the delivery is skipped: it does not move.",
+        "howItWorks": "Each delivery’s order is created automatically 2 days before, already confirmed, with the quote’s items and prices. The customer pays for each delivery like an order.",
+        "confirmTitle": "Confirm",
+        "address": "Where we deliver",
+        "requestAddressHint": "The request’s address: it is added to the customer’s address book.",
+        "recipient": "Recipient: {name}",
+        "noAddress": "The customer has no address in their book: add one from their card, then come back.",
+        "addressHint": "The recipient and their phone come from the address, for each order.",
+        "onlineHint": "The customer has an account: they get the email with the first delivery and see the subscription in their account.",
+        "counterHint": "Counter customer: they get no emails. Tell them the plan, the price and the first delivery.",
+        "submit": "Confirm subscription"
+      },
+      "created": "Subscription created",
+      "alreadyCreated": "The subscription already existed: here it is.",
+      "skipped": "Delivery skipped",
+      "skipUndone": "The delivery is scheduled again",
+      "ended": "Subscription ended"
     }
   },
   "plans": {
@@ -6925,6 +7086,13 @@
       "assistantSeen": "{count, plural, one {# question} other {# questions}} a month for {amount}, as the customer saw it",
       "assistantGone": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
       "proposalDeclinedNext": "Propose another slot or decline the booking."
+    },
+    "subscription": {
+      "title": "Subscription",
+      "subtitle": "The customer accepted the quote that repeats every week.",
+      "create": "Create subscription",
+      "created": "Subscription {number} created.",
+      "open": "Open subscription"
     }
   },
   "storeDesigner": {
