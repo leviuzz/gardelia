@@ -97,6 +97,7 @@ import {
   type OrderMailDeps,
 } from './order-mail';
 import { linkBuyerCustomerTx } from './buyer-customer';
+import { shopAcceptDaysTx } from './delivery-calendar';
 import { withBuyerOrder } from './buyer-orders';
 import { claimReminderNoticeTx } from './order-message-internals';
 import { createPublicLinkToken, publicLinkUrl } from './public-links';
@@ -1197,7 +1198,7 @@ const EXPIRE_BATCH = 200;
 export async function expireUnacceptedOrders(deps: OrderMailDeps | null): Promise<number> {
   const candidates = await getDb().$queryRaw<{ tenant_id: string; order_id: string }[]>`
     SELECT tenant_id, order_id
-    FROM app_pending_orders_to_expire(${MARKETPLACE_ORDER_LIMITS.acceptDays}::int, ${EXPIRE_BATCH}::int)`;
+    FROM app_pending_orders_to_expire(${EXPIRE_BATCH}::int)`;
   let expired = 0;
   for (const candidate of candidates) {
     try {
@@ -1207,7 +1208,7 @@ export async function expireUnacceptedOrders(deps: OrderMailDeps | null): Promis
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${candidate.order_id}::uuid
             AND "tenantId" = ${candidate.tenant_id}::uuid FOR UPDATE`;
-          const [order, tenant, change] = await Promise.all([
+          const [order, tenant, change, acceptDays] = await Promise.all([
             tx.order.findFirst({
               where: { tenantId: candidate.tenant_id, id: candidate.order_id },
             }),
@@ -1221,6 +1222,8 @@ export async function expireUnacceptedOrders(deps: OrderMailDeps | null): Promis
               },
               select: { status: true, askedAt: true, answeredAt: true },
             }),
+            // M4-1: i giorni per accettare della fioreria, come la funzione SQL.
+            shopAcceptDaysTx(tx, candidate.tenant_id),
           ]);
           if (!order || order.status !== 'PENDING_ACCEPTANCE') return { done: false, mails: [] };
           const scheduledDate = order.scheduledDate ? dateToParts(order.scheduledDate) : null;
@@ -1234,6 +1237,7 @@ export async function expireUnacceptedOrders(deps: OrderMailDeps | null): Promis
               },
               new Date(),
               tenant.timezone,
+              acceptDays,
             )
           ) {
             return { done: false, mails: [] };
@@ -1312,7 +1316,6 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
   const candidates = await getDb().$queryRaw<{ tenant_id: string; order_id: string }[]>`
     SELECT tenant_id, order_id
     FROM app_pending_orders_to_remind(
-      ${MARKETPLACE_ORDER_LIMITS.acceptDays}::int,
       ${MARKETPLACE_ORDER_LIMITS.reminderHours}::int,
       ${REMIND_BATCH}::int
     )`;
@@ -1325,7 +1328,7 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${candidate.order_id}::uuid
             AND "tenantId" = ${candidate.tenant_id}::uuid FOR UPDATE`;
-          const [order, tenant, change] = await Promise.all([
+          const [order, tenant, change, acceptDays] = await Promise.all([
             tx.order.findFirst({
               where: { tenantId: candidate.tenant_id, id: candidate.order_id },
               select: { id: true, status: true, createdAt: true, scheduledDate: true },
@@ -1340,6 +1343,7 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
               },
               select: { status: true, askedAt: true, answeredAt: true },
             }),
+            shopAcceptDaysTx(tx, candidate.tenant_id),
           ]);
           if (!order || order.status !== 'PENDING_ACCEPTANCE') return { done: false, mails: [] };
           const clock = {
@@ -1353,6 +1357,7 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
               scheduledDate: order.scheduledDate ? dateToParts(order.scheduledDate) : null,
             },
             tenant.timezone,
+            acceptDays,
           );
           if (!pendingOrderNeedsReminder(deadline, new Date())) return { done: false, mails: [] };
           // Uno per scadenza (M3-2): una richiesta o una risposta fanno ripartire il conto.

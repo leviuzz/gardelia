@@ -7,6 +7,7 @@
 import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  DEFAULT_SAME_DAY_CUTOFF_MINUTES,
   ONLINE_ITEM_TYPES,
   arrangePaperColors,
   deliveryFeeSummary,
@@ -272,10 +273,19 @@ export async function updateOnlineOrderSettings(
     await tx.$queryRaw`SELECT "tenantId" FROM "OnlineStore" WHERE "tenantId" = ${ctx.tenantId}::uuid FOR UPDATE`;
     const { store, contactPhone } = await readState(tx, ctx);
     if (!store) return;
+    // M4-1: con l'anticipo 0 serve l'ora limite per gli ordini di oggi (CHECK nel database); se la
+    // fioreria non l'ha ancora scelta, vale quella proposta (le 14:00).
+    const sameDayCutoffMinutes =
+      input.sameDayCutoff !== undefined
+        ? input.sameDayCutoff
+        : input.minLeadDays === 0 && store.sameDayCutoffMinutes === null
+          ? DEFAULT_SAME_DAY_CUTOFF_MINUTES
+          : store.sameDayCutoffMinutes;
     if (
       store.ordersEnabled === input.ordersEnabled &&
       store.minLeadDays === input.minLeadDays &&
-      store.staffCanAccept === input.staffCanAccept
+      store.staffCanAccept === input.staffCanAccept &&
+      store.sameDayCutoffMinutes === sameDayCutoffMinutes
     ) {
       return;
     }
@@ -292,6 +302,7 @@ export async function updateOnlineOrderSettings(
         ordersEnabled: input.ordersEnabled,
         minLeadDays: input.minLeadDays,
         staffCanAccept: input.staffCanAccept,
+        sameDayCutoffMinutes,
         // Senza ordini online niente «Disegna il tuo ramo» (M9-1, CHECK nel database).
         ...(input.ordersEnabled ? {} : { designerEnabled: false }),
       },
@@ -310,6 +321,14 @@ export async function updateOnlineOrderSettings(
             : {}),
           ...(store.staffCanAccept !== input.staffCanAccept
             ? { staffCanAccept: { from: store.staffCanAccept, to: input.staffCanAccept } }
+            : {}),
+          ...(store.sameDayCutoffMinutes !== sameDayCutoffMinutes
+            ? {
+                sameDayCutoffMinutes: {
+                  from: store.sameDayCutoffMinutes,
+                  to: sameDayCutoffMinutes,
+                },
+              }
             : {}),
           ...(!input.ordersEnabled && store.designerEnabled
             ? { designerEnabled: { from: true, to: false } }

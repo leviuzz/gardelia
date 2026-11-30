@@ -301,6 +301,7 @@ model Tenant {
   quoteLines                 QuoteLine[]
   orders                     Order[]
   deliveryWindows            DeliveryWindow[]
+  deliveryClosures           DeliveryClosure[]
   openingHours               OpeningHoursRange[]
   deliveryFeeTiers           DeliveryFeeTier[]
   orderLines                 OrderLine[]
@@ -619,6 +620,15 @@ model OnlineStore {
   /// «Disegna il tuo ramo» (marketplace M9-1): acceso solo con gli ordini online accesi (CHECK nel
   /// SQL della migrazione `storefront_designer`).
   designerEnabled     Boolean   @default(false)
+  /// Come consegna la fioreria (marketplace M4-1, ADR-093): almeno uno dei due (CHECK nel SQL della
+  /// migrazione `delivery_calendar`); il ritiro vuole l'indirizzo del negozio (lo controlla il servizio).
+  offersDelivery      Boolean   @default(true)
+  offersPickup        Boolean   @default(true)
+  /// Fino a che ora (minuti dalla mezzanotte, nel fuso della fioreria) si prendono gli ordini per
+  /// oggi: obbligatoria con l'anticipo 0 (CHECK); con un anticipo resta salvata ma non conta.
+  sameDayCutoffMinutes Int?
+  /// Giorni per accettare un ordine online prima che si annulli da solo (1–3, CHECK).
+  acceptDays          Int       @default(3)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -2343,6 +2353,9 @@ model DeliveryWindow {
   /// Minuti dalla mezzanotte nel fuso della fioreria.
   startMinutes Int
   endMinutes   Int
+  /// I giorni della settimana in cui vale (0 = domenica … 6 = sabato; marketplace M4-1): da 1 a 7,
+  /// CHECK nel SQL della migrazione `delivery_calendar`.
+  weekdays     Int[]    @default([0, 1, 2, 3, 4, 5, 6])
   createdAt    DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -2350,6 +2363,26 @@ model DeliveryWindow {
   @@unique([tenantId, id])
   @@unique([tenantId, startMinutes, endMinutes])
   @@index([tenantId])
+}
+
+/// Una chiusura per data della fioreria (marketplace M4-1, ADR-093): ferie, festivi. In quei giorni
+/// chi compra non sceglie né consegna né ritiro; al banco è solo un avviso. Il primo e l'ultimo
+/// giorno sono compresi (al massimo 92 giorni, CHECK). Si toglie davvero: è un'impostazione, come le
+/// fasce, e il registro la ricorda. Separata dai blocchi di Floral Care.
+model DeliveryClosure {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @db.Uuid
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  /// La nota della fioreria («Vacanze di Natale»): chi compra non la vede.
+  note        String
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, endDate])
 }
 
 /// Che cosa mostra un link pubblico (ADR-056).

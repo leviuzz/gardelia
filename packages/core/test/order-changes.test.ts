@@ -89,6 +89,7 @@ const key = () => crypto.randomUUID();
 let shop: TestShop;
 let other: TestShop;
 let bouquet: CatalogItemDto;
+let foreignBouquet: CatalogItemDto;
 
 /** Il primo giorno ordinabile (anticipo 1) che non è domenica, più `extra` giorni aperti. */
 function openDay(extra = 0): CalendarDate {
@@ -211,7 +212,7 @@ beforeAll(async () => {
       isOnline: true,
     }),
   );
-  const foreign = await createCatalogItem(
+  foreignBouquet = await createCatalogItem(
     other.owner,
     itemInput({
       name: 'Ramo Ajeno',
@@ -223,7 +224,6 @@ beforeAll(async () => {
       isOnline: true,
     }),
   );
-  expect(foreign.id).toBeTruthy();
   await setOnlineStorePublished(shop.owner, true);
   await setOnlineStorePublished(other.owner, true);
   drain();
@@ -653,13 +653,13 @@ describe('«Chiedi nell’app» in «Mancano fiori»', () => {
 });
 
 describe('scadenza e promemoria con la richiesta', () => {
-  it('le funzioni SQL contano dalla richiesta e dalla risposta come il dominio', async () => {
+  it('le funzioni SQL contano dalla richiesta, dalla risposta e con i giorni di ogni fioreria come il dominio', async () => {
     const now = Date.now();
     const far = openDay(10);
     const candidates = [
       // 4 giorni senza risposta e senza richiesta: scaduto.
       { createdAt: new Date(now - 4 * DAY), askedAt: null, answeredAt: null },
-      // Chiesto adesso: chi compra ha i suoi 3 giorni.
+      // Chiesto adesso: chi compra ha i giorni della fioreria.
       { createdAt: new Date(now - 4 * DAY), askedAt: new Date(now), answeredAt: null },
       // Chiesto 4 giorni fa, nessuna risposta: scaduto.
       { createdAt: new Date(now - 5 * DAY), askedAt: new Date(now - 4 * DAY), answeredAt: null },
@@ -669,64 +669,109 @@ describe('scadenza e promemoria con la richiesta', () => {
         askedAt: new Date(now - 5 * DAY),
         answeredAt: new Date(now),
       },
-      // Chiesto 2 giorni e mezzo fa: il promemoria tocca a lui (scade fra 12 ore).
+      // Chiesto 2 giorni e mezzo fa: con 3 giorni il promemoria tocca a lui (scade fra 12 ore).
       { createdAt: new Date(now - 3 * DAY), askedAt: new Date(now - 2.5 * DAY), answeredAt: null },
     ];
     const ids: string[] = [];
     for (let index = 0; index < candidates.length; index += 1) {
       ids.push(await place(await buyer('Cliente Vencimiento'), bouquet, far));
     }
+    // M4-1: un ordine dell'altra fioreria, che tiene i suoi 3 giorni, arrivato un giorno e mezzo fa.
+    const foreignId = (
+      await placeMarketplaceOrder(
+        await buyer('Cliente Vencimiento Ajena'),
+        other.tenant.slug,
+        orderForm(foreignBouquet, far),
+        { fromSearch: false },
+        deps,
+      )
+    ).orderId;
     drain();
-    class Rollback extends Error {}
-    let expired = new Set<string>();
-    let remind = new Set<string>();
-    // Date e richieste scritte e lette nella stessa transazione, poi annullata: gli altri test (anche
-    // di altri file, che girano insieme) non vedono mai questi ordini scaduti.
-    await expect(
-      withTenantContext(db, shop.owner, async (tx) => {
-        for (const [index, candidate] of candidates.entries()) {
-          await tx.order.updateMany({
-            where: { tenantId: shop.owner.tenantId, id: ids[index]! },
-            data: { createdAt: candidate.createdAt },
-          });
-          if (candidate.askedAt) {
-            await tx.orderChangeRequest.create({
-              data: {
-                tenantId: shop.owner.tenantId,
-                orderId: ids[index]!,
-                status: candidate.answeredAt ? 'DECLINED' : 'ASKED',
-                before: {},
-                after: {},
-                round: 1,
-                askedAt: candidate.askedAt,
-                answeredAt: candidate.answeredAt,
-              },
-            });
-          }
-        }
-        const expiredRows = await tx.$queryRaw<{ order_id: string }[]>`
-          SELECT order_id FROM app_pending_orders_to_expire(3, 100000)`;
-        const remindRows = await tx.$queryRaw<{ order_id: string }[]>`
-          SELECT order_id FROM app_pending_orders_to_remind(3, 24, 100000)`;
-        expired = new Set(expiredRows.map((row) => row.order_id));
-        remind = new Set(remindRows.map((row) => row.order_id));
-        throw new Rollback();
-      }),
-    ).rejects.toBeInstanceOf(Rollback);
     const clocks = candidates.map((candidate) => ({
       createdAt: candidate.createdAt,
       scheduledDate: far,
       changeAskedAt: candidate.askedAt,
       changeAnsweredAt: candidate.answeredAt,
     }));
-    const expectedExpired = clocks.map((clock) => isPendingOrderExpired(clock, new Date(), TZ));
-    expect(expectedExpired).toEqual([true, false, true, false, false]);
-    expect(ids.map((id) => expired.has(id))).toEqual(expectedExpired);
-    const expectedRemind = clocks.map((clock) =>
-      pendingOrderNeedsReminder(pendingOrderDeadline(clock, TZ), new Date()),
-    );
-    expect(expectedRemind).toEqual([false, false, false, false, true]);
-    expect(ids.map((id) => remind.has(id))).toEqual(expectedRemind);
+    const steps = [
+      {
+        acceptDays: 3,
+        expired: [true, false, true, false, false],
+        remind: [false, false, false, false, true],
+      },
+      {
+        acceptDays: 2,
+        expired: [true, false, true, false, true],
+        remind: [false, false, false, false, false],
+      },
+      {
+        acceptDays: 1,
+        expired: [true, false, true, false, true],
+        remind: [false, true, false, true, false],
+      },
+    ];
+    class Rollback extends Error {}
+    for (const step of steps) {
+      let expired = new Set<string>();
+      let remind = new Set<string>();
+      // Giorni, date e richieste scritti e letti nella stessa transazione, poi annullata: gli altri
+      // test (anche di altri file, che girano insieme) non vedono mai questi ordini scaduti.
+      await expect(
+        withSystemContext(
+          db,
+          { reason: 'test: scadenza con i giorni della fioreria' },
+          async (tx) => {
+            await tx.onlineStore.update({
+              where: { tenantId: shop.owner.tenantId },
+              data: { acceptDays: step.acceptDays },
+            });
+            for (const [index, candidate] of candidates.entries()) {
+              await tx.order.updateMany({
+                where: { tenantId: shop.owner.tenantId, id: ids[index]! },
+                data: { createdAt: candidate.createdAt },
+              });
+              if (candidate.askedAt) {
+                await tx.orderChangeRequest.create({
+                  data: {
+                    tenantId: shop.owner.tenantId,
+                    orderId: ids[index]!,
+                    status: candidate.answeredAt ? 'DECLINED' : 'ASKED',
+                    before: {},
+                    after: {},
+                    round: 1,
+                    askedAt: candidate.askedAt,
+                    answeredAt: candidate.answeredAt,
+                  },
+                });
+              }
+            }
+            await tx.order.updateMany({
+              where: { tenantId: other.owner.tenantId, id: foreignId },
+              data: { createdAt: new Date(now - 1.5 * DAY) },
+            });
+            const expiredRows = await tx.$queryRaw<{ order_id: string }[]>`
+            SELECT order_id FROM app_pending_orders_to_expire(100000)`;
+            const remindRows = await tx.$queryRaw<{ order_id: string }[]>`
+            SELECT order_id FROM app_pending_orders_to_remind(24, 100000)`;
+            expired = new Set(expiredRows.map((row) => row.order_id));
+            remind = new Set(remindRows.map((row) => row.order_id));
+            throw new Rollback();
+          },
+        ),
+      ).rejects.toBeInstanceOf(Rollback);
+      const expectedExpired = clocks.map((clock) =>
+        isPendingOrderExpired(clock, new Date(), TZ, step.acceptDays),
+      );
+      expect(expectedExpired).toEqual(step.expired);
+      expect(ids.map((id) => expired.has(id))).toEqual(expectedExpired);
+      const expectedRemind = clocks.map((clock) =>
+        pendingOrderNeedsReminder(pendingOrderDeadline(clock, TZ, step.acceptDays), new Date()),
+      );
+      expect(expectedRemind).toEqual(step.remind);
+      expect(ids.map((id) => remind.has(id))).toEqual(expectedRemind);
+      // I giorni sono di ogni fioreria: l'altra ne ha ancora 3.
+      expect(expired.has(foreignId)).toBe(false);
+    }
   });
 });
 
