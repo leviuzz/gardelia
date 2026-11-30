@@ -1794,8 +1794,15 @@ founder il 26/11, in cinque passi come M3-1.
   (`buyer-marketing.test.ts`, `online-promo-codes.test.ts`, `buyer-reminder-email.test.ts`), S4
   `2b666ad` pagine ed E2E `marketplace-loyalty.spec.ts` a 320 px, S5 documenti (ADR-094, CLAUDE.md
   §4.3, ARCHITECTURE, MARKETPLACE_FLOWS §12, V1_SCOPE, ORDERS_MARKETPLACE_PLAN, bozze legali).
-- **Controlli:** lint, formato, tipi, 1933 test (182 file), migrazioni uguali allo schema, build; E2E
-  di M8-1 verde.
+- **Controlli:** lint, formato, tipi, 1933 test (182 file), migrazioni uguali allo schema, build.
+  E2E completo in locale: 137 su 141 al primo giro. I 4 rossi:
+  - «Mi cuenta» cercava il vecchio testo dell'errore del telefono (`c24957e`);
+  - le due prove delle richieste dei servizi hanno trovato un errore vero: l'aiuto delle caselle nuove
+    stava dentro l'etichetta e ne allungava il nome (anche per i lettori di schermo); ora è una
+    descrizione collegata (`CheckboxField`, `34168f4`);
+  - i messaggi di Floral Care: un'attesa a tempo, passa da sola.
+    Rifatte le 6 prove toccate (conto, richieste, messaggi, ordine online, prenotazione, M8-1): 10 su
+  10.
 - **PROPOSTO e DA VALIDARE:** in ADR-094 (con quattro scostamenti dal piano: niente «Quitar» per il
   codice nel modulo, niente limite di prove su «Aplicar», i promemoria falliti riprovati al giro
   dopo, la data dell'ordine già scritta); aviso de privacidad e termini per chi compra aggiornati.
