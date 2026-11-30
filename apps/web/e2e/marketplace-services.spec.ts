@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectFitsAt320 } from './support/floral-care';
 import { linkFrom, uniqueEmail, waitForEmail } from './support/mailbox';
 import { ownClientHeaders } from './support/network';
+import { runSystemSql } from './support/sql';
 import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store';
 
 /**
@@ -20,6 +21,7 @@ import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store
 
 const OWNER_EMAIL = 'duena@lascamelias.test';
 const SHOP = 'Florería Las Camelias';
+const TENANT = `(SELECT "id" FROM "Tenant" WHERE "slug" = 'las-camelias')`;
 
 /** Un servizio dalle Impostazioni: la sua scheda, la descrizione e (se serve) acceso. */
 async function describeAndPublish(page: Page, description: string): Promise<void> {
@@ -46,6 +48,21 @@ async function unpublish(page: Page, href: string): Promise<void> {
 test.describe('servicios en la tienda y solicitudes (M5-1)', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });
   test.setTimeout(300_000);
+
+  test.beforeAll(() => {
+    // Il database dell'E2E non si azzera fra le esecuzioni: i «Coronas fúnebres» e le foto di
+    // «Eventos y bodas» delle prove di prima vanno in archivio (come farebbe la fioreria), così non
+    // si arriva al massimo di 20 servizi e di 6 foto.
+    runSystemSql(
+      `UPDATE "StorefrontService" SET "status" = 'ARCHIVED', "isPublished" = false, "archivedAt" = now()
+       WHERE "tenantId" = ${TENANT} AND "kind" = 'CUSTOM' AND "status" = 'ACTIVE'
+         AND "name" = 'Coronas fúnebres';
+       UPDATE "StorefrontServicePhoto" p SET "status" = 'ARCHIVED', "archivedAt" = now()
+       FROM "StorefrontService" s
+       WHERE p."tenantId" = ${TENANT} AND s."tenantId" = p."tenantId" AND s."id" = p."serviceId"
+         AND s."kind" = 'EVENT' AND p."status" = 'ACTIVE';`,
+    );
+  });
 
   test('la florería publica servicios, el cliente pide uno con una foto y la florería lo rechaza', async ({
     page,
