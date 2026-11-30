@@ -276,7 +276,8 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   che legge la giornata (`loadDailySummaryTx` in `core/src/daily-summary-internals.ts`), prende in
   carico una riga `DailySummaryEmail` per persona e giorno (SENDING, o SKIPPED se per lei il giorno
   è vuoto) e prepara le email con il contenuto del dominio (`buildDailySummary`, le parti per
-  permesso); l'invio dopo il commit, poi SENT o FAILED (3 tentativi). La scelta della persona è
+  permesso); l'invio dopo il commit, poi SENT o FAILED (3 tentativi, il secondo subito nello stesso
+  giro: su Vercel il lavoro gira una volta al giorno). La scelta della persona è
   `Membership.dailySummary` (vuota = il default del ruolo), cambiata da «Le mie notifiche»
   (`core/src/services/my-notifications.ts`, solo `ctx.membershipId`) o dal link firmato dell'email
   (`core/src/daily-summary-off.ts`: pagina `/avisos/[token]` e POST con un clic su

@@ -12,8 +12,9 @@
  *    niente email se per lui il giorno è vuoto (la riga resta SKIPPED: la fioreria esce dal giro);
  *  - al massimo un'email per persona, fioreria e giorno: la riga `DailySummaryEmail` nasce già
  *    SENDING PRIMA dell'invio (unica per persona e giorno), così due giri insieme non mandano due
- *    email; una fallita si riprova ai giri dopo (al massimo 3 tentativi), una ferma da un'ora si
- *    chiude senza rimandarla (forse è partita: meglio un'email in meno che una doppia);
+ *    email; una fallita si riprova subito nello stesso giro e ai giri dopo dello stesso giorno (al
+ *    massimo 3 tentativi), una ferma da un'ora si chiude senza rimandarla (forse è partita: meglio
+ *    un'email in meno che una doppia);
  *  - l'email parte DOPO il commit, con lo «spegni» con un clic (`daily-summary-off.ts`).
  * Il tempo: un tetto suo (8 s) dentro i 60 della rotta; le fiorerie che non entrano le prende il
  * giro dopo (con la Cron una volta al giorno, saltano quel giorno: rischio scritto in ADR-096). La
@@ -173,10 +174,30 @@ async function claimTenantSummaries(
 }
 
 /**
- * I riassunti di oggi di una fioreria: presa in carico, invio dopo il commit, esito salvato. Un
- * errore non esce: finisce nel log e nel conto dei falliti (la fioreria la riprende il giro dopo).
+ * I riassunti di oggi di una fioreria, e subito un secondo giro per chi non l'ha ricevuto (un
+ * errore passeggero del server di posta): su Vercel il lavoro gira una volta al giorno e il giro
+ * dopo è già un giorno nuovo, quindi un riassunto fallito si riprova qui (ADR-096). Il secondo giro
+ * prende solo le righe fallite (il tentativo 2 di 3); quelle partite non si toccano. Dove la
+ * manutenzione gira più spesso (fuori da Vercel, ogni 6 ore) resta il terzo tentativo.
  */
 export async function sendTenantDailySummaries(
+  tenantId: string,
+  mail: OrderMailDeps,
+): Promise<DailySummaryRunResult> {
+  const first = await sendTenantDailySummariesOnce(tenantId, mail);
+  if (first.failed === 0) return first;
+  const second = await sendTenantDailySummariesOnce(tenantId, mail);
+  return {
+    sent: first.sent + second.sent,
+    failed: Math.max(first.failed - second.sent, 0),
+  };
+}
+
+/**
+ * Un giro su una fioreria: presa in carico, invio dopo il commit, esito salvato. Un errore non
+ * esce: finisce nel log e nel conto dei falliti.
+ */
+async function sendTenantDailySummariesOnce(
   tenantId: string,
   mail: OrderMailDeps,
 ): Promise<DailySummaryRunResult> {

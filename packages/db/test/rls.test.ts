@@ -5881,7 +5881,8 @@ describe('V1 passo 7: il preventivo per email e il riassunto del giorno (ADR-096
       db,
       { reason: 'test fixture: stale summary' },
       (tx) =>
-        tx.$executeRaw`UPDATE "DailySummaryEmail" SET "updatedAt" = now() - interval '2 hours'
+        tx.$executeRaw`UPDATE "DailySummaryEmail"
+        SET "updatedAt" = (now() AT TIME ZONE 'UTC') - interval '2 hours'
         WHERE id = ${row.id}::uuid`,
     );
     expect(await due(shop.tenantId)).toEqual([shop.tenantId]);

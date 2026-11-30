@@ -71,6 +71,20 @@ class FailingMailer implements Mailer {
   }
 }
 
+/** Il primo invio a ogni indirizzo fallisce (un errore passeggero), il secondo arriva. */
+class FlakyMailer implements Mailer {
+  readonly kind = 'memory' as const;
+  private readonly seen = new Set<string>();
+  constructor(private readonly inner: MemoryMailer) {}
+  async send(message: EmailMessage): Promise<void> {
+    if (!this.seen.has(message.to)) {
+      this.seen.add(message.to);
+      throw new Error('smtp: 421, riprova');
+    }
+    await this.inner.send(message);
+  }
+}
+
 let shop: TestShop;
 let rose: CatalogItemDto;
 let anaId: string;
@@ -483,6 +497,28 @@ describe('il riassunto del giorno (ADR-096)', () => {
     expect((await getMyNotificationSettings(other.owner)).dailySummary.on).toBe(true);
   });
 
+  it('un errore passeggero del server di posta: il secondo tentativo parte subito, nello stesso giro', async () => {
+    const flaky = await liveShop('Florería Resumen Intermitente');
+    const customer = (await createCustomer(flaky.owner, person('Iris Intermitente', null))).id;
+    const item = await createCatalogItem(flaky.owner, itemInput({ name: 'Alstroemeria' }));
+    await confirmedOrder(flaky.owner, customer, item, { scheduledDate: iso(today(flaky.owner)) });
+    const tenantId = flaky.tenant.tenantId;
+    mailer.sent.length = 0;
+    // Su Vercel il lavoro gira una volta al giorno: senza questo, il riassunto saltava il giorno.
+    expect(await sendTenantDailySummaries(tenantId, deps(new FlakyMailer(mailer)))).toEqual({
+      sent: 2,
+      failed: 0,
+    });
+    expect(mailer.sent.map((message) => message.to).sort()).toEqual(
+      [flaky.tenant.owner.email, flaky.managerUser.email].sort(),
+    );
+    const rows = await summaryRows(tenantId);
+    expect(rows.map((row) => [row.status, row.attempts])).toEqual([
+      ['SENT', 2],
+      ['SENT', 2],
+    ]);
+  });
+
   it('un invio fallito si riprova fino a 3 volte; uno fermo da un’ora si chiude senza rimandarlo', async () => {
     const second = await liveShop('Florería Resumen Dos');
     const customer = (await createCustomer(second.owner, person('Beto Dos', null))).id;
@@ -490,17 +526,15 @@ describe('il riassunto del giorno (ADR-096)', () => {
     await confirmedOrder(second.owner, customer, item, { scheduledDate: iso(today(second.owner)) });
     const tenantId = second.tenant.tenantId;
 
+    // Il server di posta non risponde: due tentativi nello stesso giro, poi FAILED.
     expect(await sendTenantDailySummaries(tenantId, deps(new FailingMailer()))).toEqual({
       sent: 0,
       failed: 2,
     });
     let owner = await rowOf(tenantId, second.owner.membershipId);
-    expect(owner).toMatchObject({ status: 'FAILED', attempts: 1, lastError: 'send_failed' });
-    await sendTenantDailySummaries(tenantId, deps(new FailingMailer()));
-    owner = await rowOf(tenantId, second.owner.membershipId);
-    expect(owner).toMatchObject({ status: 'FAILED', attempts: 2 });
+    expect(owner).toMatchObject({ status: 'FAILED', attempts: 2, lastError: 'send_failed' });
 
-    // Il terzo tentativo riesce.
+    // Il terzo tentativo (un giro dopo, lo stesso giorno) riesce.
     mailer.sent.length = 0;
     expect(await sendTenantDailySummaries(tenantId, deps())).toEqual({ sent: 2, failed: 0 });
     owner = await rowOf(tenantId, second.owner.membershipId);
@@ -519,7 +553,8 @@ describe('il riassunto del giorno (ADR-096)', () => {
       db,
       { reason: 'test: riassunto fermo' },
       (tx) =>
-        tx.$executeRaw`UPDATE "DailySummaryEmail" SET "updatedAt" = now() - interval '2 hours'
+        tx.$executeRaw`UPDATE "DailySummaryEmail"
+        SET "updatedAt" = (now() AT TIME ZONE 'UTC') - interval '2 hours'
         WHERE id = ${manager.id}::uuid`,
     );
     expect(await sendTenantDailySummaries(tenantId, deps())).toEqual({ sent: 0, failed: 0 });
@@ -552,6 +587,50 @@ describe('il riassunto del giorno (ADR-096)', () => {
       status: 'SKIPPED',
       lastError: null,
     });
+  });
+
+  it('una giornata grande: i conti su tutti gli ordini, la data vicina anche fra migliaia', async () => {
+    const big = await liveShop('Florería Resumen Grande');
+    const tenantId = big.tenant.tenantId;
+    const elena = (await createCustomer(big.owner, person('Elena Grande', null))).id;
+    const day = today(big.owner);
+    const far = addDays(day, 40);
+    await withSystemContext(db, { reason: 'test: giornata grande' }, async (tx) => {
+      await tx.order.createMany({
+        data: Array.from({ length: 501 }, (_, index) => ({
+          tenantId,
+          number: 9000 + index,
+          customerId: elena,
+          currency: 'MXN',
+          fulfillmentMode: 'PICKUP' as const,
+          status: 'CONFIRMED' as const,
+          scheduledDate: new Date(Date.UTC(day.year, day.month - 1, day.day)),
+          subtotalMinor: 100,
+          totalMinor: 100,
+        })),
+      });
+      // Migliaia di date lontane (un import da CSV), scritte prima di quella vicina.
+      await tx.customerOccasion.createMany({
+        data: Array.from({ length: 5000 }, () => ({
+          tenantId,
+          customerId: elena,
+          type: 'BIRTHDAY' as const,
+          month: far.month,
+          day: far.day,
+        })),
+      });
+    });
+    const fede = (await createCustomer(big.owner, person('Fede Cercano', null))).id;
+    await addCustomerOccasion(big.owner, fede, { type: 'ANNIVERSARY', ...inDays(big.owner, 2) });
+
+    mailer.sent.length = 0;
+    expect(await sendTenantDailySummaries(tenantId, deps())).toEqual({ sent: 2, failed: 0 });
+    const text = sentTo(big.tenant.owner.email)[0]?.text ?? '';
+    expect(text).toContain('501 pedidos · 501 para recoger');
+    expect(text).toContain('y 476 más');
+    expect(text).toContain('En 2 días');
+    expect(text).toContain('Aniversario · Fede Cercano');
+    expect(text).not.toContain('Cumpleaños · Elena Grande');
   });
 
   it('una persona in due fiorerie riceve un riassunto per ciascuna', async () => {

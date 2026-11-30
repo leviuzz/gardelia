@@ -10,6 +10,7 @@ import {
   dailySummaryEnabled,
   formatOrderNumber,
   nextOccurrence,
+  upcomingMonthDays,
   type CalendarDate,
   type DailySummaryShopData,
   type MembershipRole,
@@ -29,10 +30,12 @@ const OPEN_ORDER_STATUSES = [
 /** Le visite di Floral Care ancora da fare (non quelle fatte o non riuscite). */
 const OPEN_VISIT_STATUSES = ['SCHEDULED', 'IN_PROGRESS'] as const;
 
-/** Righe lette al massimo per sezione: il dominio ne mostra 25, il resto è il totale. */
-const READ_MAX = 500;
-
-/** La giornata di una fioreria: ordini e visite di oggi, numeri di domani, date speciali. */
+/**
+ * La giornata di una fioreria: ordini e visite di oggi, numeri di domani, date speciali. Si legge
+ * tutto il giorno, come Ordini → Giorno e l'Agenda (il dominio ne mostra 25 per parte, ma i conti
+ * sono su tutti), e solo le date speciali dei prossimi giorni, filtrate nel database per mese e
+ * giorno (come «Data speciale vicina» dell'elenco clienti): nessun tetto che le tagli a caso.
+ */
 export async function loadDailySummaryTx(
   tx: TransactionClient,
   job: JobScope,
@@ -55,7 +58,6 @@ export async function loadDailySummaryTx(
         assignedMembershipId: true,
       },
       orderBy: { number: 'asc' },
-      take: READ_MAX,
     }),
     tx.order.groupBy({
       by: ['fulfillmentMode'],
@@ -71,13 +73,18 @@ export async function loadDailySummaryTx(
         assignedTo: { select: { user: { select: { name: true } } } },
         subscription: { select: { customer: { select: { displayName: true } } } },
       },
-      take: READ_MAX,
     }),
     tx.careVisit.count({
       where: { tenantId, scheduledDate: tomorrow, status: { in: [...OPEN_VISIT_STATUSES] } },
     }),
     tx.customerOccasion.findMany({
-      where: { tenantId, customer: { status: 'ACTIVE' } },
+      where: {
+        tenantId,
+        customer: { status: 'ACTIVE' },
+        OR: upcomingMonthDays(job.timezone, DAILY_SUMMARY_LIMITS.occasionDays).map(
+          ({ month, days }) => ({ month, day: { in: [...days] } }),
+        ),
+      },
       select: {
         month: true,
         day: true,
@@ -86,7 +93,6 @@ export async function loadDailySummaryTx(
         personName: true,
         customer: { select: { displayName: true } },
       },
-      take: 5000,
     }),
   ]);
   const count = (mode: 'DELIVERY' | 'PICKUP') =>

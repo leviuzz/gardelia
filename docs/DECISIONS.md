@@ -4811,22 +4811,27 @@ Corretti, ognuno con il suo test:
     partire, altrimenti resta il pulsante di prima) e «Manda per email» nella scheda «Condividi il
     link» di un preventivo inviato (`emailQuoteToCustomer`). Sotto il lock del preventivo si
     prendono il posto nel contatore e il link pubblico (`ensureQuotePublicLinkTx`: quello di
-    «Condividi il link» se è attivo, altrimenti uno nuovo; valido almeno fino a 2 giorni dopo la
-    validità del preventivo, `quoteLinkValidityExpiry`, e solo allungato); il registro
-    `quote.emailed` ha il numero e quante volte, mai l'indirizzo. L'email parte dopo il commit; se il
-    server di posta non la prende il posto torna, così «Manda per email» si ripete subito. Il
-    passaggio di stato è lo stesso di «Cambia stato» (`applyQuoteTransitionTx`, il corpo comune con
-    `changeQuoteStatus`). Un preventivo di un'altra fioreria risponde 404 con l'evento (`notFound`);
+    «Condividi il link» se è attivo, altrimenti uno nuovo; da quando parte l'email vale come un link
+    nuovo, 60 giorni, e almeno fino a 2 giorni dopo la validità del preventivo,
+    `quoteLinkValidityExpiry`; solo allungato); il registro `quote.emailed` ha il numero e quante
+    volte, mai l'indirizzo. L'email parte dopo il commit; se il server di posta non la prende il
+    posto torna, così «Manda per email» si ripete subito; un errore del database dopo l'invio
+    (registro, posto da restituire) va nel log e non cambia la risposta. Il passaggio di stato è lo
+    stesso di «Cambia stato» (`applyQuoteTransitionTx`, il corpo comune con `changeQuoteStatus`), che
+    ora rifiuta una bozza con la data «Valido fino al» già passata (`quote_valid_until_passed`). Un
+    preventivo di un'altra fioreria risponde 404 con l'evento (`notFound`);
   - l'email al cliente (lingua del mercato, `quoteSentEmail`): «{Florería} te envía la cotización
-    COT-…» con le righe, subtotale, sconto, totale, «Válida hasta el …», le note, il piano «Se repite
-    cada semana» se c'è (M7-1) e «Ver y aceptar la cotización»;
+    COT-…» con le righe, il subtotale quando c'è uno sconto o la consegna, lo sconto, la consegna di
+    ogni settimana, il totale (o il prezzo a consegna), «Válida hasta el …», le note, il piano «Se
+    repite cada semana» se c'è (M7-1) e «Ver y aceptar la cotización»;
   - la pagina del preventivo dice «Mandato per email il … (N volte)» e «Puoi rimandarlo dalle …»;
     senza l'email del cliente: «Il cliente non ha un'email: mandagli il link su WhatsApp»;
   - quando il cliente accetta dal link (`acceptPublicQuote`), proprietari e gerenti ricevono
     «Aceptaron la cotización COT-…» con il cliente, il totale e il pulsante al preventivo
     (`shopQuoteAcceptedMailsTx`), dopo il commit e una volta sola (il passaggio ad «Accettato»
     avviene una volta, sotto lock); per il preventivo di una richiesta la stessa email di quando si
-    accetta dal conto (M5-2). Le fiorerie demo non mandano niente;
+    accetta dal conto (M5-2). Se l'email non si prepara, l'accettazione del cliente resta (l'errore
+    va nel log). Le fiorerie demo non mandano niente;
   - la pagina pubblica `/cotizacion/<token>` mostra il piano «Si ripete ogni settimana» (giorno,
     fascia, da quando, quante consegne, totale a consegna) e il testo prima di «Aceptar
     cotización»: il piano arrivava alla pagina ma non si vedeva (trovato studiando M7-1).
@@ -4857,8 +4862,12 @@ Corretti, ognuno con il suo test:
     verificata, riassunto acceso), legge la giornata una volta (`loadDailySummaryTx`: ordini negli
     stati da fare, visite con gli stati dell'Agenda, date speciali con `nextOccurrence`) e crea la
     riga SENDING prima dell'invio (giorno vuoto → SKIPPED, la fioreria esce dal giro). L'email
-    parte dopo il commit; poi SENT o FAILED (si riprova ai giri dopo, al massimo 3 volte). Due giri
-    insieme non mandano due email (la riga è unica per persona e giorno);
+    parte dopo il commit; poi SENT o FAILED. Un riassunto fallito si riprova subito, nello stesso
+    giro (su Vercel il lavoro gira una volta al giorno e il giro dopo è già un giorno nuovo), e ai
+    giri dopo dello stesso giorno dove la manutenzione gira più spesso: al massimo 3 tentativi. Due
+    giri insieme non mandano due email (la riga è unica per persona e giorno). La giornata si legge
+    intera, come Ordini → Giorno e l'Agenda, e le date speciali filtrate nel database per mese e
+    giorno: nessun tetto che tagli i conti o le date;
   - **l'email** (`daily-summary-email.ts`, nelle tre lingue, quella del mercato come le altre email
     alla squadra): «Resumen del {día} · {florería}», le parti, «Ver el día» e «Ver la agenda», in
     fondo «Recibes este resumen porque está activado en «Mis avisos»», «Cambiar mis avisos» e «Ya no
@@ -4896,15 +4905,37 @@ Corretti, ognuno con il suo test:
   1. il tempo: 8 secondi dentro i 60 della rotta (`maxDuration`), guardati fra una fioreria e
      l'altra, e ogni email aspetta il server di posta; con la Cron una volta al giorno una fioreria
      che il giro non raggiunge salta quel giorno (l'ordine che cambia ogni giorno evita che siano
-     sempre le stesse). Con molte fiorerie: una rotta sua o una `maxDuration` più alta
-     (`docs/DEPLOY_VERCEL.md`);
+     sempre le stesse), e così un riassunto che fallisce anche il secondo tentativo dello stesso giro
+     (un server di posta giù per minuti). Con molte fiorerie: una rotta sua o una `maxDuration` più
+     alta (`docs/DEPLOY_VERCEL.md`);
   2. `DailySummaryEmail` cresce di una riga per persona e giorno (anche SKIPPED): nessuna pulizia
      per ora;
   3. il link del preventivo si allunga fino alla validità solo quando parte l'email; «Condividi il
      link» resta di 60 giorni.
 - **Commit:** `ef73a75` (dominio), `0026c79` (migrazione con i test RLS), `ecace7f` (servizi,
   lavoro, email e test di integrazione), `94a9e37` (pagine, testi nelle tre lingue ed E2E
-  `email-reminders.spec.ts` a 320 px), poi i documenti.
+  `email-reminders.spec.ts` a 320 px), `dae2abc` (documenti).
+- **Revisione del blocco (30/11, `/code-review xhigh` più l'elenco fisso), corretto con un test
+  ciascuno:**
+  1. una bozza con la data «Valido fino al» già passata si poteva inviare (e mandare per email):
+     scadeva subito e il cliente riceveva un link che non poteva accettare. Ora «Segna come
+     inviato» e «Cambia stato» la rifiutano con `quote_valid_until_passed` (il secondo caso c'era
+     già prima del blocco);
+  2. un riassunto fallito non si riprovava mai su Vercel (un giro al giorno, la riga è del giorno):
+     ora un secondo tentativo parte subito nello stesso giro;
+  3. la giornata si leggeva con dei tetti (500 ordini, 500 visite, 5000 date speciali senza ordine):
+     con un import da CSV una data vicina poteva sparire e i conti di una giornata grande erano
+     sbagliati. Ora si legge tutto il giorno e le date speciali si filtrano nel database;
+  4. il link dell'email riusava un link condiviso tanto tempo prima, anche se scadeva il giorno dopo:
+     ora vale come uno nuovo da quando parte l'email;
+  5. un errore del database dopo l'invio (registro, posto da restituire) faceva rispondere «non
+     partita» a un'email arrivata (e la fioreria l'avrebbe rimandata): ora va nel log;
+  6. se l'email per la fioreria non si preparava, l'accettazione del cliente dal link si perdeva:
+     ora resta;
+  7. l'email di un preventivo settimanale non tornava nei conti (mancava la consegna): ora ha il
+     subtotale e la consegna, come la pagina del link.
+     Piccole: `quote.emailed` con quante volte; il contatore filtra anche per fioreria; i test delle
+     righe ferme con l'ora in UTC (non dipendono dal fuso del database).
 
 ## 3. Proposte da approvare
 
