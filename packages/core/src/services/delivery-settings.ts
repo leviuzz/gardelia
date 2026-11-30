@@ -449,6 +449,8 @@ async function currentClosuresTx(
         sum +
         deliveriesInClosure({
           ...subscription,
+          // M7-2 S3a: le pause dal database.
+          pauses: [],
           from: compareDates(start, today) < 0 ? today : start,
           to: dateToParts(closure.endDate)!,
         }).length

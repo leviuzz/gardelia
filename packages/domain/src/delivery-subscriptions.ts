@@ -48,6 +48,7 @@ import {
   type ServiceRequestAnswers,
   type WeeklyDuration,
 } from './storefront-services';
+import { parseDateInput } from './quote';
 import { checkboxField, optionalMoneyField, optionalText, toTrimmedString } from './validation';
 
 export const DELIVERY_SUBSCRIPTION_LIMITS = {
@@ -406,6 +407,145 @@ export function closureOverridden(
   return skips.some((skip) => skip.undone && skip.reason === 'CLOSED' && sameDate(skip.date, date));
 }
 
+// -----------------------------------------------------------------------------
+// La pausa (M7-2)
+// -----------------------------------------------------------------------------
+
+/** Chi mette (o toglie) la pausa: la fioreria o chi ha chiesto l'abbonamento. */
+export const SUBSCRIPTION_PAUSE_ACTORS = ['SHOP', 'BUYER'] as const;
+export type SubscriptionPauseActor = (typeof SUBSCRIPTION_PAUSE_ACTORS)[number];
+
+/**
+ * Una pausa: dalla prima consegna in pausa (compresa) al primo giorno fuori dalla pausa (escluso);
+ * `resumeDate` null = finché qualcuno non la riprende. Vuota (`resumeDate` = `startDate`): annullata
+ * prima di cominciare. L'abbonamento resta attivo e la sua fine non si sposta (PROPOSTO).
+ */
+export interface SubscriptionPauseRecord {
+  readonly startDate: CalendarDate;
+  readonly resumeDate: CalendarDate | null;
+}
+
+/** Quella consegna cade in una pausa? */
+export function pausedOn(pauses: readonly SubscriptionPauseRecord[], date: CalendarDate): boolean {
+  return pauses.some(
+    (pause) =>
+      compareDates(pause.startDate, date) <= 0 &&
+      (pause.resumeDate === null || compareDates(date, pause.resumeDate) < 0),
+  );
+}
+
+/**
+ * La pausa in corso o quella in programma (al massimo una: lo controlla il servizio), o null. Una
+ * pausa finita (ripresa prima di oggi, compreso) o vuota non conta.
+ */
+export function currentOrNextPause<T extends SubscriptionPauseRecord>(
+  pauses: readonly T[],
+  today: CalendarDate,
+): T | null {
+  const open = pauses.filter(
+    (pause) =>
+      pause.resumeDate === null ||
+      (compareDates(pause.resumeDate, today) > 0 &&
+        compareDates(pause.resumeDate, pause.startDate) > 0),
+  );
+  return [...open].sort((a, b) => compareDates(a.startDate, b.startDate))[0] ?? null;
+}
+
+/** Da quale giorno chi la chiede può fermare (o far tornare) una consegna. */
+export function pauseEarliestDate(
+  actor: SubscriptionPauseActor,
+  today: CalendarDate,
+): CalendarDate {
+  // Chi compra con il preavviso dei salti (3 giorni prima); la fioreria da oggi (finché l'ordine
+  // della consegna non c'è: lo controlla `subscriptionPauseProblem`).
+  return actor === 'BUYER'
+    ? addDays(today, DELIVERY_SUBSCRIPTION_LIMITS.buyerChangeDaysBefore)
+    : today;
+}
+
+/** Il campo del modulo e il codice (testi in `validation.*`). */
+export interface SubscriptionPauseProblem {
+  readonly field: 'startDate' | 'resumeDate';
+  readonly code:
+    'pause_not_a_delivery' | 'pause_too_late' | 'pause_after_end' | 'pause_resume_before_start';
+}
+
+/**
+ * «Metti in pausa» / «Pausar mis entregas»: la pausa parte dal giorno di una consegna del calendario,
+ * che chi la chiede può ancora cambiare (chi compra fino a 3 giorni prima; la fioreria finché
+ * l'ordine non c'è) e prima della fine; torna (se c'è il giorno) dopo la partenza.
+ */
+export function subscriptionPauseProblem(
+  input: { readonly startDate: CalendarDate; readonly resumeDate: CalendarDate | null },
+  context: {
+    readonly schedule: WeeklyScheduleRule;
+    readonly today: CalendarDate;
+    readonly actor: SubscriptionPauseActor;
+    /** I giorni che hanno già il loro ordine. */
+    readonly orderedDates: readonly CalendarDate[];
+  },
+): SubscriptionPauseProblem | null {
+  const { startDate, resumeDate } = input;
+  if (weeklyOccurrences(context.schedule, { from: startDate, to: startDate }).length === 0) {
+    return context.schedule.endDate !== null &&
+      compareDates(startDate, context.schedule.endDate) > 0
+      ? { field: 'startDate', code: 'pause_after_end' }
+      : { field: 'startDate', code: 'pause_not_a_delivery' };
+  }
+  if (
+    compareDates(startDate, pauseEarliestDate(context.actor, context.today)) < 0 ||
+    hasDate(context.orderedDates, startDate)
+  ) {
+    return { field: 'startDate', code: 'pause_too_late' };
+  }
+  if (resumeDate !== null && compareDates(resumeDate, startDate) <= 0) {
+    return { field: 'resumeDate', code: 'pause_resume_before_start' };
+  }
+  return null;
+}
+
+/**
+ * «Riprendi» / «Reanudar» (o, prima che cominci, «Annulla la pausa»): il nuovo primo giorno fuori
+ * dalla pausa. La fioreria fa tornare le consegne da oggi; chi compra da quelle che può ancora
+ * cambiare (le più vicine restano in pausa). Prima della partenza la pausa diventa vuota.
+ */
+export function pauseResumeDate(
+  pause: SubscriptionPauseRecord,
+  actor: SubscriptionPauseActor,
+  today: CalendarDate,
+): CalendarDate {
+  const from = pauseEarliestDate(actor, today);
+  if (compareDates(pause.startDate, from) >= 0) return pause.startDate;
+  if (pause.resumeDate !== null && compareDates(pause.resumeDate, from) < 0)
+    return pause.resumeDate;
+  return from;
+}
+
+const optionalDateField = z.preprocess(
+  toTrimmedString,
+  z.string().transform((value, ctx) => {
+    if (value === '') return null;
+    const parsed = parseDateInput(value);
+    if (!parsed) {
+      ctx.addIssue({ code: 'custom', message: 'invalid_date' });
+      return z.NEVER;
+    }
+    return parsed;
+  }),
+);
+
+/**
+ * «Metti in pausa» (fioreria) e «Pausar mis entregas» (chi compra): dalla consegna del…, fino alla
+ * consegna del… (vuoto = finché non si riprende); per un cliente del banco «Sì, ho avvisato il
+ * cliente».
+ */
+export const subscriptionPauseSchema = z.object({
+  startDate: orderDateField,
+  resumeDate: optionalDateField,
+  customerNotified: checkboxField(),
+});
+export type SubscriptionPauseInput = z.infer<typeof subscriptionPauseSchema>;
+
 function hasDate(dates: readonly CalendarDate[], date: CalendarDate): boolean {
   return dates.some((candidate) => sameDate(candidate, date));
 }
@@ -418,6 +558,8 @@ export interface SubscriptionDeliveryContext {
   /** I giorni che hanno già il loro ordine (anche annullato: un ordine per settimana, mai doppio). */
   readonly orderedDates: readonly CalendarDate[];
   readonly closed: DeliveryClosedRules;
+  /** M7-2: le pause (in pausa non nasce niente: né ordini né salti per la chiusura). */
+  readonly pauses: readonly SubscriptionPauseRecord[];
 }
 
 /**
@@ -436,7 +578,13 @@ export function subscriptionDeliveriesDue(context: SubscriptionDeliveryContext):
     to: addDays(context.today, DELIVERY_SUBSCRIPTION_LIMITS.orderDaysBefore),
   });
   for (const date of dates) {
-    if (hasDate(context.orderedDates, date) || validSkipOn(context.skips, date)) continue;
+    if (
+      hasDate(context.orderedDates, date) ||
+      validSkipOn(context.skips, date) ||
+      pausedOn(context.pauses, date)
+    ) {
+      continue;
+    }
     if (deliveryDayClosed(context.closed, date) && !closureOverridden(context.skips, date)) {
       closed.push(date);
     } else {
@@ -454,6 +602,8 @@ export type SubscriptionDeliveryState =
   | 'ORDERED'
   /** Saltata (da chi compra, dalla fioreria o per la chiusura). */
   | 'SKIPPED'
+  /** M7-2: in pausa (non nasce l'ordine; si riprende con «Riprendi» o il giorno detto). */
+  | 'PAUSED'
   /** La fioreria è chiusa quel giorno: salterà (il lavoro di ogni giorno lo scrive). */
   | 'CLOSED';
 
@@ -501,6 +651,9 @@ export function subscriptionDeliveries(
         shopCanUndo: true,
       };
     }
+    if (pausedOn(context.pauses, date)) {
+      return { date, state: 'PAUSED', skipReason: null, ...none };
+    }
     if (deliveryDayClosed(context.closed, date) && !closureOverridden(context.skips, date)) {
       return { date, state: 'CLOSED', skipReason: null, ...none };
     }
@@ -524,7 +677,8 @@ export interface PlannedDelivery {
 
 /**
  * Le consegne in programma fra `from` e `to` che non hanno ancora il loro ordine (l'ordine conta
- * già da solo), senza le saltate e i giorni chiusi: quelle che occupano un posto nella capienza e
+ * già da solo), senza le saltate, quelle in pausa e i giorni chiusi: quelle che occupano un posto
+ * nella capienza e
  * che Ordini → Giorno mostra «In programma».
  */
 export function plannedSubscriptionDeliveries(
@@ -539,6 +693,7 @@ export function plannedSubscriptionDeliveries(
       (date) =>
         !hasDate(context.orderedDates, date) &&
         !validSkipOn(context.skips, date) &&
+        !pausedOn(context.pauses, date) &&
         (!deliveryDayClosed(context.closed, date) || closureOverridden(context.skips, date)),
     )
     .map((date) => ({ date, window: context.window }));
@@ -547,10 +702,11 @@ export function plannedSubscriptionDeliveries(
 /**
  * Le consegne di un abbonamento che cadono in una chiusura e salteranno (l'avviso «N consegne di
  * abbonamenti in quei giorni» di Impostazioni → Consegne): fra `from` e `to`, senza quelle già
- * saltate, quelle con l'ordine (la fioreria decide che cosa farne) e quelle rimesse a mano.
+ * saltate, quelle in pausa, quelle con l'ordine (la fioreria decide che cosa farne) e quelle
+ * rimesse a mano.
  */
 export function deliveriesInClosure(
-  context: Pick<SubscriptionDeliveryContext, 'schedule' | 'skips' | 'orderedDates'> & {
+  context: Pick<SubscriptionDeliveryContext, 'schedule' | 'skips' | 'orderedDates' | 'pauses'> & {
     readonly from: CalendarDate;
     readonly to: CalendarDate;
   },
@@ -559,7 +715,26 @@ export function deliveriesInClosure(
     (date) =>
       !hasDate(context.orderedDates, date) &&
       !validSkipOn(context.skips, date) &&
+      !pausedOn(context.pauses, date) &&
       !closureOverridden(context.skips, date),
+  );
+}
+
+/**
+ * Report «Abbonamenti» (M7-2): le consegne del calendario fra `from` e `to` (compresi) cadute in una
+ * pausa, senza quelle con l'ordine o saltate (contano per conto loro).
+ */
+export function pausedDeliveriesBetween(
+  context: Pick<SubscriptionDeliveryContext, 'schedule' | 'skips' | 'orderedDates' | 'pauses'> & {
+    readonly from: CalendarDate;
+    readonly to: CalendarDate;
+  },
+): CalendarDate[] {
+  return weeklyOccurrences(context.schedule, { from: context.from, to: context.to }).filter(
+    (date) =>
+      pausedOn(context.pauses, date) &&
+      !hasDate(context.orderedDates, date) &&
+      !validSkipOn(context.skips, date),
   );
 }
 

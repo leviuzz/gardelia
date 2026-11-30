@@ -19,6 +19,7 @@ export const DELIVERY_STATE_BADGE: Readonly<
   SCHEDULED: 'info',
   ORDERED: 'success',
   SKIPPED: 'muted',
+  PAUSED: 'muted',
   CLOSED: 'warning',
 };
 

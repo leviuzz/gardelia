@@ -219,6 +219,8 @@ export async function loadPlannedDeliveriesTx(
         .filter((order) => order.subscriptionId === subscription.id)
         .map((order) => dateToParts(order.subscriptionDate)!),
       closed,
+      // M7-2 S3a: le pause dal database.
+      pauses: [],
       from: start,
       to,
       window,

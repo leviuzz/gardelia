@@ -14,11 +14,18 @@ import {
   isSubscriptionOrderDue,
   nextWeeklyDeliveries,
   parseDeliverySubscriptionFilter,
+  currentOrNextPause,
+  pauseEarliestDate,
+  pauseResumeDate,
+  pausedDeliveriesBetween,
+  pausedOn,
   plannedSubscriptionDeliveries,
   subscriptionDeliveries,
   subscriptionDeliveriesDue,
   subscriptionDeliveryDateSchema,
   subscriptionOrderDay,
+  subscriptionPauseProblem,
+  subscriptionPauseSchema,
   subscriptionShopSkipSchema,
   toFieldErrors,
   toIsoDate,
@@ -375,6 +382,7 @@ describe('le consegne da fare oggi (il lavoro di ogni giorno)', () => {
       skips: [],
       orderedDates: [],
       closed: OPEN,
+      pauses: [],
       ...over,
     });
     return { order: iso(result.order), closed: iso(result.closed) };
@@ -437,6 +445,7 @@ describe('le prossime consegne con lo stato e i pulsanti', () => {
       skips: [],
       orderedDates: [],
       closed: OPEN,
+      pauses: [],
       count: 3,
       ...over,
     }).map((delivery) => ({ ...delivery, date: toIsoDate(delivery.date) }));
@@ -468,6 +477,7 @@ describe('le prossime consegne con lo stato e i pulsanti', () => {
         skips: [],
         orderedDates: [],
         closed: OPEN,
+        pauses: [],
       }),
     ).toHaveLength(DELIVERY_SUBSCRIPTION_LIMITS.upcoming);
   });
@@ -531,6 +541,7 @@ describe('le consegne in programma nella capienza', () => {
         closedWeekdays: [],
         closures: [{ startDate: d('2027-01-21'), endDate: d('2027-01-21') }],
       },
+      pauses: [],
       window: { startMinutes: 600, endMinutes: 840 },
     });
     expect(planned.map((delivery) => toIsoDate(delivery.date))).toEqual(['2027-01-28']);
@@ -546,6 +557,7 @@ describe('le consegne in programma nella capienza', () => {
       to: d('2027-01-31'),
       skips: [skip('2027-01-14', 'BUYER'), skip('2027-01-21', 'CLOSED', true)],
       orderedDates: [JAN_7],
+      pauses: [],
     });
     expect(iso(dates)).toEqual(['2027-01-28']);
     // Un salto annullato da chi compra torna fra quelle che salteranno.
@@ -557,6 +569,7 @@ describe('le consegne in programma nella capienza', () => {
           to: d('2027-01-31'),
           skips: [skip('2027-01-14', 'BUYER', true)],
           orderedDates: [],
+          pauses: [],
         }),
       ),
     ).toEqual(['2027-01-07', '2027-01-14']);
@@ -631,5 +644,179 @@ describe('i moduli della fioreria e di chi compra', () => {
       '2027-03-14',
       '2027-03-21',
     ]);
+  });
+});
+
+describe('la pausa (M7-2)', () => {
+  const pause = (start: string, resume: string | null) => ({
+    startDate: d(start),
+    resumeDate: resume === null ? null : d(resume),
+  });
+
+  it('una pausa va dalla prima consegna al primo giorno fuori; senza fine finché si riprende', () => {
+    const pauses = [pause('2027-01-14', '2027-01-28')];
+    expect(pausedOn(pauses, JAN_7)).toBe(false);
+    expect(pausedOn(pauses, d('2027-01-14'))).toBe(true);
+    expect(pausedOn(pauses, d('2027-01-21'))).toBe(true);
+    expect(pausedOn(pauses, d('2027-01-28'))).toBe(false);
+    expect(pausedOn([pause('2027-01-14', null)], d('2027-12-30'))).toBe(true);
+    // Annullata prima di cominciare: vuota, non ferma niente.
+    expect(pausedOn([pause('2027-01-14', '2027-01-14')], d('2027-01-14'))).toBe(false);
+  });
+
+  it('la pausa in corso o in programma; finite e vuote non contano', () => {
+    const today = d('2027-01-10');
+    const current = pause('2027-01-07', '2027-01-21');
+    const next = pause('2027-02-04', null);
+    expect(currentOrNextPause([pause('2026-12-03', '2026-12-17'), next, current], today)).toEqual(
+      current,
+    );
+    expect(currentOrNextPause([next], today)).toEqual(next);
+    expect(currentOrNextPause([pause('2027-01-07', '2027-01-10')], today)).toBeNull();
+    expect(currentOrNextPause([pause('2027-01-14', '2027-01-14')], today)).toBeNull();
+  });
+
+  it('in pausa non nasce niente: né l’ordine né il salto per la chiusura', () => {
+    const closed = { closedWeekdays: [], closures: [{ startDate: JAN_7, endDate: JAN_7 }] };
+    const due = subscriptionDeliveriesDue({
+      schedule: thursdays(),
+      today: d('2027-01-05'),
+      skips: [],
+      orderedDates: [],
+      closed,
+      pauses: [pause('2027-01-07', '2027-01-14')],
+    });
+    expect(due).toEqual({ order: [], closed: [] });
+  });
+
+  it('le consegne in pausa: lo stato, niente pulsanti, fuori dalla capienza e dalle chiusure', () => {
+    const pauses = [pause('2027-01-14', '2027-01-28')];
+    const views = subscriptionDeliveries({
+      schedule: thursdays(),
+      today: d('2027-01-01'),
+      skips: [skip('2027-01-21', 'BUYER')],
+      orderedDates: [],
+      closed: OPEN,
+      pauses,
+      count: 4,
+    });
+    expect(views.map((view) => [toIsoDate(view.date), view.state])).toEqual([
+      ['2027-01-07', 'SCHEDULED'],
+      ['2027-01-14', 'PAUSED'],
+      // Un salto vale anche in pausa (si vede il salto: resta se la pausa finisce prima).
+      ['2027-01-21', 'SKIPPED'],
+      ['2027-01-28', 'SCHEDULED'],
+    ]);
+    expect(views[1]).toMatchObject({
+      buyerCanSkip: false,
+      buyerCanUndo: false,
+      shopCanSkip: false,
+      shopCanUndo: false,
+    });
+    const planned = plannedSubscriptionDeliveries({
+      schedule: thursdays(),
+      from: JAN_7,
+      to: d('2027-01-31'),
+      skips: [],
+      orderedDates: [],
+      closed: OPEN,
+      pauses,
+      window: null,
+    });
+    expect(iso(planned.map((delivery) => delivery.date))).toEqual(['2027-01-07', '2027-01-28']);
+    expect(
+      iso(
+        deliveriesInClosure({
+          schedule: thursdays(),
+          from: JAN_7,
+          to: d('2027-01-31'),
+          skips: [],
+          orderedDates: [],
+          pauses,
+        }),
+      ),
+    ).toEqual(['2027-01-07', '2027-01-28']);
+  });
+
+  it('da quando: chi compra con 3 giorni di preavviso, la fioreria finché l’ordine non c’è', () => {
+    const context = (actor: 'SHOP' | 'BUYER', today: string, ordered: string[] = []) => ({
+      schedule: thursdays({ endDate: d('2027-03-31') }),
+      today: d(today),
+      actor,
+      orderedDates: ordered.map(d),
+    });
+    const input = (start: string, resume: string | null = null) => ({
+      startDate: d(start),
+      resumeDate: resume === null ? null : d(resume),
+    });
+    expect(
+      subscriptionPauseProblem(input('2027-01-14'), context('BUYER', '2027-01-11')),
+    ).toBeNull();
+    expect(subscriptionPauseProblem(input('2027-01-14'), context('BUYER', '2027-01-12'))).toEqual({
+      field: 'startDate',
+      code: 'pause_too_late',
+    });
+    expect(subscriptionPauseProblem(input('2027-01-14'), context('SHOP', '2027-01-13'))).toBeNull();
+    // L'ordine è già nato: nemmeno la fioreria.
+    expect(
+      subscriptionPauseProblem(input('2027-01-14'), context('SHOP', '2027-01-13', ['2027-01-14'])),
+    ).toEqual({ field: 'startDate', code: 'pause_too_late' });
+    expect(subscriptionPauseProblem(input('2027-01-15'), context('SHOP', '2027-01-10'))).toEqual({
+      field: 'startDate',
+      code: 'pause_not_a_delivery',
+    });
+    expect(subscriptionPauseProblem(input('2027-04-01'), context('SHOP', '2027-01-10'))).toEqual({
+      field: 'startDate',
+      code: 'pause_after_end',
+    });
+    expect(
+      subscriptionPauseProblem(input('2027-01-14', '2027-01-14'), context('SHOP', '2027-01-10')),
+    ).toEqual({ field: 'resumeDate', code: 'pause_resume_before_start' });
+    expect(
+      subscriptionPauseProblem(input('2027-01-14', '2027-02-04'), context('SHOP', '2027-01-10')),
+    ).toBeNull();
+    expect(toIsoDate(pauseEarliestDate('BUYER', d('2027-01-10')))).toBe('2027-01-13');
+    expect(toIsoDate(pauseEarliestDate('SHOP', d('2027-01-10')))).toBe('2027-01-10');
+  });
+
+  it('riprendere: la fioreria da oggi, chi compra fra 3 giorni; prima della partenza è vuota', () => {
+    const running = pause('2027-01-07', null);
+    expect(toIsoDate(pauseResumeDate(running, 'SHOP', d('2027-01-12')))).toBe('2027-01-12');
+    expect(toIsoDate(pauseResumeDate(running, 'BUYER', d('2027-01-12')))).toBe('2027-01-15');
+    // In programma: annullarla la rende vuota.
+    const later = pause('2027-02-04', '2027-02-18');
+    expect(toIsoDate(pauseResumeDate(later, 'SHOP', d('2027-01-12')))).toBe('2027-02-04');
+    // Chi compra non sposta un ritorno già più vicino.
+    const ending = pause('2027-01-07', '2027-01-14');
+    expect(toIsoDate(pauseResumeDate(ending, 'BUYER', d('2027-01-12')))).toBe('2027-01-14');
+  });
+
+  it('il modulo: fino a vuoto = finché non si riprende', () => {
+    expect(
+      subscriptionPauseSchema.parse({
+        startDate: '2027-01-14',
+        resumeDate: '',
+        customerNotified: 'on',
+      }),
+    ).toEqual({ startDate: d('2027-01-14'), resumeDate: null, customerNotified: true });
+    const bad = subscriptionPauseSchema.safeParse({
+      startDate: '2027-01-14',
+      resumeDate: '2027-02-30',
+    });
+    expect(bad.success).toBe(false);
+  });
+});
+
+describe('le consegne in pausa nel Report (M7-2)', () => {
+  it('del periodo, senza quelle con l’ordine o saltate', () => {
+    const dates = pausedDeliveriesBetween({
+      schedule: thursdays(),
+      from: d('2027-01-01'),
+      to: d('2027-01-31'),
+      skips: [skip('2027-01-21', 'BUYER')],
+      orderedDates: [JAN_7],
+      pauses: [{ startDate: JAN_7, resumeDate: null }],
+    });
+    expect(iso(dates)).toEqual(['2027-01-14', '2027-01-28']);
   });
 });

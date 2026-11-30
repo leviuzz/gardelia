@@ -930,7 +930,8 @@
         "SCHEDULED": "Programada",
         "ORDERED": "Pedido creado",
         "SKIPPED": "Saltada",
-        "CLOSED": "Sin entrega: {shop} cierra ese día"
+        "CLOSED": "Sin entrega: {shop} cierra ese día",
+        "PAUSED": "En pausa"
       },
       "skippedBy": {
         "BUYER": "La saltaste",
@@ -1653,7 +1654,15 @@
       "delivery_skip_undone": "{actor} volvió a poner una entrega de la suscripción {number}",
       "delivery_closed_day": "Una entrega de la suscripción {number} se salta: ese día la florería cierra",
       "delivery_ended": "{actor} terminó la suscripción {number}",
-      "delivery_finished": "La suscripción {number} terminó"
+      "delivery_finished": "La suscripción {number} terminó",
+      "delivery_paused": "{actor} pausó la suscripción {number}",
+      "delivery_resumed": "{actor} reanudó la suscripción {number}",
+      "delivery_change_sent": "{actor} propuso un cambio en la suscripción {number}",
+      "delivery_change_applied": "{actor} cambió la suscripción {number}",
+      "delivery_change_withdrawn": "{actor} retiró el cambio de la suscripción {number}",
+      "delivery_change_accepted": "{actor} aceptó el cambio de la suscripción {number}",
+      "delivery_change_declined": "{actor} dijo que no al cambio de la suscripción {number}",
+      "delivery_change_kept": "{actor} dejó la suscripción {number} como estaba"
     },
     "storefront_service": {
       "saved": "{actor} actualizó un servicio de la tienda en línea",
@@ -3456,7 +3465,8 @@
         "SCHEDULED": "Programada",
         "ORDERED": "Pedido creado",
         "SKIPPED": "Saltada",
-        "CLOSED": "Día cerrado: se salta"
+        "CLOSED": "Día cerrado: se salta",
+        "PAUSED": "En pausa"
       },
       "skippedBy": {
         "BUYER": "Saltada por el cliente",

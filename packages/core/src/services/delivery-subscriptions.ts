@@ -660,6 +660,8 @@ async function nextDeliveriesTx(
         })),
       orderedDates: own.map((order) => dateToParts(order.subscriptionDate)!),
       closed: rules,
+      // M7-2 S3a: le pause dal database.
+      pauses: [],
     });
     const next = views.find(
       (view) =>

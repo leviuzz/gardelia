@@ -930,7 +930,8 @@
         "SCHEDULED": "In programma",
         "ORDERED": "Ordine creato",
         "SKIPPED": "Saltata",
-        "CLOSED": "Niente consegna: {shop} è chiusa quel giorno"
+        "CLOSED": "Niente consegna: {shop} è chiusa quel giorno",
+        "PAUSED": "In pausa"
       },
       "skippedBy": {
         "BUYER": "L’hai saltata",
@@ -1653,7 +1654,15 @@
       "delivery_skip_undone": "{actor} ha rimesso una consegna dell’abbonamento {number}",
       "delivery_closed_day": "Una consegna dell’abbonamento {number} salta: quel giorno il negozio è chiuso",
       "delivery_ended": "{actor} ha terminato l’abbonamento {number}",
-      "delivery_finished": "L’abbonamento {number} è finito"
+      "delivery_finished": "L’abbonamento {number} è finito",
+      "delivery_paused": "{actor} ha messo in pausa l’abbonamento {number}",
+      "delivery_resumed": "{actor} ha ripreso l’abbonamento {number}",
+      "delivery_change_sent": "{actor} ha proposto un cambio dell’abbonamento {number}",
+      "delivery_change_applied": "{actor} ha cambiato l’abbonamento {number}",
+      "delivery_change_withdrawn": "{actor} ha ritirato il cambio dell’abbonamento {number}",
+      "delivery_change_accepted": "{actor} ha accettato il cambio dell’abbonamento {number}",
+      "delivery_change_declined": "{actor} ha detto no al cambio dell’abbonamento {number}",
+      "delivery_change_kept": "{actor} ha tenuto l’abbonamento {number} com’era"
     },
     "storefront_service": {
       "saved": "{actor} ha aggiornato un servizio in vetrina",
@@ -3456,7 +3465,8 @@
         "SCHEDULED": "In programma",
         "ORDERED": "Ordine creato",
         "SKIPPED": "Saltata",
-        "CLOSED": "Giorno chiuso: salterà"
+        "CLOSED": "Giorno chiuso: salterà",
+        "PAUSED": "In pausa"
       },
       "skippedBy": {
         "BUYER": "Saltata dal cliente",

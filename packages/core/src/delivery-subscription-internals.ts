@@ -290,6 +290,8 @@ export async function upcomingDeliveriesTx(
     skips: state.skips,
     orderedDates: state.orderedDates,
     closed: state.closed,
+    // M7-2 S3a: le pause dal database.
+    pauses: [],
   }).map((view) => ({
     ...view,
     order: state.orders.find((candidate) => sameDate(candidate.date, view.date)) ?? null,
@@ -656,6 +658,8 @@ export async function createSubscriptionOrdersTx(
     skips: state.skips,
     orderedDates: state.orderedDates,
     closed: state.closed,
+    // M7-2 S3a: le pause dal database.
+    pauses: [],
   });
   if (due.order.length === 0 && due.closed.length === 0) return NOTHING;
   const numberLabel = formatSubscriptionNumber(row.number);

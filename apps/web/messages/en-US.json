@@ -930,7 +930,8 @@
         "SCHEDULED": "Scheduled",
         "ORDERED": "Order created",
         "SKIPPED": "Skipped",
-        "CLOSED": "No delivery: {shop} is closed that day"
+        "CLOSED": "No delivery: {shop} is closed that day",
+        "PAUSED": "Paused"
       },
       "skippedBy": {
         "BUYER": "You skipped it",
@@ -1653,7 +1654,15 @@
       "delivery_skip_undone": "{actor} restored a delivery of subscription {number}",
       "delivery_closed_day": "A delivery of subscription {number} is skipped: the shop is closed that day",
       "delivery_ended": "{actor} ended the subscription {number}",
-      "delivery_finished": "Subscription {number} has ended"
+      "delivery_finished": "Subscription {number} has ended",
+      "delivery_paused": "{actor} paused subscription {number}",
+      "delivery_resumed": "{actor} resumed subscription {number}",
+      "delivery_change_sent": "{actor} proposed a change to subscription {number}",
+      "delivery_change_applied": "{actor} changed subscription {number}",
+      "delivery_change_withdrawn": "{actor} withdrew the change to subscription {number}",
+      "delivery_change_accepted": "{actor} accepted the change to subscription {number}",
+      "delivery_change_declined": "{actor} declined the change to subscription {number}",
+      "delivery_change_kept": "{actor} kept subscription {number} as it was"
     },
     "storefront_service": {
       "saved": "{actor} updated a service in the online store",
@@ -3456,7 +3465,8 @@
         "SCHEDULED": "Scheduled",
         "ORDERED": "Order created",
         "SKIPPED": "Skipped",
-        "CLOSED": "Closed day: will be skipped"
+        "CLOSED": "Closed day: will be skipped",
+        "PAUSED": "Paused"
       },
       "skippedBy": {
         "BUYER": "Skipped by the customer",
