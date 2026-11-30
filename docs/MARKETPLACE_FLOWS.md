@@ -1086,10 +1086,13 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **Due rilasci:** M7-1 «L'abbonamento e gli ordini automatici»; M7-2 «Cambi, pausa e numeri» (il
   cambio accettato da chi compra come il prezzo nuovo di M6-2a, la pausa, «Mi cuenta → Flores cada
   semana», il report «Abbonamenti»), con il suo piano dopo M7-1.
-- **Stato (30/11):** M7-1 fatto sul ramo di lavoro (ADR-095), come scritto qui sotto; in più le
-  chiusure in Impostazioni → Consegne dicono quante consegne di abbonamenti saltano, il filtro «Solo
-  abbonamenti» negli ordini e il link «Dall'abbonamento SUS-…» nella pagina dell'ordine. M7-2 dopo il
-  suo piano.
+- **Stato (30/11):** M7-1 e M7-2 fatti sul ramo di lavoro (ADR-095), come scritti qui sotto; in più
+  le chiusure in Impostazioni → Consegne dicono quante consegne di abbonamenti saltano, il filtro
+  «Solo abbonamenti» negli ordini e il link «Dall'abbonamento SUS-…» nella pagina dell'ordine. In
+  M7-2, rispetto al piano: chi compra riprende solo una pausa sua (quella messa dalla fioreria la
+  toglie la fioreria); gestire un abbonamento già nato (salti, pausa, cambio, fine) non chiede il
+  piano, solo crearne uno nuovo; nel Report anche i cambi applicati al banco. Poi la revisione di
+  tutto M7, staging e il recap.
 - **M7-1, chi compra (es-MX):**
   - nel modulo l'indirizzo con Google e solo le fasce del giorno scelto (oggi le offre tutte: lo
     correggo);

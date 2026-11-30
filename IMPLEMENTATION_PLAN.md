@@ -1771,6 +1771,39 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — sul ramo di lavoro
+
+- **Chi compra:** in «Tu suscripción» «Pausar mis entregas» (dalla consegna che può ancora cambiare,
+  fino a una consegna o finché non la riprende), lo stato della pausa (sua o della fioreria) con
+  «Reanudar» o «Cancelar la pausa» per la sua, le consegne «En pausa»; in cima «{Florería} te propone
+  un cambio» con il messaggio, prima e dopo, da quale consegna vale, «Aceptar cambio» e «No, gracias»
+  con un motivo facoltativo, poi la risposta data; «Mi cuenta → Flores cada semana» con la prossima
+  consegna, «Activa / En pausa / Terminada» e «Cambio por revisar»; le email della pausa e della
+  ripresa della fioreria e del cambio proposto.
+- **Il fiorista:** nella pagina dell'abbonamento la scheda «Pausa» («Metti in pausa», «Riprendi»,
+  «Annulla la pausa», «Sì, ho avvisato il cliente» per il banco) e la scheda dei cambi (in attesa con
+  «Ritira», il «no» con il motivo e «Tieni com'era», l'ultimo applicato); la pagina «Cambia
+  l'abbonamento» (voci, prezzi, voci nuove, sconto, consegna o ritiro con l'indirizzo, costo di
+  consegna, fascia dello stesso giorno, messaggio, il totale prima e dopo; «Manda al cliente» o
+  «Applica il cambio» al banco); nell'elenco i segni «In pausa», «Pausa in programma», «Cambio in
+  attesa», «No al cambio» e il filtro dei «no» usato da «Da gestire»; Report → «Abbonamenti»; la
+  cronologia del cliente; le email della pausa e della ripresa di chi compra e della sua risposta.
+- **Sotto:** migrazione `subscription_pauses_changes` (`CustomerSubscriptionPause`,
+  `CustomerSubscriptionChange` con i CHECK, un cambio in attesa per abbonamento, RLS e la guardia
+  delle richieste, le funzioni di «Descargar mis datos»); la pausa nelle regole di tutte le consegne
+  (lavoro, capienza, prossima consegna, giorni chiusi); `applySubscriptionChangeTx` comune; il ritiro
+  del cambio alle quattro fini; esportazioni `suscripciones_pausas.csv` e
+  `suscripciones_cambios.csv`. Commit `0ad43ec` (dominio), `c39d12b` (migrazione), `581d9d0` (pausa),
+  `b3c6cce` (cambio), `4e01e68` (numeri, «Mi cuenta», cronologia, esportazioni), `a261379` (pagine
+  della fioreria), `807b51f` (pagine di chi compra), poi E2E `marketplace-weekly.spec.ts` allungato
+  (cambio accettato, pausa tolta dalla fioreria, «Mi cuenta», Report) a 320 px e documenti.
+- **Rispetto al piano:** gestire un abbonamento già nato (salti, pausa, cambio, fine) non chiede il
+  piano, solo crearlo (ADR-095); chi compra riprende solo una pausa sua.
+- **PROPOSTO e DA VALIDARE:** in ADR-095 (M7-2); bozze legali aggiornate (termini per chi compra
+  §6 bis, aviso de privacidad) e `legal:sync`.
+- **Prossimo:** la revisione minuziosa di tutto M7 (`/code-review xhigh` e l'elenco fisso), le
+  correzioni con un test ciascuna, i controlli completi ed E2E completo, la CI, staging e il recap.
+
 ### Marketplace M7-1 «L'abbonamento e gli ordini automatici» (30/11, ADR-095) — sul ramo di lavoro
 
 - **Chi compra:** nel modulo «Flores cada semana» «Así funciona», solo le fasce del giorno scelto e
@@ -1803,8 +1836,7 @@ founder il 26/11, in cinque passi come M3-1.
   servizio).
 - **PROPOSTO e DA VALIDARE:** in ADR-095; le quattro domande al founder con i default (si paga per
   consegna, prezzo dal preventivo, solo ogni settimana, l'entitlement di Floral Care).
-- **Prossimo:** il piano di dettaglio di M7-2 «Cambi, pausa e numeri», poi la revisione minuziosa di
-  tutto M7, i controlli completi, la CI, staging e il recap.
+- **Dopo:** M7-2 «Cambi, pausa e numeri» (sopra).
 
 ### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — su staging
 

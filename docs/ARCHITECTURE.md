@@ -251,6 +251,17 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   richieste). Le consegne in programma entrano nei conti della capienza con `loadPlannedDeliveriesTx`
   e `addPlannedLoads` (`core/src/delivery-calendar.ts`), così calendario del modulo d'ordine, invio,
   avvisi al banco, Ordini → Giorno e Calendario le contano allo stesso modo.
+  **Pausa e cambi (M7-2, ADR-095):** la pausa è un periodo (`CustomerSubscriptionPause`), non uno
+  stato: entra nel contesto del dominio di tutte le consegne (`SubscriptionDeliveryContext.pauses`,
+  lo stato `PAUSED`), quindi lavoro, capienza, prossima consegna e giorni chiusi la vedono dallo stesso
+  posto (`loadDeliveryStateTx`). Il cambio (`CustomerSubscriptionChange`) salva le condizioni intere
+  prima e dopo in JSON (`SubscriptionTerms` del dominio) con la versione di partenza
+  (`priceVersion`); lo applica un solo pezzo, `applySubscriptionChangeTx`, per il banco (subito) e per
+  il sì di chi compra (`core/src/services/delivery-subscription-changes.ts`,
+  `core/src/buyer-delivery-subscriptions.ts`), e un cambio in attesa si ritira a ogni fine
+  (`withdrawPendingSubscriptionChangeTx`). Il Report «Abbonamenti» è
+  `core/src/services/subscription-report.ts`; «Mi cuenta → Flores cada semana» legge ogni abbonamento
+  dalla sua richiesta con `withBuyerRequest` (`listBuyerDeliverySubscriptions`).
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

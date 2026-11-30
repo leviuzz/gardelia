@@ -184,6 +184,18 @@ entrega o terminar la suscripción, y te avisa. El precio solo cambia si tú ace
 fácil y sin costo, ausencia de renovación automática, entregas saltadas por cierre, el pedido ya
 creado después de cancelar, Ley Federal de Protección al Consumidor.]
 
+**Pausa y cambios de tu suscripción.** Puedes pausar tus entregas desde una entrega que todavía
+puedes cambiar (hasta 3 días antes), hasta la entrega que elijas o hasta que las reanudes: mientras
+tanto no se crean pedidos, tu suscripción sigue activa y su fecha de fin no cambia. La florería
+también puede pausar o reanudar tus entregas, y te avisa por correo. Si la florería quiere cambiar
+lo que lleva cada entrega, el precio, el horario (siempre el mismo día de la semana), el envío o la
+dirección, te lo propone en «Mi cuenta»: ves lo de antes y lo nuevo y lo aceptas o le dices que no,
+con un motivo si quieres (solo lo lee la florería). Si lo aceptas, vale desde la próxima entrega
+que todavía no tiene pedido; los pedidos ya creados siguen como estaban. Si dices que no o no
+respondes, tu suscripción sigue igual. [Borrador del 30/11/2026 — validar con el abogado: la pausa,
+los cambios de precio solo aceptados, lo que se informa en la propuesta, Ley Federal de Protección
+al Consumidor.]
+
 ## 6 ter. Fechas especiales y promociones
 
 1. En «Mi cuenta → Mis fechas especiales» puedes guardar cumpleaños, aniversarios y otras fechas,
