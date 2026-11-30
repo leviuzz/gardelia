@@ -789,7 +789,9 @@
         "declineReasonHint": "Only the florist reads it.",
         "declineConfirm": "Send",
         "declined": "We told the florist no",
-        "youDeclined": "You didn't accept the last quote: {shop} may send you another one."
+        "youDeclined": "You didn't accept the last quote: {shop} may send you another one.",
+        "acceptTitleWeekly": "Accept the subscription at {total} per delivery?",
+        "acceptBodyWeekly": "{shop} creates your subscription: every week your order is created automatically. You pay the florist directly for each delivery; nothing in advance."
       },
       "messages": {
         "title": "Messages with {shop}",
@@ -904,6 +906,65 @@
       "stopTitle": "No more promotions from {shop}?",
       "stopBody": "{shop} won't email you promotions anymore. Your orders stay as they are.",
       "stopped": "Done: you won't receive promotions from that shop anymore."
+    },
+    "subscription": {
+      "title": "Your subscription",
+      "statusActive": "Active",
+      "statusEnded": "Ended",
+      "every": "Every {weekday}",
+      "endedBy": {
+        "TERM": "Your subscription ended on {date}: the term is over.",
+        "BUYER": "You cancelled your subscription on {date}.",
+        "SHOP": "{shop} ended your subscription on {date}.",
+        "ACCOUNT_DELETED": "Your subscription ended on {date}."
+      },
+      "endMessage": "Message from {shop}: “{message}”",
+      "again": "Request it again",
+      "periodEnd": "From {from} to {to} ({count, plural, one {# delivery} other {# deliveries}})",
+      "periodOpen": "From {from}, no end date: cancel whenever you want.",
+      "perDeliveryWithFee": "Per delivery: flowers {items} + delivery {fee} = {total}",
+      "perDelivery": "Per delivery: {total}",
+      "payNote": "You pay {shop} directly for each delivery. Nothing is charged in advance.",
+      "upcoming": "Upcoming deliveries",
+      "states": {
+        "SCHEDULED": "Scheduled",
+        "ORDERED": "Order created",
+        "SKIPPED": "Skipped",
+        "CLOSED": "No delivery: {shop} is closed that day"
+      },
+      "skippedBy": {
+        "BUYER": "You skipped it",
+        "SHOP": "{shop} doesn’t deliver that day",
+        "CLOSED": "No delivery: {shop} is closed that day"
+      },
+      "changeUntil": "You can change it until {date}",
+      "viewOrder": "View order {number}",
+      "skip": "Skip this delivery",
+      "skipTitle": "Skip the delivery on {date}?",
+      "skipBody": "No order is created that day. Up to 3 days before you can change your mind with «I want it». {shop} is notified.",
+      "skipConfirm": "Skip delivery",
+      "undo": "I want it",
+      "undoTitle": "Receive the delivery on {date}?",
+      "undoBody": "The delivery is scheduled again: your order is created 2 days before, like the other weeks. {shop} is notified.",
+      "undoConfirm": "Yes, I want it",
+      "orders": "Your subscription orders",
+      "cancel": "Cancel subscription",
+      "cancelTitle": "Cancel your subscription?",
+      "cancelBody": "No more orders are created. If this week’s order already exists, it stays: if you don’t want it, write to {shop} from that order.",
+      "cancelConfirm": "Cancel subscription",
+      "skipped": "You skipped the delivery",
+      "restored": "The delivery is scheduled again",
+      "cancelled": "You cancelled your subscription",
+      "requestHint": "Your request became a subscription with {shop}: your deliveries are here.",
+      "planEnd": "First delivery: {first} · until {to} ({count, plural, one {# delivery} other {# deliveries}})",
+      "planOpen": "First delivery: {first} · no end date",
+      "oneDelivery": "The quote covers one delivery: it repeats the same every week.",
+      "fee": "Delivery",
+      "perDeliveryLabel": "Per delivery",
+      "listActive": "Active subscription",
+      "listEnded": "Subscription ended",
+      "orderFrom": "This is a delivery of your subscription {number}.",
+      "orderOpen": "View my subscription"
     }
   },
   "store": {
@@ -6929,7 +6990,11 @@
       "assistantHint": "Ask the AI about your plants between visits: {count, plural, one {# question} other {# questions}} a month for {amount}.",
       "assistantPrice": "+ {amount} a month for the Plant assistant ({count, plural, one {# question} other {# questions}})",
       "assistantUnavailable": "The shop no longer offers the Plant assistant: remove it to send your booking."
-    }
+    },
+    "howItWorksWeekly": "How it works: you choose the day and time and {shop} sends you a quote with the price per delivery. Once you accept it, your order is created every week on its own. You pay the florist directly for each delivery, and you can skip a week or cancel from your account.",
+    "windowPickDay": "Choose the day first.",
+    "firstDelivery": "First delivery: {date}",
+    "firstDeliveryClosed": "The shop is closed that day: choose another start date."
   },
   "requestDetails": {
     "date": "Date",

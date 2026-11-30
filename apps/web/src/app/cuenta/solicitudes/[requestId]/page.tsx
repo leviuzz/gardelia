@@ -1,12 +1,13 @@
 import { ArrowLeft, CircleCheck, FileText, Package, Store, XCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { getBuyerServiceRequest } from '@floral/core';
 import { orderMessagePages } from '@floral/domain';
 import { BuyerCareBookingCard } from '@/components/account/buyer-care-booking-card';
 import { BuyerRequestMessagesCard } from '@/components/account/buyer-request-messages-card';
 import { BuyerServiceQuoteActions } from '@/components/account/buyer-service-quote-actions';
+import { BuyerSubscriptionCard } from '@/components/account/buyer-subscription-card';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { ServiceRequestDetails } from '@/components/requests/service-request-details';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -18,11 +19,15 @@ import { orNotFound } from '@/lib/care-portal';
 import { money } from '@/lib/format';
 import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
 import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
+import { weekdayName } from '@/lib/weekly-ui';
 import {
   acceptServiceQuoteAction,
   answerCareBookingAction,
   cancelServiceRequestAction,
+  cancelSubscriptionAction,
   declineServiceQuoteAction,
+  skipSubscriptionDeliveryAction,
+  undoSubscriptionSkipAction,
 } from '../actions';
 
 export const metadata: Metadata = {
@@ -44,10 +49,23 @@ export default async function BuyerServiceRequestPage({
   const query = await searchParams;
   const ctx = await getBuyerContext(accountRoutes.requests.detail(requestId));
   const pages = orderMessagePages(query.mensajes);
-  const { shop, request, canCancel, quote, quoteDeclined, order, thread, timeZone, booking } =
-    await orNotFound(getBuyerServiceRequest(ctx, requestId, { messagePages: pages }));
+  const {
+    shop,
+    request,
+    canCancel,
+    quote,
+    quoteDeclined,
+    order,
+    thread,
+    timeZone,
+    booking,
+    subscription,
+  } = await orNotFound(getBuyerServiceRequest(ctx, requestId, { messagePages: pages }));
   const t = await getTranslations();
   const format = await getFormatter();
+  const locale = await getLocale();
+  // M7-1: il preventivo di «Flores cada semana» vale per una consegna e si ripete.
+  const weekly = quote?.weeklyPlan ?? null;
   const day = (iso: string) =>
     format.dateTime(new Date(`${iso}T12:00:00Z`), {
       day: 'numeric',
@@ -97,9 +115,11 @@ export default async function BuyerServiceRequestPage({
             : t(`account.requests.statuses.${request.status}`)}
         </Badge>
         <p className="text-sm text-muted-foreground">
-          {booking
-            ? t(`account.requests.bookingStatusHints.${request.status}`, { shop: shop.name })
-            : t(`account.requests.statusHints.${request.status}`, { shop: shop.name })}
+          {subscription
+            ? t('account.subscription.requestHint', { shop: shop.name })
+            : booking
+              ? t(`account.requests.bookingStatusHints.${request.status}`, { shop: shop.name })
+              : t(`account.requests.statusHints.${request.status}`, { shop: shop.name })}
         </p>
       </div>
 
@@ -150,6 +170,17 @@ export default async function BuyerServiceRequestPage({
         />
       ) : null}
 
+      {subscription ? (
+        <BuyerSubscriptionCard
+          subscription={subscription}
+          shop={shop.name}
+          skip={skipSubscriptionDeliveryAction.bind(null, request.id)}
+          undo={undoSubscriptionSkipAction.bind(null, request.id)}
+          cancel={cancelSubscriptionAction.bind(null, request.id)}
+          againHref={publicStoreRoutes(shop.slug).service(request.service.id)}
+        />
+      ) : null}
+
       {quote ? (
         <Card data-testid="request-quote">
           <CardHeader>
@@ -172,6 +203,34 @@ export default async function BuyerServiceRequestPage({
           </CardHeader>
           <CardContent className="space-y-4">
             {quote.title ? <p className="font-medium">{quote.title}</p> : null}
+            {weekly ? (
+              <div
+                className="space-y-1 rounded-lg bg-muted/40 p-3 text-sm"
+                data-testid="request-quote-plan"
+              >
+                <p className="font-medium">
+                  {[
+                    t('account.subscription.every', {
+                      weekday: weekdayName(weekly.weekday, locale),
+                    }),
+                    weekly.windowStart && weekly.windowEnd
+                      ? t('orders.window', { start: weekly.windowStart, end: weekly.windowEnd })
+                      : t('orders.allDay'),
+                    t(`orders.modes.${weekly.fulfillmentMode}`),
+                  ].join(' · ')}
+                </p>
+                <p>
+                  {weekly.endDate
+                    ? t('account.subscription.planEnd', {
+                        first: day(weekly.firstDelivery),
+                        to: day(weekly.endDate),
+                        count: weekly.deliveries ?? 0,
+                      })
+                    : t('account.subscription.planOpen', { first: day(weekly.firstDelivery) })}
+                </p>
+                <p className="text-muted-foreground">{t('account.subscription.oneDelivery')}</p>
+              </div>
+            ) : null}
             <ul className="divide-y rounded-lg border text-sm" data-testid="request-quote-lines">
               {quote.lines.map((line) => (
                 <li key={line.id} className="flex items-start justify-between gap-3 p-3">
@@ -201,13 +260,28 @@ export default async function BuyerServiceRequestPage({
                   </div>
                 </>
               ) : null}
+              {weekly && weekly.deliveryFeeMinor > 0 ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">{t('account.subscription.fee')}</dt>
+                  <dd className="tabular-nums">{money(weekly.deliveryFeeMinor, quote.currency)}</dd>
+                </div>
+              ) : null}
               <div className="flex justify-between gap-3 text-base font-semibold">
-                <dt>{t('account.requests.quote.total')}</dt>
+                <dt>
+                  {weekly
+                    ? t('account.subscription.perDeliveryLabel')
+                    : t('account.requests.quote.total')}
+                </dt>
                 <dd className="tabular-nums" data-testid="request-quote-total">
-                  {money(quote.totalMinor, quote.currency)}
+                  {money(weekly ? weekly.perDeliveryTotalMinor : quote.totalMinor, quote.currency)}
                 </dd>
               </div>
             </dl>
+            {weekly ? (
+              <p className="text-sm text-muted-foreground">
+                {t('account.subscription.payNote', { shop: shop.name })}
+              </p>
+            ) : null}
             {quote.notes ? (
               <p className="text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>
             ) : null}
@@ -218,7 +292,11 @@ export default async function BuyerServiceRequestPage({
                 quoteId={quote.id}
                 version={quote.version}
                 shop={shop.name}
-                total={money(quote.totalMinor, quote.currency)}
+                total={money(
+                  weekly ? weekly.perDeliveryTotalMinor : quote.totalMinor,
+                  quote.currency,
+                )}
+                weekly={weekly !== null}
               />
             ) : null}
           </CardContent>

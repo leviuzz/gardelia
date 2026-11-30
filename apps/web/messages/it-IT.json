@@ -789,7 +789,9 @@
         "declineReasonHint": "Lo legge solo la fioreria.",
         "declineConfirm": "Invia",
         "declined": "Abbiamo detto alla fioreria di no",
-        "youDeclined": "Non hai accettato l'ultimo preventivo: {shop} può mandartene un altro."
+        "youDeclined": "Non hai accettato l'ultimo preventivo: {shop} può mandartene un altro.",
+        "acceptTitleWeekly": "Accettare l’abbonamento a {total} a consegna?",
+        "acceptBodyWeekly": "{shop} crea il tuo abbonamento: ogni settimana il tuo ordine nasce da solo. Paghi ogni consegna direttamente alla fioreria; niente in anticipo."
       },
       "messages": {
         "title": "Messaggi con {shop}",
@@ -904,6 +906,65 @@
       "stopTitle": "Non vuoi più promozioni da {shop}?",
       "stopBody": "{shop} non ti manderà più email con promozioni. I tuoi ordini restano come sono.",
       "stopped": "Fatto: non riceverai più promozioni da quella fioreria."
+    },
+    "subscription": {
+      "title": "Il tuo abbonamento",
+      "statusActive": "Attivo",
+      "statusEnded": "Finito",
+      "every": "Ogni {weekday}",
+      "endedBy": {
+        "TERM": "Il tuo abbonamento è finito il {date}: la durata è finita.",
+        "BUYER": "Hai annullato l’abbonamento il {date}.",
+        "SHOP": "{shop} ha terminato il tuo abbonamento il {date}.",
+        "ACCOUNT_DELETED": "Il tuo abbonamento è finito il {date}."
+      },
+      "endMessage": "Messaggio di {shop}: «{message}»",
+      "again": "Richiedilo di nuovo",
+      "periodEnd": "Dal {from} al {to} ({count, plural, one {# consegna} other {# consegne}})",
+      "periodOpen": "Dal {from}, senza fine: lo annulli quando vuoi.",
+      "perDeliveryWithFee": "A consegna: fiori {items} + consegna {fee} = {total}",
+      "perDelivery": "A consegna: {total}",
+      "payNote": "Paghi ogni consegna direttamente a {shop}. Non si paga niente in anticipo.",
+      "upcoming": "Prossime consegne",
+      "states": {
+        "SCHEDULED": "In programma",
+        "ORDERED": "Ordine creato",
+        "SKIPPED": "Saltata",
+        "CLOSED": "Niente consegna: {shop} è chiusa quel giorno"
+      },
+      "skippedBy": {
+        "BUYER": "L’hai saltata",
+        "SHOP": "{shop} non consegna quel giorno",
+        "CLOSED": "Niente consegna: {shop} è chiusa quel giorno"
+      },
+      "changeUntil": "Puoi cambiarla fino al {date}",
+      "viewOrder": "Vedi l’ordine {number}",
+      "skip": "Salta questa consegna",
+      "skipTitle": "Saltare la consegna di {date}?",
+      "skipBody": "Quel giorno il tuo ordine non nasce. Fino a 3 giorni prima puoi cambiare idea con «La voglio ricevere». {shop} riceve l’avviso.",
+      "skipConfirm": "Salta la consegna",
+      "undo": "La voglio ricevere",
+      "undoTitle": "Ricevere la consegna di {date}?",
+      "undoBody": "La consegna torna in programma: il tuo ordine nasce 2 giorni prima, come le altre settimane. {shop} riceve l’avviso.",
+      "undoConfirm": "Sì, la voglio ricevere",
+      "orders": "I tuoi ordini dell’abbonamento",
+      "cancel": "Annulla l’abbonamento",
+      "cancelTitle": "Annullare il tuo abbonamento?",
+      "cancelBody": "Non nascono più ordini. Se quello di questa settimana è già nato, resta: se non lo vuoi, scrivi a {shop} da quell’ordine.",
+      "cancelConfirm": "Annulla l’abbonamento",
+      "skipped": "Hai saltato la consegna",
+      "restored": "La consegna è di nuovo in programma",
+      "cancelled": "Hai annullato l’abbonamento",
+      "requestHint": "La tua richiesta è diventata un abbonamento con {shop}: qui vedi le tue consegne.",
+      "planEnd": "Prima consegna: {first} · fino al {to} ({count, plural, one {# consegna} other {# consegne}})",
+      "planOpen": "Prima consegna: {first} · senza fine",
+      "oneDelivery": "Il preventivo vale per una consegna: si ripete uguale ogni settimana.",
+      "fee": "Consegna",
+      "perDeliveryLabel": "A consegna",
+      "listActive": "Abbonamento attivo",
+      "listEnded": "Abbonamento finito",
+      "orderFrom": "È una consegna del tuo abbonamento {number}.",
+      "orderOpen": "Vedi il mio abbonamento"
     }
   },
   "store": {
@@ -6929,7 +6990,11 @@
       "assistantHint": "Chiedi all'IA delle tue piante fra una visita e l'altra: {count, plural, one {# domanda} other {# domande}} al mese per {amount}.",
       "assistantPrice": "+ {amount} al mese per l'Assistente delle piante ({count, plural, one {# domanda} other {# domande}})",
       "assistantUnavailable": "La fioreria non offre più l'Assistente delle piante: toglilo per inviare la prenotazione."
-    }
+    },
+    "howItWorksWeekly": "Come funziona: scegli il giorno e la fascia e {shop} ti manda un preventivo con il prezzo a consegna. Quando lo accetti, ogni settimana il tuo ordine nasce da solo. Paghi ogni consegna direttamente alla fioreria, e puoi saltare una settimana o annullare dal tuo conto.",
+    "windowPickDay": "Scegli prima il giorno.",
+    "firstDelivery": "Prima consegna: {date}",
+    "firstDeliveryClosed": "Quel giorno la fioreria è chiusa: scegli un’altra data di partenza."
   },
   "requestDetails": {
     "date": "Data",

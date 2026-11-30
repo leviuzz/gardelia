@@ -1,4 +1,4 @@
-import { ArrowLeft, Hourglass, Info, Link2, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Hourglass, Info, Link2, Repeat, RotateCcw } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
@@ -130,6 +130,24 @@ export default async function BuyerOrderPage({
           </p>
         </div>
       </div>
+
+      {/* M7-1: una consegna dell'abbonamento «Flores cada semana»: la suscripción sta nella richiesta. */}
+      {order.subscription ? (
+        <Alert variant="info" data-testid="buyer-order-subscription">
+          <Repeat aria-hidden="true" />
+          <AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {t('account.subscription.orderFrom', { number: order.subscription.numberLabel })}
+            {order.subscription.requestId ? (
+              <Link
+                href={accountRoutes.requests.detail(order.subscription.requestId)}
+                className="font-medium underline-offset-4 hover:underline"
+              >
+                {t('account.subscription.orderOpen')}
+              </Link>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {query.repetir === 'no' ? (
         <Alert variant="info">

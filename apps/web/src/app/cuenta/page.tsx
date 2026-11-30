@@ -153,6 +153,12 @@ export default async function AccountPage() {
                           <Badge variant={ORDER_STATUS_BADGE[order.status]}>
                             {t(`account.orders.statuses.${order.status}`)}
                           </Badge>
+                          {/* M7-1: una consegna dell'abbonamento «Flores cada semana». */}
+                          {order.fromSubscription ? (
+                            <Badge variant="secondary" data-testid="order-from-subscription">
+                              {t('serviceNames.WEEKLY')}
+                            </Badge>
+                          ) : null}
                           {order.changesToConfirm ? (
                             <Badge variant="warning" data-testid="order-changes-to-confirm">
                               {t('account.orders.changesToConfirm')}
@@ -245,9 +251,27 @@ export default async function AccountPage() {
                           : ''}
                       </span>
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={SERVICE_REQUEST_STATUS_BADGE[request.status]}>
-                          {t(`account.requests.statuses.${request.status}`)}
-                        </Badge>
+                        {/* M7-1: la richiesta «Flores cada semana» diventata abbonamento. */}
+                        {request.subscriptionStatus ? (
+                          <Badge
+                            variant={
+                              request.subscriptionStatus === 'ACTIVE' ||
+                              request.subscriptionStatus === 'PAUSED'
+                                ? 'success'
+                                : 'muted'
+                            }
+                            data-testid="request-subscription-status"
+                          >
+                            {request.subscriptionStatus === 'ACTIVE' ||
+                            request.subscriptionStatus === 'PAUSED'
+                              ? t('account.subscription.listActive')
+                              : t('account.subscription.listEnded')}
+                          </Badge>
+                        ) : (
+                          <Badge variant={SERVICE_REQUEST_STATUS_BADGE[request.status]}>
+                            {t(`account.requests.statuses.${request.status}`)}
+                          </Badge>
+                        )}
                         {request.newMessages > 0 ? (
                           <Badge variant="warning">
                             {t('account.requests.newMessages', { count: request.newMessages })}

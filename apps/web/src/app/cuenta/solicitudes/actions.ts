@@ -9,10 +9,13 @@
 import {
   acceptBuyerServiceQuote,
   answerCareBookingProposal,
+  cancelBuyerDeliverySubscription,
   cancelBuyerServiceRequest,
   declineBuyerServiceQuote,
   markBuyerServiceRequestRead,
   postBuyerServiceRequestMessage,
+  skipBuyerSubscriptionDelivery,
+  undoBuyerSubscriptionSkip,
 } from '@floral/core';
 import type { ActionState } from '@/lib/action-state';
 import { runBuyerAction } from '@/lib/buyer';
@@ -130,6 +133,54 @@ export async function answerCareBookingAction(
           ? 'account.requests.booking.accepted'
           : 'account.requests.booking.declined',
       };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/**
+ * M7-1 «Saltar esta entrega»: il giorno arriva dal modulo; il servizio controlla che sia una
+ * consegna della propria suscripción, fino a 3 giorni prima.
+ */
+export async function skipSubscriptionDeliveryAction(
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await skipBuyerSubscriptionDelivery(ctx, requestId, formDataToObject(formData));
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.skipped' };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/** M7-1 «Quiero recibirla»: solo un salto proprio, fino a 3 giorni prima. */
+export async function undoSubscriptionSkipAction(
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await undoBuyerSubscriptionSkip(ctx, requestId, formDataToObject(formData));
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.restored' };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/** M7-1 «Cancelar suscripción»: niente più ordini; quello già nato resta. I gestori lo sanno. */
+export async function cancelSubscriptionAction(
+  requestId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await cancelBuyerDeliverySubscription(ctx, requestId, orderMailDeps());
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.cancelled' };
     },
     { next: accountRoutes.requests.detail(requestId) },
   );
