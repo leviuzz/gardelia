@@ -435,6 +435,35 @@ export interface BuyerDataExport {
     readonly createdAt: string;
     readonly skippedDates: readonly string[];
   }[];
+  /** M7-2: le pause degli abbonamenti (anche quelle messe dalla fioreria). */
+  readonly deliverySubscriptionPauses: readonly {
+    readonly shop: string;
+    readonly number: string;
+    /** "AAAA-MM-GG": la prima consegna in pausa. */
+    readonly from: string;
+    /** "AAAA-MM-GG": il primo giorno fuori dalla pausa; null = finché non si riprende. */
+    readonly until: string | null;
+    /** `BUYER` (dal proprio conto) o `SHOP`. */
+    readonly by: string;
+    readonly createdAt: string;
+    readonly endedAt: string | null;
+  }[];
+  /**
+   * M7-2: i cambi che la fioreria ha proposto, con la risposta: il motivo del «no» c'è solo se l'ha
+   * scritto la persona.
+   */
+  readonly deliverySubscriptionChanges: readonly {
+    readonly shop: string;
+    readonly number: string;
+    readonly status: string;
+    readonly sentAt: string;
+    readonly answeredAt: string | null;
+    readonly reason: string | null;
+    readonly appliedAt: string | null;
+    readonly totalBeforeMinor: number | null;
+    readonly totalAfterMinor: number | null;
+    readonly currency: string;
+  }[];
   /** M5-2: i messaggi scritti sulle proprie richieste (senza le foto). */
   readonly serviceRequestMessages: readonly {
     readonly shop: string;
@@ -549,6 +578,8 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       shopConsents,
       orderReviews,
       deliverySubscriptions,
+      subscriptionPauses,
+      subscriptionChanges,
     ] = await Promise.all([
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
@@ -751,6 +782,31 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           skipped_dates: Date[];
         }[]
       >`SELECT * FROM app_buyer_delivery_subscriptions()`,
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          number: number;
+          start_date: Date;
+          resume_date: Date | null;
+          created_by_kind: string;
+          created_at: Date;
+          ended_at: Date | null;
+        }[]
+      >`SELECT * FROM app_buyer_subscription_pauses()`,
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          number: number;
+          status: string;
+          sent_at: Date;
+          answered_at: Date | null;
+          decline_reason: string | null;
+          applied_at: Date | null;
+          total_before_minor: number | null;
+          total_after_minor: number | null;
+          currency: string;
+        }[]
+      >`SELECT * FROM app_buyer_subscription_changes()`,
     ]);
     const shopOf = new Map(occasionShops.map((row) => [row.occasion_id, row.shop_name]));
     return {
@@ -847,6 +903,27 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
         endReason: row.end_reason,
         createdAt: row.created_at.toISOString(),
         skippedDates: row.skipped_dates.map((date) => date.toISOString().slice(0, 10)),
+      })),
+      deliverySubscriptionPauses: subscriptionPauses.map((row) => ({
+        shop: row.shop_name,
+        number: formatSubscriptionNumber(row.number),
+        from: row.start_date.toISOString().slice(0, 10),
+        until: row.resume_date ? row.resume_date.toISOString().slice(0, 10) : null,
+        by: row.created_by_kind,
+        createdAt: row.created_at.toISOString(),
+        endedAt: row.ended_at ? row.ended_at.toISOString() : null,
+      })),
+      deliverySubscriptionChanges: subscriptionChanges.map((row) => ({
+        shop: row.shop_name,
+        number: formatSubscriptionNumber(row.number),
+        status: row.status,
+        sentAt: row.sent_at.toISOString(),
+        answeredAt: row.answered_at ? row.answered_at.toISOString() : null,
+        reason: row.decline_reason,
+        appliedAt: row.applied_at ? row.applied_at.toISOString() : null,
+        totalBeforeMinor: row.total_before_minor,
+        totalAfterMinor: row.total_after_minor,
+        currency: row.currency.trim(),
       })),
       serviceRequestMessages: serviceRequestMessages.map((row) => ({
         shop: row.shop_name,

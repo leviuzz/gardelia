@@ -1493,7 +1493,9 @@
       "careAssistantPacks": "{count, plural, one {# cliente chiede domande dell'Assistente delle piante} other {# clienti chiedono domande dell'Assistente delle piante}}",
       "careAssistantPacksLink": "Vedi i contratti",
       "reviewsToAnswer": "{count, plural, one {# opinione da rispondere} other {# opinioni da rispondere}}",
-      "reviewsToAnswerLink": "Rispondi"
+      "reviewsToAnswerLink": "Rispondi",
+      "subscriptionChangeDeclined": "{count, plural, one {# cliente ha detto no a un cambio dell'abbonamento} other {# clienti hanno detto no a un cambio dell'abbonamento}}",
+      "subscriptionChangeDeclinedLink": "Vedi gli abbonamenti"
     }
   },
   "activity": {
@@ -2461,7 +2463,19 @@
       "careCharge": "Addebito {number} di Floral Care ({month})",
       "carePayment": "{kind} di {amount} ({method}) · Floral Care",
       "carePaymentReversed": "Storno di {amount} · Floral Care",
-      "paymentRefunded": "Rimborso di {amount} ({method}) · Ordine {number}"
+      "paymentRefunded": "Rimborso di {amount} ({method}) · Ordine {number}",
+      "subscription": {
+        "STARTED": "Abbonamento {number} iniziato",
+        "PAUSED": "Abbonamento {number} in pausa dalla consegna del {date}",
+        "RESUMED": "Abbonamento {number} ripreso",
+        "CHANGE_SENT": "Cambio dell'abbonamento {number} mandato al cliente",
+        "CHANGE_ACCEPTED": "Il cliente ha accettato il cambio dell'abbonamento {number}",
+        "CHANGE_DECLINED": "Il cliente ha detto no al cambio dell'abbonamento {number}",
+        "CHANGE_APPLIED": "Cambio dell'abbonamento {number} applicato",
+        "ENDED": "Abbonamento {number} finito",
+        "byBuyerPaused": "L'ha messa in pausa il cliente dal suo conto",
+        "byBuyerResumed": "L'ha ripreso il cliente dal suo conto"
+      }
     },
     "filters": {
       "tag": "Filtra per etichetta",

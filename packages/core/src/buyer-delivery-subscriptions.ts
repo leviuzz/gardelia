@@ -40,6 +40,8 @@ import { withBuyerRequest } from './buyer-service-requests';
 import {
   applySubscriptionChangeTx,
   buyerCanResume,
+  readBuyerDeliverySubscriptionTx,
+  type BuyerDeliverySubscriptionDto,
   currentPauseTx,
   deliveryDateLabelEs,
   deliveryScheduleOf,
@@ -697,4 +699,99 @@ async function changeAnsweredShopMailsTx(
       url,
     }),
   );
+}
+
+// -----------------------------------------------------------------------------
+// «Mi cuenta → Flores cada semana» (M7-2)
+// -----------------------------------------------------------------------------
+
+/** Gli abbonamenti mostrati in «Mi cuenta» (gli aperti prima). */
+export const BUYER_SUBSCRIPTIONS_SHOWN = 10;
+
+export interface BuyerSubscriptionSummaryDto {
+  /** La richiesta della vetrina: la pagina «Tu suscripción». */
+  readonly requestId: string;
+  readonly shopName: string;
+  readonly numberLabel: string;
+  readonly status: BuyerDeliverySubscriptionDto['status'];
+  /** Una pausa in corso oggi. */
+  readonly paused: boolean;
+  /** 0 = domenica … 6 = sabato. */
+  readonly weekday: number;
+  readonly windowStart: string | null;
+  readonly windowEnd: string | null;
+  readonly fulfillmentMode: BuyerDeliverySubscriptionDto['fulfillmentMode'];
+  readonly currency: string;
+  readonly perDeliveryTotalMinor: number;
+  /** "AAAA-MM-GG": la prossima consegna (né saltata, né in pausa, né chiusa, né annullata). */
+  readonly nextDelivery: string | null;
+  /** «Cambio por revisar»: un cambio della fioreria aspetta la sua risposta. */
+  readonly changePending: boolean;
+}
+
+/**
+ * «Mi cuenta → Flores cada semana»: gli abbonamenti della persona in tutte le fiorerie (gli aperti
+ * prima, al massimo 10), ognuno letto dalla sua richiesta con la guardia di sempre. Le regole della
+ * prossima consegna sono quelle della pagina «Tu suscripción». Una fioreria che non c'è più (o in
+ * eliminazione) sparisce anche da qui.
+ */
+export async function listBuyerDeliverySubscriptions(
+  buyer: Pick<BuyerContext, 'userId'>,
+): Promise<BuyerSubscriptionSummaryDto[]> {
+  if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
+  const requests = await withUserContext(
+    getDb(),
+    buyer.userId,
+    (tx) =>
+      tx.$queryRaw<{ request_id: string; shop_active: boolean; subscription_status: string }[]>`
+        SELECT request_id, shop_active, subscription_status
+        FROM app_buyer_service_requests()
+        WHERE subscription_status IS NOT NULL`,
+  );
+  const open = (status: string) => status === 'ACTIVE' || status === 'PAUSED';
+  const chosen = [
+    ...requests.filter((row) => row.shop_active && open(row.subscription_status)),
+    ...requests.filter((row) => row.shop_active && !open(row.subscription_status)),
+  ].slice(0, BUYER_SUBSCRIPTIONS_SHOWN);
+  const summaries: BuyerSubscriptionSummaryDto[] = [];
+  for (const row of chosen) {
+    try {
+      const summary = await withBuyerRequest(buyer, row.request_id, async (tx, scope) => {
+        const today = await shopTodayTx(tx, scope.shop.tenantId);
+        const subscription = await readBuyerDeliverySubscriptionTx(
+          tx,
+          scope.shop.tenantId,
+          scope.request.id,
+          buyer.userId,
+          today,
+        );
+        if (!subscription) return null;
+        const next = subscription.upcoming.find(
+          (delivery) =>
+            delivery.state === 'SCHEDULED' ||
+            (delivery.state === 'ORDERED' && delivery.order?.status !== 'CANCELLED'),
+        );
+        return {
+          requestId: scope.request.id,
+          shopName: scope.shop.name,
+          numberLabel: subscription.numberLabel,
+          status: subscription.status,
+          paused: subscription.pause?.running ?? false,
+          weekday: subscription.weekday,
+          windowStart: subscription.windowStart,
+          windowEnd: subscription.windowEnd,
+          fulfillmentMode: subscription.fulfillmentMode,
+          currency: subscription.currency,
+          perDeliveryTotalMinor: subscription.perDelivery.totalMinor,
+          nextDelivery: next?.date ?? null,
+          changePending: subscription.change?.status === 'PENDING',
+        } satisfies BuyerSubscriptionSummaryDto;
+      });
+      if (summary) summaries.push(summary);
+    } catch (error) {
+      // Una fioreria appena tolta (o la richiesta di un'altra persona): non si mostra.
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+  }
+  return summaries;
 }

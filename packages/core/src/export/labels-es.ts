@@ -52,6 +52,8 @@ import {
   type AssistantPackRequestStatus,
   type DeliverySubscriptionEndReason,
   type MarketingConsentSource,
+  type SubscriptionChangeStatus,
+  type SubscriptionPauseActor,
   type SubscriptionSkipReason,
 } from '@floral/domain';
 
@@ -176,6 +178,19 @@ export const LABELS = {
     SHOP: 'La florería',
     CLOSED: 'Día cerrado',
   } satisfies Record<SubscriptionSkipReason, string>,
+  /** M7-2: chi ha messo o tolto una pausa. */
+  subscriptionActor: {
+    BUYER: 'El cliente',
+    SHOP: 'La florería',
+  } satisfies Record<SubscriptionPauseActor, string>,
+  /** M7-2: lo stato di un cambio (applicato al banco: senza la risposta del cliente). */
+  subscriptionChangeStatus: {
+    PENDING: 'Espera la respuesta del cliente',
+    APPLIED: 'Aceptado por el cliente',
+    APPLIED_AT_COUNTER: 'Aplicado (cliente avisado por la florería)',
+    DECLINED: 'El cliente dijo que no',
+    WITHDRAWN: 'Retirado',
+  } satisfies Record<SubscriptionChangeStatus | 'APPLIED_AT_COUNTER', string>,
   contractStatus: {
     DRAFT: 'Borrador',
     ACTIVE: 'Activo',

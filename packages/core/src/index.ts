@@ -262,10 +262,12 @@ export {
   cancelBuyerDeliverySubscription,
   declineBuyerSubscriptionChange,
   endBuyerSubscriptionsForDeletion,
+  listBuyerDeliverySubscriptions,
   pauseBuyerSubscription,
   resumeBuyerSubscription,
   skipBuyerSubscriptionDelivery,
   undoBuyerSubscriptionSkip,
+  type BuyerSubscriptionSummaryDto,
 } from './buyer-delivery-subscriptions';
 export type {
   BuyerDeliverySubscriptionDto,
@@ -652,6 +654,11 @@ export * from './services/public-links';
 export * from './services/quotes';
 export * from './services/quote-weekly-plans';
 export * from './services/delivery-subscriptions';
+export {
+  getSubscriptionReport,
+  SUBSCRIPTION_FORECAST_DAYS,
+  type SubscriptionReportDto,
+} from './services/subscription-report';
 export {
   countDeclinedDeliverySubscriptionChanges,
   getDeliverySubscriptionChangeForm,

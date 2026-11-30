@@ -1,13 +1,14 @@
 /**
  * Cronologia del cliente [CRM-01]: preventivi, ordini (nascita, conferma, consegna o ritiro,
- * annullamento), pagamenti e promozioni in una sola linea del tempo, dalla più recente.
+ * annullamento), pagamenti e promozioni in una sola linea del tempo, dalla più recente; con Floral
+ * Care visite e addebiti, e gli abbonamenti «Fiori ogni settimana» (M7-2).
  *
  *  - Solo lettura: ogni evento viene dalla tabella del suo modulo (preventivi, ordini, promozioni),
  *    senza toccarne il codice; i moduli che l'utente non può vedere non compaiono.
  *  - "Ver más" allarga la pagina (20, 40, … fino a 200): ogni fonte dà al massimo quel numero di
  *    eventi, si uniscono, si ordinano e si taglia.
  */
-import { getDb, withTenantContext } from '@floral/db';
+import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   CUSTOMER_TIMELINE_ORDER_STATUSES,
   formatCareChargeNumber,
@@ -17,6 +18,7 @@ import {
   formatQuoteNumber,
   isUuid,
   type CarePaymentKind,
+  type DeliverySubscriptionEndReason,
   type FulfillmentMode,
   type OccasionType,
   type OrderPaymentKind,
@@ -107,7 +109,35 @@ export type CustomerTimelineEvent =
       readonly method: PaymentMethod;
       readonly amountMinor: number;
       readonly currency: string;
+    })
+  | (TimelineBase & {
+      /**
+       * M7-2: un abbonamento «Fiori ogni settimana»: inizio, pausa e ripresa, cambi (mandato,
+       * accettato, rifiutato, applicato al banco) e fine con il motivo. Non i salti (uno a
+       * settimana: sono nella pagina dell'abbonamento).
+       */
+      readonly kind: 'delivery_subscription';
+      readonly subscriptionId: string;
+      readonly number: string;
+      readonly event: DeliverySubscriptionTimelineEvent;
+      /** Pausa o ripresa dal conto di chi compra. */
+      readonly byBuyer: boolean;
+      /** PAUSED: la prima consegna in pausa ("AAAA-MM-GG"). */
+      readonly date: string | null;
+      /** ENDED: perché è finito. */
+      readonly endReason: DeliverySubscriptionEndReason | null;
     });
+
+/** Gli eventi di un abbonamento di consegne nella cronologia (M7-2). */
+export type DeliverySubscriptionTimelineEvent =
+  | 'STARTED'
+  | 'PAUSED'
+  | 'RESUMED'
+  | 'CHANGE_SENT'
+  | 'CHANGE_ACCEPTED'
+  | 'CHANGE_DECLINED'
+  | 'CHANGE_APPLIED'
+  | 'ENDED';
 
 export interface CustomerTimelineResult {
   readonly events: readonly CustomerTimelineEvent[];
@@ -332,6 +362,12 @@ export async function getCustomerTimeline(
       }
     }
 
+    // M7-2: gli abbonamenti «Fiori ogni settimana», per chi vede gli abbonamenti (anche senza il
+    // piano: quelli attivi continuano).
+    if (canCare) {
+      collected.push(...(await deliverySubscriptionEventsTx(tx, tenantId, customerId, limit)));
+    }
+
     // Cargos e movimenti di Floral Care (ADR-082): per chi gestisce i soldi, anche senza il piano
     // (i contratti firmati si cobran lo stesso). Solo i movimenti registrati.
     if (canCareMoney) {
@@ -395,4 +431,163 @@ export async function getCustomerTimeline(
   // Dal più recente; a parità d'istante, l'ordine d'inserimento resta (sort stabile).
   const sorted = [...events].sort((a, b) => b.at.getTime() - a.at.getTime());
   return { events: sorted.slice(0, limit), hasMore: sorted.length > limit, limit };
+}
+
+/**
+ * Gli eventi degli abbonamenti di consegne del cliente (M7-2), ognuno dalla sua tabella: inizio e
+ * fine dall'abbonamento, pausa e ripresa dalle pause, i cambi dai cambi (un cambio applicato al
+ * banco è «applicato», non «mandato»). Ogni fonte dà al massimo `limit` eventi.
+ */
+async function deliverySubscriptionEventsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  customerId: string,
+  limit: number,
+): Promise<CustomerTimelineEvent[]> {
+  const events: CustomerTimelineEvent[] = [];
+  const base = (
+    id: string,
+    at: Date,
+    subscription: { readonly id: string; readonly number: number },
+    event: DeliverySubscriptionTimelineEvent,
+    extra: { byBuyer?: boolean; date?: string | null; endReason?: string | null } = {},
+  ): CustomerTimelineEvent => ({
+    kind: 'delivery_subscription',
+    id,
+    at,
+    subscriptionId: subscription.id,
+    number: formatSubscriptionNumber(subscription.number),
+    event,
+    byBuyer: extra.byBuyer ?? false,
+    date: extra.date ?? null,
+    endReason: (extra.endReason ?? null) as DeliverySubscriptionEndReason | null,
+  });
+  const ofCustomer = { tenantId, customerId, kind: 'DELIVERY' as const };
+
+  const started = await tx.customerSubscription.findMany({
+    where: ofCustomer,
+    select: { id: true, number: true, createdAt: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const row of started) {
+    events.push(base(`delivery-sub:${row.id}`, row.createdAt, row, 'STARTED'));
+  }
+  const ended = await tx.customerSubscription.findMany({
+    where: { ...ofCustomer, endedAt: { not: null } },
+    select: { id: true, number: true, endedAt: true, endReason: true },
+    orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const row of ended) {
+    if (!row.endedAt) continue;
+    events.push(
+      base(`delivery-sub-end:${row.id}`, row.endedAt, row, 'ENDED', { endReason: row.endReason }),
+    );
+  }
+
+  const pauses = await tx.customerSubscriptionPause.findMany({
+    where: { tenantId, subscription: ofCustomer },
+    select: {
+      id: true,
+      startDate: true,
+      createdAt: true,
+      createdByKind: true,
+      subscription: { select: { id: true, number: true } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const pause of pauses) {
+    events.push(
+      base(`delivery-pause:${pause.id}`, pause.createdAt, pause.subscription, 'PAUSED', {
+        byBuyer: pause.createdByKind === 'BUYER',
+        date: pause.startDate.toISOString().slice(0, 10),
+      }),
+    );
+  }
+  const resumed = await tx.customerSubscriptionPause.findMany({
+    where: { tenantId, endedAt: { not: null }, subscription: ofCustomer },
+    select: {
+      id: true,
+      endedAt: true,
+      endedByKind: true,
+      subscription: { select: { id: true, number: true } },
+    },
+    orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const pause of resumed) {
+    if (!pause.endedAt) continue;
+    events.push(
+      base(`delivery-resume:${pause.id}`, pause.endedAt, pause.subscription, 'RESUMED', {
+        byBuyer: pause.endedByKind === 'BUYER',
+      }),
+    );
+  }
+
+  const changeSelect = {
+    id: true,
+    status: true,
+    sentAt: true,
+    answeredAt: true,
+    appliedAt: true,
+    subscription: { select: { id: true, number: true } },
+  } as const;
+  // Mandati a chi ha il conto (non quelli applicati subito al banco).
+  const sent = await tx.customerSubscriptionChange.findMany({
+    where: {
+      tenantId,
+      subscription: ofCustomer,
+      NOT: { status: 'APPLIED', answeredAt: null },
+    },
+    select: changeSelect,
+    orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const change of sent) {
+    events.push(
+      base(`delivery-change:${change.id}`, change.sentAt, change.subscription, 'CHANGE_SENT'),
+    );
+  }
+  const answered = await tx.customerSubscriptionChange.findMany({
+    where: {
+      tenantId,
+      subscription: ofCustomer,
+      status: { in: ['APPLIED', 'DECLINED'] },
+      answeredAt: { not: null },
+    },
+    select: changeSelect,
+    orderBy: [{ answeredAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const change of answered) {
+    if (!change.answeredAt) continue;
+    events.push(
+      base(
+        `delivery-change-answer:${change.id}`,
+        change.answeredAt,
+        change.subscription,
+        change.status === 'APPLIED' ? 'CHANGE_ACCEPTED' : 'CHANGE_DECLINED',
+      ),
+    );
+  }
+  const applied = await tx.customerSubscriptionChange.findMany({
+    where: { tenantId, subscription: ofCustomer, status: 'APPLIED', answeredAt: null },
+    select: changeSelect,
+    orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const change of applied) {
+    if (!change.appliedAt) continue;
+    events.push(
+      base(
+        `delivery-change-applied:${change.id}`,
+        change.appliedAt,
+        change.subscription,
+        'CHANGE_APPLIED',
+      ),
+    );
+  }
+  return events;
 }

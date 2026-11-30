@@ -21,6 +21,7 @@ import {
   formatTimeOfDay,
   minorToDecimalString,
   parseCarePriceSnapshot,
+  parseSubscriptionTerms,
   reviewAuthorLabel,
   toCsv,
   todayInTimeZone,
@@ -130,6 +131,8 @@ export async function exportTenantData(
       catalogExtras,
       orderReviews,
       subscriptionSkips,
+      subscriptionPauses,
+      subscriptionChanges,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -401,6 +404,26 @@ export async function exportTenantData(
         where,
         orderBy: [{ subscriptionId: 'asc' }, { date: 'asc' }, { createdAt: 'asc' }],
       }),
+      // M7-2: le pause e i cambi degli abbonamenti (date, stati e totali: mai messaggi né motivi).
+      tx.customerSubscriptionPause.findMany({
+        where,
+        orderBy: [{ subscriptionId: 'asc' }, { startDate: 'asc' }, { createdAt: 'asc' }],
+      }),
+      tx.customerSubscriptionChange.findMany({
+        where,
+        orderBy: [{ subscriptionId: 'asc' }, { sentAt: 'asc' }],
+        select: {
+          subscriptionId: true,
+          status: true,
+          before: true,
+          after: true,
+          sentAt: true,
+          answeredAt: true,
+          handledAt: true,
+          appliedAt: true,
+          effectiveFrom: true,
+        },
+      }),
     ]);
     return {
       customers,
@@ -440,6 +463,8 @@ export async function exportTenantData(
       catalogExtras,
       orderReviews,
       subscriptionSkips,
+      subscriptionPauses,
+      subscriptionChanges,
     };
   });
 
@@ -483,6 +508,8 @@ export async function exportTenantData(
   type Member = (typeof data.members)[number];
   type Contract = (typeof data.contracts)[number];
   type SubscriptionSkip = (typeof data.subscriptionSkips)[number];
+  type SubscriptionPause = (typeof data.subscriptionPauses)[number];
+  type SubscriptionChange = (typeof data.subscriptionChanges)[number];
   type Visit = (typeof data.visits)[number];
   type Plant = (typeof data.plants)[number];
   type Charge = (typeof data.charges)[number];
@@ -931,6 +958,64 @@ export async function exportTenantData(
         { header: 'Vuelve a estar en programa desde', value: (r) => dateTime(r.undoneAt) },
       ],
       data.subscriptionSkips,
+    ),
+    section<SubscriptionPause>(
+      'suscripciones_pausas.csv',
+      'pausas de las suscripciones',
+      [
+        { header: 'Suscripción', value: (r) => contractNumber.get(r.subscriptionId) },
+        { header: 'Desde la entrega del', value: (r) => day(r.startDate) },
+        { header: 'Vuelve el', value: (r) => day(r.resumeDate) },
+        {
+          header: 'La pausó',
+          value: (r) =>
+            LABELS.subscriptionActor[r.createdByKind as keyof typeof LABELS.subscriptionActor] ??
+            r.createdByKind,
+        },
+        { header: 'Pausada el', value: (r) => dateTime(r.createdAt) },
+        { header: 'Reanudada el', value: (r) => dateTime(r.endedAt) },
+        {
+          header: 'La reanudó',
+          value: (r) =>
+            r.endedByKind
+              ? (LABELS.subscriptionActor[r.endedByKind as keyof typeof LABELS.subscriptionActor] ??
+                r.endedByKind)
+              : null,
+        },
+      ],
+      data.subscriptionPauses,
+    ),
+    section<SubscriptionChange>(
+      'suscripciones_cambios.csv',
+      'cambios de las suscripciones',
+      [
+        { header: 'Suscripción', value: (r) => contractNumber.get(r.subscriptionId) },
+        {
+          header: 'Estado',
+          value: (r) =>
+            r.status === 'APPLIED' && r.answeredAt === null
+              ? LABELS.subscriptionChangeStatus.APPLIED_AT_COUNTER
+              : (LABELS.subscriptionChangeStatus[
+                  r.status as keyof typeof LABELS.subscriptionChangeStatus
+                ] ?? r.status),
+        },
+        { header: 'Enviado el', value: (r) => dateTime(r.sentAt) },
+        {
+          header: 'Total por entrega antes',
+          value: (r) => money(parseSubscriptionTerms(r.before)?.totalMinor ?? null),
+          numeric: true,
+        },
+        {
+          header: 'Total por entrega después',
+          value: (r) => money(parseSubscriptionTerms(r.after)?.totalMinor ?? null),
+          numeric: true,
+        },
+        { header: 'Respondido el', value: (r) => dateTime(r.answeredAt) },
+        { header: 'Aplicado el', value: (r) => dateTime(r.appliedAt) },
+        { header: 'Vale desde la entrega del', value: (r) => day(r.effectiveFrom) },
+        { header: 'Revisado por la florería el', value: (r) => dateTime(r.handledAt) },
+      ],
+      data.subscriptionChanges,
     ),
     section<Visit>(
       'floral_care_visitas.csv',

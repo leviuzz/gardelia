@@ -1493,7 +1493,9 @@
       "careAssistantPacks": "{count, plural, one {# customer is requesting plant assistant questions} other {# customers are requesting plant assistant questions}}",
       "careAssistantPacksLink": "See contracts",
       "reviewsToAnswer": "{count, plural, one {# review to answer} other {# reviews to answer}}",
-      "reviewsToAnswerLink": "Answer"
+      "reviewsToAnswerLink": "Answer",
+      "subscriptionChangeDeclined": "{count, plural, one {# customer said no to a subscription change} other {# customers said no to a subscription change}}",
+      "subscriptionChangeDeclinedLink": "See subscriptions"
     }
   },
   "activity": {
@@ -2461,7 +2463,19 @@
       "careCharge": "Floral Care charge {number} ({month})",
       "carePayment": "{kind} of {amount} ({method}) · Floral Care",
       "carePaymentReversed": "Reversal of {amount} · Floral Care",
-      "paymentRefunded": "Refund of {amount} ({method}) · Order {number}"
+      "paymentRefunded": "Refund of {amount} ({method}) · Order {number}",
+      "subscription": {
+        "STARTED": "Subscription {number} started",
+        "PAUSED": "Subscription {number} paused from the {date} delivery",
+        "RESUMED": "Subscription {number} resumed",
+        "CHANGE_SENT": "Change to subscription {number} sent to the customer",
+        "CHANGE_ACCEPTED": "The customer accepted the change to subscription {number}",
+        "CHANGE_DECLINED": "The customer declined the change to subscription {number}",
+        "CHANGE_APPLIED": "Change to subscription {number} applied",
+        "ENDED": "Subscription {number} ended",
+        "byBuyerPaused": "The customer paused it from their account",
+        "byBuyerResumed": "The customer resumed it from their account"
+      }
     },
     "filters": {
       "tag": "Filter by tag",
