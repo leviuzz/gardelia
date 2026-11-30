@@ -238,6 +238,9 @@ describe('esportazione dei dati della fioreria', () => {
         'servicios_tienda.csv',
         'solicitudes.csv',
         'solicitudes_mensajes.csv',
+        // M7-1: suscripciones de entregas y sus saltos.
+        'suscripciones.csv',
+        'suscripciones_saltos.csv',
       ].sort(),
     );
     expect(strFromU8(entries['LEEME.txt']!)).toContain('Datos de Florería Exporta');

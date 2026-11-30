@@ -50,7 +50,9 @@ import {
   type VenueType,
   type WeeklyDuration,
   type AssistantPackRequestStatus,
+  type DeliverySubscriptionEndReason,
   type MarketingConsentSource,
+  type SubscriptionSkipReason,
 } from '@floral/domain';
 
 export const YES = 'sí';
@@ -161,6 +163,19 @@ export const LABELS = {
     CARE: 'Floral Care',
     DELIVERY: 'Entregas periódicas',
   } satisfies Record<CustomerSubscriptionKind, string>,
+  /** M7-1: perché è finita una suscripción de entregas. */
+  subscriptionEndReason: {
+    TERM: 'Terminó su plazo',
+    BUYER: 'La canceló el cliente',
+    SHOP: 'La terminó la florería',
+    ACCOUNT_DELETED: 'El cliente eliminó su cuenta',
+  } satisfies Record<DeliverySubscriptionEndReason, string>,
+  /** M7-1: quién saltó una entrega. */
+  subscriptionSkipReason: {
+    BUYER: 'El cliente',
+    SHOP: 'La florería',
+    CLOSED: 'Día cerrado',
+  } satisfies Record<SubscriptionSkipReason, string>,
   contractStatus: {
     DRAFT: 'Borrador',
     ACTIVE: 'Activo',

@@ -29,6 +29,7 @@ import {
   getBuyerOrder,
   getBuyerServiceRequest,
   getDeliverySubscription,
+  listBuyerOrders,
   listBuyerServiceRequests,
   publishBuyerOrderReview,
   quoteFromServiceRequest,
@@ -585,6 +586,10 @@ describe('gli ordini della settimana', () => {
     expect(page.subscription).toMatchObject({ requestId });
     expect(page.subscription!.numberLabel).toMatch(/^SUS-/);
     expect(page.canReorder).toBe(false);
+    // «Mis pedidos»: il segno «Flores cada semana», senza «Pedir de nuevo».
+    expect(
+      (await listBuyerOrders(who, deps.secret)).find((row) => row.orderId === second!.id),
+    ).toMatchObject({ fromSubscription: true, canReorder: false });
 
     // Fra le email dei passi solo «Entregado».
     await deliver(shop, second!.id);

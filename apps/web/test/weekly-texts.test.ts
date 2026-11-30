@@ -48,6 +48,8 @@ const CODES = [
   'subscription_delivery_too_late',
   'subscription_delivery_closed_day',
   'subscription_skip_not_yours',
+  'customer_has_subscription',
+  'address_has_subscription',
 ];
 
 describe('i testi di M7', () => {

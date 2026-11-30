@@ -141,6 +141,9 @@ export type ConflictReason =
   | 'subscription_delivery_too_late'
   | 'subscription_delivery_closed_day'
   | 'subscription_skip_not_yours'
+  /** M7-1: un cliente o un indirizzo con un abbonamento di consegne aperto non si archiviano. */
+  | 'customer_has_subscription'
+  | 'address_has_subscription'
   // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
   | 'review_hidden_reply'
   | 'review_already_reported'
@@ -374,6 +377,8 @@ export type ConflictReason =
   | 'service_request_not_care'
   /** "Eliminar florería" con ordini ancora da consegnare o ritirare (ADR-074). */
   | 'tenant_deletion_open_orders'
+  /** M7-1: abbonamenti di consegne attivi, da terminare prima. */
+  | 'tenant_deletion_open_subscriptions'
   | 'session_is_current';
 
 export class ConflictError extends AppError {

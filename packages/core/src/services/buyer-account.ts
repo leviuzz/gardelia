@@ -16,6 +16,7 @@ import {
   buyerProfileSchema,
   formatOrderNumber,
   formatServiceRequestNumber,
+  formatTimeOfDay,
   formatSubscriptionNumber,
   freshCoordinates,
   isUuid,
@@ -411,6 +412,29 @@ export interface BuyerDataExport {
     /** M5-2: il proprio motivo del «No, gracias» all'ultimo preventivo. */
     readonly quoteDeclineReason: string | null;
   }[];
+  /**
+   * M7-1: gli abbonamenti «Flores cada semana» nati dalle proprie richieste (senza indirizzi né le
+   * note della fioreria), con le consegne saltate da sé.
+   */
+  readonly deliverySubscriptions: readonly {
+    readonly shop: string;
+    readonly number: string;
+    readonly request: string;
+    /** `ACTIVE`, `PAUSED` o `ENDED`. */
+    readonly status: string;
+    /** 0 = domenica … 6 = sabato. */
+    readonly weekday: number | null;
+    readonly window: string | null;
+    readonly mode: string | null;
+    readonly startDate: string;
+    readonly endDate: string | null;
+    readonly perDeliveryMinor: number | null;
+    readonly currency: string;
+    /** `TERM`, `BUYER`, `SHOP` o `ACCOUNT_DELETED`. */
+    readonly endReason: string | null;
+    readonly createdAt: string;
+    readonly skippedDates: readonly string[];
+  }[];
   /** M5-2: i messaggi scritti sulle proprie richieste (senza le foto). */
   readonly serviceRequestMessages: readonly {
     readonly shop: string;
@@ -524,6 +548,7 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       occasionShops,
       shopConsents,
       orderReviews,
+      deliverySubscriptions,
     ] = await Promise.all([
       tx.user.findUniqueOrThrow({
         where: { id: ctx.userId },
@@ -706,6 +731,26 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           status: string;
         }[]
       >`SELECT * FROM app_buyer_order_reviews()`,
+      // M7-1: gli abbonamenti nati dalle proprie richieste, in tutte le fiorerie.
+      tx.$queryRaw<
+        {
+          shop_name: string;
+          number: number;
+          request_number: number;
+          status: string;
+          weekday: number | null;
+          window_start_minutes: number | null;
+          window_end_minutes: number | null;
+          fulfillment_mode: string | null;
+          start_date: Date;
+          end_date: Date | null;
+          per_delivery_total_minor: number | null;
+          currency: string;
+          end_reason: string | null;
+          created_at: Date;
+          skipped_dates: Date[];
+        }[]
+      >`SELECT * FROM app_buyer_delivery_subscriptions()`,
     ]);
     const shopOf = new Map(occasionShops.map((row) => [row.occasion_id, row.shop_name]));
     return {
@@ -783,6 +828,25 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
         message: row.message,
         declineReason: row.decline_reason,
         quoteDeclineReason: row.quote_decline_reason,
+      })),
+      deliverySubscriptions: deliverySubscriptions.map((row) => ({
+        shop: row.shop_name,
+        number: formatSubscriptionNumber(row.number),
+        request: formatServiceRequestNumber(row.request_number),
+        status: row.status,
+        weekday: row.weekday,
+        window:
+          row.window_start_minutes !== null && row.window_end_minutes !== null
+            ? `${formatTimeOfDay(row.window_start_minutes)}-${formatTimeOfDay(row.window_end_minutes)}`
+            : null,
+        mode: row.fulfillment_mode,
+        startDate: row.start_date.toISOString().slice(0, 10),
+        endDate: row.end_date ? row.end_date.toISOString().slice(0, 10) : null,
+        perDeliveryMinor: row.per_delivery_total_minor,
+        currency: row.currency.trim(),
+        endReason: row.end_reason,
+        createdAt: row.created_at.toISOString(),
+        skippedDates: row.skipped_dates.map((date) => date.toISOString().slice(0, 10)),
       })),
       serviceRequestMessages: serviceRequestMessages.map((row) => ({
         shop: row.shop_name,

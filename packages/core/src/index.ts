@@ -259,6 +259,7 @@ export {
 } from './buyer-service-requests';
 export {
   cancelBuyerDeliverySubscription,
+  endBuyerSubscriptionsForDeletion,
   skipBuyerSubscriptionDelivery,
   undoBuyerSubscriptionSkip,
 } from './buyer-delivery-subscriptions';

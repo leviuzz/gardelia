@@ -14,7 +14,8 @@ export const TENANT_DELETION = {
 } as const;
 
 /** Cosa impedisce di eliminare la fioreria adesso. */
-export type TenantDeletionBlocker = 'tenant_deletion_open_orders';
+export type TenantDeletionBlocker =
+  'tenant_deletion_open_orders' | 'tenant_deletion_open_subscriptions';
 
 /**
  * Ordini in corso: chi ha ordinato aspetta i fiori. Un borrador non è ancora un impegno e non
@@ -22,9 +23,18 @@ export type TenantDeletionBlocker = 'tenant_deletion_open_orders';
  */
 export function tenantDeletionBlockers(input: {
   readonly orderStatuses: readonly OrderStatus[];
+  /**
+   * M7-1: abbonamenti di consegne aperti: i clienti aspettano i fiori di ogni settimana (e gli
+   * ordini continuerebbero a nascere). Prima si terminano, con l'email a chi ha il conto.
+   */
+  readonly openSubscriptions?: number;
 }): TenantDeletionBlocker[] {
-  const open = input.orderStatuses.some((status) => status !== 'DRAFT' && !isOrderFinal(status));
-  return open ? ['tenant_deletion_open_orders'] : [];
+  const blockers: TenantDeletionBlocker[] = [];
+  if (input.orderStatuses.some((status) => status !== 'DRAFT' && !isOrderFinal(status))) {
+    blockers.push('tenant_deletion_open_orders');
+  }
+  if ((input.openSubscriptions ?? 0) > 0) blockers.push('tenant_deletion_open_subscriptions');
+  return blockers;
 }
 
 /** Il giorno da cui la fioreria si cancella davvero (30 giorni dopo la richiesta). */

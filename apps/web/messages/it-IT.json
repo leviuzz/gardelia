@@ -229,7 +229,10 @@
       "subscription_delivery_not_skipped": "Quella consegna non è saltata.",
       "subscription_delivery_too_late": "Quella consegna non si cambia più: si salta o si rimette fino a 3 giorni prima. Scrivi alla fioreria.",
       "subscription_delivery_closed_day": "Quel giorno la fioreria è chiusa: quella consegna salta già.",
-      "subscription_skip_not_yours": "Quella consegna l'ha saltata la fioreria: scrivile se la vuoi."
+      "subscription_skip_not_yours": "Quella consegna l'ha saltata la fioreria: scrivile se la vuoi.",
+      "customer_has_subscription": "Questo cliente ha un abbonamento attivo: terminalo prima di archiviarlo.",
+      "address_has_subscription": "Un abbonamento attivo usa questo indirizzo: terminalo prima di archiviarlo.",
+      "tenant_deletion_open_subscriptions": "Ci sono abbonamenti attivi: terminali prima di eliminare la fioreria."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -2114,7 +2117,8 @@
       "confirmBody": "Per evitare errori, scrivi il nome della fioreria così come compare.",
       "confirmLabel": "Nome della fioreria: {name}",
       "submit": "Elimina fioreria",
-      "exportFirst": "Prima di eliminarla, <link>scarica i dati della tua fioreria</link>: dopo la cancellazione definitiva non si possono più recuperare."
+      "exportFirst": "Prima di eliminarla, <link>scarica i dati della tua fioreria</link>: dopo la cancellazione definitiva non si possono più recuperare.",
+      "blockedSubscriptions": "{count, plural, one {Hai # abbonamento attivo} other {Hai # abbonamenti attivi}}: terminalo prima di eliminare la fioreria; i clienti ricevono un avviso."
     },
     "quotes": {
       "title": "Preventivi",

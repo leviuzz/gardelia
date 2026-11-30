@@ -1618,13 +1618,19 @@ export function deliverySubscriptionCancelledShopEmail(input: {
   to: string;
   buyerName: string;
   facts: DeliverySubscriptionEmailFacts;
+  /** `BUYER`: annullato da chi compra; `ACCOUNT_DELETED`: ha eliminato il suo conto. */
+  reason: 'BUYER' | 'ACCOUNT_DELETED';
   url: string;
 }): EmailMessage {
   const { facts } = input;
+  const first =
+    input.reason === 'BUYER'
+      ? `${input.buyerName} canceló su suscripción ${facts.numberLabel}: ya no se crean más pedidos.`
+      : `${input.buyerName} eliminó su cuenta, así que su suscripción ${facts.numberLabel} terminó: ya no se crean más pedidos.`;
   const body = plainAndHtml(
     'Hola:',
     [
-      `${input.buyerName} canceló su suscripción ${facts.numberLabel}: ya no se crean más pedidos.`,
+      first,
       'Si ya se creó el pedido de esta semana, sigue en pie: revisa con el cliente si lo quiere.',
     ],
     { label: 'Ver la suscripción', url: input.url },

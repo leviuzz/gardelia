@@ -418,6 +418,11 @@ export async function setCustomerArchived(
     if (!existing) return false;
     const target: RecordStatus = archived ? 'ARCHIVED' : 'ACTIVE';
     if (existing.status === target) return true;
+    // M7-1: con un abbonamento di consegne aperto gli ordini continuerebbero a nascere per un
+    // cliente archiviato: prima si termina l'abbonamento (PROPOSTO 13).
+    if (archived && (await openDeliverySubscriptionsTx(tx, ctx.tenantId, { customerId }))) {
+      throw new ConflictError('customer_has_subscription');
+    }
     await tx.customer.update({ where: { id: existing.id }, data: { status: target } });
     // Archiviato: chi lo seguiva dalla pagina di Floral Care non lo vede più (ADR-084).
     if (archived) await closeCustomerPortalTx(tx, ctx.tenantId, existing.id, ctx.userId);
@@ -429,6 +434,21 @@ export async function setCustomerArchived(
     return true;
   });
   if (!found) await notFound(ctx, 'Customer', customerId);
+}
+
+/**
+ * M7-1: c'è un abbonamento di consegne aperto (attivo o in pausa) del cliente o su quell'indirizzo?
+ * Un contratto di Floral Care non conta (ha le sue regole).
+ */
+async function openDeliverySubscriptionsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  where: { readonly customerId: string } | { readonly customerAddressId: string },
+): Promise<boolean> {
+  const count = await tx.customerSubscription.count({
+    where: { tenantId, kind: 'DELIVERY', status: { in: ['ACTIVE', 'PAUSED'] }, ...where },
+  });
+  return count > 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -552,6 +572,10 @@ export async function archiveCustomerAddress(
       where: { id: addressId, tenantId: ctx.tenantId, customerId, status: 'ACTIVE' },
     });
     if (!address) return false;
+    // M7-1: gli ordini di un abbonamento aperto prendono l'indirizzo da qui a ogni consegna.
+    if (await openDeliverySubscriptionsTx(tx, ctx.tenantId, { customerAddressId: address.id })) {
+      throw new ConflictError('address_has_subscription');
+    }
     await tx.customerAddress.update({
       where: { id: address.id },
       data: { status: 'ARCHIVED', isDefault: false },

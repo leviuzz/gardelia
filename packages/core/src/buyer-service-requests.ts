@@ -102,7 +102,7 @@ import {
 import { careOfferReadyTx } from './services/storefront-services';
 import { nextTenantCounter, partsToDate } from './services/quote-internals';
 
-function assertBuyer(buyer: BuyerContext): void {
+function assertBuyer(buyer: Pick<BuyerContext, 'userId'>): void {
   if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
 }
 
@@ -132,7 +132,7 @@ export interface BuyerRequestScope {
  * attiva. NotFoundError in ogni altro caso.
  */
 export async function withBuyerRequest<T>(
-  buyer: BuyerContext,
+  buyer: Pick<BuyerContext, 'userId'>,
   requestId: string,
   fn: (tx: TransactionClient, scope: BuyerRequestScope) => Promise<T>,
   options: { readonly lock?: boolean } = {},

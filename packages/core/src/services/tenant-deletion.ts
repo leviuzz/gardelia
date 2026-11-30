@@ -5,7 +5,7 @@
  * cancella i file dall'archivio e la fioreria con tutti i suoi dati (cascata nel database). Resta solo
  * un evento di piattaforma senza dati personali.
  */
-import { getDb, withTenantContext } from '@floral/db';
+import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
   TENANT_DELETION,
@@ -33,10 +33,19 @@ const OPEN_ORDER_STATUSES = [
   'OUT_FOR_DELIVERY',
 ] as const;
 
+/** M7-1: gli abbonamenti di consegne aperti della fioreria (Floral Care ha le sue regole). */
+async function openSubscriptionsTx(tx: TransactionClient, tenantId: string): Promise<number> {
+  return tx.customerSubscription.count({
+    where: { tenantId, kind: 'DELIVERY', status: { in: ['ACTIVE', 'PAUSED'] } },
+  });
+}
+
 export interface TenantDeletionOverviewDto {
   readonly blockers: readonly TenantDeletionBlocker[];
   /** Ordini ancora da consegnare o ritirare. */
   readonly openOrders: number;
+  /** M7-1: abbonamenti di consegne attivi (o in pausa). */
+  readonly openSubscriptions: number;
   readonly graceDays: number;
   /** Il giorno della cancellazione definitiva se si chiede adesso. */
   readonly deleteAfterIfNow: Date;
@@ -47,14 +56,20 @@ export async function getTenantDeletionOverview(
   ctx: TenantContext,
 ): Promise<TenantDeletionOverviewDto> {
   requirePermission(ctx, 'tenant:delete');
-  const openOrders = await withTenantContext(getDb(), ctx, (tx) =>
-    tx.order.count({
+  const { openOrders, openSubscriptions } = await withTenantContext(getDb(), ctx, async (tx) => ({
+    openOrders: await tx.order.count({
       where: { tenantId: ctx.tenantId, status: { in: [...OPEN_ORDER_STATUSES] } },
     }),
-  );
+    openSubscriptions: await openSubscriptionsTx(tx, ctx.tenantId),
+  }));
   return {
-    blockers: openOrders > 0 ? ['tenant_deletion_open_orders'] : [],
+    // Le stesse regole di `requestTenantDeletion`: basta un ordine in corso qualsiasi.
+    blockers: tenantDeletionBlockers({
+      orderStatuses: openOrders > 0 ? ['CONFIRMED'] : [],
+      openSubscriptions,
+    }),
     openOrders,
+    openSubscriptions,
     graceDays: TENANT_DELETION.graceDays,
     deleteAfterIfNow: tenantDeleteAfter(new Date()),
   };
@@ -89,7 +104,10 @@ export async function requestTenantDeletion(
       select: { status: true },
       take: 1,
     });
-    const blockers = tenantDeletionBlockers({ orderStatuses: orders.map((o) => o.status) });
+    const blockers = tenantDeletionBlockers({
+      orderStatuses: orders.map((o) => o.status),
+      openSubscriptions: await openSubscriptionsTx(tx, ctx.tenantId),
+    });
     if (blockers[0]) throw new ConflictError(blockers[0]);
 
     await tx.tenant.update({

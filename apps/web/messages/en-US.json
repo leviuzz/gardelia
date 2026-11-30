@@ -229,7 +229,10 @@
       "subscription_delivery_not_skipped": "That delivery isn't skipped.",
       "subscription_delivery_too_late": "That delivery can't be changed any more: you can skip or restore it until 3 days before. Write to the shop.",
       "subscription_delivery_closed_day": "The shop is closed that day: that delivery is already skipped.",
-      "subscription_skip_not_yours": "The shop skipped that delivery: write to them if you want it."
+      "subscription_skip_not_yours": "The shop skipped that delivery: write to them if you want it.",
+      "customer_has_subscription": "This customer has an active subscription: end it before archiving them.",
+      "address_has_subscription": "An active subscription uses this address: end it before archiving the address.",
+      "tenant_deletion_open_subscriptions": "There are active subscriptions: end them before deleting the shop."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -2114,7 +2117,8 @@
       "confirmBody": "To avoid mistakes, type the shop’s name exactly as it appears.",
       "confirmLabel": "Shop name: {name}",
       "submit": "Delete shop",
-      "exportFirst": "Before deleting it, <link>download your shop’s data</link>: after the final deletion it can no longer be recovered."
+      "exportFirst": "Before deleting it, <link>download your shop’s data</link>: after the final deletion it can no longer be recovered.",
+      "blockedSubscriptions": "{count, plural, one {You have # active subscription} other {You have # active subscriptions}}: end it before deleting the shop; your customers get a notice."
     },
     "quotes": {
       "title": "Quotes",

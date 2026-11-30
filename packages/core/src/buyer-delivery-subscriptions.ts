@@ -12,9 +12,10 @@
  * richiesta → abbonamento. Un contratto di Floral Care non ha la richiesta: non si vede da qui. Il
  * registro ha chi compra come autore, con numeri e giorni: mai testi né indirizzi.
  */
-import type { TransactionClient } from '@floral/db';
+import { getDb, withUserContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  isUuid,
   formatSubscriptionNumber,
   sameDate,
   subscriptionDeliveryDateSchema,
@@ -202,6 +203,53 @@ export async function cancelBuyerDeliverySubscription(
   requestId: string,
   mail: OrderMailDeps | null = null,
 ): Promise<void> {
+  await endBuyerSubscription(buyer, requestId, 'BUYER', mail);
+}
+
+/**
+ * Prima di cancellare il conto (`beforeDelete` dell'autenticazione, dopo i blocchi di sempre): gli
+ * abbonamenti aperti della persona finiscono (`ACCOUNT_DELETED`, PROPOSTO 13) e i gestori lo
+ * sanno; gli ordini già nati restano alla fioreria. Un errore su un abbonamento non ferma gli altri
+ * né la cancellazione. Restituisce quanti ne ha terminati. Le richieste sono le 100 più recenti
+ * della persona (`app_buyer_service_requests`).
+ */
+export async function endBuyerSubscriptionsForDeletion(
+  buyer: Pick<BuyerContext, 'userId'>,
+  mail: OrderMailDeps | null = null,
+): Promise<number> {
+  if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
+  const requests = await withUserContext(
+    getDb(),
+    buyer.userId,
+    (tx) =>
+      tx.$queryRaw<{ request_id: string; subscription_status: string | null }[]>`
+        SELECT request_id, subscription_status FROM app_buyer_service_requests()`,
+  );
+  let ended = 0;
+  for (const request of requests) {
+    if (request.subscription_status !== 'ACTIVE' && request.subscription_status !== 'PAUSED') {
+      continue;
+    }
+    try {
+      await endBuyerSubscription(buyer, request.request_id, 'ACCOUNT_DELETED', mail);
+      ended += 1;
+    } catch (error) {
+      logger.error(
+        { err: error, requestId: request.request_id },
+        'abbonamento non terminato con il conto',
+      );
+    }
+  }
+  return ended;
+}
+
+/** La fine dal conto di chi compra: annullato da sé o con il conto eliminato. */
+async function endBuyerSubscription(
+  buyer: Pick<BuyerContext, 'userId'>,
+  requestId: string,
+  reason: 'BUYER' | 'ACCOUNT_DELETED',
+  mail: OrderMailDeps | null,
+): Promise<void> {
   const result = await withBuyerRequest(
     buyer,
     requestId,
@@ -212,7 +260,7 @@ export async function cancelBuyerDeliverySubscription(
       }
       await tx.customerSubscription.update({
         where: { id: row.id, tenantId: shop.tenantId },
-        data: { status: 'ENDED', endedAt: new Date(), endReason: 'BUYER' },
+        data: { status: 'ENDED', endedAt: new Date(), endReason: reason },
       });
       const numberLabel = formatSubscriptionNumber(row.number);
       await tx.auditLog.create({
@@ -222,30 +270,31 @@ export async function cancelBuyerDeliverySubscription(
           action: AUDIT_ACTIONS.deliverySubscriptionEnded,
           entityType: 'CustomerSubscription',
           entityId: row.id,
-          metadata: { number: numberLabel, reason: 'BUYER' },
+          metadata: { number: numberLabel, reason },
         },
       });
       const mails = mail
-        ? await cancelledByBuyerMailsTx(tx, shop, row, numberLabel, buyer.userId, mail)
+        ? await endedByBuyerMailsTx(tx, shop, row, numberLabel, buyer.userId, reason, mail)
         : [];
       return { tenantId: shop.tenantId, mails };
     },
     { lock: true },
   );
   logger.info(
-    { tenantId: result.tenantId, requestId },
-    "abbonamento di consegne annullato da chi l'ha chiesto",
+    { tenantId: result.tenantId, requestId, reason },
+    "abbonamento di consegne terminato dal conto di chi l'ha chiesto",
   );
   if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
 }
 
 /** L'email «Se canceló la suscripción SUS-…» a proprietari e gerenti, senza testi di chi compra. */
-async function cancelledByBuyerMailsTx(
+async function endedByBuyerMailsTx(
   tx: TransactionClient,
   shop: { readonly tenantId: string; readonly slug: string; readonly name: string },
   row: DeliverySubscriptionRow,
   numberLabel: string,
   buyerUserId: string,
+  reason: 'BUYER' | 'ACCOUNT_DELETED',
   deps: OrderMailDeps,
 ): Promise<EmailMessage[]> {
   const [emails, buyerName] = [
@@ -262,6 +311,7 @@ async function cancelledByBuyerMailsTx(
       to,
       buyerName,
       facts: { shopName: shop.name, numberLabel },
+      reason,
       url,
     }),
   );

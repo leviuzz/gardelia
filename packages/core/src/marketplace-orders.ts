@@ -1250,6 +1250,8 @@ export interface BuyerOrderDto {
   readonly changesToConfirm: boolean;
   /** «Pedir de nuevo» sulla riga (M8-2): chiuso, con la tienda che prende ancora ordini online. */
   readonly canReorder: boolean;
+  /** M7-1: l'ordine di una consegna di «Flores cada semana» (il segno sulla riga). */
+  readonly fromSubscription: boolean;
 }
 
 /**
@@ -1283,6 +1285,7 @@ export async function listBuyerOrders(
           new_messages: number;
           changes_to_confirm: boolean;
           can_reorder: boolean;
+          from_subscription: boolean;
         }[]
       >`SELECT * FROM app_buyer_orders()`,
   );
@@ -1310,6 +1313,7 @@ export async function listBuyerOrders(
       newMessages: row.new_messages,
       changesToConfirm: row.changes_to_confirm,
       canReorder: row.can_reorder,
+      fromSubscription: row.from_subscription,
     }));
 }
 
