@@ -19,7 +19,7 @@ function store(
     latitude: number | null;
     longitude: number | null;
     coordinatesAt: Date | null;
-    deliveryRadiusKm: number | null;
+    deliveryZoneKm: number | null;
   }> = {},
 ) {
   return {
@@ -28,7 +28,7 @@ function store(
     latitude: null,
     longitude: null,
     coordinatesAt: null,
-    deliveryRadiusKm: null,
+    deliveryZoneKm: null,
     ...overrides,
   };
 }
@@ -40,13 +40,13 @@ describe('ricerca per indirizzo', () => {
       latitude: 21.92,
       longitude: -102.3,
       coordinatesAt: fresh,
-      deliveryRadiusKm: 8,
+      deliveryZoneKm: 8,
     });
     const tooFar = store('Lejos', {
       latitude: 21.95,
       longitude: -102.32,
       coordinatesAt: fresh,
-      deliveryRadiusKm: 3,
+      deliveryZoneKm: 3,
     });
     const { nearby, sameCity } = rankStoresForAddress(
       [tooFar, mid, near],

@@ -8,7 +8,7 @@ import {
   dayOfWeek,
   deliveryClosureProblem,
   deliveryClosureSchema,
-  deliveryWindowDaysSchema,
+  deliveryWindowEditSchema,
   firstOrderableDate,
   fulfillmentFlags,
   fulfillmentModesProblem,
@@ -76,9 +76,16 @@ describe('le fasce per giorno della settimana', () => {
     expect(windowsOn([afternoon, saturdayOnly, morning], TUESDAY)).toEqual([morning, afternoon]);
   });
 
-  it('«Cambia giorni»: almeno un giorno (nessuno vale tutti), senza doppioni', () => {
-    expect(deliveryWindowDaysSchema.parse({ weekdays: ['5', '5', '1'] }).weekdays).toEqual([1, 5]);
-    expect(deliveryWindowDaysSchema.parse({}).weekdays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  it('«Cambia»: almeno un giorno (nessuno vale tutti), senza doppioni; la capienza facoltativa', () => {
+    expect(deliveryWindowEditSchema.parse({ weekdays: ['5', '5', '1'] })).toEqual({
+      weekdays: [1, 5],
+      capacity: null,
+    });
+    expect(deliveryWindowEditSchema.parse({}).weekdays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(deliveryWindowEditSchema.parse({ capacity: ' 6 ' }).capacity).toBe(6);
+    expect(deliveryWindowEditSchema.safeParse({ capacity: '0' }).success).toBe(false);
+    expect(deliveryWindowEditSchema.safeParse({ capacity: '201' }).success).toBe(false);
+    expect(deliveryWindowEditSchema.safeParse({ capacity: '2.5' }).success).toBe(false);
   });
 
   it('una fascia di un altro giorno, o già iniziata oggi, non si sceglie', () => {
@@ -193,16 +200,18 @@ describe('il calendario di chi compra', () => {
     const days = orderCalendar(rules({ closures }), [morning, saturdayOnly, afternoon]);
     expect(days).toHaveLength(MARKETPLACE_ORDER_LIMITS.scheduleDaysMax + 1);
     // Oggi alle 11: aperto, ma solo la fascia del pomeriggio (quella del mattino è iniziata).
-    expect(days[0]).toEqual({ date: TUESDAY, status: 'open', windows: [afternoon] });
+    // Senza capienza (M4-2) nessuna fascia è piena.
+    const free = <T>(window: T) => ({ ...window, full: false });
+    expect(days[0]).toEqual({ date: TUESDAY, status: 'open', windows: [free(afternoon)] });
     expect(days[1]).toEqual({
       date: addDays(TUESDAY, 1),
       status: 'open',
-      windows: [morning, afternoon],
+      windows: [free(morning), free(afternoon)],
     });
     expect(days[2]?.status).toBe('closed');
     expect(days[2]?.windows).toEqual([]);
     // Sabato: la fascia del sabato e quella di tutti i giorni; domenica chiusa.
-    expect(days[4]?.windows).toEqual([morning, saturdayOnly]);
+    expect(days[4]?.windows).toEqual([free(morning), free(saturdayOnly)]);
     expect(days[5]?.status).toBe('closed');
   });
 

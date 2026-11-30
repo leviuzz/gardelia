@@ -134,7 +134,7 @@ async function readDirectory(): Promise<Listed[]> {
           latitude: row.latitude,
           longitude: row.longitude,
           coordinatesAt: row.coordinates_at,
-          deliveryRadiusKm: row.delivery_radius_km,
+          deliveryZoneKm: row.delivery_radius_km,
           ordersOnline: row.orders_enabled && first !== null,
           firstDate: first ? toIsoDate(first) : null,
           today: toIsoDate(today),

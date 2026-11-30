@@ -3,13 +3,14 @@
  * tiendas consegnano a un indirizzo e in che ordine.
  *
  * 1. Con le coordinate dell'indirizzo e quelle (ancora valide, ADR-059) della tienda: entra se
- *    l'indirizzo sta nel suo raggio di consegna, in ordine di distanza.
+ *    l'indirizzo sta nella sua zona di consegna (M4-2: l'ultima fascia di costo, se no il raggio;
+ *    `deliveryZoneKm`), in ordine di distanza.
  * 2. Poi le tiendas della stessa città di cui non sappiamo la posizione (coordinate mancanti o
  *    scadute): forse consegnano, lo dirà la fioreria.
  */
 import { areCoordinatesFresh, distanceKm, type Coordinates } from './places';
 
-/** Raggio usato quando la fioreria non l'ha indicato (PROPOSTO, si cambia qui). */
+/** Zona usata quando la fioreria non ne ha una, né fasce né raggio (PROPOSTO, si cambia qui). */
 export const DEFAULT_DELIVERY_RADIUS_KM = 10;
 
 export interface DirectoryStore {
@@ -17,7 +18,8 @@ export interface DirectoryStore {
   readonly latitude: number | null;
   readonly longitude: number | null;
   readonly coordinatesAt: Date | null;
-  readonly deliveryRadiusKm: number | null;
+  /** La zona di consegna in km (`deliveryZoneKm`); null = la fioreria non ne ha una. */
+  readonly deliveryZoneKm: number | null;
 }
 
 /** "Aguascalientes", " aguascalientes " e "AGUASCALIENTES" sono la stessa città; accenti ignorati. */
@@ -55,7 +57,7 @@ export function rankStoresForAddress<T extends DirectoryStore>(
         latitude: store.latitude as number,
         longitude: store.longitude as number,
       });
-      if (distance <= (store.deliveryRadiusKm ?? DEFAULT_DELIVERY_RADIUS_KM)) {
+      if (distance <= (store.deliveryZoneKm ?? DEFAULT_DELIVERY_RADIUS_KM)) {
         nearby.push({ ...store, distanceKm: Math.round(distance * 10) / 10 });
       }
       continue;

@@ -804,16 +804,31 @@ dettaglio tecnico va in ADR-090 quando parte.
   pagine ed E2E `delivery-calendar.spec.ts` a 320 px (la fioreria mette la fascia del sabato, una
   chiusura e l'ora limite; chi compra vede il giorno chiuso, la fascia solo il sabato e ordina; gli
   avvisi al banco; Ordini → Giorno e Calendario; solo ritiro). Le decisioni in ADR-093.
-- **M4-2 (schema; il dettaglio prima di partire):**
-  - **capienza:** `DeliveryWindow.capacity` (ordini al giorno in quella fascia) e
-    `OnlineStore.dailyCapacity` (ordini al giorno, «a cualquier hora» compresi); vuoto = senza
-    limite; contano gli ordini in programma, quelli da accettare e quelli del banco compresi;
-    all'invio un lock per fioreria e giorno; al banco e accettando solo un avviso («6 su 5»);
-    Ordini → Giorno con «5/6» per fascia;
-  - **giorni di punta:** 14 febbraio, 10 maggio, 1–2 novembre, 12 dicembre (gli stessi di Floral
-    Care) con «Prepara il giorno»: la capienza di quel giorno, per fascia e in tutto;
-  - **una zona di consegna:** l'ultima fascia di costo se c'è, se no il raggio; ricerca, vetrina e
-    ordine la usano uguale; un raggio 0 vale «non impostato».
+- **M4-2 «Capienza, giorni di punta e zona» (piano di dettaglio del 30/11):**
+  - **il fiorista, Impostazioni → Consegne:** «Ordini al massimo» per fascia (da 1 a 200, vuoto =
+    senza limite) e «Ordini al giorno al massimo» (da 1 a 1000, «A qualsiasi ora» compresi); la
+    sezione «Giorni speciali» con i prossimi giorni di punta (14 febbraio, 10 maggio, 1–2
+    novembre, 12 dicembre, gli stessi di Floral Care) e «Prepara il giorno»: i limiti di quella
+    data, del giorno e di ogni fascia, già compilati con quelli di sempre; anche un altro giorno
+    qualsiasi, fino a 30 in programma;
+  - **contano** tutti gli ordini in programma quel giorno (da accettare, accettati, del banco, già
+    consegnati), non le bozze né gli annullati; «A qualsiasi ora» conta solo nel giorno;
+  - **Ordini → Giorno** con «5/6» per fascia e «12 su 20 ordini», «Piena»; **Ordini → Calendario**
+    con i giorni pieni; **al banco** solo un avviso («Quel giorno hai già 20 ordini su 20»), senza
+    contare l'ordine che si cambia; accettare non cambia i conti;
+  - **chi compra:** il giorno pieno spento nel calendario («ya no hay lugar ese día» per il lettore
+    di schermo), la fascia piena spenta con «Sin lugar», mai quanti posti restano; all'invio il
+    server riconta sotto un lock per fioreria e giorno (`checkout_day_full`,
+    `checkout_window_full`); «Entrega desde …» della vetrina salta i giorni pieni, le schede della
+    ricerca no;
+  - **una zona di consegna:** l'ultima fascia di costo, se no il raggio della sede (0 = non
+    impostato); la usano uguale la ricerca (10 km se manca), la vetrina («Entregamos hasta X km») e
+    l'invio (fuori zona solo ritiro, ora anche con il solo raggio);
+  - **tecnica:** migrazione `delivery_capacity` con `DeliveryWindow.capacity`,
+    `Tenant.deliveryDailyCapacity`, `DeliveryDayPlan` e `DeliveryDayWindowCapacity` (FK composite,
+    RLS), la funzione della ricerca con la zona; i limiti di un giorno, il calendario con i pieni,
+    l'avviso del banco e la zona nel dominio; `loadOrderDaysTx` con limiti e conti dei 60 giorni;
+    registro `delivery_day_plan.saved` e `.removed`.
 - **PROPOSTO (M4-1):** fasce con i loro giorni; chiusure per data con i limiti sopra, per consegna
   e ritiro, separate dai blocchi di Floral Care, senza cambiare gli ordini già presi; chi compra
   vede i giorni chiusi ma non la nota; l'ora limite obbligatoria con «Per lo stesso giorno» (14:00

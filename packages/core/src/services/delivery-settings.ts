@@ -12,7 +12,7 @@ import {
   deliveryClosureProblem,
   deliveryClosureSchema,
   deliverySettingsSchema,
-  deliveryWindowDaysSchema,
+  deliveryWindowEditSchema,
   deliveryWindowSchema,
   deliveryFeeTierSchema,
   formatTimeOfDay,
@@ -257,7 +257,7 @@ export async function updateDeliveryWindowDays(
 ): Promise<void> {
   requirePermission(ctx, 'tenant:settings:update');
   if (!isUuid(windowId)) throw new NotFoundError('DeliveryWindow');
-  const parsed = deliveryWindowDaysSchema.safeParse(rawInput);
+  const parsed = deliveryWindowEditSchema.safeParse(rawInput);
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const { weekdays } = parsed.data;
   const found = await withTenantContext(getDb(), ctx, async (tx) => {

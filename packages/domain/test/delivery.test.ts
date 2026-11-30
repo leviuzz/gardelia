@@ -30,6 +30,8 @@ describe('fasce orarie', () => {
       start: 540,
       end: 750,
       weekdays: [0, 1, 2, 3, 4, 5, 6],
+      // M4-2: vuoto = senza limite di ordini.
+      capacity: null,
     });
     // M4-1: i giorni scelti, in ordine e senza doppioni.
     expect(
@@ -57,14 +59,16 @@ describe('impostazioni', () => {
   it('giorni chiusi dai checkbox, ordinati e senza doppioni; costo vuoto = 0', () => {
     expect(
       deliverySettingsSchema('MXN').parse({ closedWeekdays: ['0', '6', '0'], defaultFee: '' }),
-    ).toEqual({ closedWeekdays: [0, 6], defaultFee: 0 });
+    ).toEqual({ closedWeekdays: [0, 6], defaultFee: 0, dailyCapacity: null });
     expect(deliverySettingsSchema('MXN').parse({ closedWeekdays: '1', defaultFee: '80' })).toEqual({
       closedWeekdays: [1],
       defaultFee: 8000,
+      dailyCapacity: null,
     });
     expect(deliverySettingsSchema('MXN').parse({ defaultFee: '0' })).toEqual({
       closedWeekdays: [],
       defaultFee: 0,
+      dailyCapacity: null,
     });
   });
 

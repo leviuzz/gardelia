@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { addDays, compareDates, dayOfWeek, daysBetween, type CalendarDate } from './calendar';
+import { dailyCapacityField, windowCapacityField } from './delivery-capacity';
 import type { CurrencyCode } from './money';
 import { parseTimeInput } from './order';
 import { distanceKm, type Coordinates } from './places';
@@ -87,9 +88,17 @@ const windowWeekdaysField = multiValueField(weekdayField, WEEKDAYS.length).trans
   },
 );
 
-/** Fascia "Desde/Hasta" in "HH:MM" → minuti dalla mezzanotte, in ordine, con i suoi giorni. */
+/**
+ * Fascia "Desde/Hasta" in "HH:MM" → minuti dalla mezzanotte, in ordine, con i suoi giorni e (M4-2)
+ * gli ordini al massimo in un giorno (vuoto = senza limite).
+ */
 export const deliveryWindowSchema = z
-  .object({ start: requiredTime, end: requiredTime, weekdays: windowWeekdaysField })
+  .object({
+    start: requiredTime,
+    end: requiredTime,
+    weekdays: windowWeekdaysField,
+    capacity: windowCapacityField,
+  })
   .superRefine((value, ctx) => {
     if (value.start >= value.end) {
       ctx.addIssue({ code: 'custom', path: ['end'], message: 'invalid_time_window' });
@@ -97,9 +106,12 @@ export const deliveryWindowSchema = z
   });
 export type DeliveryWindowInput = z.infer<typeof deliveryWindowSchema>;
 
-/** «Cambia giorni» di una fascia (M4-1). */
-export const deliveryWindowDaysSchema = z.object({ weekdays: windowWeekdaysField });
-export type DeliveryWindowDaysInput = z.infer<typeof deliveryWindowDaysSchema>;
+/** «Cambia» di una fascia: i giorni (M4-1) e gli ordini al massimo (M4-2). */
+export const deliveryWindowEditSchema = z.object({
+  weekdays: windowWeekdaysField,
+  capacity: windowCapacityField,
+});
+export type DeliveryWindowEditInput = z.infer<typeof deliveryWindowEditSchema>;
 
 /** Una fascia come la leggono le regole del calendario. */
 export interface DeliveryWindowRule {
@@ -128,6 +140,8 @@ export function deliverySettingsSchema(currency: CurrencyCode) {
     ),
     /** Vuoto = nessun costo proposto. */
     defaultFee: optionalMoneyField(currency).transform((value) => value ?? 0),
+    /** M4-2: ordini al giorno al massimo, «A qualsiasi ora» compresi; vuoto = senza limite. */
+    dailyCapacity: dailyCapacityField,
   });
 }
 export type DeliverySettingsInput = z.infer<ReturnType<typeof deliverySettingsSchema>>;
@@ -196,18 +210,41 @@ export function sortFeeTiers(tiers: readonly DeliveryFeeTier[]): DeliveryFeeTier
 }
 
 /**
+ * La zona di consegna della fioreria (M4-2), una sola per ricerca, vetrina e ordine: fin dove
+ * arriva l'ultima fascia di costo, se ce n'è una; altrimenti il raggio della sede, se è più di 0;
+ * altrimenti nessuna zona (null).
+ */
+export function deliveryZoneKm(input: {
+  readonly tiers: readonly { readonly maxMeters: number }[];
+  readonly radiusKm: number | null;
+}): number | null {
+  const farthest = input.tiers.reduce((max, tier) => Math.max(max, tier.maxMeters), 0);
+  if (farthest > 0) return farthest / 1000;
+  return input.radiusKm !== null && input.radiusKm > 0 ? input.radiusKm : null;
+}
+
+/**
  * Costo di consegna di un indirizzo: la prima fascia che arriva fin lì (distanza in linea retta
- * fra la tienda e l'indirizzo); senza fasce o senza le due posizioni, il costo abituale.
+ * fra la tienda e l'indirizzo); senza fasce o senza le due posizioni, il costo abituale. Senza
+ * fasce ma con il raggio della sede (M4-2, `radiusKm`), oltre il raggio la fioreria non consegna.
  */
 export function quoteDeliveryFee(input: {
   readonly tiers: readonly DeliveryFeeTier[];
   readonly defaultFeeMinor: number;
   readonly from: Coordinates | null;
   readonly to: Coordinates | null;
+  /** Il raggio della sede (km): vale solo senza fasce; null o 0 = nessun limite. */
+  readonly radiusKm?: number | null;
 }): DeliveryFeeQuote {
   const tiers = sortFeeTiers(input.tiers);
   const last = tiers.at(-1);
-  if (!last || !input.from || !input.to) {
+  if (!input.from || !input.to) return { kind: 'default', feeMinor: input.defaultFeeMinor };
+  if (!last) {
+    const radius = deliveryZoneKm({ tiers: [], radiusKm: input.radiusKm ?? null });
+    if (radius !== null) {
+      const km = roundedDistanceKm(input.from, input.to);
+      if (km > radius) return { kind: 'out_of_zone', distanceKm: km, maxKm: radius };
+    }
     return { kind: 'default', feeMinor: input.defaultFeeMinor };
   }
   const km = roundedDistanceKm(input.from, input.to);

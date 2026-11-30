@@ -8,6 +8,7 @@
  */
 import { addDays, sameDate, type CalendarDate } from './calendar';
 import { windowsOn, type DeliveryWindowRule } from './delivery';
+import { NO_CAPACITY, dayIsFull, windowIsFull, type CapacityState } from './delivery-capacity';
 import {
   MARKETPLACE_ORDER_LIMITS,
   marketplaceDateProblem,
@@ -75,23 +76,29 @@ export type OrderDayStatus =
   /** Giorno chiuso della settimana o chiusura per data. */
   | 'closed'
   /** Oggi, dopo l'ora limite. */
-  | 'past_cutoff';
+  | 'past_cutoff'
+  /** M4-2: il giorno ha già gli ordini al massimo. */
+  | 'full';
 
 export interface OrderCalendarDay<W extends DeliveryWindowRule> {
   readonly date: CalendarDate;
   readonly status: OrderDayStatus;
-  /** Le fasce che si possono scegliere quel giorno (vuoto se il giorno non si sceglie). */
-  readonly windows: readonly W[];
+  /**
+   * Le fasce di quel giorno che non sono ancora iniziate (vuoto se il giorno non si sceglie); una
+   * fascia piena (M4-2) resta, con `full`, e non si sceglie.
+   */
+  readonly windows: readonly (W & { readonly full: boolean })[];
 }
 
 /**
  * Il calendario di chi compra: da oggi a 60 giorni, ogni giorno con lo stato e le sue fasce. Un
- * giorno `open` è sempre uno che `marketplaceDateProblem` accetta, e le sue fasce sono quelle che
- * `marketplaceWindowProblem` accetta.
+ * giorno `open` è sempre uno che `marketplaceDateProblem` accetta e che non è pieno, e le sue fasce
+ * non piene sono quelle che `marketplaceWindowProblem` e la capienza accettano.
  */
 export function orderCalendar<W extends DeliveryWindowRule>(
   rules: MarketplaceDayRules,
   windows: readonly W[],
+  capacity: CapacityState = NO_CAPACITY,
 ): OrderCalendarDay<W>[] {
   const days: OrderCalendarDay<W>[] = [];
   for (let offset = 0; offset <= MARKETPLACE_ORDER_LIMITS.scheduleDaysMax; offset += 1) {
@@ -99,7 +106,9 @@ export function orderCalendar<W extends DeliveryWindowRule>(
     const problem = marketplaceDateProblem(date, rules);
     const status: OrderDayStatus =
       problem === null
-        ? 'open'
+        ? dayIsFull(capacity, date)
+          ? 'full'
+          : 'open'
         : problem === 'too_soon' || problem === 'past_cutoff'
           ? problem
           : 'closed';
@@ -108,9 +117,9 @@ export function orderCalendar<W extends DeliveryWindowRule>(
       status,
       windows:
         status === 'open'
-          ? windowsOn(windows, date).filter(
-              (window) => marketplaceWindowProblem(date, window, rules) === null,
-            )
+          ? windowsOn(windows, date)
+              .filter((window) => marketplaceWindowProblem(date, window, rules) === null)
+              .map((window) => ({ ...window, full: windowIsFull(capacity, date, window) }))
           : [],
     });
   }
