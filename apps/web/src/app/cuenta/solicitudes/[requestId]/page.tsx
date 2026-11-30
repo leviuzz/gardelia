@@ -22,10 +22,14 @@ import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
 import { weekdayName } from '@/lib/weekly-ui';
 import {
   acceptServiceQuoteAction,
+  acceptSubscriptionChangeAction,
   answerCareBookingAction,
   cancelServiceRequestAction,
   cancelSubscriptionAction,
   declineServiceQuoteAction,
+  declineSubscriptionChangeAction,
+  pauseSubscriptionAction,
+  resumeSubscriptionAction,
   skipSubscriptionDeliveryAction,
   undoSubscriptionSkipAction,
 } from '../actions';
@@ -177,6 +181,10 @@ export default async function BuyerServiceRequestPage({
           skip={skipSubscriptionDeliveryAction.bind(null, request.id)}
           undo={undoSubscriptionSkipAction.bind(null, request.id)}
           cancel={cancelSubscriptionAction.bind(null, request.id)}
+          pause={pauseSubscriptionAction.bind(null, request.id)}
+          resume={resumeSubscriptionAction.bind(null, request.id)}
+          acceptChange={acceptSubscriptionChangeAction.bind(null, request.id)}
+          declineChange={declineSubscriptionChangeAction.bind(null, request.id)}
           againHref={publicStoreRoutes(shop.slug).service(request.service.id)}
         />
       ) : null}

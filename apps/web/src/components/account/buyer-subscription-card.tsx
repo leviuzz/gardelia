@@ -2,7 +2,13 @@ import { CalendarX2, Package, Repeat, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import type { BuyerDeliverySubscriptionDto } from '@floral/core';
+import { BuyerSubscriptionChangeActions } from '@/components/account/buyer-subscription-change-actions';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
+import { SubscriptionChangeDiff } from '@/components/orders/subscription-change-diff';
+import {
+  PauseSubscriptionDialog,
+  ResumeSubscriptionDialog,
+} from '@/components/orders/subscription-forms';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +25,9 @@ type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
  * «Tu suscripción» nella pagina della richiesta (M7-1, ADR-095): il piano, il prezzo di ogni
  * consegna, le prossime consegne con «Saltar esta entrega» e «Quiero recibirla» fino a 3 giorni
  * prima, «Ver pedido», gli ultimi pedidos e «Cancelar suscripción». Finita: il motivo e il messaggio
- * della fioreria. I pulsanti li decide il servizio (`canSkip`, `canUndo`, `canCancel`).
+ * della fioreria. M7-2: la pausa («Pausar mis entregas», «Reanudar», «Cancelar la pausa») e il cambio
+ * proposto dalla fioreria («Aceptar cambio», «No, gracias»), poi la risposta data. I pulsanti li
+ * decide il servizio (`canSkip`, `canUndo`, `canCancel`, `canPauseFrom`, `canResume`, `canAnswer`).
  */
 export async function BuyerSubscriptionCard({
   subscription,
@@ -27,6 +35,10 @@ export async function BuyerSubscriptionCard({
   skip,
   undo,
   cancel,
+  pause,
+  resume,
+  acceptChange,
+  declineChange,
   againHref,
 }: {
   readonly subscription: BuyerDeliverySubscriptionDto;
@@ -34,6 +46,10 @@ export async function BuyerSubscriptionCard({
   readonly skip: Action;
   readonly undo: Action;
   readonly cancel: Action;
+  readonly pause: Action;
+  readonly resume: Action;
+  readonly acceptChange: Action;
+  readonly declineChange: Action;
   /** «Pedirla otra vez»: la pagina del servizio nella vetrina. */
   readonly againHref: string;
 }) {
@@ -53,6 +69,28 @@ export async function BuyerSubscriptionCard({
     format.dateTime(calendarDate(value), { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const open = subscription.status === 'ACTIVE' || subscription.status === 'PAUSED';
   const items = subscription.perDelivery.subtotalMinor - subscription.perDelivery.discountMinor;
+  const dayLabel = (value: Date) => format.dateTime(value, { day: 'numeric', month: 'long' });
+  const pauseState = subscription.pause;
+  const pauseText = pauseState
+    ? t(
+        `pause.${pauseState.running ? 'running' : 'scheduled'}${
+          pauseState.resumeDate ? 'Until' : pauseState.byBuyer ? 'Open' : 'OpenShop'
+        }`,
+        {
+          shop,
+          from: longDate(pauseState.startDate),
+          back: pauseState.resumeDate ? longDate(pauseState.resumeDate) : '',
+        },
+      )
+    : null;
+  const pauseStarts = subscription.upcoming
+    .filter((delivery) => delivery.canPauseFrom)
+    .map((delivery) => ({ value: delivery.date, label: longDate(delivery.date) }));
+  const pauseDates = subscription.upcoming.map((delivery) => ({
+    value: delivery.date,
+    label: longDate(delivery.date),
+  }));
+  const change = subscription.change;
 
   return (
     <Card data-testid="buyer-subscription">
@@ -63,8 +101,15 @@ export async function BuyerSubscriptionCard({
           <span className="text-sm font-normal text-muted-foreground tabular-nums">
             {subscription.numberLabel}
           </span>
-          <Badge variant={open ? 'success' : 'muted'} data-testid="buyer-subscription-status">
-            {open ? t('statusActive') : t('statusEnded')}
+          <Badge
+            variant={open && !pauseState?.running ? 'success' : 'muted'}
+            data-testid="buyer-subscription-status"
+          >
+            {open
+              ? pauseState?.running
+                ? t('statusPaused')
+                : t('statusActive')
+              : t('statusEnded')}
           </Badge>
         </CardTitle>
         <CardDescription>
@@ -78,6 +123,50 @@ export async function BuyerSubscriptionCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
+        {change?.status === 'PENDING' && change.canAnswer ? (
+          <div
+            className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4"
+            data-testid="buyer-subscription-change"
+          >
+            <p className="font-medium">{t('change.title', { shop })}</p>
+            <p className="text-muted-foreground">{t('change.body')}</p>
+            {change.message ? (
+              <p className="break-words whitespace-pre-line">
+                {t('change.message', { shop, message: change.message })}
+              </p>
+            ) : null}
+            <SubscriptionChangeDiff
+              before={change.before}
+              after={change.after}
+              diff={change.diff}
+              currency={subscription.currency}
+            />
+            <p className="text-muted-foreground">
+              {change.effectiveFrom
+                ? t('change.effective', { date: longDate(change.effectiveFrom) })
+                : t('change.effectiveNone')}
+            </p>
+            <BuyerSubscriptionChangeActions
+              accept={acceptChange}
+              decline={declineChange}
+              changeId={change.id}
+              shop={shop}
+              total={fmt(change.after.totalMinor)}
+            />
+          </div>
+        ) : change?.status === 'APPLIED' && change.answeredAt ? (
+          <p className="text-muted-foreground" data-testid="buyer-subscription-change-state">
+            {t('change.accepted', {
+              date: dayLabel(change.answeredAt),
+              from: change.effectiveFrom ? longDate(change.effectiveFrom) : 'none',
+            })}
+          </p>
+        ) : change?.status === 'DECLINED' && change.answeredAt ? (
+          <p className="text-muted-foreground" data-testid="buyer-subscription-change-state">
+            {t('change.declined', { date: dayLabel(change.answeredAt) })}
+          </p>
+        ) : null}
+
         {open ? null : (
           <Alert variant="info" data-testid="buyer-subscription-ended">
             <AlertDescription className="space-y-1">
@@ -129,6 +218,62 @@ export async function BuyerSubscriptionCard({
           </ul>
           <p className="text-xs text-muted-foreground">{t('payNote', { shop })}</p>
         </div>
+
+        {open && (pauseState || pauseStarts.length > 0) ? (
+          <div
+            className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+            data-testid="buyer-subscription-pause"
+          >
+            <div className="min-w-0 space-y-1">
+              {pauseState && pauseText ? (
+                <>
+                  <p className="font-medium" data-testid="buyer-subscription-pause-state">
+                    {pauseText}
+                  </p>
+                  {pauseState.byBuyer ? null : (
+                    <p className="text-xs text-muted-foreground">{t('pause.byShop', { shop })}</p>
+                  )}
+                </>
+              ) : (
+                <p className="text-muted-foreground">{t('pause.hint')}</p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {pauseState ? (
+                subscription.canResume ? (
+                  <ResumeSubscriptionDialog
+                    action={resume}
+                    notice={false}
+                    testId="buyer-resume"
+                    labels={{
+                      open: pauseState.running ? t('pause.resume') : t('pause.cancel'),
+                      title: pauseState.running ? t('pause.resumeTitle') : t('pause.cancelTitle'),
+                      body: t('pause.resumeBody', { shop }),
+                      submit: pauseState.running ? t('pause.resume') : t('pause.cancel'),
+                    }}
+                  />
+                ) : null
+              ) : (
+                <PauseSubscriptionDialog
+                  action={pause}
+                  starts={pauseStarts}
+                  dates={pauseDates}
+                  notice={false}
+                  testId="buyer-pause-open"
+                  labels={{
+                    open: t('pause.open'),
+                    title: t('pause.title'),
+                    body: t('pause.body', { shop }),
+                    from: t('pause.from'),
+                    back: t('pause.back'),
+                    backOpen: t('pause.backOpen'),
+                    submit: t('pause.submit'),
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        ) : null}
 
         {open && subscription.upcoming.length > 0 ? (
           <div className="space-y-2">
