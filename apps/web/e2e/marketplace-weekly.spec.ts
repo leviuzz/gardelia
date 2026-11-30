@@ -12,6 +12,9 @@ import { closeStore, ensurePublishedWithOrders, newBuyer } from './support/store
  *  - «Crea l'abbonamento» → «Conferma»: nasce attivo con le prossime consegne;
  *  - chi compra salta una consegna dal conto, la fioreria la vede saltata; la fioreria salta e
  *    rimette un'altra consegna; lo staff legge e non cambia;
+ *  - M7-2: la fioreria propone un prezzo nuovo («Cambia l'abbonamento»), chi compra lo vede in «Mi
+ *    cuenta» e lo accetta; chi compra mette in pausa dal conto, la fioreria la vede e la toglie;
+ *    Report → «Suscripciones»;
  *  - chi compra annulla: la fioreria riceve l'email e lo vede finito.
  * Le pagine stanno in 320 px. Alla fine il servizio torna spento e la tienda chiusa.
  */
@@ -55,7 +58,7 @@ function plusDays(iso: string, days: number): string {
 
 test.describe('flores cada semana como suscripción (M7-1)', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
 
   test('pedir, cotizar, crear la suscripción, saltar una entrega y cancelar', async ({
     page,
@@ -205,13 +208,102 @@ test.describe('flores cada semana como suscripción (M7-1)', () => {
     await expect(staff.getByRole('heading', { level: 1 })).toContainText('SUS-');
     await expect(staff.locator('[data-testid^="subscription-skip-"]')).toHaveCount(0);
     await expect(staff.getByTestId('subscription-end')).toHaveCount(0);
+    await expect(staff.getByTestId('subscription-change-open')).toHaveCount(0);
+    await expect(staff.getByTestId('subscription-pause-open')).toHaveCount(0);
     await staffContext.close();
 
-    // 7. Chi compra annulla; la fioreria riceve l'email e lo vede finito.
+    // 7. M7-2, il cambio: la fioreria propone un prezzo nuovo; chi compra lo vede in «Mi cuenta» e
+    //    lo accetta dal conto; il prezzo di ogni consegna cambia per tutti e due.
+    await page.goto(subscriptionPath);
+    await page.getByTestId('subscription-change-open').click();
+    await expect(page).toHaveURL(/\/orders\/subscriptions\/[0-9a-f-]{36}\/change$/);
+    await page.getByTestId('change-line-0').getByLabel('Precio', { exact: true }).fill('700');
+    await expect(page.getByTestId('change-preview-total')).toContainText('$780.00');
+    await page.getByLabel('Mensaje para el cliente (opcional)').fill('Subieron las rosas.');
+    await expectFitsAt320(page, 'subscription-change-form');
+    await page.getByTestId('change-submit').click();
+    await expect(page).toHaveURL(new RegExp(`${subscriptionPath}$`));
+    await expect(page.getByTestId('subscription-change-state')).toContainText(
+      'Enviado al cliente el',
+    );
+    await page.goto('/app/las-camelias/orders/subscriptions');
+    await expect(
+      page.getByTestId('subscriptions-list').getByTestId('subscription-change-badge').first(),
+    ).toHaveText('Cambio pendiente');
+
+    await waitForEmail(email, { subject: `${SHOP} te propone un cambio en tu suscripción SUS-` });
+    await shopper.goto('/cuenta');
+    const mine = shopper.getByTestId('account-subscriptions');
+    await expect(mine.getByTestId('account-subscription-change')).toHaveText('Cambio por revisar');
+    await expectFitsAt320(shopper, 'account-subscriptions');
+    await mine.getByTestId('account-subscription-row').first().getByRole('link').click();
+    await expect(shopper).toHaveURL(new RegExp(`${buyerRequestPath}$`));
+    const proposal = card.getByTestId('buyer-subscription-change');
+    await expect(proposal).toContainText(`${SHOP} te propone un cambio`);
+    await expect(proposal).toContainText('Subieron las rosas.');
+    await expect(proposal.getByTestId('subscription-change-total')).toHaveText(
+      'Por entrega: $730.00 → $780.00',
+    );
+    await expectFitsAt320(shopper, 'buyer-subscription-change');
+    await proposal.getByTestId('buyer-change-accept').click();
+    await expect(
+      shopper.getByRole('heading', { name: '¿Aceptar el cambio? Cada entrega queda en $780.00.' }),
+    ).toBeVisible();
+    await shopper.getByTestId('buyer-change-accept-submit').click();
+    await expect(shopper.getByText('Cambio aceptado.')).toBeVisible();
+    await expect(card.getByTestId('buyer-subscription-change-state')).toContainText(
+      'Aceptaste el cambio el',
+    );
+    await expect(card.getByTestId('buyer-subscription-price')).toContainText('$780.00');
+    await waitForEmail(OWNER_EMAIL, { subject: 'aceptó el cambio de la suscripción SUS-' });
+    await page.goto(subscriptionPath);
+    await expect(page.getByTestId('subscription-change-state')).toContainText(
+      'El cliente aceptó el cambio el',
+    );
+    await expect(page.getByTestId('subscription-total')).toHaveText('$780.00');
+
+    // 8. M7-2, la pausa: chi compra mette in pausa dal conto (finché non la riprende); la fioreria
+    //    la vede e la toglie; chi compra riceve l'email.
+    await shopper.goto(buyerRequestPath);
+    await card.getByTestId('buyer-pause-open').click();
+    await shopper.getByTestId('buyer-pause-open-submit').click();
+    await expect(shopper.getByText('Tus entregas quedaron en pausa.')).toBeVisible();
+    await expect(card.getByTestId('buyer-subscription-pause-state')).toContainText(
+      'hasta que las reanudes',
+    );
+    await expect(card.getByTestId('buyer-subscription-deliveries')).toContainText('En pausa');
+    await expectFitsAt320(shopper, 'buyer-subscription-pause');
+    await waitForEmail(OWNER_EMAIL, { subject: 'pausó la suscripción SUS-' });
+    await page.goto('/app/las-camelias/orders/subscriptions');
+    await expect(
+      page.getByTestId('subscriptions-list').getByTestId('subscription-paused-badge').first(),
+    ).toHaveText('Pausa programada');
+    await page.goto(subscriptionPath);
+    const shopPause = page.getByTestId('subscription-pause');
+    await expect(shopPause.getByTestId('subscription-pause-state')).toContainText(
+      'Pausa programada desde la entrega del',
+    );
+    await expect(shopPause).toContainText('La puso el cliente desde su cuenta.');
+    await shopPause.getByTestId('subscription-resume').click();
+    await page.getByTestId('subscription-resume-submit').click();
+    await expect(page.getByText('Pausa quitada: las entregas vuelven.')).toBeVisible();
+    await expect(shopPause).toContainText('Sin pausa: las entregas siguen cada semana.');
+    await waitForEmail(email, { subject: `Tu suscripción con ${SHOP} sigue el` });
+
+    // 9. Report → «Suscripciones».
+    await page.goto('/app/las-camelias/reports');
+    await page.getByTestId('reports-tab-subscriptions').click();
+    await expect(page).toHaveURL(/\/reports\/subscriptions$/);
+    await expect(page.getByTestId('subscription-kpis')).toBeVisible();
+    await expect(page.getByTestId('subscription-changes')).toContainText('Aceptados');
+    await expect(page.getByTestId('subscription-period')).toContainText('Nuevas');
+    await expectFitsAt320(page, 'reports-subscriptions');
+
+    // 10. Chi compra annulla; la fioreria riceve l'email e lo vede finito.
     await shopper.goto(buyerRequestPath);
     await card.getByTestId('buyer-subscription-cancel').click();
     await shopper.getByRole('dialog').getByRole('button', { name: 'Cancelar suscripción' }).click();
-    await expect(shopper.getByText('Cancelaste tu suscripción')).toBeVisible();
+    await expect(shopper.getByText('Cancelaste tu suscripción', { exact: true })).toBeVisible();
     await expect(card.getByTestId('buyer-subscription-status')).toHaveText('Terminada');
     await waitForEmail(OWNER_EMAIL, { subject: 'Se canceló la suscripción SUS-' });
     await page.goto(subscriptionPath);
