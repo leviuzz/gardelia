@@ -60,6 +60,7 @@ import {
 import type { BuyerContext } from './services/buyer-account';
 import { dateToParts } from './services/quote-internals';
 import { readStoreDesignerStateTx } from './storefront-designer';
+import { readBuyerOrderReviewTx, type BuyerOrderReviewStateDto } from './order-review-internals';
 
 function assertBuyer(buyer: BuyerContext): void {
   if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
@@ -220,6 +221,8 @@ export interface BuyerOrderDetailDto {
   readonly trackingPath: string | null;
   /** Prove di pagamento e rimborsi (M3-3). */
   readonly money: BuyerOrderMoneyDto;
+  /** «¿Cómo te fue?» (M8-2): la sua opinione e se la può scrivere. */
+  readonly review: BuyerOrderReviewStateDto;
 }
 
 /** Quante prove mostra la pagina dell'ordine (le più recenti). */
@@ -395,6 +398,7 @@ export async function getBuyerOrder(
         // I rimborsi sono negativi; senza rimborsi 0 (mai «-0»).
         refundedMinor: Math.max(0, -(refunds._sum.amountMinor ?? 0)),
       },
+      review: await readBuyerOrderReviewTx(tx, shop.tenantId, order),
     };
   });
 }

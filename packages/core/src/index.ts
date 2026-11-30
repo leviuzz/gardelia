@@ -123,6 +123,8 @@ export {
   type BuyerQuestionAnswerResult,
 } from './buyer-order-changes';
 export { askOrderChange, proposeOrderDate, type OrderChangeDto } from './services/order-changes';
+export { deleteBuyerOrderReview, publishBuyerOrderReview } from './buyer-order-reviews';
+export type { BuyerOrderReviewDto, BuyerOrderReviewStateDto } from './order-review-internals';
 export type { OrderMessageDto } from './order-message-internals';
 export * from './services/order-messages';
 export * from './services/order-money';
@@ -354,6 +356,7 @@ export * from './services/builder';
 export * from './services/buyer-account';
 export * from './services/buyer-occasions';
 export * from './services/buyer-promotions';
+export * from './services/order-reviews';
 export * from './services/catalog';
 export * from './services/catalog-sizes';
 export * from './services/catalog-extras';

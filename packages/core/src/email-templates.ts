@@ -709,6 +709,76 @@ export function paymentProofReceivedShopEmail(input: {
   };
 }
 
+/**
+ * A propietari e gerenti (M8-2): chi ha fatto l'ordine ha lasciato un'opinione. Le stelle e il nome
+ * pubblico, mai il testo (si legge nell'ordine, come i messaggi).
+ */
+export function newOrderReviewShopEmail(input: {
+  to: string;
+  shopName: string;
+  numberLabel: string;
+  authorLabel: string;
+  rating: number;
+  url: string;
+}): EmailMessage {
+  const stars = input.rating === 1 ? '1 estrella' : `${input.rating} estrellas`;
+  const body = plainAndHtml(
+    'Hola:',
+    [
+      `${input.authorLabel} dejó una opinión de ${stars} sobre el pedido ${input.numberLabel}.`,
+      'Se ve en tu tienda en línea. Puedes responderle desde el pedido: tu respuesta también se ve en la tienda.',
+    ],
+    { label: 'Ver la opinión', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${input.shopName}.`,
+    'Nueva opinión',
+  );
+  return {
+    to: input.to,
+    category: 'online_order_review_new',
+    subject: `Nueva opinión sobre el pedido ${input.numberLabel}: ${stars}`,
+    ...body,
+  };
+}
+
+/**
+ * A chi ha fatto l'ordine, il giorno dopo la consegna o il ritiro (M8-2): «¿Cómo te fue?», con
+ * «Dar mi opinión» e «Pedir de nuevo» (la pagina dell'ordine) e, se la fioreria offre Floral Care in
+ * vetrina, l'invito (C9). Una volta per ordine.
+ */
+export function orderReviewAskEmail(input: {
+  to: string;
+  name: string;
+  shopName: string;
+  numberLabel: string;
+  url: string;
+  replyTo: string | null;
+  careUpsell?: { readonly priceLabel: string; readonly url: string } | null;
+}): EmailMessage {
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `¿Cómo te fue con tu pedido ${input.numberLabel} de ${input.shopName}? Cuéntanos qué te pareció: tu opinión ayuda a la florería y a otras personas que buscan flores.`,
+      'Desde tu pedido también puedes pedirlo de nuevo con los mismos datos de entrega.',
+      ...(input.careUpsell
+        ? [
+            `¿Tienes plantas? ${input.shopName} te las cuida con Floral Care desde ${input.careUpsell.priceLabel} por visita: ${input.careUpsell.url}`,
+          ]
+        : []),
+    ],
+    { label: 'Dar mi opinión', url: input.url },
+    `Te escribimos una sola vez por este pedido, que hiciste en ${BRAND.productName}.`,
+    '¿Cómo te fue?',
+  );
+  return {
+    to: input.to,
+    category: 'online_order_review_ask',
+    subject: `¿Cómo te fue con tu pedido ${input.numberLabel}?`,
+    fromName: input.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
 /** A chi consegna (M3-3): gli hanno assegnato la consegna di un ordine (zona, mai l'indirizzo). */
 export function orderAssignedEmail(input: {
   to: string;
