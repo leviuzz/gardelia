@@ -30,7 +30,14 @@ Al crear tu cuenta y al enviar un pedido aceptas estos términos y el [Aviso de 
 ## 3. Cómo funciona un pedido
 
 1. **Eliges** productos, el día, el horario y si quieres entrega a domicilio o recoger en la tienda.
-   Ves el precio de cada producto y el costo de envío habitual de la florería, si lo tiene.
+   Ves el precio de cada producto y el costo de envío habitual de la florería, si lo tiene. En el
+   calendario ves los días que puedes elegir: la florería decide qué días no abre, sus cierres (por
+   ejemplo, vacaciones o días festivos), los horarios de cada día y, para los pedidos del mismo día,
+   hasta qué hora los recibe; algunas florerías solo entregan a domicilio o solo en la tienda.
+   También decide cuántos pedidos recibe por día y por horario: cuando un día o un horario ya no
+   tiene lugar, no lo puedes elegir. La florería entrega a domicilio solo dentro de su zona; fuera
+   de ella puedes recoger en la tienda, si la florería lo ofrece. [Borrador del 30/11/2026 —
+   validar con el abogado.]
 2. **Envías el pedido.** Es una solicitud a la florería: todavía no es una compra.
 3. **La florería lo acepta o lo rechaza.** Si lo acepta, te escribimos con el total y cómo pagar; si
    lo rechaza, con su motivo. Antes de aceptarlo, la florería puede **proponerte cambios** (por
@@ -40,9 +47,11 @@ Al crear tu cuenta y al enviar un pedido aceptas estos términos y el [Aviso de 
    cambiarlo o rechazarlo. Solo vale la última propuesta: si la florería la cambia otra vez, revísala
    de nuevo. El total que vale es el del correo de aceptación. [Borrador del 26/11/2026 — validar
    con el abogado.]
-4. **Si la florería no responde en 3 días** (o antes, si llega el día elegido), cancelamos el pedido
-   y te avisamos. Si la florería te propuso cambios, los 3 días cuentan desde la propuesta y, si no
-   respondes a tiempo, también cancelamos el pedido y te avisamos.
+4. **Si la florería no responde a tiempo**, cancelamos el pedido y te avisamos. Cada florería
+   elige ese tiempo, de 1 a 3 días, y te lo decimos al enviar el pedido (si después lo cambia, tu
+   pedido conserva el que te dijimos); nunca va más allá del día que elegiste. Si la florería te propuso cambios, ese tiempo cuenta desde la propuesta y, si no
+   respondes a tiempo, también cancelamos el pedido y te avisamos. [Borrador del 30/11/2026 —
+   validar con el abogado.]
 5. Puedes tener como máximo 3 pedidos esperando respuesta de una misma florería.
 
 Puedes ver el estado de tus pedidos en "Mi cuenta" y en el enlace que te enviamos por correo. En

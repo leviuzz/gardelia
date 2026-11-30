@@ -31,6 +31,15 @@ describe('impostazioni di consegna', () => {
     expect(await getDeliverySettings(shop.staff)).toEqual({
       windows: [],
       closedWeekdays: [],
+      // M4-1: nessuna chiusura per data.
+      closures: [],
+      // M4-2: nessun limite di ordini, nessun giorno preparato; i giorni di punta proposti.
+      dailyCapacity: null,
+      dayPlans: [],
+      peakDays: expect.arrayContaining([
+        { key: 'valentine', date: expect.stringMatching(/-02-14$/) },
+        { key: 'mothers', date: expect.stringMatching(/-05-10$/) },
+      ]),
       defaultFeeMinor: 0,
       // Costo per distanza (ADR-069): nessuna fascia, e senza la sede scelta con Google nessuna posizione.
       feeTiers: [],

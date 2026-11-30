@@ -107,6 +107,11 @@ export type ConflictReason =
   /** Costo per distanza (ADR-069): stessa distanza già presente, troppe fasce. */
   | 'delivery_fee_tier_exists'
   | 'delivery_fee_tier_limit'
+  /** M4-1: troppe chiusure future (`DELIVERY_CLOSURE_LIMITS.upcoming`). */
+  | 'delivery_closure_limit'
+  | 'delivery_day_plan_limit'
+  /** M4-1: «Accetta» o «Confirmar cambios» dopo la scadenza: l'ordine si è appena annullato. */
+  | 'order_expired'
   | 'public_link_unavailable'
   | 'order_not_delivery'
   | 'order_not_ready'

@@ -923,6 +923,339 @@ describe('M9-1: «Disegna il tuo ramo» (ADR-092)', () => {
   });
 });
 
+describe('M4-1: giorni e orari delle consegne (ADR-093)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+  /** Un giorno a `offset` giorni da oggi (UTC; i test lasciano margine per il fuso). */
+  const day = (offset: number) => {
+    const date = new Date();
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date;
+  };
+  const iso = (date: Date) => date.toISOString().slice(0, 10);
+
+  it('una fascia vale nei suoi giorni della settimana: da 1 a 7 valori fra 0 e 6', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería fasce' });
+    const window = await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.deliveryWindow.create({
+        data: { tenantId: fresh.tenantId, startMinutes: 540, endMinutes: 720 },
+        select: { id: true, weekdays: true },
+      }),
+    );
+    // Le fasce di prima (e quelle senza giorni) valgono tutti i giorni.
+    expect(window.weekdays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    const set = (weekdays: number[]) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.deliveryWindow.update({ where: { id: window.id }, data: { weekdays } }),
+      );
+    await expect(set([6])).resolves.toBeTruthy();
+    for (const wrong of [[], [7], [-1], [0, 1, 2, 3, 4, 5, 6, 0]]) {
+      await expect(set(wrong)).rejects.toThrow(/DeliveryWindow_weekdays_check/);
+    }
+    // Un valore vuoto o un array a due dimensioni (solo un codice sbagliato in SQL).
+    for (const sql of ['ARRAY[1, NULL]::integer[]', 'ARRAY[[1, 2], [3, 4]]::integer[]']) {
+      await expect(
+        withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+          tx.$executeRawUnsafe(
+            `UPDATE "DeliveryWindow" SET "weekdays" = ${sql} WHERE "id" = $1::uuid`,
+            window.id,
+          ),
+        ),
+      ).rejects.toThrow(/DeliveryWindow_weekdays_check/);
+    }
+  });
+
+  it('una chiusura: fine dopo l’inizio, al massimo 92 giorni, la nota da 1 a 80 senza spazi', async () => {
+    const close = (data: { startDate: Date; endDate: Date; note?: string }) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.deliveryClosure.create({
+          data: { tenantId: tenantA.tenantId, note: 'Vacaciones', ...data },
+          select: { id: true },
+        }),
+      );
+    const start = new Date('2027-01-01T00:00:00Z');
+    // Dal 1 gennaio al 2 aprile 2027: 92 giorni, compresi il primo e l'ultimo.
+    await expect(
+      close({ startDate: start, endDate: new Date('2027-04-02T00:00:00Z') }),
+    ).resolves.toBeTruthy();
+    await expect(close({ startDate: start, endDate: start })).resolves.toBeTruthy();
+    await expect(
+      close({ startDate: start, endDate: new Date('2027-04-03T00:00:00Z') }),
+    ).rejects.toThrow(/DeliveryClosure_values_check/);
+    await expect(
+      close({ startDate: start, endDate: new Date('2026-12-31T00:00:00Z') }),
+    ).rejects.toThrow(/DeliveryClosure_values_check/);
+    for (const note of ['', ' Navidad', 'Navidad ', 'x'.repeat(81)]) {
+      await expect(close({ startDate: start, endDate: start, note })).rejects.toThrow(
+        /DeliveryClosure_values_check/,
+      );
+    }
+    await expect(
+      close({ startDate: start, endDate: start, note: 'x'.repeat(80) }),
+    ).resolves.toBeTruthy();
+  });
+
+  it('le chiusure di una fioreria: l’altra non le vede, non le tocca e non le crea', async () => {
+    const own = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.deliveryClosure.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          startDate: day(10),
+          endDate: day(12),
+          note: 'Inventario',
+        },
+        select: { id: true },
+      }),
+    );
+    const fromB = await withTenantContext(db, ctx(tenantB.tenantId), async (tx) => ({
+      found: await tx.deliveryClosure.findMany({ where: { id: own.id } }),
+      updated: await tx.deliveryClosure.updateMany({
+        where: { id: own.id },
+        data: { note: 'Cambiada' },
+      }),
+      deleted: await tx.deliveryClosure.deleteMany({ where: { id: own.id } }),
+    }));
+    expect(fromB).toEqual({ found: [], updated: { count: 0 }, deleted: { count: 0 } });
+    await expect(
+      withTenantContext(db, ctx(tenantB.tenantId), (tx) =>
+        tx.deliveryClosure.create({
+          data: { tenantId: tenantA.tenantId, startDate: day(1), endDate: day(2), note: 'Intrusa' },
+        }),
+      ),
+    ).rejects.toSatisfy(isRlsViolation);
+    const still = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.deliveryClosure.findUnique({ where: { id: own.id }, select: { note: true } }),
+    );
+    expect(still?.note).toBe('Inventario');
+  });
+
+  it('il negozio online: almeno un modo, l’ora limite con l’anticipo 0, 1–3 giorni per accettare', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería horarios' });
+    const created = await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.onlineStore.create({ data: { tenantId: fresh.tenantId } }),
+    );
+    expect(created).toMatchObject({
+      offersDelivery: true,
+      offersPickup: true,
+      sameDayCutoffMinutes: null,
+      acceptDays: 3,
+      minLeadDays: 1,
+    });
+    const update = (data: {
+      offersDelivery?: boolean;
+      offersPickup?: boolean;
+      sameDayCutoffMinutes?: number | null;
+      minLeadDays?: number;
+      acceptDays?: number;
+    }) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.onlineStore.update({ where: { tenantId: fresh.tenantId }, data }),
+      );
+    await expect(update({ offersDelivery: false, offersPickup: false })).rejects.toThrow(
+      /OnlineStore_fulfillment_check/,
+    );
+    await expect(update({ offersDelivery: false })).resolves.toBeTruthy();
+    await expect(update({ offersDelivery: true, offersPickup: false })).resolves.toBeTruthy();
+    // Per lo stesso giorno l'ora limite serve; con un anticipo può restare.
+    await expect(update({ minLeadDays: 0 })).rejects.toThrow(/OnlineStore_sameDayCutoff_check/);
+    for (const minutes of [-1, 1440]) {
+      await expect(update({ sameDayCutoffMinutes: minutes })).rejects.toThrow(
+        /OnlineStore_sameDayCutoff_check/,
+      );
+    }
+    await expect(update({ minLeadDays: 0, sameDayCutoffMinutes: 840 })).resolves.toBeTruthy();
+    await expect(update({ sameDayCutoffMinutes: null })).rejects.toThrow(
+      /OnlineStore_sameDayCutoff_check/,
+    );
+    await expect(update({ minLeadDays: 2 })).resolves.toMatchObject({ sameDayCutoffMinutes: 840 });
+    for (const acceptDays of [0, 4]) {
+      await expect(update({ acceptDays })).rejects.toThrow(/OnlineStore_acceptDays_check/);
+    }
+    await expect(update({ acceptDays: 1 })).resolves.toMatchObject({ acceptDays: 1 });
+  });
+
+  it('la ricerca dà i modi, l’ora limite e solo le chiusure dei prossimi 60 giorni', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería cierres' });
+    await withTenantContext(db, ctx(fresh.tenantId), async (tx) => {
+      await tx.onlineStore.create({
+        data: {
+          tenantId: fresh.tenantId,
+          isPublished: true,
+          publishedAt: new Date(),
+          offersDelivery: false,
+          minLeadDays: 0,
+          sameDayCutoffMinutes: 780,
+        },
+      });
+      for (const [from, to] of [
+        [-10, -5],
+        [3, 5],
+        [-3, 2],
+        [100, 102],
+      ] as const) {
+        await tx.deliveryClosure.create({
+          data: {
+            tenantId: fresh.tenantId,
+            startDate: day(from),
+            endDate: day(to),
+            note: 'Cerrado',
+          },
+        });
+      }
+    });
+    const rows = await db.$queryRaw<
+      {
+        slug: string;
+        offers_delivery: boolean;
+        offers_pickup: boolean;
+        same_day_cutoff_minutes: number | null;
+        closures: { startDate: string; endDate: string }[];
+      }[]
+    >`SELECT slug, offers_delivery, offers_pickup, same_day_cutoff_minutes, closures
+      FROM app_public_store_directory()`;
+    const row = rows.find((entry) => entry.slug === fresh.slug);
+    expect(row).toMatchObject({
+      offers_delivery: false,
+      offers_pickup: true,
+      same_day_cutoff_minutes: 780,
+    });
+    // Le chiusure passate e quelle lontane non servono al primo giorno; le note mai.
+    expect(row!.closures).toEqual([
+      { startDate: iso(day(-3)), endDate: iso(day(2)) },
+      { startDate: iso(day(3)), endDate: iso(day(5)) },
+    ]);
+  });
+});
+
+describe('M4-2: capienza degli ordini e giorni preparati (ADR-093)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+  const window = (tenantId: string, startMinutes: number) =>
+    withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.deliveryWindow.create({
+        data: { tenantId, startMinutes, endMinutes: startMinutes + 60 },
+        select: { id: true },
+      }),
+    );
+  const plan = (tenantId: string, date: string, dailyCapacity: number | null = null) =>
+    withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.deliveryDayPlan.create({
+        data: { tenantId, date: new Date(`${date}T00:00:00Z`), dailyCapacity },
+        select: { id: true },
+      }),
+    );
+
+  it('i limiti: la fascia da 1 a 200, il giorno da 1 a 1000, o vuoti', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería capienza' });
+    const { id } = await window(fresh.tenantId, 540);
+    const setWindow = (capacity: number | null) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.deliveryWindow.update({ where: { id }, data: { capacity } }),
+      );
+    for (const ok of [null, 1, 200]) await expect(setWindow(ok)).resolves.toBeTruthy();
+    for (const wrong of [0, -1, 201]) {
+      await expect(setWindow(wrong)).rejects.toThrow(/DeliveryWindow_capacity_check/);
+    }
+    const setDay = (deliveryDailyCapacity: number | null) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.tenant.update({ where: { id: fresh.tenantId }, data: { deliveryDailyCapacity } }),
+      );
+    for (const ok of [null, 1, 1000]) await expect(setDay(ok)).resolves.toBeTruthy();
+    for (const wrong of [0, 1001]) {
+      await expect(setDay(wrong)).rejects.toThrow(/Tenant_deliveryDailyCapacity_check/);
+    }
+    await expect(plan(fresh.tenantId, '2027-02-14', 0)).rejects.toThrow(
+      /DeliveryDayPlan_dailyCapacity_check/,
+    );
+    const day = await plan(fresh.tenantId, '2027-02-14', 80);
+    // Un giorno preparato per data.
+    await expect(plan(fresh.tenantId, '2027-02-14', 90)).rejects.toThrow();
+    const setDayWindow = (capacity: number) =>
+      withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+        tx.deliveryDayWindowCapacity.create({
+          data: { tenantId: fresh.tenantId, planId: day.id, windowId: id, capacity },
+        }),
+      );
+    await expect(setDayWindow(0)).rejects.toThrow(/DeliveryDayWindowCapacity_capacity_check/);
+    await expect(setDayWindow(201)).rejects.toThrow(/DeliveryDayWindowCapacity_capacity_check/);
+    await expect(setDayWindow(30)).resolves.toBeTruthy();
+    // Togliendo la fascia se ne vanno anche i suoi limiti dei giorni preparati.
+    await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.deliveryWindow.deleteMany({ where: { id, tenantId: fresh.tenantId } }),
+    );
+    const left = await withTenantContext(db, ctx(fresh.tenantId), (tx) =>
+      tx.deliveryDayWindowCapacity.count({ where: { planId: day.id } }),
+    );
+    expect(left).toBe(0);
+  });
+
+  it('i giorni preparati di una fioreria: l’altra non li vede, non li tocca e non li crea', async () => {
+    const own = await plan(tenantA.tenantId, '2027-05-10', 40);
+    const fromB = await withTenantContext(db, ctx(tenantB.tenantId), async (tx) => ({
+      found: await tx.deliveryDayPlan.findMany({ where: { id: own.id } }),
+      updated: await tx.deliveryDayPlan.updateMany({
+        where: { id: own.id },
+        data: { dailyCapacity: 1 },
+      }),
+      deleted: await tx.deliveryDayPlan.deleteMany({ where: { id: own.id } }),
+    }));
+    expect(fromB).toEqual({ found: [], updated: { count: 0 }, deleted: { count: 0 } });
+    await expect(
+      withTenantContext(db, ctx(tenantB.tenantId), (tx) =>
+        tx.deliveryDayPlan.create({
+          data: { tenantId: tenantA.tenantId, date: new Date('2027-05-11T00:00:00Z') },
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('la fascia di un giorno preparato è della stessa fioreria, anche senza la RLS', async () => {
+    const ownPlan = await plan(tenantA.tenantId, '2027-11-01', null);
+    const foreignWindow = await window(tenantB.tenantId, 600);
+    const attempt = withSystemContext(db, { reason: 'test: cross-tenant FK' }, (tx) =>
+      tx.deliveryDayWindowCapacity.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          planId: ownPlan.id,
+          windowId: foreignWindow.id,
+          capacity: 5,
+        },
+      }),
+    );
+    await expect(attempt).rejects.toThrow(/DeliveryDayWindowCapacity_tenantId_windowId_fkey/);
+    // E dall'altra fioreria non si legge il limite della fascia di un altro.
+    const ownWindow = await window(tenantA.tenantId, 660);
+    await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.deliveryDayWindowCapacity.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          planId: ownPlan.id,
+          windowId: ownWindow.id,
+          capacity: 5,
+        },
+      }),
+    );
+    const seenByB = await withTenantContext(db, ctx(tenantB.tenantId), (tx) =>
+      tx.deliveryDayWindowCapacity.findMany({ where: { planId: ownPlan.id } }),
+    );
+    expect(seenByB).toEqual([]);
+  });
+
+  it('i giorni per accettare copiati sull’ordine (revisione di M4): da 1 a 3, o vuoti', async () => {
+    const order = await onlineOrder(tenantA.tenantId, null);
+    const setDays = (acceptDays: number | null) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.order.updateMany({
+          where: { id: order.id, tenantId: tenantA.tenantId },
+          data: { acceptDays },
+        }),
+      );
+    await expect(setDays(0)).rejects.toThrow(/Order_acceptDays_check/);
+    await expect(setDays(4)).rejects.toThrow(/Order_acceptDays_check/);
+    await expect(setDays(2)).resolves.toMatchObject({ count: 1 });
+    await expect(setDays(null)).resolves.toMatchObject({ count: 1 });
+  });
+});
+
 describe('anteprime AI: crediti e coda', () => {
   it('i crediti extra si leggono solo nel proprio tenant e non si possono auto-assegnare', async () => {
     const tenantC = await createTestTenant(db, { displayName: 'Florería Créditos' });

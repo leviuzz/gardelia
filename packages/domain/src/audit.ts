@@ -48,6 +48,13 @@ export const AUDIT_ACTIONS = {
   deliverySettingsUpdated: 'delivery_settings.updated',
   deliveryWindowAdded: 'delivery_window.added',
   deliveryWindowRemoved: 'delivery_window.removed',
+  /** M4-1: i giorni della settimana di una fascia cambiati (nei metadati i giorni, prima e dopo). */
+  deliveryWindowUpdated: 'delivery_window.updated',
+  /** M4-1: una chiusura per data aggiunta o tolta (nei metadati le date, mai la nota). */
+  deliveryClosureAdded: 'delivery_closure.added',
+  deliveryClosureRemoved: 'delivery_closure.removed',
+  deliveryDayPlanSaved: 'delivery_day_plan.saved',
+  deliveryDayPlanRemoved: 'delivery_day_plan.removed',
   /** Costo di consegna per distanza (ADR-069). */
   deliveryFeeTierAdded: 'delivery_fee_tier.added',
   deliveryFeeTierRemoved: 'delivery_fee_tier.removed',

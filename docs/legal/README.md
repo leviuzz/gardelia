@@ -64,6 +64,16 @@ che si registra con ogni ordine online.
     fiscal) o lo rifiuta con un motivo; un ordine annullato si rimborsa fino al pagato, con
     un'email. I dati per pagare della fioreria si mostrano solo dopo l'accettazione. Va bene come
     finalità e conservazione della foto, e cosa deve dire l'email del rimborso (tempi, PROFECO)?
+    Dal 30/11 (M4-1, ADR-093): il tempo per accettare lo sceglie la fioreria (da 1 a 3 giorni, prima
+    3 fissi), sempre entro il giorno scelto, e chi compra lo legge nel modulo, nella pagina
+    dell'ordine e nelle email; giorni chiusi, chiusure per data (ferie, festivi), fasce per giorno,
+    ora limite per gli ordini del giorno stesso e «solo consegna» o «solo ritiro» li decide la
+    fioreria, e chi compra li vede nel calendario prima di scegliere. Basta dire nei termini che il
+    tempo lo sceglie la fioreria, senza un numero fisso? Dal 30/11 (M4-2, ADR-093): la fioreria
+    decide anche quanti ordini prende per giorno e per fascia (un giorno o una fascia pieni non si
+    scelgono online; chi compra non vede quanti posti restano) e consegna solo dentro la sua zona
+    (l'ultima fascia di costo o il raggio): fuori zona chi compra può ritirare in negozio. Basta la
+    frase in §3, senza un tema nuovo per PROFECO?
 13. **Accettazione:** oggi un avviso con i link ("Al crear tu cuenta aceptas…", "Al enviar el
     pedido aceptas…") e la versione dei testi registrata con ogni ordine online. Basta, o servono
     caselle da spuntare o una prova diversa?

@@ -4,7 +4,15 @@
  * limiti dei testi.
  */
 import { z } from 'zod';
-import { checkboxField, multiValueField, optionalText, requiredInteger } from './validation';
+import { MARKETPLACE_ORDER_LIMITS } from './marketplace-order';
+import { parseTimeInput } from './order';
+import {
+  checkboxField,
+  multiValueField,
+  optionalText,
+  requiredInteger,
+  toTrimmedString,
+} from './validation';
 
 /**
  * Tipi di prodotto che un cliente può volere dalla pagina pubblica: ramos, piante, fiori sciolti,
@@ -74,17 +82,85 @@ export const storePoliciesSchema = z.object({
 });
 export type StorePoliciesInput = z.infer<typeof storePoliciesSchema>;
 
+/** Come consegna la fioreria (M4-1): un campo solo nel modulo, due colonne nel database. */
+export const STORE_FULFILLMENT_OPTIONS = ['both', 'delivery', 'pickup'] as const;
+export type StoreFulfillment = (typeof STORE_FULFILLMENT_OPTIONS)[number];
+
+export function storeFulfillment(store: {
+  readonly offersDelivery: boolean;
+  readonly offersPickup: boolean;
+}): StoreFulfillment {
+  if (store.offersDelivery && store.offersPickup) return 'both';
+  return store.offersPickup ? 'pickup' : 'delivery';
+}
+
+export function fulfillmentFlags(value: StoreFulfillment): {
+  readonly offersDelivery: boolean;
+  readonly offersPickup: boolean;
+} {
+  return { offersDelivery: value !== 'pickup', offersPickup: value !== 'delivery' };
+}
+
+/**
+ * «Fino a che ora» per gli ordini di oggi (M4-1): "HH:MM" → minuti; vuoto = non scritta (null);
+ * assente = lasciare com'è (chi chiamava prima non la manda).
+ */
+const cutoffField = z.preprocess(
+  (value) => (value === undefined ? undefined : toTrimmedString(value)),
+  z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) return undefined;
+      if (value === '') return null;
+      const minutes = parseTimeInput(value);
+      if (minutes === null) {
+        ctx.addIssue({ code: 'custom', message: 'invalid_time' });
+        return z.NEVER;
+      }
+      return minutes;
+    }),
+);
+
 /**
  * "Pedidos en línea" (ADR-067): se chi compra può ordinare dalla pagina e con quanti giorni di
- * anticipo (0 = anche per oggi).
+ * anticipo (0 = anche per oggi). Dal marketplace M4-1 (ADR-093) anche come consegna la fioreria
+ * (a domicilio, ritiro in negozio o tutti e due), fino a che ora prende gli ordini per oggi
+ * (obbligatoria con l'anticipo 0) e in quanti giorni li accetta (1–3). I tre campi nuovi, assenti,
+ * restano come sono.
  */
-export const onlineOrderSettingsSchema = z.object({
-  ordersEnabled: checkboxField(),
-  minLeadDays: requiredInteger({ min: 0, max: 14 }),
-  /** M3-3: anche lo staff accetta e rifiuta gli ordini online (spento di default). */
-  staffCanAccept: checkboxField(),
-});
+export const onlineOrderSettingsSchema = z
+  .object({
+    ordersEnabled: checkboxField(),
+    minLeadDays: requiredInteger({ min: 0, max: 14 }),
+    /** M3-3: anche lo staff accetta e rifiuta gli ordini online (spento di default). */
+    staffCanAccept: checkboxField(),
+    /** M4-1, i tre campi: assenti = lasciare com'è. */
+    fulfillment: z.enum(STORE_FULFILLMENT_OPTIONS, { error: 'invalid_option' }).optional(),
+    sameDayCutoff: cutoffField,
+    acceptDays: requiredInteger({
+      min: MARKETPLACE_ORDER_LIMITS.acceptDaysMin,
+      max: MARKETPLACE_ORDER_LIMITS.acceptDaysMax,
+    }).optional(),
+  })
+  .superRefine((value, ctx) => {
+    // Con «Per lo stesso giorno» l'ora limite serve: vuota (non assente) è un errore del campo.
+    if (value.minLeadDays === 0 && value.sameDayCutoff === null) {
+      ctx.addIssue({ code: 'custom', path: ['sameDayCutoff'], message: 'required' });
+    }
+  });
 export type OnlineOrderSettingsInput = z.infer<typeof onlineOrderSettingsSchema>;
+
+/**
+ * Come consegna la fioreria (M4-1): il ritiro in negozio vuole l'indirizzo del negozio (chi compra
+ * deve sapere dove andare). Codice dell'errore del campo, o null.
+ */
+export function fulfillmentModesProblem(input: {
+  readonly offersPickup: boolean;
+  readonly hasPickupAddress: boolean;
+}): 'store_pickup_needs_address' | null {
+  return input.offersPickup && !input.hasPickupAddress ? 'store_pickup_needs_address' : null;
+}
 
 /**
  * Cosa manca per ricevere ordini: chi compra deve sapere come pagare (il pagamento è diretto con

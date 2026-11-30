@@ -1,23 +1,43 @@
 /**
  * Opzioni di consegna per i form degli ordini (ADR-055): fasce della fioreria come scelte rapide,
- * giorni di chiusura per l'avviso, costo proposto per i nuovi ordini a domicilio e, se la fioreria
+ * giorni di chiusura e chiusure per data (M4-1) per l'avviso, costo proposto per i nuovi ordini a domicilio e, se la fioreria
  * ha le fasce di distanza e la posizione della tienda, il calcolo per distanza (ADR-069). Lato server.
  */
 import { getTranslations } from 'next-intl/server';
-import { getDeliverySettings, type CustomerAddressDto, type TenantContext } from '@floral/core';
+import {
+  getDeliveryLoad,
+  getDeliverySettings,
+  type CustomerAddressDto,
+  type TenantContext,
+} from '@floral/core';
 import { minorToDecimalString } from '@floral/domain';
 import type { SavedAddressOption } from '@/app/app/[tenantSlug]/orders/order-forms';
 
-export async function deliveryFormOptions(ctx: TenantContext) {
-  const settings = await getDeliverySettings(ctx);
+export async function deliveryFormOptions(
+  ctx: TenantContext,
+  options: {
+    /** M4-2: l'ordine che si sta cambiando non conta negli avvisi della capienza. */
+    readonly excludeOrderId?: string;
+  } = {},
+) {
+  const [settings, load] = await Promise.all([
+    getDeliverySettings(ctx),
+    getDeliveryLoad(ctx, { excludeOrderId: options.excludeOrderId }),
+  ]);
   const t = await getTranslations('orders');
   return {
     windows: settings.windows.map((window) => ({
       start: window.start,
       end: window.end,
       label: t('window', { start: window.start, end: window.end }),
+      // M4-1: i giorni in cui la fioreria offre la fascia, per l'avviso al banco.
+      weekdays: window.weekdays,
     })),
     closedWeekdays: settings.closedWeekdays,
+    /** M4-1: le chiusure per data da oggi in poi, per l'avviso al banco (non bloccano). */
+    closures: settings.closures.map(({ startDate, endDate }) => ({ startDate, endDate })),
+    /** M4-2: limiti e conti degli ordini, per l'avviso al banco (non bloccano). */
+    load,
     /** Per i nuovi ordini; vuoto se la fioreria non ne ha uno. */
     defaultFee:
       settings.defaultFeeMinor > 0

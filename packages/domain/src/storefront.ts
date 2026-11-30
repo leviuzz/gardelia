@@ -10,11 +10,13 @@ import { z } from 'zod';
 import { formatArrangeSegment, parseArrangeSegment, type CartArrange } from './arrange';
 import { addDays, compareDates, type CalendarDate } from './calendar';
 import { formatColorChoices, parseColorChoices, type ColorChoice } from './color-choices';
+import { NO_CAPACITY, dayIsFull, type CapacityState } from './delivery-capacity';
 import { isUuid } from './ids';
 import {
   MARKETPLACE_ORDER_LIMITS,
   earliestMarketplaceDate,
   marketplaceDateProblem,
+  type MarketplaceDayRules,
 } from './marketplace-order';
 import {
   CATALOG_OCCASIONS,
@@ -204,12 +206,14 @@ export function planStorefront(
 
 /**
  * Primo giorno che chi compra può scegliere: oggi più l'anticipo della fioreria, saltando i giorni
- * di chiusura. Null se nei prossimi 60 giorni non c'è un giorno aperto (niente pulsante d'ordine).
- * È sempre un giorno che `marketplaceDateProblem` accetta.
+ * di chiusura, le chiusure per data e oggi dopo l'ora limite (M4-1) e i giorni pieni (M4-2, con la
+ * capienza). Null se nei prossimi 60 giorni non c'è un giorno aperto (niente pulsante d'ordine). È
+ * sempre un giorno che `marketplaceDateProblem` accetta.
  */
 export function firstOrderableDate(
   today: CalendarDate,
-  rules: { readonly minLeadDays: number; readonly closedWeekdays: readonly number[] },
+  rules: Omit<MarketplaceDayRules, 'today'>,
+  capacity: CapacityState = NO_CAPACITY,
 ): CalendarDate | null {
   const last = addDays(today, MARKETPLACE_ORDER_LIMITS.scheduleDaysMax);
   for (
@@ -217,7 +221,10 @@ export function firstOrderableDate(
     compareDates(date, last) <= 0;
     date = addDays(date, 1)
   ) {
-    if (marketplaceDateProblem(date, { today, ...rules }) === null) return date;
+    // M4-2: anche un giorno pieno si salta.
+    if (marketplaceDateProblem(date, { today, ...rules }) === null && !dayIsFull(capacity, date)) {
+      return date;
+    }
   }
   return null;
 }

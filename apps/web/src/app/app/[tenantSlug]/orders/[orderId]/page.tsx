@@ -31,7 +31,6 @@ import {
   type TenantContext,
 } from '@floral/core';
 import {
-  MARKETPLACE_ORDER_LIMITS,
   MX_REGIONS,
   ORDER_HOLD_DAYS,
   PHOTO_LIMITS,
@@ -282,7 +281,9 @@ export default async function OrderPage({
     })),
   }));
   const customer = order.editable ? await getCustomer(ctx, order.customer.id) : null;
-  const deliveryOptions = order.editable ? await deliveryFormOptions(ctx) : null;
+  const deliveryOptions = order.editable
+    ? await deliveryFormOptions(ctx, { excludeOrderId: order.id })
+    : null;
   const delivery = order.deliveryAddress;
 
   return (
@@ -396,9 +397,7 @@ export default async function OrderPage({
               <Globe className="size-5 text-primary" aria-hidden="true" />
               {t('orders.online.panelTitle')}
             </CardTitle>
-            <CardDescription>
-              {t('orders.online.panelBody', { days: MARKETPLACE_ORDER_LIMITS.acceptDays })}
-            </CardDescription>
+            <CardDescription>{t('orders.online.panelBody')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* La scadenza (M3): la stessa regola dell'annullamento automatico e del promemoria. */}
@@ -539,6 +538,8 @@ export default async function OrderPage({
                     }}
                     windows={deliveryOptions.windows}
                     closedWeekdays={deliveryOptions.closedWeekdays}
+                    closures={deliveryOptions.closures}
+                    load={deliveryOptions.load}
                     freeDelivery={onlineOrderNeedsFreeDeliveryConfirmation(order)}
                   />
                 ) : null}
@@ -812,6 +813,8 @@ export default async function OrderPage({
                     submitLabel={t('orders.form.save')}
                     windows={deliveryOptions.windows}
                     closedWeekdays={deliveryOptions.closedWeekdays}
+                    closures={deliveryOptions.closures}
+                    load={deliveryOptions.load}
                     distance={deliveryOptions.distance}
                     notifyBuyer={order.canNotifyCustomer}
                     addresses={savedAddressOptions(customer.addresses)}

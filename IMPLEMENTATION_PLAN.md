@@ -1770,7 +1770,97 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 fatto sul ramo di lavoro
+### Marketplace M4 — chiusura: revisione minuziosa di tutto M4 (30/11, ADR-093)
+
+- **Revisione:** `/code-review` a livello xhigh su tutto il diff di M4 (M4-1 e M4-2, da `07c1925`),
+  più la mia rilettura con l'elenco fisso. 11 punti dalla revisione (10 corretti, 1 lasciato com'è
+  perché è il PROPOSTO 7) e 2 trovati da me, ognuno con il suo test (`df3892b`):
+  - i giorni per accettare copiati sull'ordine all'invio (`Order.acceptDays`, migrazione
+    `order_accept_days`): cambiarli vale per gli ordini che arrivano dopo, come prometteva il
+    servizio (prima un ordine a cui avevamo scritto «3 giorni» si annullava dopo 1);
+  - «Accetta» dopo la scadenza risponde `order_expired` anche senza email da mandare;
+  - i testi del giorno e della fascia pieni all'invio (le chiavi non tornavano: chi compra vedeva
+    «dato non valido»), con un test su tutti i codici d'errore di consegne e modulo d'ordine;
+  - una fascia con tutti i giorni tolti è un errore, non «tutti i giorni»;
+  - nella ricerca per indirizzo chi fa solo il ritiro ha un gruppo suo («para recoger en la
+    tienda»);
+  - fuori zona, a chi consegna soltanto non si propone il ritiro;
+  - gli errori accanto al modo di consegna e alle fasce di «Prepara il giorno»;
+  - le stesse date di una chiusura due volte sono una chiusura sola (mio);
+  - `tenantId` esplicito nelle scritture nuove; tolta una funzione che nessuno usava.
+- **Trovati dall'E2E completo:**
+  - l'E2E della capienza non reggeva gli ordini lasciati dai giri di prima nel database locale:
+    ora sceglie due giorni senza ordini (`118f367`);
+  - di prima (ADR-081): con più di 200 fiori compatibili un fiore mancante mandava in errore la
+    pagina dell'ordine; i sostituti si controllano a gruppi di 200, con il test.
+- **Controlli:** lint, formato, tipi, 1867 test (177 file), build; E2E completo in locale.
+
+### Marketplace M4-2 «Capienza, giorni di punta e zona» (30/11, ADR-093) — sul ramo di lavoro
+
+- **Piano:** `docs/MARKETPLACE_FLOWS.md` §11 (piano di dettaglio del 30/11, dopo M4-1).
+- **Fatto:**
+  - S1 dominio (`9d64b99`): limiti per fascia e per giorno, i limiti di una data con il giorno
+    preparato al posto di quelli di sempre, giorno e fascia pieni, il calendario con i pieni, il
+    primo giorno che salta i pieni, l'avviso del banco, lo schema di «Prepara il giorno», una zona di
+    consegna (`deliveryZoneKm`) per ricerca, vetrina e ordine;
+  - S2 migrazione `delivery_capacity` (`8ece9a4`): `DeliveryWindow.capacity`,
+    `Tenant.deliveryDailyCapacity`, `DeliveryDayPlan` e `DeliveryDayWindowCapacity` con CHECK, FK
+    composite e RLS; 3 test RLS (i CHECK e la fascia cancellata che porta via i suoi limiti,
+    l'isolamento fra fiorerie, la fascia di un'altra fioreria rifiutata anche nel contesto di
+    sistema), più l'inventario delle tabelle che le controlla da solo;
+  - S3 servizi (`31aa08f`): limiti e conti in `loadOrderDaysTx`, l'invio che riconta sotto il lock
+    per fioreria e giorno, Impostazioni (capienza delle fasce e del giorno, giorni preparati, giorni
+    di punta), `getDeliveryLoad` per il banco, Ordini → Giorno e Calendario, la zona in vetrina,
+    ricerca e invio; `delivery-capacity.test.ts` (13 test, con due invii insieme sull'ultimo posto e
+    l'isolamento A↔B);
+  - S4 pagine (`29d6a65`, `3b85910`): Impostazioni → Consegne («Ordini al massimo», «Ordini al
+    giorno al massimo», «Giorni speciali» con «Prepara il giorno»), il calendario e le fasce «Sin
+    lugar» nel modulo d'ordine, gli errori dell'invio, Ordini → Giorno («1 su 1», «Piena») e
+    Calendario (pieni e preparati), gli avvisi al banco, la zona in vetrina; testi nelle tre lingue;
+    E2E `delivery-capacity.spec.ts` a 320 px;
+  - S5 documenti: ADR-093 con M4-2, ARCHITECTURE, MARKETPLACE_FLOWS §11, V1_SCOPE,
+    ORDERS_MARKETPLACE_PLAN, termini per chi compra (§3) e `docs/legal/README.md` punto 12,
+    `legal:sync`.
+- **Controlli:** lint, formato, tipi, 1840 test (176 file); E2E toccati verdi in locale
+  (`delivery-capacity` e i 39 dei flussi di consegna, ordini, vetrina e negozio online).
+- **Da confermare dal founder:** i PROPOSTO di M4-2 (ADR-093).
+- **Prossimo:** la revisione minuziosa di tutto M4 (`/code-review` xhigh e l'elenco fisso), le
+  correzioni con un test ciascuna, i controlli completi con l'E2E completo, la CI, staging e il
+  recap; poi il piano di dettaglio di M8.
+
+### Marketplace M4-1 «Giorni e orari» (30/11, ADR-093) — sul ramo di lavoro
+
+- **Piano:** `docs/MARKETPLACE_FLOWS.md` §11. Due rilasci: M4-1 «Giorni e orari» (qui) e M4-2
+  «Capienza, giorni di punta e zona», con il suo piano di dettaglio prima di partire.
+- **Fatto:**
+  - S1 dominio (`07c1925`): fasce con i loro giorni, chiusure per data, ora limite per gli ordini di
+    oggi (anche nel fuso della fioreria), il calendario dei 60 giorni con lo stato di ogni giorno, la
+    scadenza con i giorni della fioreria, gli schemi delle Impostazioni;
+  - S2 migrazione `delivery_calendar` (`fb49939`): `DeliveryWindow.weekdays`, `DeliveryClosure` con
+    RLS, `OnlineStore` con modi, ora limite (14:00 a chi aveva già l'anticipo 0) e giorni per
+    accettare, le funzioni della scadenza e del promemoria con i giorni della fioreria, la ricerca
+    con modi, ora limite e chiusure; test RLS e le funzioni SQL contro il dominio;
+  - S3 servizi (`b463bf9`, `06d640a`, `db81510`): Impostazioni (giorni delle fasce, chiusure con il
+    conteggio degli ordini, «Ordini online»), il lettore unico `loadOrderDaysTx`, modulo d'ordine con
+    il calendario e invio che ricontrolla modo, giorno e fascia, vetrina e ricerca, «Accetta» e le
+    risposte di chi compra dopo la scadenza che annullano l'ordine (`expirePendingOrderIfDueTx`),
+    Ordini → Giorno e Calendario con le chiusure; `delivery-calendar.test.ts`;
+  - S4 pagine (`72fa958`, `901ab53`): Impostazioni → Consegne e → Negozio online → «Ordini online»,
+    il calendario del modulo d'ordine, vetrina e ricerca con modi e chiusure, i testi con i giorni
+    della fioreria, Ordini → Giorno e Calendario, gli avvisi al banco (data chiusa, fascia fuori
+    giorno); testi nelle tre lingue; E2E `delivery-calendar.spec.ts` a 320 px e gli aiuti del
+    calendario negli E2E di prima;
+  - S5 documenti: ADR-093, ARCHITECTURE, MARKETPLACE_FLOWS §11, V1_SCOPE, termini per chi compra
+    (§3) e `docs/legal/README.md` punto 12, `legal:sync`.
+- **Controlli:** lint, formato, tipi, 1814 test (174 file), build; E2E toccati verdi in locale
+  (`delivery-calendar`, `delivery`, `errors`, `marketplace-*`, `storefront*`, `online-store`,
+  `orders`, `orders-day`, `public-links`, `buyer-privacy`).
+- **Da confermare dal founder:** i PROPOSTO di M4-1 (ADR-093), fra cui la prossima chiusura in
+  vetrina sui 60 giorni del calendario invece dei 14 del piano.
+- **Prossimo:** M4-2 (sopra), poi la revisione minuziosa di tutto M4, i controlli completi, la CI,
+  staging e il recap.
+
+### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 su staging (30/11)
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §10. Due rilasci: M9-1 «Componi e ordina» (il fiorista
   sceglie cosa offrire con un consenso per articolo; chi compra compone con le foto, vede prezzo e
@@ -1810,8 +1900,14 @@ founder il 26/11, in cinque passi come M3-1.
     30 boceti al minuto per persona (`requestWindow`, lo stesso di Google Places);
   - niente scheda né pagina con tutti i fiori offerti esauriti; la chiave React per articolo; il
     `tenantId` esplicito nell'aggiornamento del consenso.
-- **Prossimo:** i controlli completi (build, E2E completo), la CI e staging; M9-2 con il suo piano
-  dopo le risposte del founder; intanto il piano di dettaglio di M4.
+- **Controlli:** lint, formato, tipi, 1774 test (172 file), build ed E2E completo in locale (138 su
+  138).
+- **CI e staging:** CI run 352 verde su `e45dcbb` (commit delle correzioni), E2E compreso; la run 351
+  su `d986851` era verde. Merge `54b4e20` su `staging` (`--no-ff`, autore il founder), CI run 353
+  verde su `staging`. La migrazione `storefront_designer` la applica il deploy di Vercel; nessuna
+  variabile nuova.
+- **Prossimo:** M9-2 con il suo piano dopo le risposte del founder; intanto M4 «Calendario e
+  capienza», con il piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §11.
 
 ### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — su staging
 

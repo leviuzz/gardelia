@@ -14,6 +14,8 @@ export * from './csv-export';
 export * from './customer-import';
 export * from './customer-timeline';
 export * from './delivery';
+export * from './delivery-calendar';
+export * from './delivery-capacity';
 export * from './exact-preview';
 export * from './floral-care';
 export * from './floral-care-visit';

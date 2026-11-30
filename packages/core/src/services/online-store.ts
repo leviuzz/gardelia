@@ -7,7 +7,15 @@
 import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  DEFAULT_SAME_DAY_CUTOFF_MINUTES,
+  MARKETPLACE_ORDER_LIMITS,
   ONLINE_ITEM_TYPES,
+  formatTimeOfDay,
+  diffFields,
+  fulfillmentFlags,
+  fulfillmentModesProblem,
+  storeFulfillment,
+  type StoreFulfillment,
   arrangePaperColors,
   deliveryFeeSummary,
   isArrangePaper,
@@ -53,6 +61,12 @@ export interface OnlineStoreSettingsDto {
   /** Ordini online (ADR-067): accesi, anticipo minimo, cosa manca per accenderli. */
   readonly ordersEnabled: boolean;
   readonly minLeadDays: number;
+  /** M4-1: come consegna la fioreria (a domicilio, ritiro in negozio o tutti e due). */
+  readonly fulfillment: StoreFulfillment;
+  /** M4-1: fino a che ora si prendono gli ordini per oggi ("HH:MM"), o null. */
+  readonly sameDayCutoff: string | null;
+  /** M4-1: i giorni per accettare un ordine prima che si annulli da solo (1–3). */
+  readonly acceptDays: number;
   /**
    * «Anche lo staff può accettare e rifiutare gli ordini online» (M3-3): spento di default. Vale per
    * accettare, rifiutare, chiedere conferma, proporre una data e cambiare un ordine da accettare.
@@ -179,6 +193,12 @@ export async function getOnlineStoreSettings(ctx: TenantContext): Promise<Online
     coverId: store?.coverId ?? null,
     ordersEnabled: store?.ordersEnabled ?? false,
     minLeadDays: store?.minLeadDays ?? 1,
+    fulfillment: store ? storeFulfillment(store) : 'both',
+    sameDayCutoff:
+      typeof store?.sameDayCutoffMinutes === 'number'
+        ? formatTimeOfDay(store.sameDayCutoffMinutes)
+        : null,
+    acceptDays: store?.acceptDays ?? MARKETPLACE_ORDER_LIMITS.acceptDays,
     staffCanAccept: store?.staffCanAccept ?? false,
     ordersBlockers: onlineOrdersBlockers({ paymentMethods, contactPhone }),
     pendingOrders,
@@ -257,7 +277,11 @@ export async function updateOnlineStore(ctx: TenantContext, rawInput: unknown): 
 /**
  * "Pedidos en línea" (ADR-067): se chi compra può ordinare dalla pagina e con quanti giorni di
  * anticipo. Accenderli richiede un modo di pagare e il telefono; spegnerli non tocca gli ordini già
- * arrivati (si accettano o rifiutano come sempre). M3-3: anche se lo staff li può accettare.
+ * arrivati (si accettano o rifiutano come sempre). M3-3: anche se lo staff li può accettare. M4-1
+ * (ADR-093): come consegna la fioreria (il ritiro vuole l'indirizzo del negozio), fino a che ora
+ * prende gli ordini per oggi (con l'anticipo 0 serve: se non l'ha ancora scelta, vale quella
+ * proposta, le 14:00) e in quanti giorni li accetta. I campi assenti restano come sono; i cambi
+ * valgono per gli ordini che arrivano dopo.
  */
 export async function updateOnlineOrderSettings(
   ctx: TenantContext,
@@ -272,13 +296,44 @@ export async function updateOnlineOrderSettings(
     await tx.$queryRaw`SELECT "tenantId" FROM "OnlineStore" WHERE "tenantId" = ${ctx.tenantId}::uuid FOR UPDATE`;
     const { store, contactPhone } = await readState(tx, ctx);
     if (!store) return;
-    if (
-      store.ordersEnabled === input.ordersEnabled &&
-      store.minLeadDays === input.minLeadDays &&
-      store.staffCanAccept === input.staffCanAccept
-    ) {
-      return;
+    const modes = input.fulfillment ? fulfillmentFlags(input.fulfillment) : store;
+    const next = {
+      ordersEnabled: input.ordersEnabled,
+      minLeadDays: input.minLeadDays,
+      staffCanAccept: input.staffCanAccept,
+      offersDelivery: modes.offersDelivery,
+      offersPickup: modes.offersPickup,
+      sameDayCutoffMinutes:
+        input.sameDayCutoff !== undefined
+          ? input.sameDayCutoff
+          : input.minLeadDays === 0 && store.sameDayCutoffMinutes === null
+            ? DEFAULT_SAME_DAY_CUTOFF_MINUTES
+            : store.sameDayCutoffMinutes,
+      acceptDays: input.acceptDays ?? store.acceptDays,
+    };
+    if (input.fulfillment && next.offersPickup) {
+      // Chi ritira deve sapere dove andare: l'indirizzo della sede principale (anche se il modo
+      // non cambia: così il modulo lo dice).
+      const location = await tx.location.findFirst({
+        where: { tenantId: ctx.tenantId, isPrimary: true },
+        select: { addressLine1: true },
+      });
+      const problem = fulfillmentModesProblem({
+        offersPickup: true,
+        hasPickupAddress: Boolean(location?.addressLine1.trim()),
+      });
+      if (problem) throw new ValidationError({ fulfillment: problem });
     }
+    const changes = diffFields(store, next, [
+      'ordersEnabled',
+      'minLeadDays',
+      'staffCanAccept',
+      'offersDelivery',
+      'offersPickup',
+      'sameDayCutoffMinutes',
+      'acceptDays',
+    ]);
+    if (Object.keys(changes).length === 0) return;
     if (input.ordersEnabled && !store.ordersEnabled) {
       const [blocker] = onlineOrdersBlockers({
         paymentMethods: store.paymentMethods,
@@ -289,9 +344,7 @@ export async function updateOnlineOrderSettings(
     await tx.onlineStore.update({
       where: { tenantId: ctx.tenantId },
       data: {
-        ordersEnabled: input.ordersEnabled,
-        minLeadDays: input.minLeadDays,
-        staffCanAccept: input.staffCanAccept,
+        ...next,
         // Senza ordini online niente «Disegna il tuo ramo» (M9-1, CHECK nel database).
         ...(input.ordersEnabled ? {} : { designerEnabled: false }),
       },
@@ -302,15 +355,7 @@ export async function updateOnlineOrderSettings(
       entityId: ctx.tenantId,
       metadata: {
         changes: {
-          ...(store.ordersEnabled !== input.ordersEnabled
-            ? { ordersEnabled: { from: store.ordersEnabled, to: input.ordersEnabled } }
-            : {}),
-          ...(store.minLeadDays !== input.minLeadDays
-            ? { minLeadDays: { from: store.minLeadDays, to: input.minLeadDays } }
-            : {}),
-          ...(store.staffCanAccept !== input.staffCanAccept
-            ? { staffCanAccept: { from: store.staffCanAccept, to: input.staffCanAccept } }
-            : {}),
+          ...changes,
           ...(!input.ordersEnabled && store.designerEnabled
             ? { designerEnabled: { from: true, to: false } }
             : {}),

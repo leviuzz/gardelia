@@ -81,6 +81,8 @@ interface BuyerOrderRow {
   readonly buyerUserId: string | null;
   readonly createdAt: Date;
   readonly scheduledDate: Date | null;
+  /** I giorni per accettare copiati all'invio (M4); null per gli ordini di prima. */
+  readonly acceptDays: number | null;
 }
 
 export interface BuyerOrderScope {
@@ -97,6 +99,7 @@ const buyerOrderSelect = {
   buyerUserId: true,
   createdAt: true,
   scheduledDate: true,
+  acceptDays: true,
 } as const;
 
 /**
@@ -265,7 +268,8 @@ export async function getBuyerOrder(
       }),
       tx.onlineStore.findUnique({
         where: { tenantId: shop.tenantId },
-        select: { publishedAt: true, ordersEnabled: true },
+        // M4-1: i giorni per accettare, per la scadenza mostrata.
+        select: { publishedAt: true, ordersEnabled: true, acceptDays: true },
       }),
       tx.orderLine.count({
         where: { tenantId: shop.tenantId, orderId: order.id, catalogItemId: { not: null } },
@@ -349,6 +353,7 @@ export async function getBuyerOrder(
               changeAnsweredAt: change?.answeredAt ?? null,
             },
             publicShop.timezone,
+            order.acceptDays ?? store?.acceptDays,
           )
         : null,
       change:

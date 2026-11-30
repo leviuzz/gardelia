@@ -80,6 +80,8 @@ import {
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
+import { shopAcceptDaysTx } from '../delivery-calendar';
+import { expirePendingOrderIfDueTx } from '../order-expiry';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { logger } from '../logger';
 import type { EmailMessage } from '../mailer';
@@ -343,9 +345,15 @@ function dateString(date: Date): string {
   return formatDateParts(dateToParts(date)) ?? '';
 }
 
+/** Il fuso e i giorni per accettare della fioreria (M4-1): servono alla scadenza mostrata. */
+interface ShopClock {
+  readonly timeZone: string;
+  readonly acceptDays: number;
+}
+
 function toSummary(
   order: OrderWithCustomer,
-  timeZone: string,
+  clock: ShopClock,
   unreadMessages = 0,
 ): OrderSummaryDto {
   const pending = order.placedOnline && order.status === 'PENDING_ACCEPTANCE';
@@ -377,7 +385,9 @@ function toSummary(
             changeAskedAt: order.changeRequest?.askedAt ?? null,
             changeAnsweredAt: order.changeRequest?.answeredAt ?? null,
           },
-          timeZone,
+          clock.timeZone,
+          // M4: i giorni copiati sull'ordine all'invio, se no quelli della fioreria.
+          order.acceptDays ?? clock.acceptDays,
         )
       : null,
     changeStatus:
@@ -572,8 +582,9 @@ export async function listOrders(
       ctx.tenantId,
       orders.filter((order) => order.placedOnline).map((order) => order.id),
     );
+    const clock = { timeZone: ctx.timezone, acceptDays: await shopAcceptDaysTx(tx, ctx.tenantId) };
     return {
-      items: orders.map((order) => toSummary(order, ctx.timezone, unread.get(order.id) ?? 0)),
+      items: orders.map((order) => toSummary(order, clock, unread.get(order.id) ?? 0)),
       total,
       page,
       pageCount,
@@ -613,7 +624,8 @@ export async function listCustomerOrders(
       orderBy: { number: 'desc' },
       take: 50,
     });
-    return orders.map((order) => toSummary(order, ctx.timezone));
+    const clock = { timeZone: ctx.timezone, acceptDays: await shopAcceptDaysTx(tx, ctx.tenantId) };
+    return orders.map((order) => toSummary(order, clock));
   });
 }
 
@@ -706,6 +718,8 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
       !hasPermission(ctx, 'orders:write') &&
       hasPermission(ctx, 'orders:accept') &&
       (await staffCanAcceptTx(tx, ctx.tenantId));
+    // M4-1: i giorni per accettare della fioreria, per la scadenza mostrata.
+    const acceptDays = pendingOnline ? await shopAcceptDaysTx(tx, ctx.tenantId) : 0;
     return {
       order,
       lines,
@@ -715,10 +729,12 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
       unread,
       change,
       staffHandles,
+      acceptDays,
     };
   });
   if (!result) return notFound(ctx, 'Order', orderId);
-  const { order, lines, payments, events, shopOrigin, unread, change, staffHandles } = result;
+  const { order, lines, payments, events, shopOrigin, unread, change, staffHandles, acceptDays } =
+    result;
   const site = shopOrigin
     ? freshCoordinates(
         {
@@ -769,7 +785,7 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
         }
       : null;
   return {
-    ...toSummary(order, ctx.timezone, unread),
+    ...toSummary(order, { timeZone: ctx.timezone, acceptDays }, unread),
     quote: order.quote
       ? { id: order.quote.id, numberLabel: formatQuoteNumber(order.quote.number) }
       : null,
@@ -1605,6 +1621,14 @@ export async function acceptOnlineOrder(
     if (!order) return null;
     await assertCanHandlePendingOnlineTx(tx, ctx);
     if (order.status !== 'PENDING_ACCEPTANCE') throw new ConflictError('order_not_pending');
+    // M4-1: oltre la scadenza (i giorni per accettare della fioreria) l'ordine si annulla adesso,
+    // come farebbe il lavoro di ogni giorno, con le stesse email; poi la risposta è `order_expired`.
+    const expiry = await expirePendingOrderIfDueTx(
+      tx,
+      { tenantId: ctx.tenantId, orderId: order.id, trigger: 'accept' },
+      mail,
+    );
+    if (expiry.expired) return { expired: true, message: null, expiredMails: expiry.mails };
     const today = partsToDate(todayInTimeZone(ctx.timezone));
     if (!order.scheduledDate || order.scheduledDate < today) {
       throw new ConflictError('order_date_passed');
@@ -1638,10 +1662,18 @@ export async function acceptOnlineOrder(
       metadata: { number: formatOrderNumber(order.number), freeDelivery },
     });
     return {
+      expired: false,
       message: mail ? await buyerOrderMail(tx, ctx.tenantId, order.id, 'accepted', mail) : null,
+      expiredMails: [] as EmailMessage[],
     };
   });
   if (!found) return notFound(ctx, 'Order', orderId);
+  // Annullato perché scaduto: lo si dice sempre, anche senza email da mandare.
+  if (found.expired) {
+    if (mail && found.expiredMails.length > 0)
+      await sendOrderMails(mail.mailer, found.expiredMails);
+    throw new ConflictError('order_expired');
+  }
   if (mail && found.message) await sendOrderMails(mail.mailer, [found.message]);
 }
 

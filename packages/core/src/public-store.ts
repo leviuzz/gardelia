@@ -17,6 +17,7 @@ import {
   careBookingPriceFrom,
   colorChoiceLines,
   deliveryFeeSummary,
+  deliveryZoneKm,
   firstOrderableDate,
   formatTimeOfDay,
   hasOpeningHours,
@@ -31,7 +32,6 @@ import {
   resolveLocale,
   sizeGroupSummary,
   toIsoDate,
-  todayInTimeZone,
   type Availability,
   type CartArrange,
   type CartLine,
@@ -49,6 +49,7 @@ import {
   type StorefrontServiceKind,
   type SupportedLocale,
 } from '@floral/domain';
+import { loadOrderDaysTx, nextClosureDto, windowDto, type WindowDto } from './delivery-calendar';
 import { NotFoundError } from './errors';
 import { logger } from './logger';
 import { loadOpeningHours } from './services/opening-hours';
@@ -109,18 +110,34 @@ export interface PublicStoreDto {
   /** Orari di apertura, da domenica (0) a sabato; null se la fioreria non li ha indicati. */
   readonly openingHours: readonly OpeningDay[] | null;
   readonly delivery: {
-    readonly windows: readonly { readonly start: string; readonly end: string }[];
+    /** Le fasce con i loro giorni della settimana (M4-1). */
+    readonly windows: readonly WindowDto[];
     readonly closedWeekdays: readonly number[];
+    /** Come consegna la fioreria (M4-1): a domicilio, ritiro in negozio, o tutti e due. */
+    readonly offersDelivery: boolean;
+    readonly offersPickup: boolean;
+    /** Fino a che ora si prendono gli ordini per oggi ("HH:MM"), solo con l'anticipo 0 (M4-1). */
+    readonly sameDayCutoff: string | null;
+    /**
+     * La prossima chiusura per data che tocca i prossimi 60 giorni (M4-1), solo le date: chi compra
+     * non vede la nota della fioreria. Null se non ce n'è.
+     */
+    readonly nextClosure: { readonly startDate: string; readonly endDate: string } | null;
     /** Costo di consegna abituale (0 = da concordare o gratis: la pagina non promette nulla). */
     readonly defaultFeeMinor: number;
     /** Costo per distanza (ADR-069), dalla fascia più vicina; vuoto se la fioreria non lo usa. */
     readonly feeTiers: readonly { readonly maxKm: number; readonly feeMinor: number }[];
-    readonly radiusKm: number | null;
+    /**
+     * La zona di consegna (M4-2, `deliveryZoneKm`): fin dove arriva l'ultima fascia di costo, se no
+     * il raggio della sede; null = nessuna zona («Entregamos hasta» non si dice).
+     */
+    readonly zoneKm: number | null;
     /** Il costo in una riga per la testata (M1): mai «gratis» per un costo a 0. */
     readonly feeSummary: DeliveryFeeSummary;
     /**
      * Primo giorno che si può scegliere in un ordine online (`YYYY-MM-DD`, ora della fioreria),
-     * saltando i giorni chiusi; null se non ce n'è uno nei prossimi 60 giorni.
+     * saltando i giorni chiusi, le chiusure per data e oggi dopo l'ora limite (M4-1); null se non
+     * ce n'è uno nei prossimi 60 giorni.
      */
     readonly firstDate: string | null;
     /** Oggi nell'ora della fioreria (`YYYY-MM-DD`): «desde hoy», «desde mañana». */
@@ -520,7 +537,7 @@ export async function readStoreHeaderTx(
   tx: TransactionClient,
   tenantId: string,
 ): Promise<PublicStoreDto> {
-  const [tenant, store, location, windows, feeTiers, openingHours] = await Promise.all([
+  const [tenant, store, location, days, feeTiers, openingHours] = await Promise.all([
     tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
       select: {
@@ -546,11 +563,8 @@ export async function readStoreHeaderTx(
         deliveryRadiusKm: true,
       },
     }),
-    tx.deliveryWindow.findMany({
-      where: { tenantId },
-      orderBy: [{ startMinutes: 'asc' }, { endMinutes: 'asc' }],
-      select: { startMinutes: true, endMinutes: true },
-    }),
+    // M4-1: le regole dei giorni, le stesse del modulo d'ordine.
+    loadOrderDaysTx(tx, tenantId),
     tx.deliveryFeeTier.findMany({
       where: { tenantId },
       orderBy: { maxMeters: 'asc' },
@@ -559,11 +573,9 @@ export async function readStoreHeaderTx(
     loadOpeningHours(tx, tenantId),
   ]);
   const region = (code: string) => MX_REGIONS.find((item) => item.code === code)?.name ?? code;
-  const today = todayInTimeZone(tenant.timezone);
-  const firstDate = firstOrderableDate(today, {
-    minLeadDays: store?.minLeadDays ?? 1,
-    closedWeekdays: tenant.deliveryClosedWeekdays,
-  });
+  const today = days.rules.today;
+  // M4-2: «Entrega desde …» salta anche i giorni pieni.
+  const firstDate = firstOrderableDate(today, days.rules, days.capacity);
   return {
     slug: tenant.slug,
     name: tenant.displayName,
@@ -584,17 +596,21 @@ export async function readStoreHeaderTx(
       : null,
     openingHours: hasOpeningHours(openingHours) ? openingHours : null,
     delivery: {
-      windows: windows.map((window) => ({
-        start: formatTimeOfDay(window.startMinutes),
-        end: formatTimeOfDay(window.endMinutes),
-      })),
+      windows: days.windows.map(windowDto),
       closedWeekdays: tenant.deliveryClosedWeekdays,
+      offersDelivery: days.offersDelivery,
+      offersPickup: days.offersPickup,
+      sameDayCutoff:
+        days.rules.minLeadDays === 0 && days.rules.sameDayCutoffMinutes !== null
+          ? formatTimeOfDay(days.rules.sameDayCutoffMinutes)
+          : null,
+      nextClosure: nextClosureDto(days),
       defaultFeeMinor: tenant.defaultDeliveryFeeMinor,
       feeTiers: feeTiers.map((tier) => ({
         maxKm: tier.maxMeters / 1000,
         feeMinor: tier.feeMinor,
       })),
-      radiusKm: location?.deliveryRadiusKm ?? null,
+      zoneKm: deliveryZoneKm({ tiers: feeTiers, radiusKm: location?.deliveryRadiusKm ?? null }),
       feeSummary: deliveryFeeSummary({
         defaultFeeMinor: tenant.defaultDeliveryFeeMinor,
         tierFeesMinor: feeTiers.map((tier) => tier.feeMinor),

@@ -65,7 +65,8 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
   const where = place ?? city;
   // Con un indirizzo preciso si parla di "tu dirección"; con la sola città, della colonia.
   const byAddress = place !== null;
-  const empty = result.nearby.length === 0 && result.sameCity.length === 0;
+  const empty =
+    result.nearby.length === 0 && result.pickup.length === 0 && result.sameCity.length === 0;
   // La stessa ricerca con un'altra occasione (o nessuna).
   const current: QueryValues = {
     lat: single(params.lat),
@@ -78,7 +79,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
     buyerRoutes.search({ ...current, ocasion: slug });
   // Arrivati da una scorciatoia della home senza un posto: si sceglie la città.
   const occasionCities = occasion && !where ? await listPublicStoreCities(occasionSlug) : [];
-  const found = [...result.nearby, ...result.sameCity];
+  const found = [...result.nearby, ...result.pickup, ...result.sameCity];
   const occasionsHere = CATALOG_OCCASIONS.filter((entry) =>
     found.some((store) => store.occasions.includes(entry)),
   );
@@ -90,9 +91,13 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
     const fmt = (minor: number) => money(minor, store.currency, locale);
     return {
       orders: store.ordersOnline ? t('ordersOnline') : t('whatsappOnly'),
-      firstDay: store.ordersOnline ? firstDayLabel(store, tStore, format) : null,
-      fee:
-        store.fee.exact && store.fee.summary.kind === 'fixed'
+      firstDay: store.ordersOnline
+        ? firstDayLabel(store, tStore, format, store.offersDelivery ? 'delivery' : 'pickup')
+        : null,
+      // M4-1: chi offre solo il ritiro non ha un costo di consegna.
+      fee: !store.offersDelivery
+        ? tStore('factPickupOnly')
+        : store.fee.exact && store.fee.summary.kind === 'fixed'
           ? t('feeToAddress', { fee: fmt(store.fee.summary.feeMinor) })
           : feeSummaryLabel(store.fee.summary, fmt, tStore),
     };
@@ -181,6 +186,16 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
               {t('nearbyTitle', { count: result.nearby.length })}
             </h2>
             <StoreList stores={result.nearby} t={t} facts={facts} occasion={occasionSlug} />
+          </section>
+        ) : null}
+
+        {/* M4-1: chi fa solo il ritiro non consegna a questo indirizzo, ma è vicina. */}
+        {result.pickup.length > 0 ? (
+          <section aria-labelledby="pickup" className="mt-8">
+            <h2 id="pickup" className="font-semibold">
+              {t('pickupTitle', { count: result.pickup.length })}
+            </h2>
+            <StoreList stores={result.pickup} t={t} facts={facts} occasion={occasionSlug} />
           </section>
         ) : null}
 

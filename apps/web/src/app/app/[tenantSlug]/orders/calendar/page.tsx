@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Store, Truck } from 'lucide-react';
+import { Ban, CalendarOff, ChevronLeft, ChevronRight, Sparkles, Store, Truck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
@@ -57,6 +57,12 @@ export default async function OrdersCalendarPage({
     86_400_000;
   const cells = Math.ceil((leading + total) / 7) * 7;
   const byDate = new Map(month.days.map((day) => [day.date, day]));
+  // M4-1: i giorni chiusi per data ("AAAA-MM-GG" si confrontano come testo).
+  const closedOn = (iso: string) =>
+    month.closures.some((closure) => closure.startDate <= iso && iso <= closure.endDate);
+  // M4-2: i giorni con gli ordini al massimo e quelli preparati.
+  const fullDays = new Set(month.fullDays);
+  const plannedDays = new Set(month.plannedDays);
   const title = format.dateTime(new Date(Date.UTC(month.year, month.month - 1, 15)), {
     month: 'long',
     year: 'numeric',
@@ -118,28 +124,39 @@ export default async function OrdersCalendarPage({
             }
             const iso = toIsoDate({ year: month.year, month: month.month, day: dayNumber });
             const counts = byDate.get(iso);
+            const closed = closedOn(iso);
+            const full = fullDays.has(iso);
+            const planned = plannedDays.has(iso);
             const label = format.dateTime(new Date(`${iso}T12:00:00Z`), {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
               timeZone: 'UTC',
             });
+            const dayLabel = counts
+              ? t('orders.calendar.dayLabel', {
+                  date: label,
+                  deliveries: counts.deliveries,
+                  pickups: counts.pickups,
+                })
+              : label;
             return (
               <li key={index} className="min-h-20 border-r border-b">
                 <Link
                   href={routes.orders.day({ date: iso })}
-                  aria-label={
-                    counts
-                      ? t('orders.calendar.dayLabel', {
-                          date: label,
-                          deliveries: counts.deliveries,
-                          pickups: counts.pickups,
-                        })
-                      : label
-                  }
+                  aria-label={[
+                    closed ? t('orders.calendar.closedDayLabel', { label: dayLabel }) : dayLabel,
+                    full ? t('orders.calendar.fullDay') : null,
+                    planned ? t('orders.calendar.plannedDay') : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  data-closed={closed ? 'true' : undefined}
+                  data-full={full ? 'true' : undefined}
                   className={cn(
                     'flex h-full flex-col gap-1 p-1.5 text-xs transition-colors hover:bg-muted/50 sm:p-2',
                     iso === today && 'bg-secondary/60',
+                    closed && 'bg-warning-soft/60',
                   )}
                 >
                   <span
@@ -150,6 +167,15 @@ export default async function OrdersCalendarPage({
                   >
                     {dayNumber}
                   </span>
+                  {closed ? (
+                    <CalendarOff className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  ) : null}
+                  {full || planned ? (
+                    <span className="flex items-center gap-1" aria-hidden="true">
+                      {planned ? <Sparkles className="size-3.5 text-primary" /> : null}
+                      {full ? <Ban className="size-3.5 text-warning" /> : null}
+                    </span>
+                  ) : null}
                   {counts && counts.deliveries > 0 ? (
                     <span className="flex items-center gap-1 font-medium" aria-hidden="true">
                       <Truck className="size-3.5" />
@@ -177,6 +203,24 @@ export default async function OrdersCalendarPage({
           <Store className="size-3.5" aria-hidden="true" />
           {t('orders.modes.PICKUP')}
         </span>
+        {month.closures.length > 0 ? (
+          <span className="flex items-center gap-1">
+            <CalendarOff className="size-3.5" aria-hidden="true" />
+            {t('orders.calendar.closedLegend')}
+          </span>
+        ) : null}
+        {month.fullDays.length > 0 ? (
+          <span className="flex items-center gap-1">
+            <Ban className="size-3.5" aria-hidden="true" />
+            {t('orders.calendar.fullLegend')}
+          </span>
+        ) : null}
+        {month.plannedDays.length > 0 ? (
+          <span className="flex items-center gap-1">
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            {t('orders.calendar.plannedLegend')}
+          </span>
+        ) : null}
       </p>
     </div>
   );

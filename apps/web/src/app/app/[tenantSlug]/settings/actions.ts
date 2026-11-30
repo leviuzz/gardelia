@@ -7,11 +7,13 @@
  */
 import {
   addDeliveryFeeTier,
+  addDeliveryClosure,
   addDeliveryWindow,
   changeMemberRole,
   getMailer,
   inviteMember,
   removeDeliveryFeeTier,
+  removeDeliveryClosure,
   removeDeliveryWindow,
   revokeInvitation,
   removeStoreImage,
@@ -20,6 +22,9 @@ import {
   setStoreImage,
   updateBuilderSettings,
   updateDeliverySettings,
+  updateDeliveryWindow,
+  saveDeliveryDayPlan,
+  removeDeliveryDayPlan,
   updateOnlineOrderSettings,
   updateOnlineStore,
   updateStoreArrange,
@@ -33,6 +38,7 @@ import {
 } from '@floral/core';
 import {
   OPENING_HOURS_FORM_KEYS,
+  deliveryDayPlanFromForm,
   storeArrangeFormSchema,
   storeDesignerFormSchema,
 } from '@floral/domain';
@@ -190,16 +196,106 @@ export async function updateDeliverySettingsAction(
   });
 }
 
+/**
+ * Il modulo di una fascia con i suoi giorni: il campo c'è sempre, anche senza caselle spuntate, così
+ * tutti i giorni tolti sono un errore e non «tutti i giorni» (M4-1).
+ */
+function windowForm(formData: FormData) {
+  return {
+    ...formDataToObject(formData, ['weekdays']),
+    weekdays: formData.getAll('weekdays').filter((value) => typeof value === 'string'),
+  };
+}
+
 export async function addDeliveryWindowAction(
   slug: string,
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   return runTenantAction(slug, async ({ ctx, routes }) => {
-    await addDeliveryWindow(ctx, formDataToObject(formData));
+    await addDeliveryWindow(ctx, windowForm(formData));
     return {
       revalidate: [routes.settings.general, section(routes.orders.list())],
       success: 'settings.delivery.windowAdded',
+    };
+  });
+}
+
+/** «Cambia» di una fascia: i giorni (M4-1) e gli ordini al massimo (M4-2). */
+export async function updateDeliveryWindowAction(
+  slug: string,
+  windowId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await updateDeliveryWindow(ctx, windowId, windowForm(formData));
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: 'settings.delivery.windowSaved',
+    };
+  });
+}
+
+/** «Prepara il giorno» (M4-2): la data, gli ordini al giorno e quelli di ogni fascia. */
+export async function saveDeliveryDayPlanAction(
+  slug: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const { created } = await saveDeliveryDayPlan(ctx, deliveryDayPlanFromForm(formData.entries()));
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: created ? 'settings.delivery.dayPlanSaved' : 'settings.delivery.dayPlanUpdated',
+    };
+  });
+}
+
+export async function removeDeliveryDayPlanAction(
+  slug: string,
+  planId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeDeliveryDayPlan(ctx, planId);
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: 'settings.delivery.dayPlanRemoved',
+    };
+  });
+}
+
+/** «Aggiungi chiusura» (M4-1): il messaggio dice quanti ordini cadono in quei giorni. */
+export async function addDeliveryClosureAction(
+  slug: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const { openOrders } = await addDeliveryClosure(ctx, formDataToObject(formData));
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success:
+        openOrders > 0
+          ? (t) => t('settings.delivery.closureAddedOrders', { count: openOrders })
+          : 'settings.delivery.closureAdded',
+    };
+  });
+}
+
+export async function removeDeliveryClosureAction(
+  slug: string,
+  closureId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeDeliveryClosure(ctx, closureId);
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: 'settings.delivery.closureRemoved',
     };
   });
 }

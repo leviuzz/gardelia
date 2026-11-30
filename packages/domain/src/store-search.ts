@@ -3,13 +3,16 @@
  * tiendas consegnano a un indirizzo e in che ordine.
  *
  * 1. Con le coordinate dell'indirizzo e quelle (ancora valide, ADR-059) della tienda: entra se
- *    l'indirizzo sta nel suo raggio di consegna, in ordine di distanza.
- * 2. Poi le tiendas della stessa città di cui non sappiamo la posizione (coordinate mancanti o
+ *    l'indirizzo sta nella sua zona di consegna (M4-2: l'ultima fascia di costo, se no il raggio;
+ *    `deliveryZoneKm`), in ordine di distanza.
+ * 2. Una tienda che fa solo il ritiro (M4-1) non consegna a nessun indirizzo: se è vicina (entro
+ *    `DEFAULT_DELIVERY_RADIUS_KM`) va fra quelle dove ritirare, in ordine di distanza.
+ * 3. Poi le tiendas della stessa città di cui non sappiamo la posizione (coordinate mancanti o
  *    scadute): forse consegnano, lo dirà la fioreria.
  */
 import { areCoordinatesFresh, distanceKm, type Coordinates } from './places';
 
-/** Raggio usato quando la fioreria non l'ha indicato (PROPOSTO, si cambia qui). */
+/** Zona usata quando la fioreria non ne ha una, né fasce né raggio (PROPOSTO, si cambia qui). */
 export const DEFAULT_DELIVERY_RADIUS_KM = 10;
 
 export interface DirectoryStore {
@@ -17,7 +20,10 @@ export interface DirectoryStore {
   readonly latitude: number | null;
   readonly longitude: number | null;
   readonly coordinatesAt: Date | null;
-  readonly deliveryRadiusKm: number | null;
+  /** La zona di consegna in km (`deliveryZoneKm`); null = la fioreria non ne ha una. */
+  readonly deliveryZoneKm: number | null;
+  /** M4-1: false = solo ritiro in negozio (non consegna a nessun indirizzo). */
+  readonly offersDelivery: boolean;
 }
 
 /** "Aguascalientes", " aguascalientes " e "AGUASCALIENTES" sono la stessa città; accenti ignorati. */
@@ -33,6 +39,8 @@ export function normalizeCity(value: string | null | undefined): string {
 export interface RankedStores<T> {
   /** Consegnano all'indirizzo, dalla più vicina (distanza in km, un decimale). */
   readonly nearby: readonly (T & { readonly distanceKm: number })[];
+  /** Solo ritiro, vicine all'indirizzo, dalla più vicina (M4-1). */
+  readonly pickup: readonly (T & { readonly distanceKm: number })[];
   /** Stessa città, posizione sconosciuta. */
   readonly sameCity: readonly T[];
 }
@@ -44,6 +52,7 @@ export function rankStoresForAddress<T extends DirectoryStore>(
 ): RankedStores<T> {
   const city = normalizeCity(query.city);
   const nearby: (T & { distanceKm: number })[] = [];
+  const pickup: (T & { distanceKm: number })[] = [];
   const sameCity: T[] = [];
   for (const store of stores) {
     const located =
@@ -55,8 +64,13 @@ export function rankStoresForAddress<T extends DirectoryStore>(
         latitude: store.latitude as number,
         longitude: store.longitude as number,
       });
-      if (distance <= (store.deliveryRadiusKm ?? DEFAULT_DELIVERY_RADIUS_KM)) {
-        nearby.push({ ...store, distanceKm: Math.round(distance * 10) / 10 });
+      const distanceKmRounded = Math.round(distance * 10) / 10;
+      if (!store.offersDelivery) {
+        if (distance <= DEFAULT_DELIVERY_RADIUS_KM) {
+          pickup.push({ ...store, distanceKm: distanceKmRounded });
+        }
+      } else if (distance <= (store.deliveryZoneKm ?? DEFAULT_DELIVERY_RADIUS_KM)) {
+        nearby.push({ ...store, distanceKm: distanceKmRounded });
       }
       continue;
     }
@@ -64,7 +78,8 @@ export function rankStoresForAddress<T extends DirectoryStore>(
     if (city !== '' && normalizeCity(store.city) === city) sameCity.push(store);
   }
   nearby.sort((a, b) => a.distanceKm - b.distanceKm);
-  return { nearby, sameCity };
+  pickup.sort((a, b) => a.distanceKm - b.distanceKm);
+  return { nearby, pickup, sameCity };
 }
 
 /** Le città con almeno una tienda, per scegliere senza la ricerca dell'indirizzo. */

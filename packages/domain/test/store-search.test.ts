@@ -19,7 +19,8 @@ function store(
     latitude: number | null;
     longitude: number | null;
     coordinatesAt: Date | null;
-    deliveryRadiusKm: number | null;
+    deliveryZoneKm: number | null;
+    offersDelivery: boolean;
   }> = {},
 ) {
   return {
@@ -28,7 +29,8 @@ function store(
     latitude: null,
     longitude: null,
     coordinatesAt: null,
-    deliveryRadiusKm: null,
+    deliveryZoneKm: null,
+    offersDelivery: true,
     ...overrides,
   };
 }
@@ -40,13 +42,13 @@ describe('ricerca per indirizzo', () => {
       latitude: 21.92,
       longitude: -102.3,
       coordinatesAt: fresh,
-      deliveryRadiusKm: 8,
+      deliveryZoneKm: 8,
     });
     const tooFar = store('Lejos', {
       latitude: 21.95,
       longitude: -102.32,
       coordinatesAt: fresh,
-      deliveryRadiusKm: 3,
+      deliveryZoneKm: 3,
     });
     const { nearby, sameCity } = rankStoresForAddress(
       [tooFar, mid, near],
@@ -56,6 +58,38 @@ describe('ricerca per indirizzo', () => {
     expect(nearby.map((item) => item.name)).toEqual(['Cerca', 'Medio']);
     expect(nearby[0]!.distanceKm).toBeLessThan(1);
     expect(sameCity).toEqual([]);
+  });
+
+  it('chi fa solo il ritiro non consegna: va fra quelle vicine dove ritirare', () => {
+    const delivers = store('Entrega', {
+      latitude: 21.885,
+      longitude: -102.29,
+      coordinatesAt: fresh,
+    });
+    const pickupNear = store('Solo recoger', {
+      latitude: 21.89,
+      longitude: -102.29,
+      coordinatesAt: fresh,
+      deliveryZoneKm: 20,
+      offersDelivery: false,
+    });
+    // ~12 km: oltre i 10 km, anche se la sua zona (che non usa) arriverebbe fin lì.
+    const pickupFar = store('Recoger lejos', {
+      latitude: 21.99,
+      longitude: -102.2916,
+      coordinatesAt: fresh,
+      deliveryZoneKm: 20,
+      offersDelivery: false,
+    });
+    const result = rankStoresForAddress(
+      [pickupFar, pickupNear, delivers],
+      { near: CENTRO, city: 'Aguascalientes' },
+      now,
+    );
+    expect(result.nearby.map((item) => item.name)).toEqual(['Entrega']);
+    expect(result.pickup.map((item) => item.name)).toEqual(['Solo recoger']);
+    expect(result.pickup[0]!.distanceKm).toBeLessThan(2);
+    expect(result.sameCity).toEqual([]);
   });
 
   it('senza raggio vale quello predefinito', () => {

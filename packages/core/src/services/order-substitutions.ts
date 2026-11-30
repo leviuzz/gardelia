@@ -16,6 +16,7 @@ import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@
 import {
   AUDIT_ACTIONS,
   INGREDIENT_TYPES,
+  INVENTORY_LIMITS,
   canSubstitute,
   formatOrderNumber,
   hasOrderThread,
@@ -306,13 +307,20 @@ export async function getOrderSubstitutions(
           const compatible = candidates.filter((candidate) =>
             canSubstitute(item, candidate, inRecipe),
           );
-          // Basta la merce per tutta la riga? Solo per i prodotti controllati (gli altri sì).
-          const check = await checkStockTx(
-            tx,
-            ctx,
-            compatible.map((candidate) => ({ catalogItemId: candidate.id, quantity: total })),
-          );
-          const insufficient = new Set(check.shortages.map((row) => row.catalogItemId));
+          // Basta la merce per tutta la riga? Solo per i prodotti controllati (gli altri sì). Un
+          // controllo vale per al più `INVENTORY_LIMITS.entryLines` prodotti: con tanti fiori
+          // compatibili si controlla a gruppi (prima la pagina dell'ordine andava in errore).
+          const insufficient = new Set<string>();
+          for (let start = 0; start < compatible.length; start += INVENTORY_LIMITS.entryLines) {
+            const check = await checkStockTx(
+              tx,
+              ctx,
+              compatible
+                .slice(start, start + INVENTORY_LIMITS.entryLines)
+                .map((candidate) => ({ catalogItemId: candidate.id, quantity: total })),
+            );
+            for (const row of check.shortages) insufficient.add(row.catalogItemId);
+          }
           ranked = rankSubstitutes(item, compatible, {
             inRecipe,
             enough: (id) => !insufficient.has(id),

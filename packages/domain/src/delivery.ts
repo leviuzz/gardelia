@@ -1,13 +1,24 @@
 /**
  * Impostazioni di consegna della fioreria (ADR-055, blocco A2 di docs/ORDERS_MARKETPLACE_PLAN.md):
  * fasce orarie proposte negli ordini, giorni di chiusura e costo di consegna predefinito; costo per
- * distanza a fasce di km (ADR-069), con le coordinate di Google Places (ADR-059).
+ * distanza a fasce di km (ADR-069), con le coordinate di Google Places (ADR-059). Dal marketplace
+ * M4-1 (ADR-093) ogni fascia ha i suoi giorni della settimana, e la fioreria chiude anche per date
+ * (ferie, festivi).
  */
 import { z } from 'zod';
+import { addDays, compareDates, dayOfWeek, daysBetween, type CalendarDate } from './calendar';
+import { dailyCapacityField, windowCapacityField } from './delivery-capacity';
 import type { CurrencyCode } from './money';
 import { parseTimeInput } from './order';
 import { distanceKm, type Coordinates } from './places';
-import { moneyField, multiValueField, optionalMoneyField, toTrimmedString } from './validation';
+import { parseDateInput } from './quote';
+import {
+  moneyField,
+  multiValueField,
+  optionalMoneyField,
+  requiredText,
+  toTrimmedString,
+} from './validation';
 
 export const DELIVERY_LIMITS = {
   /** Fasce orarie per fioreria: abbastanza per una giornata a blocchi di un'ora e mezza. */
@@ -57,16 +68,6 @@ const requiredTime = z.preprocess(
   }),
 );
 
-/** Fascia "Desde/Hasta" in "HH:MM" → minuti dalla mezzanotte, in ordine. */
-export const deliveryWindowSchema = z
-  .object({ start: requiredTime, end: requiredTime })
-  .superRefine((value, ctx) => {
-    if (value.start >= value.end) {
-      ctx.addIssue({ code: 'custom', path: ['end'], message: 'invalid_time_window' });
-    }
-  });
-export type DeliveryWindowInput = z.infer<typeof deliveryWindowSchema>;
-
 const weekdayField = z.preprocess(
   (value) => (typeof value === 'string' && /^\d$/.test(value) ? Number(value) : value),
   z
@@ -74,6 +75,63 @@ const weekdayField = z.preprocess(
     .int({ error: 'invalid_option' })
     .refine(isWeekday, { error: 'invalid_option' }),
 );
+
+/**
+ * I giorni di una fascia (M4-1): checkbox ripetuti, in ordine e senza doppioni. Senza il campo vale
+ * «tutti» (chi chiama il servizio senza giorni, come le fasce di prima); una scelta vuota invece è
+ * un errore: togliere tutti i giorni per spegnere una fascia non deve accenderla ogni giorno (il
+ * modulo manda sempre il campo, anche vuoto).
+ */
+const windowWeekdaysField = z.preprocess(
+  (value) => (value === undefined || value === null ? WEEKDAYS.map(String) : value),
+  multiValueField(weekdayField, WEEKDAYS.length)
+    .refine((days) => days.length > 0, { error: 'delivery_window_no_days' })
+    .transform((days): Weekday[] => [...new Set(days)].sort((a, b) => a - b) as Weekday[]),
+);
+
+/**
+ * Fascia "Desde/Hasta" in "HH:MM" → minuti dalla mezzanotte, in ordine, con i suoi giorni e (M4-2)
+ * gli ordini al massimo in un giorno (vuoto = senza limite).
+ */
+export const deliveryWindowSchema = z
+  .object({
+    start: requiredTime,
+    end: requiredTime,
+    weekdays: windowWeekdaysField,
+    capacity: windowCapacityField,
+  })
+  .superRefine((value, ctx) => {
+    if (value.start >= value.end) {
+      ctx.addIssue({ code: 'custom', path: ['end'], message: 'invalid_time_window' });
+    }
+  });
+export type DeliveryWindowInput = z.infer<typeof deliveryWindowSchema>;
+
+/** «Cambia» di una fascia: i giorni (M4-1) e gli ordini al massimo (M4-2). */
+export const deliveryWindowEditSchema = z.object({
+  weekdays: windowWeekdaysField,
+  capacity: windowCapacityField,
+});
+export type DeliveryWindowEditInput = z.infer<typeof deliveryWindowEditSchema>;
+
+/** Una fascia come la leggono le regole del calendario. */
+export interface DeliveryWindowRule {
+  readonly startMinutes: number;
+  readonly endMinutes: number;
+  /** 0 = domenica … 6 = sabato. */
+  readonly weekdays: readonly number[];
+}
+
+/** Le fasce che valgono in un giorno (il suo giorno della settimana), nell'ordine dell'orario. */
+export function windowsOn<T extends DeliveryWindowRule>(
+  windows: readonly T[],
+  date: CalendarDate,
+): T[] {
+  const day = dayOfWeek(date);
+  return windows
+    .filter((window) => window.weekdays.includes(day))
+    .sort((a, b) => a.startMinutes - b.startMinutes || a.endMinutes - b.endMinutes);
+}
 
 export function deliverySettingsSchema(currency: CurrencyCode) {
   return z.object({
@@ -83,6 +141,8 @@ export function deliverySettingsSchema(currency: CurrencyCode) {
     ),
     /** Vuoto = nessun costo proposto. */
     defaultFee: optionalMoneyField(currency).transform((value) => value ?? 0),
+    /** M4-2: ordini al giorno al massimo, «A qualsiasi ora» compresi; vuoto = senza limite. */
+    dailyCapacity: dailyCapacityField,
   });
 }
 export type DeliverySettingsInput = z.infer<ReturnType<typeof deliverySettingsSchema>>;
@@ -151,18 +211,41 @@ export function sortFeeTiers(tiers: readonly DeliveryFeeTier[]): DeliveryFeeTier
 }
 
 /**
+ * La zona di consegna della fioreria (M4-2), una sola per ricerca, vetrina e ordine: fin dove
+ * arriva l'ultima fascia di costo, se ce n'è una; altrimenti il raggio della sede, se è più di 0;
+ * altrimenti nessuna zona (null).
+ */
+export function deliveryZoneKm(input: {
+  readonly tiers: readonly { readonly maxMeters: number }[];
+  readonly radiusKm: number | null;
+}): number | null {
+  const farthest = input.tiers.reduce((max, tier) => Math.max(max, tier.maxMeters), 0);
+  if (farthest > 0) return farthest / 1000;
+  return input.radiusKm !== null && input.radiusKm > 0 ? input.radiusKm : null;
+}
+
+/**
  * Costo di consegna di un indirizzo: la prima fascia che arriva fin lì (distanza in linea retta
- * fra la tienda e l'indirizzo); senza fasce o senza le due posizioni, il costo abituale.
+ * fra la tienda e l'indirizzo); senza fasce o senza le due posizioni, il costo abituale. Senza
+ * fasce ma con il raggio della sede (M4-2, `radiusKm`), oltre il raggio la fioreria non consegna.
  */
 export function quoteDeliveryFee(input: {
   readonly tiers: readonly DeliveryFeeTier[];
   readonly defaultFeeMinor: number;
   readonly from: Coordinates | null;
   readonly to: Coordinates | null;
+  /** Il raggio della sede (km): vale solo senza fasce; null o 0 = nessun limite. */
+  readonly radiusKm?: number | null;
 }): DeliveryFeeQuote {
   const tiers = sortFeeTiers(input.tiers);
   const last = tiers.at(-1);
-  if (!last || !input.from || !input.to) {
+  if (!input.from || !input.to) return { kind: 'default', feeMinor: input.defaultFeeMinor };
+  if (!last) {
+    const radius = deliveryZoneKm({ tiers: [], radiusKm: input.radiusKm ?? null });
+    if (radius !== null) {
+      const km = roundedDistanceKm(input.from, input.to);
+      if (km > radius) return { kind: 'out_of_zone', distanceKm: km, maxKm: radius };
+    }
     return { kind: 'default', feeMinor: input.defaultFeeMinor };
   }
   const km = roundedDistanceKm(input.from, input.to);
@@ -170,4 +253,86 @@ export function quoteDeliveryFee(input: {
   const tier = tiers.find((candidate) => meters <= candidate.maxMeters);
   if (!tier) return { kind: 'out_of_zone', distanceKm: km, maxKm: last.maxMeters / 1000 };
   return { kind: 'distance', feeMinor: tier.feeMinor, distanceKm: km };
+}
+
+// -----------------------------------------------------------------------------
+// Chiusure per data (M4-1, ADR-093): ferie, festivi
+// -----------------------------------------------------------------------------
+
+export const DELIVERY_CLOSURE_LIMITS = {
+  /** La nota per la fioreria («Vacanze di Natale»): chi compra non la vede. */
+  note: 80,
+  /** Giorni di una chiusura, il primo e l'ultimo compresi. */
+  maxDays: 92,
+  /** Fin dove si può chiudere (giorni da oggi). */
+  horizonDays: 365,
+  /** Chiusure future per fioreria. */
+  upcoming: 30,
+} as const;
+
+/** Una chiusura come la leggono le regole del calendario (il primo e l'ultimo giorno compresi). */
+export interface DeliveryClosureRule {
+  readonly startDate: CalendarDate;
+  readonly endDate: CalendarDate;
+}
+
+/** La chiusura che comprende quel giorno, o null. */
+export function closureOn<T extends DeliveryClosureRule>(
+  closures: readonly T[],
+  date: CalendarDate,
+): T | null {
+  return (
+    closures.find(
+      (closure) =>
+        compareDates(closure.startDate, date) <= 0 && compareDates(date, closure.endDate) <= 0,
+    ) ?? null
+  );
+}
+
+const closureDateField = z.preprocess(
+  toTrimmedString,
+  z.string().transform((value, ctx) => {
+    if (value === '') {
+      ctx.addIssue({ code: 'custom', message: 'required' });
+      return z.NEVER;
+    }
+    const parsed = parseDateInput(value);
+    if (!parsed) {
+      ctx.addIssue({ code: 'custom', message: 'invalid_date' });
+      return z.NEVER;
+    }
+    return parsed;
+  }),
+);
+
+/** «Aggiungi chiusura»: dal–al (un giorno solo: le due date uguali) e una nota per sé. */
+export const deliveryClosureSchema = z
+  .object({
+    startDate: closureDateField,
+    endDate: closureDateField,
+    note: requiredText(DELIVERY_CLOSURE_LIMITS.note),
+  })
+  .superRefine((value, ctx) => {
+    if (compareDates(value.endDate, value.startDate) < 0) {
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'delivery_closure_range' });
+      return;
+    }
+    if (daysBetween(value.startDate, value.endDate) + 1 > DELIVERY_CLOSURE_LIMITS.maxDays) {
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'delivery_closure_too_long' });
+    }
+  });
+export type DeliveryClosureInput = z.infer<typeof deliveryClosureSchema>;
+
+/** Una chiusura comincia da oggi in poi ed entro un anno (codici dei campi del modulo). */
+export function deliveryClosureProblem(
+  closure: DeliveryClosureRule,
+  today: CalendarDate,
+): { readonly field: 'startDate' | 'endDate'; readonly code: string } | null {
+  if (compareDates(closure.startDate, today) < 0) {
+    return { field: 'startDate', code: 'delivery_closure_past' };
+  }
+  if (compareDates(closure.endDate, addDays(today, DELIVERY_CLOSURE_LIMITS.horizonDays)) > 0) {
+    return { field: 'endDate', code: 'delivery_closure_too_far' };
+  }
+  return null;
 }

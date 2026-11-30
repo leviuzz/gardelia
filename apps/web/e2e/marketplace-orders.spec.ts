@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { expectFitsAt320 } from './support/floral-care';
 import { linkFrom, uniqueEmail, waitForEmail } from './support/mailbox';
 import { ownClientHeaders } from './support/network';
-import { closeStore, ensurePublishedWithOrders, setItemOnline } from './support/store';
+import { closeStore, ensurePublishedWithOrders, pickOpenDay, setItemOnline } from './support/store';
 
 /**
  * Ordine dalla tienda en línea (marketplace, blocco C4, ADR-067): la proprietaria accende gli
@@ -60,20 +60,13 @@ test.describe('pedido en línea (cliente y florería)', () => {
     await expect(quantity).toHaveValue('2');
     await shopper.getByRole('button', { name: 'Continuar' }).click();
 
-    // 2. Consegna: senza indirizzo il passo non va avanti.
-    await expect(shopper.getByLabel('Día de entrega')).toBeVisible();
+    // 2. Consegna: senza il giorno il passo non va avanti (M4-1: il giorno si sceglie nel
+    // calendario, nessuno è già scelto).
+    await expect(shopper.getByRole('group', { name: 'Día de entrega' })).toBeVisible();
     await shopper.getByRole('button', { name: 'Continuar' }).click();
-    await expect(shopper.getByLabel('Día de entrega')).toBeFocused();
+    await expect(shopper.getByText('Elige un día en el calendario.')).toBeVisible();
     // Il primo giorno ordinabile in cui la fioreria è aperta.
-    const dateInput = shopper.getByLabel('Día de entrega');
-    const min = (await dateInput.getAttribute('min')) ?? '';
-    const day = new Date(`${min}T12:00:00Z`);
-    for (let attempt = 0; attempt < 7; attempt += 1) {
-      await dateInput.fill(day.toISOString().slice(0, 10));
-      if ((await shopper.getByText('La florería no abre ese día: elige otro.').count()) === 0)
-        break;
-      day.setUTCDate(day.getUTCDate() + 1);
-    }
+    await pickOpenDay(shopper, 'Día de entrega');
     await shopper.getByLabel('Calle y número').fill('Av. Madero 120');
     await shopper.getByLabel('Colonia').fill('Centro');
     await shopper.getByLabel('Código postal').fill('20000');
@@ -162,15 +155,7 @@ test.describe('pedido en línea (cliente y florería)', () => {
     await expect(shopper.getByRole('heading', { level: 1, name: 'Hacer un pedido' })).toBeVisible();
     await shopper.getByRole('button', { name: 'Continuar' }).click();
     await shopper.getByRole('radio', { name: 'Recoger en la tienda' }).check();
-    const pickupInput = shopper.getByLabel('Día para recoger');
-    const pickupMin = (await pickupInput.getAttribute('min')) ?? '';
-    const pickupDay = new Date(`${pickupMin}T12:00:00Z`);
-    for (let attempt = 0; attempt < 7; attempt += 1) {
-      await pickupInput.fill(pickupDay.toISOString().slice(0, 10));
-      if ((await shopper.getByText('La florería no abre ese día: elige otro.').count()) === 0)
-        break;
-      pickupDay.setUTCDate(pickupDay.getUTCDate() + 1);
-    }
+    await pickOpenDay(shopper, 'Día para recoger');
     await shopper.getByRole('button', { name: 'Continuar' }).click();
     await shopper.getByRole('button', { name: 'Continuar' }).click();
     await shopper.getByLabel('Tu teléfono').fill('449 555 0177');

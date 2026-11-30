@@ -26,9 +26,9 @@ import {
   EMPTY_PLACE,
   LEGAL_VERSION,
   MARKETPLACE_DATE_ERRORS,
-  MARKETPLACE_EXPIRED_REASON,
+  CAPACITY_ERRORS,
+  MARKETPLACE_WINDOW_ERRORS,
   MARKETPLACE_ORDER_LIMITS,
-  MARKETPLACE_UNCONFIRMED_REASON,
   MARKETPLACE_WITHDRAWN_REASON,
   addDays,
   arrangeLineDescription,
@@ -43,10 +43,10 @@ import {
   formatOrderNumber,
   freshCoordinates,
   formatTimeOfDay,
-  isPendingOrderExpired,
   isUuid,
   isWeekday,
   marketplaceDateProblem,
+  marketplaceWindowProblem,
   marketplaceLinesFromForm,
   marketplaceOrderSchema,
   nextStoredPlace,
@@ -57,13 +57,13 @@ import {
   pendingOrderNeedsReminder,
   priceOrder,
   orderLinkExpiry,
+  capacityProblem,
   quoteDeliveryFee,
   resolveArrangeColor,
   resolveLocale,
   suggestedExtras,
   toFieldErrors,
   toIsoDate,
-  todayInTimeZone,
   type Availability,
   type CartArrange,
   type CartLine,
@@ -89,7 +89,6 @@ import { deleteUnusedFiles, storeOptionalFile } from './media/stored-files';
 import {
   buyerOrderMail,
   changeReminderMailTx,
-  expiredOrderMailsForShop,
   newOrderMailsForShop,
   pendingReminderMailsForShop,
   sendOrderMails,
@@ -97,7 +96,16 @@ import {
   type OrderMailDeps,
 } from './order-mail';
 import { linkBuyerCustomerTx } from './buyer-customer';
+import {
+  loadOrderDaysTx,
+  orderCalendarDto,
+  shopAcceptDaysTx,
+  windowDto,
+  type OrderCalendarDayDto,
+  type WindowDto,
+} from './delivery-calendar';
 import { withBuyerOrder } from './buyer-orders';
+import { expirePendingOrderIfDueTx } from './order-expiry';
 import { claimReminderNoticeTx } from './order-message-internals';
 import { createPublicLinkToken, publicLinkUrl } from './public-links';
 import {
@@ -179,9 +187,22 @@ export interface CheckoutFormDto {
     };
   };
   readonly delivery: {
-    /** Fasce proposte dalla fioreria ("HH:MM"); nessuna = in giornata. */
-    readonly windows: readonly { readonly start: string; readonly end: string }[];
+    /** Fasce proposte dalla fioreria ("HH:MM") con i loro giorni (M4-1); nessuna = in giornata. */
+    readonly windows: readonly WindowDto[];
     readonly closedWeekdays: readonly number[];
+    /**
+     * Il calendario di chi compra (M4-1): i 60 giorni con lo stato (aperto, troppo presto, chiuso,
+     * dopo l'ora limite) e le fasce che si possono scegliere ogni giorno. Il server ricontrolla
+     * tutto all'invio con le stesse regole.
+     */
+    readonly calendar: readonly OrderCalendarDayDto[];
+    /** Come consegna la fioreria (M4-1): almeno uno dei due. */
+    readonly offersDelivery: boolean;
+    readonly offersPickup: boolean;
+    /** Fino a che ora si prendono gli ordini per oggi ("HH:MM"), solo con l'anticipo 0. */
+    readonly sameDayCutoff: string | null;
+    /** In quanti giorni la fioreria risponde, prima che l'ordine si annulli da solo (1–3). */
+    readonly acceptDays: number;
     /** Costo di consegna abituale (0 = lo conferma la fioreria accettando). */
     readonly feeMinor: number;
     /**
@@ -190,6 +211,8 @@ export interface CheckoutFormDto {
      */
     readonly feeTiers: readonly { readonly maxKm: number; readonly feeMinor: number }[];
     readonly origin: Coordinates | null;
+    /** M4-2: senza fasce di costo, il raggio della sede (km), la stessa zona dell'invio. */
+    readonly radiusKm: number | null;
     /**
      * Primo e ultimo giorno che si possono scegliere ("AAAA-MM-GG"). Il primo salta i giorni chiusi
      * (M1); `firstDate` è null se nei prossimi 60 giorni la fioreria non apre mai.
@@ -272,7 +295,7 @@ export async function getCheckoutForm(
   return withTenantContext(getDb(), { tenantId, userId: buyer.userId }, async (tx) => {
     const store = await tx.onlineStore.findUnique({ where: { tenantId } });
     if (!store?.ordersEnabled) return null;
-    const [tenant, location, windows, items, user, profile, addresses, pendingCount] =
+    const [tenant, location, days, items, user, profile, addresses, pendingCount] =
       await Promise.all([
         tx.tenant.findUniqueOrThrow({
           where: { id: tenantId },
@@ -292,11 +315,8 @@ export async function getCheckoutForm(
           where: { tenantId, isPrimary: true },
           select: { addressLine1: true, neighborhood: true, city: true },
         }),
-        tx.deliveryWindow.findMany({
-          where: { tenantId },
-          orderBy: [{ startMinutes: 'asc' }, { endMinutes: 'asc' }],
-          select: { startMinutes: true, endMinutes: true },
-        }),
+        // M4-1: le regole dei giorni (anticipo, chiusure, ora limite, fasce per giorno, modi).
+        loadOrderDaysTx(tx, tenantId),
         // Tutti gli ordinabili (al massimo 500 online per fioreria, M1, più i loro tamaños): niente
         // tagli.
         tx.catalogItem.findMany({
@@ -359,13 +379,11 @@ export async function getCheckoutForm(
           where: { tenantId, buyerUserId: buyer.userId, status: 'PENDING_ACCEPTANCE' },
         }),
       ]);
-    const today = todayInTimeZone(tenant.timezone);
+    const today = days.rules.today;
     const pricing = await loadDeliveryPricing(tx, tenantId);
     const now = new Date();
-    const firstDate = firstOrderableDate(today, {
-      minLeadDays: store.minLeadDays,
-      closedWeekdays: tenant.deliveryClosedWeekdays,
-    });
+    // M4-2: il primo giorno salta anche i giorni pieni.
+    const firstDate = firstOrderableDate(today, days.rules, days.capacity);
     // Il carrello vale solo per i prodotti ordinabili di QUESTA fioreria (RLS + tenantId sopra).
     const orderable = new Set(items.map((item) => item.id));
     const cart = options.cart ?? [];
@@ -422,17 +440,24 @@ export async function getCheckoutForm(
         },
       },
       delivery: {
-        windows: windows.map((window) => ({
-          start: formatTimeOfDay(window.startMinutes),
-          end: formatTimeOfDay(window.endMinutes),
-        })),
+        windows: days.windows.map(windowDto),
         closedWeekdays: tenant.deliveryClosedWeekdays.filter(isWeekday),
+        calendar: orderCalendarDto(days),
+        offersDelivery: days.offersDelivery,
+        offersPickup: days.offersPickup,
+        sameDayCutoff:
+          days.rules.minLeadDays === 0 && days.rules.sameDayCutoffMinutes !== null
+            ? formatTimeOfDay(days.rules.sameDayCutoffMinutes)
+            : null,
+        acceptDays: days.acceptDays,
         feeMinor: tenant.defaultDeliveryFeeMinor,
         feeTiers: pricing.tiers.map((tier) => ({
           maxKm: tier.maxMeters / 1000,
           feeMinor: tier.feeMinor,
         })),
         origin: pricing.origin,
+        // M4-2: senza fasce, oltre il raggio della sede solo ritiro (lo ricontrolla l'invio).
+        radiusKm: pricing.tiers.length === 0 ? pricing.radiusKm : null,
         // Il calendario parte da un giorno aperto (prima poteva partire da uno chiuso).
         minDate: toIsoDate(firstDate ?? earliestMarketplaceDate(today, store.minLeadDays)),
         maxDate: toIsoDate(addDays(today, MARKETPLACE_ORDER_LIMITS.scheduleDaysMax)),
@@ -760,7 +785,6 @@ export async function placeMarketplaceOrder(
             timezone: true,
             currency: true,
             defaultLocale: true,
-            deliveryClosedWeekdays: true,
           },
         }),
         tx.user.findUniqueOrThrow({
@@ -776,21 +800,45 @@ export async function placeMarketplaceOrder(
         throw new ConflictError('checkout_pending_limit');
       }
 
-      const problem = marketplaceDateProblem(input.scheduledDate, {
-        today: todayInTimeZone(tenant.timezone),
-        minLeadDays: store.minLeadDays,
-        closedWeekdays: tenant.deliveryClosedWeekdays,
-      });
+      // M4-2: un invio alla volta per fioreria e giorno, così i conti della capienza reggono anche
+      // a due invii contemporanei sull'ultimo posto (sempre dopo il lock della persona).
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`capacity:${tenantId}:${toIsoDate(input.scheduledDate)}`}))`;
+      // M4-1: il modo che la fioreria offre, il giorno (anticipo, chiusure, ora limite) e la fascia
+      // (in quel giorno della settimana, oggi non ancora iniziata), con le regole del calendario.
+      const days = await loadOrderDaysTx(tx, tenantId);
+      if (
+        (input.fulfillmentMode === 'DELIVERY' && !days.offersDelivery) ||
+        (input.fulfillmentMode === 'PICKUP' && !days.offersPickup)
+      ) {
+        throw new ValidationError({ fulfillmentMode: 'checkout_mode_unavailable' });
+      }
+      const problem = marketplaceDateProblem(input.scheduledDate, days.rules);
       if (problem) throw new ValidationError({ scheduledDate: MARKETPLACE_DATE_ERRORS[problem] });
 
       // Una fascia scelta deve essere una di quelle della fioreria; vuota = in giornata.
       if (input.window) {
-        const window = await tx.deliveryWindow.findFirst({
-          where: { tenantId, startMinutes: input.window.start, endMinutes: input.window.end },
-          select: { id: true },
-        });
+        const chosen = input.window;
+        const window = days.windows.find(
+          (candidate) =>
+            candidate.startMinutes === chosen.start && candidate.endMinutes === chosen.end,
+        );
         if (!window) throw new ValidationError({ window: 'invalid_option' });
+        const windowProblem = marketplaceWindowProblem(input.scheduledDate, window, days.rules);
+        if (windowProblem) {
+          throw new ValidationError({ window: MARKETPLACE_WINDOW_ERRORS[windowProblem] });
+        }
       }
+      // M4-2: il giorno o la fascia pieni, con i conti letti dopo il lock del giorno.
+      const full = capacityProblem(
+        days.capacity,
+        input.scheduledDate,
+        input.window ? { startMinutes: input.window.start, endMinutes: input.window.end } : null,
+      );
+      if (full === 'day_full') {
+        throw new ValidationError({ scheduledDate: CAPACITY_ERRORS.day_full });
+      }
+      if (full === 'window_full')
+        throw new ValidationError({ window: CAPACITY_ERRORS.window_full });
 
       // La descrizione delle righe (con i colori scelti) nella lingua del mercato.
       const locale = resolveLocale(tenant.defaultLocale);
@@ -863,10 +911,15 @@ export async function placeMarketplaceOrder(
           defaultFeeMinor: pricing.defaultFeeMinor,
           from: pricing.origin,
           to: freshCoordinates(place, new Date()),
+          // M4-2: una zona sola; senza fasce vale il raggio della sede.
+          radiusKm: pricing.radiusKm,
         });
         if (quote.kind === 'out_of_zone') {
+          // Senza il ritiro in negozio non si propone di ritirare (M4-1).
           throw new ValidationError({
-            [input.buyerAddressId ? 'buyerAddressId' : 'addressLine1']: 'checkout_out_of_zone',
+            [input.buyerAddressId ? 'buyerAddressId' : 'addressLine1']: days.offersPickup
+              ? 'checkout_out_of_zone'
+              : 'checkout_out_of_zone_delivery_only',
           });
         }
         deliveryFeeMinor = quote.feeMinor;
@@ -927,6 +980,9 @@ export async function placeMarketplaceOrder(
           buyerUserId: buyer.userId,
           buyerNotes: input.buyerNotes,
           submitKey,
+          // M4: i giorni per accettare che chi compra ha letto; valgono anche se la fioreria li
+          // cambia dopo.
+          acceptDays: days.acceptDays,
         },
       });
       await tx.orderLine.createMany({
@@ -1197,7 +1253,7 @@ const EXPIRE_BATCH = 200;
 export async function expireUnacceptedOrders(deps: OrderMailDeps | null): Promise<number> {
   const candidates = await getDb().$queryRaw<{ tenant_id: string; order_id: string }[]>`
     SELECT tenant_id, order_id
-    FROM app_pending_orders_to_expire(${MARKETPLACE_ORDER_LIMITS.acceptDays}::int, ${EXPIRE_BATCH}::int)`;
+    FROM app_pending_orders_to_expire(${EXPIRE_BATCH}::int)`;
   let expired = 0;
   for (const candidate of candidates) {
     try {
@@ -1207,87 +1263,13 @@ export async function expireUnacceptedOrders(deps: OrderMailDeps | null): Promis
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${candidate.order_id}::uuid
             AND "tenantId" = ${candidate.tenant_id}::uuid FOR UPDATE`;
-          const [order, tenant, change] = await Promise.all([
-            tx.order.findFirst({
-              where: { tenantId: candidate.tenant_id, id: candidate.order_id },
-            }),
-            tx.tenant.findUniqueOrThrow({
-              where: { id: candidate.tenant_id },
-              select: { timezone: true },
-            }),
-            tx.orderChangeRequest.findUnique({
-              where: {
-                tenantId_orderId: { tenantId: candidate.tenant_id, orderId: candidate.order_id },
-              },
-              select: { status: true, askedAt: true, answeredAt: true },
-            }),
-          ]);
-          if (!order || order.status !== 'PENDING_ACCEPTANCE') return { done: false, mails: [] };
-          const scheduledDate = order.scheduledDate ? dateToParts(order.scheduledDate) : null;
-          if (
-            !isPendingOrderExpired(
-              {
-                createdAt: order.createdAt,
-                scheduledDate,
-                changeAskedAt: change?.askedAt ?? null,
-                changeAnsweredAt: change?.answeredAt ?? null,
-              },
-              new Date(),
-              tenant.timezone,
-            )
-          ) {
-            return { done: false, mails: [] };
-          }
-          // M3-2: mentre aspettava la conferma di chi compra, il motivo è suo, non della fioreria.
-          const unconfirmed = orderWaitsForBuyer(
-            (change?.status ?? null) as OrderChangeStatus | null,
+          // La stessa regola di «Accetta l'ordine» e della conferma di chi compra (M4-1).
+          const result = await expirePendingOrderIfDueTx(
+            tx,
+            { tenantId: candidate.tenant_id, orderId: candidate.order_id, trigger: 'job' },
+            deps,
           );
-          const reason = unconfirmed ? MARKETPLACE_UNCONFIRMED_REASON : MARKETPLACE_EXPIRED_REASON;
-          await tx.order.update({
-            where: { id: order.id },
-            data: {
-              status: 'CANCELLED',
-              statusChangedAt: new Date(),
-              cancelReason: reason,
-            },
-          });
-          await tx.orderStatusEvent.create({
-            data: {
-              tenantId: order.tenantId,
-              orderId: order.id,
-              fromStatus: order.status,
-              toStatus: 'CANCELLED',
-            },
-          });
-          await tx.auditLog.create({
-            data: {
-              tenantId: order.tenantId,
-              actorUserId: null,
-              action: AUDIT_ACTIONS.orderExpired,
-              entityType: 'Order',
-              entityId: order.id,
-              metadata: {
-                number: formatOrderNumber(order.number),
-                ...(unconfirmed ? { unconfirmed: true } : {}),
-              },
-            },
-          });
-          const mails = deps
-            ? [
-                await buyerOrderMail(
-                  tx,
-                  order.tenantId,
-                  order.id,
-                  unconfirmed ? 'unconfirmed' : 'expired',
-                  deps,
-                ),
-                // M3: lo sa anche la fioreria, non solo chi compra.
-                ...(await expiredOrderMailsForShop(tx, order.tenantId, order.id, deps, {
-                  unconfirmed,
-                })),
-              ].filter((message) => message !== null)
-            : [];
-          return { done: true, mails };
+          return { done: result.expired, mails: result.mails };
         },
       );
       if (mail.done) expired += 1;
@@ -1312,7 +1294,6 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
   const candidates = await getDb().$queryRaw<{ tenant_id: string; order_id: string }[]>`
     SELECT tenant_id, order_id
     FROM app_pending_orders_to_remind(
-      ${MARKETPLACE_ORDER_LIMITS.acceptDays}::int,
       ${MARKETPLACE_ORDER_LIMITS.reminderHours}::int,
       ${REMIND_BATCH}::int
     )`;
@@ -1325,10 +1306,16 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${candidate.order_id}::uuid
             AND "tenantId" = ${candidate.tenant_id}::uuid FOR UPDATE`;
-          const [order, tenant, change] = await Promise.all([
+          const [order, tenant, change, acceptDays] = await Promise.all([
             tx.order.findFirst({
               where: { tenantId: candidate.tenant_id, id: candidate.order_id },
-              select: { id: true, status: true, createdAt: true, scheduledDate: true },
+              select: {
+                id: true,
+                status: true,
+                createdAt: true,
+                scheduledDate: true,
+                acceptDays: true,
+              },
             }),
             tx.tenant.findUniqueOrThrow({
               where: { id: candidate.tenant_id },
@@ -1340,6 +1327,7 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
               },
               select: { status: true, askedAt: true, answeredAt: true },
             }),
+            shopAcceptDaysTx(tx, candidate.tenant_id),
           ]);
           if (!order || order.status !== 'PENDING_ACCEPTANCE') return { done: false, mails: [] };
           const clock = {
@@ -1353,6 +1341,7 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
               scheduledDate: order.scheduledDate ? dateToParts(order.scheduledDate) : null,
             },
             tenant.timezone,
+            order.acceptDays ?? acceptDays,
           );
           if (!pendingOrderNeedsReminder(deadline, new Date())) return { done: false, mails: [] };
           // Uno per scadenza (M3-2): una richiesta o una risposta fanno ripartire il conto.

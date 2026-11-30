@@ -34,6 +34,7 @@ import type { RequestMeta } from './context';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
 import type { EmailMessage } from './mailer';
+import { expirePendingOrderIfDueTx } from './order-expiry';
 import { claimMessageNoticeTx } from './order-message-internals';
 import {
   buyerOrderMail,
@@ -91,11 +92,18 @@ export async function confirmBuyerOrderChange(
   const parsed = answerOrderChangeSchema.safeParse(rawInput ?? {});
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const { round } = parsed.data;
-  const { tenantId, mails } = await withBuyerOrder(
+  const { tenantId, mails, expired } = await withBuyerOrder(
     buyer,
     orderId,
     async (tx, { shop, order }) => {
       const tenantId = shop.tenantId;
+      // M4-1: oltre la scadenza l'ordine si annulla adesso, come al lavoro di ogni giorno.
+      const late = await expirePendingOrderIfDueTx(
+        tx,
+        { tenantId, orderId: order.id, trigger: 'buyer_answer' },
+        deps,
+      );
+      if (late.expired) return { tenantId, mails: late.mails, expired: true };
       const request = await answerableRequestTx(tx, tenantId, order, round, true);
       // L'ordine dev'essere ancora quello che la fioreria ha chiesto di confermare: ogni cambio della
       // fioreria ritira la richiesta, e qui lo si ricontrolla comunque sui dati (mai una versione
@@ -142,17 +150,21 @@ export async function confirmBuyerOrderChange(
           ipAddress: options.request?.ipAddress ?? null,
         },
       });
-      if (!deps) return { tenantId, mails: [] as EmailMessage[] };
+      if (!deps) return { tenantId, mails: [] as EmailMessage[], expired: false };
       const mails = [
         await buyerOrderMail(tx, tenantId, order.id, 'accepted', deps),
         ...(await changeAnsweredMailsForShop(tx, tenantId, order.id, 'CONFIRMED', deps)),
       ].filter((mail) => mail !== null);
-      return { tenantId, mails };
+      return { tenantId, mails, expired: false };
     },
     { lock: true },
   );
-  logger.info({ tenantId, orderId }, 'cambi confermati da chi compra');
   if (deps) await sendOrderMails(deps.mailer, mails);
+  if (expired) {
+    logger.info({ tenantId, orderId }, 'cambi confermati tardi: ordine annullato');
+    throw new ConflictError('order_expired');
+  }
+  logger.info({ tenantId, orderId }, 'cambi confermati da chi compra');
 }
 
 /** «No, gracias»: l'ordine torna alla fioreria, che lo cambia di nuovo o lo rifiuta. */
@@ -166,11 +178,17 @@ export async function declineBuyerOrderChange(
   const parsed = answerOrderChangeSchema.safeParse(rawInput ?? {});
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const { round, reason } = parsed.data;
-  const { tenantId, mails } = await withBuyerOrder(
+  const { tenantId, mails, expired } = await withBuyerOrder(
     buyer,
     orderId,
     async (tx, { shop, order }) => {
       const tenantId = shop.tenantId;
+      const late = await expirePendingOrderIfDueTx(
+        tx,
+        { tenantId, orderId: order.id, trigger: 'buyer_answer' },
+        deps,
+      );
+      if (late.expired) return { tenantId, mails: late.mails, expired: true };
       const request = await answerableRequestTx(tx, tenantId, order, round, false);
       await tx.orderChangeRequest.update({
         where: { id: request.id },
@@ -196,12 +214,16 @@ export async function declineBuyerOrderChange(
       const mails = deps
         ? await changeAnsweredMailsForShop(tx, tenantId, order.id, 'DECLINED', deps)
         : [];
-      return { tenantId, mails };
+      return { tenantId, mails, expired: false };
     },
     { lock: true },
   );
-  logger.info({ tenantId, orderId }, 'cambi rifiutati da chi compra');
   if (deps) await sendOrderMails(deps.mailer, mails);
+  if (expired) {
+    logger.info({ tenantId, orderId }, 'cambi rifiutati tardi: ordine annullato');
+    throw new ConflictError('order_expired');
+  }
+  logger.info({ tenantId, orderId }, 'cambi rifiutati da chi compra');
 }
 
 export interface BuyerQuestionAnswerResult {

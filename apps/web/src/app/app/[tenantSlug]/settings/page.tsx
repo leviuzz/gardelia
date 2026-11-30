@@ -13,6 +13,9 @@ import {
   hasPermission,
 } from '@floral/core';
 import {
+  DELIVERY_CAPACITY_LIMITS,
+  DELIVERY_CLOSURE_LIMITS,
+  addDays,
   DELIVERY_LIMITS,
   MX_REGIONS,
   MX_TIMEZONES,
@@ -23,6 +26,8 @@ import {
   formatTimeOfDay,
   isCurrencyCode,
   minorToDecimalString,
+  toIsoDate,
+  todayInTimeZone,
 } from '@floral/domain';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
@@ -34,10 +39,15 @@ import { serverEnv } from '@/lib/env';
 import { publicStoreRoutes, tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import {
+  addDeliveryClosureAction,
   addDeliveryFeeTierAction,
   addDeliveryWindowAction,
+  removeDeliveryClosureAction,
   removeDeliveryFeeTierAction,
   removeDeliveryWindowAction,
+  updateDeliveryWindowAction,
+  saveDeliveryDayPlanAction,
+  removeDeliveryDayPlanAction,
   removeStoreImageAction,
   updateBuilderSettingsAction,
   updateDeliverySettingsAction,
@@ -49,6 +59,8 @@ import {
   uploadStoreImageAction,
 } from './actions';
 import {
+  DeliveryClosuresEditor,
+  DeliveryDayPlansEditor,
   DeliveryDefaultsForm,
   DeliveryFeeTiersEditor,
   DeliveryWindowsEditor,
@@ -95,6 +107,42 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
     });
     return { value, label: name.charAt(0).toLocaleUpperCase() + name.slice(1) };
   });
+  // M4-1: i nomi brevi per dire in quali giorni vale una fascia («lun, mar, sáb»).
+  const shortDay = (value: number) =>
+    format.dateTime(new Date(Date.UTC(2026, 10, 22 + value, 12)), {
+      weekday: 'short',
+      timeZone: 'UTC',
+    });
+  const daysLabel = (days: readonly number[]) =>
+    days.length === 7
+      ? t('settings.delivery.everyDay')
+      : WEEKDAYS_FROM_MONDAY.filter((day) => days.includes(day))
+          .map(shortDay)
+          .join(', ');
+  // Le date delle chiusure come giorni di calendario (mezzogiorno UTC: nessun fuso le sposta).
+  const calendarDay = (iso: string) => new Date(`${iso}T12:00:00Z`);
+  // M4-2: un giorno preparato o di punta («sábado 14 de febrero»).
+  const dayLabel = (iso: string) =>
+    format.dateTime(calendarDay(iso), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    });
+  const rangeLabel = (startDate: string, endDate: string) =>
+    startDate === endDate
+      ? format.dateTime(calendarDay(startDate), {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          timeZone: 'UTC',
+        })
+      : format.dateTimeRange(calendarDay(startDate), calendarDay(endDate), {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        });
   // Tienda chiusa ma con consegne e ritiri quel giorno: due impostazioni diverse, si avvisa.
   const closedButOpenForOrders = closedButDelivering(hours.days, delivery.closedWeekdays).map(
     (weekday) => weekdays.find((day) => day.value === weekday)?.label ?? String(weekday),
@@ -273,6 +321,7 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
                 delivery.defaultFeeMinor > 0 && isCurrencyCode(tenant.currency)
                   ? minorToDecimalString(delivery.defaultFeeMinor, tenant.currency)
                   : '',
+              dailyCapacity: delivery.dailyCapacity === null ? '' : String(delivery.dailyCapacity),
             }}
           />
           <section className="grid gap-3 border-t pt-6">
@@ -315,10 +364,73 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
             <DeliveryWindowsEditor
               addAction={addDeliveryWindowAction.bind(null, slug)}
               max={DELIVERY_LIMITS.windows}
+              weekdays={weekdays}
               windows={delivery.windows.map((window) => ({
                 id: window.id,
                 label: t('orders.window', { start: window.start, end: window.end }),
+                weekdays: window.weekdays,
+                daysLabel: daysLabel(window.weekdays),
+                capacity: window.capacity,
                 removeAction: removeDeliveryWindowAction.bind(null, slug, window.id),
+                editAction: updateDeliveryWindowAction.bind(null, slug, window.id),
+              }))}
+            />
+          </section>
+          <section id="closures" className="grid scroll-mt-24 gap-3 border-t pt-6">
+            <div>
+              <h3 className="text-sm font-medium">{t('settings.delivery.closuresTitle')}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t('settings.delivery.closuresHint')}
+              </p>
+            </div>
+            <DeliveryClosuresEditor
+              addAction={addDeliveryClosureAction.bind(null, slug)}
+              max={DELIVERY_CLOSURE_LIMITS.upcoming}
+              today={toIsoDate(todayInTimeZone(ctx.timezone))}
+              closures={delivery.closures.map((closure) => ({
+                id: closure.id,
+                rangeLabel: rangeLabel(closure.startDate, closure.endDate),
+                note: closure.note,
+                openOrders: closure.openOrders,
+                removeAction: removeDeliveryClosureAction.bind(null, slug, closure.id),
+              }))}
+            />
+          </section>
+          <section id="special-days" className="grid scroll-mt-24 gap-3 border-t pt-6">
+            <div>
+              <h3 className="text-sm font-medium">{t('settings.delivery.dayPlansTitle')}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t('settings.delivery.dayPlansHint')}
+              </p>
+            </div>
+            <DeliveryDayPlansEditor
+              saveAction={saveDeliveryDayPlanAction.bind(null, slug)}
+              max={DELIVERY_CAPACITY_LIMITS.upcomingPlans}
+              today={toIsoDate(todayInTimeZone(ctx.timezone))}
+              lastDay={toIsoDate(
+                addDays(todayInTimeZone(ctx.timezone), DELIVERY_CAPACITY_LIMITS.horizonDays),
+              )}
+              usualDaily={delivery.dailyCapacity}
+              windows={delivery.windows.map((window) => ({
+                id: window.id,
+                label: t('orders.window', { start: window.start, end: window.end }),
+                weekdays: window.weekdays,
+                capacity: window.capacity,
+              }))}
+              plans={delivery.dayPlans.map((plan) => ({
+                id: plan.id,
+                date: plan.date,
+                dateLabel: dayLabel(plan.date),
+                peakLabel: plan.peak ? t(`care.blocks.peakDays.${plan.peak}`) : null,
+                dailyCapacity: plan.dailyCapacity,
+                windows: plan.windows,
+                orders: plan.orders,
+                removeAction: removeDeliveryDayPlanAction.bind(null, slug, plan.id),
+              }))}
+              peaks={delivery.peakDays.map((peak) => ({
+                date: peak.date,
+                dateLabel: dayLabel(peak.date),
+                label: t(`care.blocks.peakDays.${peak.key}`),
               }))}
             />
           </section>

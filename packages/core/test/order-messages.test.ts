@@ -837,7 +837,7 @@ describe('«Da gestire», elenco, promemoria e regola della scadenza', () => {
           });
         }
         const rows = await tx.$queryRaw<{ order_id: string }[]>`
-          SELECT order_id FROM app_pending_orders_to_expire(3, 100000)`;
+          SELECT order_id FROM app_pending_orders_to_expire(100000)`;
         picked = new Set(rows.map((row) => row.order_id));
         throw new Rollback();
       }),

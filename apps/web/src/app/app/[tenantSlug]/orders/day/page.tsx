@@ -1,4 +1,5 @@
 import {
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -16,6 +17,7 @@ import { getOrdersDay, hasPermission } from '@floral/core';
 import { addDays, parseIsoDate, toIsoDate } from '@floral/domain';
 import { OrderStatusBadge } from '@/components/common/status-badges';
 import { EmptyState, PageHeader } from '@/components/page-header';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,6 +66,21 @@ export default async function OrdersDayPage({
     timeZone: 'UTC',
   });
   const canWrite = hasPermission(ctx, 'orders:write');
+  // M4-1: il giorno cade in una chiusura per data (le date come giorni di calendario, a mezzogiorno UTC).
+  const closureRange = view.closure
+    ? view.closure.startDate === view.closure.endDate
+      ? format.dateTime(calendarDate(view.closure.startDate), {
+          day: 'numeric',
+          month: 'long',
+          timeZone: 'UTC',
+        })
+      : format.dateTimeRange(
+          calendarDate(view.closure.startDate),
+          calendarDate(view.closure.endDate),
+          { day: 'numeric', month: 'long', timeZone: 'UTC' },
+        )
+    : null;
+  const canEditClosures = hasPermission(ctx, 'tenant:settings:update');
   type DayOrder = (typeof view.groups)[number]['orders'][number];
   // Un solo pulsante per scheda: il prossimo passo. Salti e correzioni si fanno dalla scheda.
   const nextStep = (order: DayOrder) =>
@@ -71,7 +88,12 @@ export default async function OrdersDayPage({
   const isDone = (order: DayOrder) => order.status === 'DELIVERED' || order.status === 'PICKED_UP';
   // Da fare per fascia; quelli già usciti in fondo, chiusi.
   const openGroups = view.groups
-    .map((group) => ({ ...group, orders: group.orders.filter((order) => !isDone(order)) }))
+    .map((group) => ({
+      ...group,
+      // M4-2: per «5 su 6» contano anche gli ordini già usciti o consegnati.
+      total: group.orders.length,
+      orders: group.orders.filter((order) => !isDone(order)),
+    }))
     .filter((group) => group.orders.length > 0);
   const doneOrders = view.groups.flatMap((group) => group.orders.filter(isDone));
   const renderOrder = (order: DayOrder) => (
@@ -186,6 +208,29 @@ export default async function OrdersDayPage({
         </form>
       </div>
 
+      {view.closure && closureRange ? (
+        <Alert variant="warning" data-testid="day-closure">
+          <CalendarOff />
+          <AlertTitle>{t('orders.day.closureTitle', { range: closureRange })}</AlertTitle>
+          <AlertDescription>
+            <p>{t('orders.day.closureBody')}</p>
+            {view.closure.note ? (
+              <p>{t('orders.day.closureNote', { note: view.closure.note })}</p>
+            ) : null}
+            {canEditClosures ? (
+              <p>
+                <Link
+                  href={`${routes.settings.general}#closures`}
+                  className="font-medium underline underline-offset-4"
+                >
+                  {t('orders.day.closureManage')}
+                </Link>
+              </p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {/* M3-3: le comande e i biglietti degli ordini da preparare, tutti insieme. */}
       {view.productionOrders > 0 ? (
         <div className="flex flex-wrap gap-2" data-testid="day-print">
@@ -220,6 +265,25 @@ export default async function OrdersDayPage({
               pending: view.counts.pending,
             })}
           </p>
+          {/* M4-2: gli ordini al massimo di quel giorno (di sempre o del giorno preparato). */}
+          {view.capacity.daily !== null || view.capacity.planned ? (
+            <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="day-capacity">
+              {view.capacity.planned ? (
+                <Badge variant="secondary">{t('orders.day.planned')}</Badge>
+              ) : null}
+              {view.capacity.daily !== null ? (
+                <span className="tabular-nums">
+                  {t('orders.day.dayLoad', {
+                    count: view.counts.total,
+                    capacity: view.capacity.daily,
+                  })}
+                </span>
+              ) : null}
+              {view.capacity.daily !== null && view.counts.total >= view.capacity.daily ? (
+                <Badge variant="warning">{t('orders.day.full')}</Badge>
+              ) : null}
+            </p>
+          ) : null}
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="min-w-0 space-y-6">
@@ -230,11 +294,25 @@ export default async function OrdersDayPage({
               ) : null}
               {openGroups.map((group) => (
                 <section key={`${group.start ?? 'all'}-${group.end ?? ''}`} className="space-y-3">
-                  <h2 className="font-display text-lg font-semibold tabular-nums">
-                    {group.start && group.end
-                      ? t('orders.window', { start: group.start, end: group.end })
-                      : t('orders.allDay')}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h2 className="font-display text-lg font-semibold tabular-nums">
+                      {group.start && group.end
+                        ? t('orders.window', { start: group.start, end: group.end })
+                        : t('orders.allDay')}
+                    </h2>
+                    {/* M4-2: «5 su 6» quando la fascia ha un limite quel giorno. */}
+                    {group.capacity !== null ? (
+                      <span className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
+                        {t('orders.day.windowLoad', {
+                          count: group.total,
+                          capacity: group.capacity,
+                        })}
+                        {group.total >= group.capacity ? (
+                          <Badge variant="warning">{t('orders.day.full')}</Badge>
+                        ) : null}
+                      </span>
+                    ) : null}
+                  </div>
                   <ul className="grid gap-3">
                     {group.orders.map((order) => (
                       <li key={order.id}>{renderOrder(order)}</li>

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withTenantContext } from '@floral/db';
-import { todayInTimeZone } from '@floral/domain';
+import { INVENTORY_LIMITS, SUBSTITUTE_LIMIT, todayInTimeZone } from '@floral/domain';
 import {
   ConflictError,
   NotFoundError,
@@ -406,6 +406,34 @@ describe('il cambio', () => {
       explorer.id,
       eucalyptus.id,
     ]);
+  });
+});
+
+describe('un catalogo grande', () => {
+  it('più fiori compatibili del limite di un controllo della merce: le proposte ci sono lo stesso', async () => {
+    const big = await createTestShop('Florería Sustitutos Muchas Rosas');
+    const customer = await customerOf(big, 'Cliente Catálogo Grande');
+    const flower = (variety: string, overrides: Record<string, unknown> = {}) =>
+      createCatalogItem(
+        big.owner,
+        itemInput({ name: 'Rosa', variety, canonicalFlowerId: rosa, ...overrides }),
+      );
+    const missing = await flower('Faltante');
+    const classic = await bouquet(big, 'Ramo Grande', 'ASK_CUSTOMER', [
+      { id: missing.id, quantity: 6 },
+    ]);
+    const orderId = await orderOf(big, customer, classic.id);
+    // Più rose compatibili dei 200 prodotti che un controllo della merce accetta (prima la pagina
+    // dell'ordine andava in errore).
+    for (let index = 0; index < INVENTORY_LIMITS.entryLines + 5; index += 1) {
+      await flower(`Compatible ${index}`);
+    }
+    await setCatalogItemAvailability(big.owner, missing.id, 'OUT_OF_STOCK');
+    const view = await getOrderSubstitutions(big.owner, orderId);
+    expect(view?.lines).toHaveLength(1);
+    const candidates = view!.lines[0]!.missing[0]!.candidates;
+    expect(candidates.length).toBe(SUBSTITUTE_LIMIT);
+    expect(candidates.every((candidate) => candidate.reason === 'SAME_SPECIES')).toBe(true);
   });
 });
 

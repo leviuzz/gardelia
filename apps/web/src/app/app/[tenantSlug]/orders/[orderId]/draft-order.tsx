@@ -52,7 +52,7 @@ export async function DraftOrderView({
   const defaultAddress =
     customer?.addresses.find((address) => address.isDefault) ?? customer?.addresses[0];
   const today = isoDate(todayInTimeZone(ctx.timezone));
-  const delivery = onDelivery ? await deliveryFormOptions(ctx) : null;
+  const delivery = onDelivery ? await deliveryFormOptions(ctx, { excludeOrderId: order.id }) : null;
   const steps = [
     { key: 'customer', label: t('orders.draft.stepCustomer') },
     { key: 'products', label: t('orders.draft.stepProducts') },
@@ -167,6 +167,8 @@ export async function DraftOrderView({
                   submitLabel={t('orders.draft.confirm')}
                   windows={delivery.windows}
                   closedWeekdays={delivery.closedWeekdays}
+                  closures={delivery.closures}
+                  load={delivery.load}
                   distance={delivery.distance}
                   addresses={savedAddressOptions(customer.addresses)}
                   customerNotice={{ email: customer.email, demo: ctx.mode === 'DEMO' }}

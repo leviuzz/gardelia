@@ -33,6 +33,7 @@ let far: TestShop;
 let unknown: TestShop;
 let hidden: TestShop;
 let empty: TestShop;
+let pickupOnly: TestShop;
 
 async function openStore(
   shop: TestShop,
@@ -98,6 +99,14 @@ beforeAll(async () => {
   await openStore(unknown, {});
   await openStore(hidden, { at: { latitude: 10.01, longitude: -130 }, publish: false });
   await openStore(empty, { at: { latitude: 10.01, longitude: -130 }, withItem: false });
+  // M4-1: solo ritiro, vicina, con una zona che arriverebbe all'indirizzo (non conta).
+  pickupOnly = await createTestShop('Florería Solo Recoger');
+  await openStore(pickupOnly, { at: { latitude: 10.012, longitude: -130 }, radiusKm: '20' });
+  await updateOnlineOrderSettings(pickupOnly.owner, {
+    ordersEnabled: '',
+    minLeadDays: '1',
+    fulfillment: 'pickup',
+  });
 });
 
 afterEach(() => {
@@ -127,6 +136,12 @@ describe('ricerca per indirizzo', () => {
       1,
     );
     expect(slugs(result.sameCity)).toEqual([unknown.tenant.slug]);
+    // Chi fa solo il ritiro non «consegna a questo indirizzo»: sta fra quelle dove ritirare.
+    const nearbySlugs = result.nearby.map((item) => item.slug);
+    expect(nearbySlugs).not.toContain(pickupOnly.tenant.slug);
+    const pickup = result.pickup.find((item) => item.slug === pickupOnly.tenant.slug);
+    expect(pickup).toMatchObject({ offersDelivery: false, offersPickup: true });
+    expect(pickup!.distanceKm).toBeGreaterThan(0);
     const all = JSON.stringify(result);
     expect(all).not.toContain(hidden.tenant.slug);
     expect(all).not.toContain(empty.tenant.slug);
@@ -148,6 +163,9 @@ describe('ricerca per indirizzo', () => {
         'fee',
         'firstDate',
         'occasions',
+        // M4-1: come consegna (la vetrina lo mostra già).
+        'offersDelivery',
+        'offersPickup',
         'ordersOnline',
         'today',
       ].sort(),
@@ -164,9 +182,10 @@ describe('ricerca per indirizzo', () => {
   });
 
   it('input vuoti o sbagliati non cercano nulla', async () => {
-    expect(await searchPublicStores({})).toEqual({ nearby: [], sameCity: [] });
+    expect(await searchPublicStores({})).toEqual({ nearby: [], pickup: [], sameCity: [] });
     expect(await searchPublicStores({ latitude: 'x', longitude: 500, city: '  ' })).toEqual({
       nearby: [],
+      pickup: [],
       sameCity: [],
     });
   });

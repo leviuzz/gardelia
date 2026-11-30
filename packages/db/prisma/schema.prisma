@@ -266,6 +266,9 @@ model Tenant {
   deliveryClosedWeekdays  Int[]        @default([])
   /// Costo di consegna proposto nei nuovi ordini a domicilio (unità minime), ADR-055.
   defaultDeliveryFeeMinor Int          @default(0)
+  /// Ordini al giorno al massimo (marketplace M4-2): online blocca, al banco avvisa; null = senza
+  /// limite. CHECK nel SQL della migrazione `delivery_capacity`.
+  deliveryDailyCapacity   Int?
   /// Promo delle date speciali (ADR-047): email automatica con sconto, spenta all'inizio.
   occasionPromoEnabled    Boolean      @default(false)
   occasionPromoKind       DiscountKind @default(PERCENT)
@@ -280,96 +283,99 @@ model Tenant {
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
-  locations                  Location[]
-  memberships                Membership[]
-  invitations                Invitation[]
-  catalogItems               CatalogItem[]
-  catalogItemExtras          CatalogItemExtra[]
-  recipes                    BouquetRecipe[]
-  recipeLines                BouquetRecipeLine[]
-  inventoryItems             InventoryItem[]
-  inventoryEntries           InventoryEntry[]
-  inventoryMoves             InventoryMovement[]
-  suppliers                  Supplier[]
-  inventoryHolds             InventoryReservation[]
-  inventoryHoldRows          InventoryReservationLine[]
-  customers                  Customer[]
-  customerAddresses          CustomerAddress[]
-  customerOccasions          CustomerOccasion[]
-  customerImports            CustomerImport[]
-  quotes                     Quote[]
-  quoteLines                 QuoteLine[]
-  orders                     Order[]
-  deliveryWindows            DeliveryWindow[]
-  openingHours               OpeningHoursRange[]
-  deliveryFeeTiers           DeliveryFeeTier[]
-  orderLines                 OrderLine[]
-  orderPayments              OrderPayment[]
-  orderEvents                OrderStatusEvent[]
-  counters                   TenantCounter[]
-  aiJobs                     AiJob[]
-  auditLogs                  AuditLog[]
-  subscription               TenantSubscription?
-  builderConfigs             BouquetConfiguration[]
-  bouquetPhotos              BouquetPhoto[]
-  builderLines               BouquetConfigurationLine[]
-  aiCreditGrants             AiCreditGrant[]
-  catalogPhotos              CatalogItemPhoto[]
-  styleReferences            StyleReferencePhoto[]
-  promoEmails                OccasionPromoEmail[]
-  publicLinks                PublicLink[]
-  orderPhotos                OrderPhoto[]
-  onlineStore                OnlineStore?
-  careSettings               CareSettings?
-  careTravelTiers            CareTravelTier[]
-  careServices               CareService[]
-  careSlots                  CareSlot[]
-  subscriptions              CustomerSubscription[]
-  subscriptionSlots          CustomerSubscriptionSlot[]
-  careContractDates          CareContractDate[]
-  subscriptionServices       CustomerSubscriptionService[]
-  carePlants                 CarePlant[]
-  careVisits                 CareVisit[]
-  careServiceResults         CareVisitServiceResult[]
-  carePlantResults           CareVisitPlantResult[]
-  careMaterials              CareVisitMaterial[]
-  carePhotos                 CarePhoto[]
-  careFollowUps              CareFollowUp[]
-  careEmails                 CareEmail[]
-  careCharges                CareCharge[]
-  careChargeLines            CareChargeLine[]
-  careVisitBilling           CareVisitBilling[]
-  carePayments               CarePayment[]
-  careAllocations            CarePaymentAllocation[]
-  careAdjustments            CareChargeAdjustment[]
-  careBlocks                 CareBlock[]
-  careBlockVisits            CareBlockVisit[]
-  carePortalInvites          CarePortalInvite[]
-  carePortalAccesses         CarePortalAccess[]
-  careMessages               CareMessage[]
-  carePortalReads            CarePortalRead[]
-  careMessageDigests         CareMessageDigest[]
-  orderMessages              OrderMessage[]
-  orderBuyerReads            OrderBuyerRead[]
-  orderNotices               OrderNotice[]
-  orderChangeRequests        OrderChangeRequest[]
-  orderPaymentProofs         OrderPaymentProof[]
-  orderCashCollections       OrderCashCollection[]
-  storefrontServices         StorefrontService[]
-  storefrontServicePhotos    StorefrontServicePhoto[]
-  serviceRequests            ServiceRequest[]
-  serviceRequestPhotos       ServiceRequestPhoto[]
-  serviceRequestMessages     ServiceRequestMessage[]
-  serviceRequestBuyerReads   ServiceRequestBuyerRead[]
-  serviceRequestNotices      ServiceRequestNotice[]
-  careBookingRequests        CareBookingRequest[]
-  carePriceChanges           CarePriceChange[]
-  assistantCases             AssistantCase[]
-  assistantAnswers           AssistantAnswer[]
-  assistantCalls             AssistantCall[]
-  assistantCreditAllocations AssistantCreditAllocation[]
-  assistantCreditHolds       AssistantCreditHold[]
-  assistantCreditRequests    AssistantCreditRequest[]
+  locations                   Location[]
+  memberships                 Membership[]
+  invitations                 Invitation[]
+  catalogItems                CatalogItem[]
+  catalogItemExtras           CatalogItemExtra[]
+  recipes                     BouquetRecipe[]
+  recipeLines                 BouquetRecipeLine[]
+  inventoryItems              InventoryItem[]
+  inventoryEntries            InventoryEntry[]
+  inventoryMoves              InventoryMovement[]
+  suppliers                   Supplier[]
+  inventoryHolds              InventoryReservation[]
+  inventoryHoldRows           InventoryReservationLine[]
+  customers                   Customer[]
+  customerAddresses           CustomerAddress[]
+  customerOccasions           CustomerOccasion[]
+  customerImports             CustomerImport[]
+  quotes                      Quote[]
+  quoteLines                  QuoteLine[]
+  orders                      Order[]
+  deliveryWindows             DeliveryWindow[]
+  deliveryClosures            DeliveryClosure[]
+  deliveryDayPlans            DeliveryDayPlan[]
+  deliveryDayWindowCapacities DeliveryDayWindowCapacity[]
+  openingHours                OpeningHoursRange[]
+  deliveryFeeTiers            DeliveryFeeTier[]
+  orderLines                  OrderLine[]
+  orderPayments               OrderPayment[]
+  orderEvents                 OrderStatusEvent[]
+  counters                    TenantCounter[]
+  aiJobs                      AiJob[]
+  auditLogs                   AuditLog[]
+  subscription                TenantSubscription?
+  builderConfigs              BouquetConfiguration[]
+  bouquetPhotos               BouquetPhoto[]
+  builderLines                BouquetConfigurationLine[]
+  aiCreditGrants              AiCreditGrant[]
+  catalogPhotos               CatalogItemPhoto[]
+  styleReferences             StyleReferencePhoto[]
+  promoEmails                 OccasionPromoEmail[]
+  publicLinks                 PublicLink[]
+  orderPhotos                 OrderPhoto[]
+  onlineStore                 OnlineStore?
+  careSettings                CareSettings?
+  careTravelTiers             CareTravelTier[]
+  careServices                CareService[]
+  careSlots                   CareSlot[]
+  subscriptions               CustomerSubscription[]
+  subscriptionSlots           CustomerSubscriptionSlot[]
+  careContractDates           CareContractDate[]
+  subscriptionServices        CustomerSubscriptionService[]
+  carePlants                  CarePlant[]
+  careVisits                  CareVisit[]
+  careServiceResults          CareVisitServiceResult[]
+  carePlantResults            CareVisitPlantResult[]
+  careMaterials               CareVisitMaterial[]
+  carePhotos                  CarePhoto[]
+  careFollowUps               CareFollowUp[]
+  careEmails                  CareEmail[]
+  careCharges                 CareCharge[]
+  careChargeLines             CareChargeLine[]
+  careVisitBilling            CareVisitBilling[]
+  carePayments                CarePayment[]
+  careAllocations             CarePaymentAllocation[]
+  careAdjustments             CareChargeAdjustment[]
+  careBlocks                  CareBlock[]
+  careBlockVisits             CareBlockVisit[]
+  carePortalInvites           CarePortalInvite[]
+  carePortalAccesses          CarePortalAccess[]
+  careMessages                CareMessage[]
+  carePortalReads             CarePortalRead[]
+  careMessageDigests          CareMessageDigest[]
+  orderMessages               OrderMessage[]
+  orderBuyerReads             OrderBuyerRead[]
+  orderNotices                OrderNotice[]
+  orderChangeRequests         OrderChangeRequest[]
+  orderPaymentProofs          OrderPaymentProof[]
+  orderCashCollections        OrderCashCollection[]
+  storefrontServices          StorefrontService[]
+  storefrontServicePhotos     StorefrontServicePhoto[]
+  serviceRequests             ServiceRequest[]
+  serviceRequestPhotos        ServiceRequestPhoto[]
+  serviceRequestMessages      ServiceRequestMessage[]
+  serviceRequestBuyerReads    ServiceRequestBuyerRead[]
+  serviceRequestNotices       ServiceRequestNotice[]
+  careBookingRequests         CareBookingRequest[]
+  carePriceChanges            CarePriceChange[]
+  assistantCases              AssistantCase[]
+  assistantAnswers            AssistantAnswer[]
+  assistantCalls              AssistantCall[]
+  assistantCreditAllocations  AssistantCreditAllocation[]
+  assistantCreditHolds        AssistantCreditHold[]
+  assistantCreditRequests     AssistantCreditRequest[]
 }
 
 /// Sede operativa. Indirizzo strutturato (mai concatenato in una stringa unica).
@@ -584,43 +590,52 @@ enum Availability {
 /// "Mi tienda en línea" (blocco C2, ADR-065): la pagina pubblica della fioreria. Una riga per
 /// fioreria, creata la prima volta che si salvano le impostazioni.
 model OnlineStore {
-  tenantId            String    @id @db.Uuid
+  tenantId             String    @id @db.Uuid
   /// Visibile a tutti in /f/<slug>.
-  isPublished         Boolean   @default(false)
-  publishedAt         DateTime?
-  description         String?
+  isPublished          Boolean   @default(false)
+  publishedAt          DateTime?
+  description          String?
   /// Chiavi di STORE_PAYMENT_METHODS (@floral/domain): solo informazione per il cliente.
-  paymentMethods      String[]  @default([])
+  paymentMethods       String[]  @default([])
   /// Dati per pagare (es. CLABE e banca): M3-3, solo a chi ha un ordine accettato e non annullato.
-  paymentInstructions String?
+  paymentInstructions  String?
   /// Logo (JPEG piccolo) e foto di copertina (JPEG grande): l'ID cambia a ogni sostituzione ed è
   /// nell'indirizzo pubblico, così il browser non mostra mai la versione vecchia.
-  logoId              String?   @db.Uuid
-  logoKey             String?
-  coverId             String?   @db.Uuid
-  coverKey            String?
+  logoId               String?   @db.Uuid
+  logoKey              String?
+  coverId              String?   @db.Uuid
+  coverKey             String?
   /// Pedidos en línea (blocco C4): il cliente ordina dalla pagina; spento = solo WhatsApp.
-  ordersEnabled       Boolean   @default(false)
+  ordersEnabled        Boolean   @default(false)
   /// Giorni di anticipo minimo per un ordine online (0 = anche per oggi).
-  minLeadDays         Int       @default(1)
+  minLeadDays          Int       @default(1)
   /// M3-3: anche lo staff accetta, rifiuta, cambia e chiede conferma sugli ordini online da
   /// accettare (spento di default; proprietario e gerente sempre).
-  staffCanAccept      Boolean   @default(false)
+  staffCanAccept       Boolean   @default(false)
   /// Politiche della fioreria verso chi compra (M1, ADR-087): testi suoi, facoltativi, ≤1000.
-  policyChanges       String?
-  policyCancellations String?
-  policySubstitutions String?
+  policyChanges        String?
+  policyCancellations  String?
+  policySubstitutions  String?
   /// «Ármalo en ramo» (marketplace M2-2, ADR-091): i fiori a stelo confezionati dalla fioreria.
   /// Acceso ⇒ prezzo per ramo (anche 0); CHECK nel SQL della migrazione `catalog_extras_arrange`.
-  arrangeEnabled      Boolean   @default(false)
-  arrangeFeeMinor     Int?
+  arrangeEnabled       Boolean   @default(false)
+  arrangeFeeMinor      Int?
   /// La carta della confezione (facoltativa): un articolo di tipo carta della fioreria.
-  arrangePaperItemId  String?   @db.Uuid
+  arrangePaperItemId   String?   @db.Uuid
   /// «Disegna il tuo ramo» (marketplace M9-1): acceso solo con gli ordini online accesi (CHECK nel
   /// SQL della migrazione `storefront_designer`).
-  designerEnabled     Boolean   @default(false)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  designerEnabled      Boolean   @default(false)
+  /// Come consegna la fioreria (marketplace M4-1, ADR-093): almeno uno dei due (CHECK nel SQL della
+  /// migrazione `delivery_calendar`); il ritiro vuole l'indirizzo del negozio (lo controlla il servizio).
+  offersDelivery       Boolean   @default(true)
+  offersPickup         Boolean   @default(true)
+  /// Fino a che ora (minuti dalla mezzanotte, nel fuso della fioreria) si prendono gli ordini per
+  /// oggi: obbligatoria con l'anticipo 0 (CHECK); con un anticipo resta salvata ma non conta.
+  sameDayCutoffMinutes Int?
+  /// Giorni per accettare un ordine online prima che si annulli da solo (1–3, CHECK).
+  acceptDays           Int       @default(3)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   arrangePaper CatalogItem? @relation("OnlineStoreArrangePaper", fields: [tenantId, arrangePaperItemId], references: [tenantId, id], onDelete: NoAction)
@@ -1799,6 +1814,10 @@ model Order {
   /// La chiave del modulo d'ordine della vetrina (M9-1): lo stesso invio arrivato due volte fa un
   /// ordine solo. NULL per gli ordini della fioreria e per quelli di prima.
   submitKey              String?            @db.Uuid
+  /// I giorni per accettare della fioreria quando chi compra ha inviato l'ordine (M4, ADR-093):
+  /// la scadenza resta quella che ha letto, anche se poi la fioreria cambia l'impostazione. NULL per
+  /// gli ordini della fioreria (e vale quella di adesso).
+  acceptDays             Int?
   /// Registro d'inventario con cui si sono scaricati i materiali quando l'ordine è diventato
   /// "Listo" (ADR-071); NULL finché non si scarica (o se niente si controlla).
   inventoryEntryId       String?            @db.Uuid
@@ -2343,13 +2362,73 @@ model DeliveryWindow {
   /// Minuti dalla mezzanotte nel fuso della fioreria.
   startMinutes Int
   endMinutes   Int
+  /// I giorni della settimana in cui vale (0 = domenica … 6 = sabato; marketplace M4-1): da 1 a 7,
+  /// CHECK nel SQL della migrazione `delivery_calendar`.
+  weekdays     Int[]    @default([0, 1, 2, 3, 4, 5, 6])
+  /// Ordini al massimo in un giorno in questa fascia (marketplace M4-2); null = senza limite.
+  capacity     Int?
   createdAt    DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant        Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  dayCapacities DeliveryDayWindowCapacity[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, startMinutes, endMinutes])
   @@index([tenantId])
+}
+
+/// Una chiusura per data della fioreria (marketplace M4-1, ADR-093): ferie, festivi. In quei giorni
+/// chi compra non sceglie né consegna né ritiro; al banco è solo un avviso. Il primo e l'ultimo
+/// giorno sono compresi (al massimo 92 giorni, CHECK). Si toglie davvero: è un'impostazione, come le
+/// fasce, e il registro la ricorda. Separata dai blocchi di Floral Care.
+model DeliveryClosure {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @db.Uuid
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  /// La nota della fioreria («Vacanze di Natale»): chi compra non la vede.
+  note        String
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, endDate])
+}
+
+/// Un giorno preparato (marketplace M4-2, «Prepara il giorno»): i suoi limiti di ordini
+/// sostituiscono quelli di sempre per quella data. Si toglie davvero (un'impostazione).
+model DeliveryDayPlan {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @db.Uuid
+  date          DateTime @db.Date
+  /// Ordini al massimo quel giorno; null = senza limite.
+  dailyCapacity Int?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant  Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  windows DeliveryDayWindowCapacity[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, date])
+}
+
+/// Gli ordini al massimo di una fascia in un giorno preparato (le fasce assenti: senza limite).
+model DeliveryDayWindowCapacity {
+  tenantId String @db.Uuid
+  planId   String @db.Uuid
+  windowId String @db.Uuid
+  capacity Int
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   DeliveryDayPlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
+  window DeliveryWindow  @relation(fields: [tenantId, windowId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([planId, windowId])
+  @@index([tenantId, windowId])
 }
 
 /// Che cosa mostra un link pubblico (ADR-056).
