@@ -235,7 +235,7 @@
       "subscription_delivery_closed_day": "Quel giorno la fioreria è chiusa: quella consegna salta già.",
       "subscription_skip_not_yours": "Quella consegna l'ha saltata la fioreria: scrivile se la vuoi.",
       "customer_has_subscription": "Questo cliente ha un abbonamento attivo: terminalo prima di archiviarlo.",
-      "address_has_subscription": "Un abbonamento attivo usa questo indirizzo: terminalo prima di archiviarlo.",
+      "address_has_subscription": "Un abbonamento attivo (o un suo cambio in attesa) usa questo indirizzo: terminalo o ritira il cambio prima di archiviarlo.",
       "tenant_deletion_open_subscriptions": "Ci sono abbonamenti attivi: terminali prima di eliminare la fioreria.",
       "subscription_pause_exists": "C’è già una pausa: riprendila o annullala prima di metterne un’altra.",
       "subscription_pause_none": "Non c’è una pausa da riprendere.",
@@ -3563,7 +3563,90 @@
       "alreadyCreated": "L’abbonamento c’era già: eccolo.",
       "skipped": "Consegna saltata",
       "skipUndone": "La consegna è di nuovo in programma",
-      "ended": "Abbonamento terminato"
+      "ended": "Abbonamento terminato",
+      "pause": {
+        "title": "Pausa",
+        "none": "Nessuna pausa: le consegne vanno avanti ogni settimana.",
+        "open": "Metti in pausa",
+        "dialogTitle": "Mettere in pausa le consegne?",
+        "bodyOnline": "Dalla consegna che scegli non nascono ordini fino al ritorno. L'abbonamento resta attivo e la sua fine non si sposta. Il cliente riceve un'email.",
+        "bodyCounter": "Dalla consegna che scegli non nascono ordini fino al ritorno. L'abbonamento resta attivo e la sua fine non si sposta. Avvisa tu il cliente.",
+        "from": "Dalla consegna del",
+        "back": "Le consegne tornano",
+        "backOpen": "Quando la riprendo",
+        "submit": "Metti in pausa",
+        "runningUntil": "In pausa dalla consegna del {from}: le consegne tornano il {back}.",
+        "runningOpen": "In pausa dalla consegna del {from}, finché non la riprendi.",
+        "scheduledUntil": "Pausa in programma dalla consegna del {from}: le consegne tornano il {back}.",
+        "scheduledOpen": "Pausa in programma dalla consegna del {from}, finché non la riprendi.",
+        "byBuyer": "L'ha messa il cliente dal suo conto.",
+        "resume": "Riprendi",
+        "cancel": "Annulla la pausa",
+        "resumeTitle": "Riprendere le consegne?",
+        "cancelTitle": "Annullare la pausa?",
+        "resumeBodyOnline": "Le consegne tornano da oggi: se ne manca poco, il suo ordine nasce subito. Il cliente riceve un'email.",
+        "resumeBodyCounter": "Le consegne tornano da oggi: se ne manca poco, il suo ordine nasce subito. Avvisa tu il cliente.",
+        "badgeRunning": "In pausa",
+        "badgeScheduled": "Pausa in programma",
+        "paused": "Abbonamento in pausa.",
+        "resumed": "Pausa tolta: le consegne tornano."
+      },
+      "change": {
+        "title": "Cambi",
+        "none": "Nessun cambio: le consegne seguono il preventivo accettato.",
+        "open": "Cambia l'abbonamento",
+        "proposeAnother": "Proponi un altro cambio",
+        "pending": "Mandato al cliente il {date}: aspetta la sua risposta.",
+        "yourMessage": "Il tuo messaggio: {message}",
+        "withdraw": "Ritira",
+        "withdrawTitle": "Ritirare il cambio?",
+        "withdrawBody": "Il cliente non lo potrà più accettare e l'abbonamento resta com'è.",
+        "declined": "Il cliente ha detto no il {date}: l'abbonamento resta com'era.",
+        "reason": "Il suo motivo: {reason}",
+        "keep": "Tieni com'era",
+        "keepTitle": "Tenere l'abbonamento com'era?",
+        "keepBody": "Il «no» esce da «Da gestire». Puoi sempre proporre un altro cambio.",
+        "appliedAccepted": "Il cliente ha accettato il cambio il {date}{from, select, none {.} other {: vale dalla consegna del {from}.}}",
+        "appliedCounter": "Cambio applicato il {date}{from, select, none {.} other {: vale dalla consegna del {from}.}}",
+        "badgePending": "Cambio in attesa",
+        "badgeDeclined": "No al cambio",
+        "sent": "Cambio mandato al cliente.",
+        "applied": "Cambio applicato.",
+        "withdrawn": "Cambio ritirato.",
+        "kept": "L'abbonamento resta com'era."
+      },
+      "declinedOnly": "Solo gli abbonamenti con un «no» a un cambio.",
+      "showAll": "Mostra tutti",
+      "changeForm": {
+        "metaTitle": "Cambia l'abbonamento",
+        "back": "Torna a {number}",
+        "title": "Cambia l'abbonamento {number}",
+        "description": "{customer} · ogni {weekday}",
+        "pending": "C'è già un cambio che aspetta la risposta del cliente: ritiralo dalla pagina dell'abbonamento per mandarne un altro.",
+        "linesTitle": "Le voci di ogni consegna",
+        "quantity": "Quantità",
+        "unitPrice": "Prezzo",
+        "remove": "Togli",
+        "addLine": "Aggiungi una voce",
+        "newDescription": "Descrizione",
+        "newLinesHint": "Una voce nuova è libera: descrizione, quantità e prezzo (fino a {max}).",
+        "discount": "Sconto a consegna",
+        "mode": "Consegna o ritiro",
+        "address": "Indirizzo",
+        "noAddress": "Il cliente non ha indirizzi nella rubrica: aggiungine uno nella sua scheda.",
+        "deliveryFee": "Costo di consegna a consegna",
+        "window": "Fascia",
+        "anyTime": "A qualsiasi ora",
+        "windowHint": "Le fasce che offri il {weekday}. Il giorno non si cambia: per un altro giorno termina l'abbonamento e creane uno nuovo.",
+        "message": "Messaggio per il cliente (facoltativo)",
+        "messageHint": "Lo legge nel suo conto, accanto al cambio. Fino a {max} caratteri.",
+        "totals": "Prima {before} a consegna → Dopo {after}",
+        "effectiveOnline": "Vale solo se il cliente lo accetta, dalla prima consegna che non ha ancora il suo ordine ({date}). Finché non risponde resta tutto com'è.",
+        "effectiveCounter": "Vale subito, dalla prima consegna che non ha ancora il suo ordine ({date}). Gli ordini già nati restano come sono.",
+        "effectiveNone": "Vale dalla prima consegna che non ha ancora il suo ordine.",
+        "submitOnline": "Manda al cliente",
+        "submitCounter": "Applica il cambio"
+      }
     }
   },
   "plans": {
@@ -6516,7 +6599,8 @@
     "tabs": {
       "label": "Viste dei report",
       "sales": "Vendite",
-      "online": "Negozio online"
+      "online": "Negozio online",
+      "subscriptions": "Abbonamenti"
     },
     "online": {
       "title": "Negozio online",
@@ -6573,6 +6657,49 @@
         "averageLabel": "{average} stelle su 5 di media",
         "stars": "{rating, plural, one {# stella} other {# stelle}}"
       }
+    },
+    "subscriptions": {
+      "title": "Abbonamenti",
+      "subtitle": "«Fiori ogni settimana»: quanti abbonamenti hai, come vanno le consegne e quanto vale il prossimo mese.",
+      "kpi": {
+        "active": "Attivi adesso",
+        "paused": "{count, plural, =0 {Nessuno in pausa} one {# in pausa} other {# in pausa}}",
+        "endingSoon": "Finiscono presto",
+        "endingSoonHint": "A tempo: l'ultima consegna nei prossimi {days} giorni",
+        "sales": "Vendite consegnate",
+        "delivered": "{count, plural, one {# consegna} other {# consegne}}",
+        "forecast": "Prossimi {days} giorni",
+        "forecastDeliveries": "{count, plural, one {# consegna in programma} other {# consegne in programma}}"
+      },
+      "period": {
+        "title": "Nel periodo",
+        "subtitle": "Abbonamenti nuovi e finiti.",
+        "started": "Nuovi",
+        "ended": "Finiti"
+      },
+      "changes": {
+        "title": "Cambi",
+        "subtitle": "I cambi del periodo e le risposte dei clienti.",
+        "sent": "Mandati ai clienti",
+        "accepted": "Accettati",
+        "declined": "Rifiutati",
+        "applied": "Applicati al banco"
+      },
+      "deliveries": {
+        "title": "Le consegne del periodo",
+        "subtitle": "Per giorno di consegna.",
+        "delivered": "Consegnate o ritirate",
+        "cancelled": "Ordini annullati",
+        "skipped": "Saltate",
+        "skippedBy": {
+          "BUYER": "Dal cliente",
+          "SHOP": "Da te",
+          "CLOSED": "Giorno chiuso"
+        },
+        "paused": "In pausa",
+        "hint": "Nel mese in corso contano anche le consegne dei prossimi giorni già saltate o in pausa."
+      },
+      "forecastHint": "Prossimi {days} giorni: le consegne in programma al prezzo di oggi di ogni abbonamento, più gli ordini già nati e non ancora consegnati. È una stima: pause, salti e cambi la spostano."
     }
   },
   "duration": {
@@ -7260,5 +7387,18 @@
     "doneTitle": "Fatto, non te la ricordiamo più",
     "done": "La data resta in Le mie date speciali.",
     "openDates": "Vedi le mie date"
+  },
+  "subscriptionChange": {
+    "quantityPrice": "{quantity} × {price}",
+    "lineChanged": "{description}: {before} → {after}",
+    "lineAdded": "Nuova voce: {description} · {line}",
+    "lineRemoved": "Tolta: {description}",
+    "discount": "Sconto: {before} → {after}",
+    "mode": "Consegna: {before} → {after}",
+    "fee": "Costo di consegna: {before} → {after}",
+    "window": "Orario: {before} → {after}",
+    "anyTime": "a qualsiasi ora",
+    "address": "Indirizzo: {address}",
+    "total": "A consegna: {before} → {after}"
   }
 }

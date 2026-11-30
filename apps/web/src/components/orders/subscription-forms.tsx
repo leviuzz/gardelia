@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarX2, CircleStop, Repeat } from 'lucide-react';
+import { CalendarX2, CirclePause, CirclePlay, CircleStop, Repeat } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { DELIVERY_SUBSCRIPTION_LIMITS } from '@floral/domain';
@@ -19,7 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/input';
+import { NativeSelect, Textarea } from '@/components/ui/input';
 import { fieldError, type ActionState } from '@/lib/action-state';
 import { preserveOnSubmit } from '@/lib/preserve-on-submit';
 import { useToastActionState } from '@/lib/use-action-toast';
@@ -272,5 +272,170 @@ export function CreateSubscriptionForm({
         {t('submit')}
       </SubmitButton>
     </form>
+  );
+}
+
+/** Un giorno di consegna fra le scelte della pausa ("AAAA-MM-GG" e la data già scritta). */
+export interface PauseDateOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/**
+ * «Metti in pausa» della fioreria e «Pausar mis entregas» di chi compra (M7-2): dalla consegna
+ * del… (solo quelle che il servizio permette: `canPauseFrom`) e il ritorno, una consegna dopo o
+ * finché non la si riprende; per un cliente del banco «Sì, ho avvisato il cliente». I testi li dà
+ * la pagina (lingua di chi guarda); il servizio ricontrolla tutto.
+ */
+export function PauseSubscriptionDialog({
+  action,
+  starts,
+  dates,
+  notice,
+  labels,
+  testId,
+}: {
+  readonly action: Action;
+  /** Le consegne da cui può partire la pausa. */
+  readonly starts: readonly PauseDateOption[];
+  /** Tutte le prossime consegne (per il ritorno: quelle dopo l'inizio scelto). */
+  readonly dates: readonly PauseDateOption[];
+  /** Cliente del banco: «Sì, ho avvisato il cliente». */
+  readonly notice: boolean;
+  readonly labels: {
+    readonly open: string;
+    readonly title: string;
+    readonly body: string;
+    readonly from: string;
+    readonly back: string;
+    readonly backOpen: string;
+    readonly submit: string;
+  };
+  readonly testId: string;
+}) {
+  const tc = useTranslations('common');
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(starts[0]?.value ?? '');
+  const [state, formAction] = useToastActionState(action, () => setOpen(false));
+  const err = (field: string) => fieldError(state, field);
+  const backOptions = dates.filter((date) => date.value > start);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" data-testid={testId}>
+          <CirclePause />
+          {labels.open}
+        </Button>
+      </DialogTrigger>
+      <DialogContent closeLabel={tc('close')}>
+        <DialogHeader>
+          <DialogTitle>{labels.title}</DialogTitle>
+          <DialogDescription>{labels.body}</DialogDescription>
+        </DialogHeader>
+        <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-4">
+          <Field id={`${testId}-from`} label={labels.from} error={err('startDate')}>
+            <NativeSelect
+              {...controlProps(`${testId}-from`, err('startDate'))}
+              name="startDate"
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+            >
+              {starts.map((date) => (
+                <option key={date.value} value={date.value}>
+                  {date.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field id={`${testId}-back`} label={labels.back} error={err('resumeDate')}>
+            <NativeSelect
+              {...controlProps(`${testId}-back`, err('resumeDate'))}
+              name="resumeDate"
+              defaultValue=""
+              key={start}
+            >
+              <option value="">{labels.backOpen}</option>
+              {backOptions.map((date) => (
+                <option key={date.value} value={date.value}>
+                  {date.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          {notice ? (
+            <CustomerNoticeCheckbox id={`${testId}-notice`} error={err('customerNotified')} />
+          ) : null}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {tc('cancel')}
+              </Button>
+            </DialogClose>
+            <SubmitButton className="w-full sm:w-auto" data-testid={`${testId}-submit`}>
+              {labels.submit}
+            </SubmitButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * «Riprendi» (o «Annulla la pausa» in programma) della fioreria e «Reanudar» di chi compra
+ * (M7-2); per un cliente del banco «Sì, ho avvisato il cliente».
+ */
+export function ResumeSubscriptionDialog({
+  action,
+  notice,
+  labels,
+  testId,
+}: {
+  readonly action: Action;
+  readonly notice: boolean;
+  readonly labels: {
+    readonly open: string;
+    readonly title: string;
+    readonly body: string;
+    readonly submit: string;
+  };
+  readonly testId: string;
+}) {
+  const tc = useTranslations('common');
+  const [open, setOpen] = useState(false);
+  const [state, formAction] = useToastActionState(action, () => setOpen(false));
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" data-testid={testId}>
+          <CirclePlay />
+          {labels.open}
+        </Button>
+      </DialogTrigger>
+      <DialogContent closeLabel={tc('close')}>
+        <DialogHeader>
+          <DialogTitle>{labels.title}</DialogTitle>
+          <DialogDescription>{labels.body}</DialogDescription>
+        </DialogHeader>
+        <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-4">
+          {notice ? (
+            <CustomerNoticeCheckbox
+              id={`${testId}-notice`}
+              error={fieldError(state, 'customerNotified')}
+            />
+          ) : null}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {tc('cancel')}
+              </Button>
+            </DialogClose>
+            <SubmitButton className="w-full sm:w-auto" data-testid={`${testId}-submit`}>
+              {labels.submit}
+            </SubmitButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

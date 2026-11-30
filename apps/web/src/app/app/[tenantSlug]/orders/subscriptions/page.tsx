@@ -25,7 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Ordini → «Abbonamenti» (M7-1, ADR-095): gli abbonamenti «Fiori ogni settimana» della fioreria,
  * «Attivi» (dal più recente, con la prossima consegna) e «Finiti» (dall'ultimo finito, con il
- * motivo), con la ricerca per cliente o numero (SUS-0012). Tutta la squadra li vede.
+ * motivo), con la ricerca per cliente o numero (SUS-0012). M7-2: i segni della pausa e del cambio
+ * e il filtro «No al cambio» (`change=declined`, il link di «Da gestire»). Tutta la squadra li vede.
  */
 export default async function DeliverySubscriptionsPage({
   params,
@@ -51,6 +52,8 @@ export default async function DeliverySubscriptionsPage({
   const filterHref = (filter: string, page?: number) =>
     routes.orders.subscriptions({
       filter: filter === 'active' ? undefined : filter,
+      // M7-2: «No al cambio» (da «Da gestire») resta sulle pagine dell'elenco.
+      change: result.declinedOnly && filter === 'active' ? 'declined' : undefined,
       q: q || undefined,
       page: page && page > 1 ? page : undefined,
     });
@@ -86,6 +89,21 @@ export default async function DeliverySubscriptionsPage({
         ))}
       </nav>
 
+      {result.declinedOnly ? (
+        <p
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+          data-testid="subscriptions-declined-only"
+        >
+          {t('orders.subscriptions.declinedOnly')}
+          <Link
+            href={routes.orders.subscriptions()}
+            className="font-medium text-foreground hover:underline"
+          >
+            {t('orders.subscriptions.showAll')}
+          </Link>
+        </p>
+      ) : null}
+
       <FilterBar
         action={routes.orders.subscriptions()}
         search={{ defaultValue: q, placeholder: t('orders.subscriptions.searchPlaceholder') }}
@@ -95,6 +113,7 @@ export default async function DeliverySubscriptionsPage({
         {result.filter === 'active' ? null : (
           <input type="hidden" name="filter" value={result.filter} />
         )}
+        {result.declinedOnly ? <input type="hidden" name="change" value="declined" /> : null}
       </FilterBar>
 
       {result.items.length === 0 ? (
@@ -132,6 +151,27 @@ export default async function DeliverySubscriptionsPage({
                         t(`orders.modes.${item.fulfillmentMode}`),
                       ].join(' · ')}
                     </p>
+                    {item.pause || item.changeSign ? (
+                      <p className="flex flex-wrap gap-1.5">
+                        {item.pause ? (
+                          <Badge variant="muted" data-testid="subscription-paused-badge">
+                            {item.pause.running
+                              ? t('orders.subscriptions.pause.badgeRunning')
+                              : t('orders.subscriptions.pause.badgeScheduled')}
+                          </Badge>
+                        ) : null}
+                        {item.changeSign ? (
+                          <Badge
+                            variant={item.changeSign === 'DECLINED' ? 'warning' : 'secondary'}
+                            data-testid="subscription-change-badge"
+                          >
+                            {item.changeSign === 'DECLINED'
+                              ? t('orders.subscriptions.change.badgeDeclined')
+                              : t('orders.subscriptions.change.badgePending')}
+                          </Badge>
+                        ) : null}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
                     <span className="text-sm font-medium tabular-nums">

@@ -235,7 +235,7 @@
       "subscription_delivery_closed_day": "The shop is closed that day: that delivery is already skipped.",
       "subscription_skip_not_yours": "The shop skipped that delivery: write to them if you want it.",
       "customer_has_subscription": "This customer has an active subscription: end it before archiving them.",
-      "address_has_subscription": "An active subscription uses this address: end it before archiving the address.",
+      "address_has_subscription": "An active subscription (or a pending change) uses this address: end it or withdraw the change before archiving the address.",
       "tenant_deletion_open_subscriptions": "There are active subscriptions: end them before deleting the shop.",
       "subscription_pause_exists": "There is already a pause: resume or cancel it before adding another.",
       "subscription_pause_none": "There is no pause to resume.",
@@ -3563,7 +3563,90 @@
       "alreadyCreated": "The subscription already existed: here it is.",
       "skipped": "Delivery skipped",
       "skipUndone": "The delivery is scheduled again",
-      "ended": "Subscription ended"
+      "ended": "Subscription ended",
+      "pause": {
+        "title": "Pause",
+        "none": "No pause: deliveries go on every week.",
+        "open": "Pause",
+        "dialogTitle": "Pause the deliveries?",
+        "bodyOnline": "From the delivery you choose, no orders are created until deliveries come back. The subscription stays active and its end date doesn't move. The customer gets an email.",
+        "bodyCounter": "From the delivery you choose, no orders are created until deliveries come back. The subscription stays active and its end date doesn't move. Let the customer know yourself.",
+        "from": "From the delivery on",
+        "back": "Deliveries come back",
+        "backOpen": "When I resume them",
+        "submit": "Pause",
+        "runningUntil": "Paused from the {from} delivery: deliveries come back on {back}.",
+        "runningOpen": "Paused from the {from} delivery until you resume it.",
+        "scheduledUntil": "Pause scheduled from the {from} delivery: deliveries come back on {back}.",
+        "scheduledOpen": "Pause scheduled from the {from} delivery until you resume it.",
+        "byBuyer": "The customer set it from their account.",
+        "resume": "Resume",
+        "cancel": "Cancel the pause",
+        "resumeTitle": "Resume the deliveries?",
+        "cancelTitle": "Cancel the pause?",
+        "resumeBodyOnline": "Deliveries come back from today: if one is close, its order is created right away. The customer gets an email.",
+        "resumeBodyCounter": "Deliveries come back from today: if one is close, its order is created right away. Let the customer know yourself.",
+        "badgeRunning": "Paused",
+        "badgeScheduled": "Pause scheduled",
+        "paused": "Subscription paused.",
+        "resumed": "Pause removed: deliveries are back."
+      },
+      "change": {
+        "title": "Changes",
+        "none": "No changes: deliveries follow the accepted quote.",
+        "open": "Change the subscription",
+        "proposeAnother": "Propose another change",
+        "pending": "Sent to the customer on {date}: waiting for their answer.",
+        "yourMessage": "Your message: {message}",
+        "withdraw": "Withdraw",
+        "withdrawTitle": "Withdraw the change?",
+        "withdrawBody": "The customer won't be able to accept it and the subscription stays as it is.",
+        "declined": "The customer said no on {date}: the subscription stays as it was.",
+        "reason": "Their reason: {reason}",
+        "keep": "Keep it as it was",
+        "keepTitle": "Keep the subscription as it was?",
+        "keepBody": "The «no» leaves «To handle». You can always propose another change.",
+        "appliedAccepted": "The customer accepted the change on {date}{from, select, none {.} other {: it applies from the {from} delivery.}}",
+        "appliedCounter": "Change applied on {date}{from, select, none {.} other {: it applies from the {from} delivery.}}",
+        "badgePending": "Change pending",
+        "badgeDeclined": "Change declined",
+        "sent": "Change sent to the customer.",
+        "applied": "Change applied.",
+        "withdrawn": "Change withdrawn.",
+        "kept": "The subscription stays as it was."
+      },
+      "declinedOnly": "Only subscriptions with a «no» to a change.",
+      "showAll": "Show all",
+      "changeForm": {
+        "metaTitle": "Change the subscription",
+        "back": "Back to {number}",
+        "title": "Change subscription {number}",
+        "description": "{customer} · every {weekday}",
+        "pending": "A change is already waiting for the customer's answer: withdraw it from the subscription page to send another one.",
+        "linesTitle": "What each delivery includes",
+        "quantity": "Quantity",
+        "unitPrice": "Price",
+        "remove": "Remove",
+        "addLine": "Add an item",
+        "newDescription": "Description",
+        "newLinesHint": "A new item is free text: description, quantity and price (up to {max}).",
+        "discount": "Discount per delivery",
+        "mode": "Delivery or pickup",
+        "address": "Address",
+        "noAddress": "The customer has no saved addresses: add one on their profile.",
+        "deliveryFee": "Delivery fee per delivery",
+        "window": "Time window",
+        "anyTime": "Any time",
+        "windowHint": "The windows you offer on {weekday}. The day doesn't change: for another day, end the subscription and create a new one.",
+        "message": "Message for the customer (optional)",
+        "messageHint": "They read it in their account, next to the change. Up to {max} characters.",
+        "totals": "Before {before} per delivery → After {after}",
+        "effectiveOnline": "It only applies if the customer accepts it, from the first delivery that doesn't have its order yet ({date}). Until they answer, nothing changes.",
+        "effectiveCounter": "It applies right away, from the first delivery that doesn't have its order yet ({date}). Orders already created stay as they are.",
+        "effectiveNone": "It applies from the first delivery that doesn't have its order yet.",
+        "submitOnline": "Send to the customer",
+        "submitCounter": "Apply the change"
+      }
     }
   },
   "plans": {
@@ -6516,7 +6599,8 @@
     "tabs": {
       "label": "Report views",
       "sales": "Sales",
-      "online": "Online store"
+      "online": "Online store",
+      "subscriptions": "Subscriptions"
     },
     "online": {
       "title": "Online store",
@@ -6573,6 +6657,49 @@
         "averageLabel": "{average} out of 5 stars on average",
         "stars": "{rating, plural, one {# star} other {# stars}}"
       }
+    },
+    "subscriptions": {
+      "title": "Subscriptions",
+      "subtitle": "«Weekly flowers»: how many subscriptions you have, how deliveries go and what next month is worth.",
+      "kpi": {
+        "active": "Active now",
+        "paused": "{count, plural, =0 {None paused} one {# paused} other {# paused}}",
+        "endingSoon": "Ending soon",
+        "endingSoonHint": "Fixed-term: the last delivery in the next {days} days",
+        "sales": "Delivered sales",
+        "delivered": "{count, plural, one {# delivery} other {# deliveries}}",
+        "forecast": "Next {days} days",
+        "forecastDeliveries": "{count, plural, one {# planned delivery} other {# planned deliveries}}"
+      },
+      "period": {
+        "title": "In the period",
+        "subtitle": "New and ended subscriptions.",
+        "started": "New",
+        "ended": "Ended"
+      },
+      "changes": {
+        "title": "Changes",
+        "subtitle": "Changes in the period and customers' answers.",
+        "sent": "Sent to customers",
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "applied": "Applied at the counter"
+      },
+      "deliveries": {
+        "title": "Deliveries in the period",
+        "subtitle": "By delivery day.",
+        "delivered": "Delivered or picked up",
+        "cancelled": "Cancelled orders",
+        "skipped": "Skipped",
+        "skippedBy": {
+          "BUYER": "By the customer",
+          "SHOP": "By you",
+          "CLOSED": "Closed day"
+        },
+        "paused": "Paused",
+        "hint": "In the current month, upcoming deliveries already skipped or paused count too."
+      },
+      "forecastHint": "Next {days} days: planned deliveries at each subscription's current price, plus orders already created and not yet delivered. It's an estimate: pauses, skips and changes move it."
     }
   },
   "duration": {
@@ -7260,5 +7387,18 @@
     "doneTitle": "Done, we won't remind you",
     "done": "The date stays in My special dates.",
     "openDates": "See my dates"
+  },
+  "subscriptionChange": {
+    "quantityPrice": "{quantity} × {price}",
+    "lineChanged": "{description}: {before} → {after}",
+    "lineAdded": "New: {description} · {line}",
+    "lineRemoved": "Removed: {description}",
+    "discount": "Discount: {before} → {after}",
+    "mode": "Fulfilment: {before} → {after}",
+    "fee": "Delivery fee: {before} → {after}",
+    "window": "Time window: {before} → {after}",
+    "anyTime": "any time",
+    "address": "Address: {address}",
+    "total": "Per delivery: {before} → {after}"
   }
 }

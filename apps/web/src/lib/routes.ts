@@ -91,6 +91,9 @@ export function tenantRoutes(slug: string) {
     /** M8-2: Report → «Negozio online», stesso mese o anno dei Report. */
     reportsOnline: (query?: { readonly mes?: string; readonly ano?: string }) =>
       withQuery(`${home}/reports/online`, query),
+    /** M7-2: Report → «Abbonamenti» (stesso mese o anno dei Report). */
+    reportsSubscriptions: (query?: { readonly mes?: string; readonly ano?: string }) =>
+      withQuery(`${home}/reports/subscriptions`, query),
     /** Calendario delle date speciali dei clienti (`view`: month, week, day, agenda). */
     calendar: (query?: { readonly view?: string; readonly date?: string }) =>
       withQuery(`${home}/calendar`, query),
@@ -190,6 +193,9 @@ export function tenantRoutes(slug: string) {
       /** M7-1: «Trasforma in abbonamento» dal preventivo accettato con il piano della settimana. */
       newSubscription: (quoteId: string) =>
         withQuery(`${orders}/subscriptions/new`, { quote: quoteId }),
+      /** M7-2: «Cambia l'abbonamento» (voci, prezzi, fascia, consegna o ritiro). */
+      subscriptionChange: (subscriptionId: string) =>
+        `${orders}/subscriptions/${segment(subscriptionId)}/change`,
     },
     /** Inventario (ADR-060): existencias, prodotti da controllare, scheda e movimenti. */
     inventory: {

@@ -1,4 +1,15 @@
-import { ArrowLeft, CalendarCheck2, FileText, Inbox, MapPin, Store, Undo2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarCheck2,
+  FileText,
+  Inbox,
+  MapPin,
+  Pencil,
+  Store,
+  Undo2,
+  Undo,
+  X,
+} from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -14,7 +25,13 @@ import {
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/common/status-badges';
 import { Forbidden } from '@/components/forbidden';
-import { EndSubscriptionDialog, SkipDeliveryDialog } from '@/components/orders/subscription-forms';
+import { SubscriptionChangeDiff } from '@/components/orders/subscription-change-diff';
+import {
+  EndSubscriptionDialog,
+  PauseSubscriptionDialog,
+  ResumeSubscriptionDialog,
+  SkipDeliveryDialog,
+} from '@/components/orders/subscription-forms';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -27,8 +44,12 @@ import { getTenantContext } from '@/lib/tenant';
 import { DELIVERY_STATE_BADGE, endReasonKey, weekdayName } from '@/lib/weekly-ui';
 import {
   endDeliverySubscriptionAction,
+  keepDeliverySubscriptionAfterDeclineAction,
+  pauseDeliverySubscriptionAction,
+  resumeDeliverySubscriptionAction,
   skipSubscriptionDeliveryAction,
   undoSubscriptionSkipAction,
+  withdrawDeliverySubscriptionChangeAction,
 } from '../actions';
 
 /** Una sola lettura per richiesta (metadata + pagina condividono il risultato). */
@@ -56,8 +77,9 @@ export async function generateMetadata({
 /**
  * «Abbonamento SUS-0012» (M7-1, ADR-095): il piano, le voci e il prezzo di ogni consegna, dove si
  * consegna, le prossime 8 consegne con «Salta questa consegna» e «Annulla il salto», gli ordini nati
- * con stato e pagamento, «Termina l'abbonamento». Tutta la squadra la vede; salta, rimette e
- * termina solo chi può scrivere (proprietario e gerente).
+ * con stato e pagamento, «Termina l'abbonamento». M7-2: la pausa («Metti in pausa», «Riprendi») e
+ * il cambio («Cambia l'abbonamento», in attesa con «Ritira», il «no» con «Tieni com'era», l'ultimo
+ * applicato). Tutta la squadra la vede; cambia solo chi può scrivere (proprietario e gerente).
  */
 export default async function DeliverySubscriptionPage({
   params,
@@ -83,6 +105,29 @@ export default async function DeliverySubscriptionPage({
     format.dateTime(calendarDate(value), { dateStyle: 'medium', timeZone: 'UTC' });
   const open = subscription.status === 'ACTIVE' || subscription.status === 'PAUSED';
   const address = subscription.address;
+  const dateTimeLabel = (value: Date) =>
+    format.dateTime(value, { dateStyle: 'long', timeZone: ctx.timezone });
+  const pause = subscription.pause;
+  const pauseText = pause
+    ? t(
+        `orders.subscriptions.pause.${pause.running ? 'running' : 'scheduled'}${
+          pause.resumeDate ? 'Until' : 'Open'
+        }`,
+        {
+          from: longDate(pause.startDate),
+          back: pause.resumeDate ? longDate(pause.resumeDate) : '',
+        },
+      )
+    : null;
+  const pauseStarts = subscription.deliveries
+    .filter((delivery) => delivery.canPauseFrom)
+    .map((delivery) => ({ value: delivery.date, label: longDate(delivery.date) }));
+  const pauseDates = subscription.deliveries.map((delivery) => ({
+    value: delivery.date,
+    label: longDate(delivery.date),
+  }));
+  const change = subscription.change;
+  const declined = change?.status === 'DECLINED' && !change.handled;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -288,6 +333,186 @@ export default async function DeliverySubscriptionPage({
         </div>
 
         <div className="min-w-0 space-y-6">
+          {open ? (
+            <Card data-testid="subscription-pause">
+              <CardHeader>
+                <CardTitle>{t('orders.subscriptions.pause.title')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                {pause && pauseText ? (
+                  <>
+                    <p data-testid="subscription-pause-state">{pauseText}</p>
+                    {pause.byBuyer ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t('orders.subscriptions.pause.byBuyer')}
+                      </p>
+                    ) : null}
+                    {subscription.canResume ? (
+                      <ResumeSubscriptionDialog
+                        action={resumeDeliverySubscriptionAction.bind(null, slug, subscription.id)}
+                        notice={!subscription.online}
+                        testId="subscription-resume"
+                        labels={{
+                          open: pause.running
+                            ? t('orders.subscriptions.pause.resume')
+                            : t('orders.subscriptions.pause.cancel'),
+                          title: pause.running
+                            ? t('orders.subscriptions.pause.resumeTitle')
+                            : t('orders.subscriptions.pause.cancelTitle'),
+                          body: subscription.online
+                            ? t('orders.subscriptions.pause.resumeBodyOnline')
+                            : t('orders.subscriptions.pause.resumeBodyCounter'),
+                          submit: pause.running
+                            ? t('orders.subscriptions.pause.resume')
+                            : t('orders.subscriptions.pause.cancel'),
+                        }}
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <p className="text-muted-foreground">{t('orders.subscriptions.pause.none')}</p>
+                    {subscription.canWrite && pauseStarts.length > 0 ? (
+                      <PauseSubscriptionDialog
+                        action={pauseDeliverySubscriptionAction.bind(null, slug, subscription.id)}
+                        starts={pauseStarts}
+                        dates={pauseDates}
+                        notice={!subscription.online}
+                        testId="subscription-pause-open"
+                        labels={{
+                          open: t('orders.subscriptions.pause.open'),
+                          title: t('orders.subscriptions.pause.dialogTitle'),
+                          body: subscription.online
+                            ? t('orders.subscriptions.pause.bodyOnline')
+                            : t('orders.subscriptions.pause.bodyCounter'),
+                          from: t('orders.subscriptions.pause.from'),
+                          back: t('orders.subscriptions.pause.back'),
+                          backOpen: t('orders.subscriptions.pause.backOpen'),
+                          submit: t('orders.subscriptions.pause.submit'),
+                        }}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {open || change ? (
+            <Card data-testid="subscription-change">
+              <CardHeader>
+                <CardTitle>{t('orders.subscriptions.change.title')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                {change?.status === 'PENDING' ? (
+                  <>
+                    <p data-testid="subscription-change-state">
+                      {t('orders.subscriptions.change.pending', {
+                        date: dateTimeLabel(change.sentAt),
+                      })}
+                    </p>
+                    <SubscriptionChangeDiff
+                      before={change.before}
+                      after={change.after}
+                      diff={change.diff}
+                      currency={subscription.currency}
+                    />
+                    {change.message ? (
+                      <p className="break-words whitespace-pre-line text-muted-foreground">
+                        {t('orders.subscriptions.change.yourMessage', { message: change.message })}
+                      </p>
+                    ) : null}
+                    {subscription.canWrite ? (
+                      <ConfirmActionDialog
+                        action={withdrawDeliverySubscriptionChangeAction.bind(
+                          null,
+                          slug,
+                          subscription.id,
+                        )}
+                        trigger={
+                          <Button variant="outline" size="sm" data-testid="subscription-withdraw">
+                            <Undo />
+                            {t('orders.subscriptions.change.withdraw')}
+                          </Button>
+                        }
+                        title={t('orders.subscriptions.change.withdrawTitle')}
+                        description={t('orders.subscriptions.change.withdrawBody')}
+                        confirmLabel={t('orders.subscriptions.change.withdraw')}
+                      />
+                    ) : null}
+                  </>
+                ) : declined ? (
+                  <>
+                    <p data-testid="subscription-change-state">
+                      {t('orders.subscriptions.change.declined', {
+                        date: change.answeredAt ? dateTimeLabel(change.answeredAt) : '',
+                      })}
+                    </p>
+                    {change.declineReason ? (
+                      <p className="break-words whitespace-pre-line text-muted-foreground">
+                        {t('orders.subscriptions.change.reason', { reason: change.declineReason })}
+                      </p>
+                    ) : null}
+                    <SubscriptionChangeDiff
+                      before={change.before}
+                      after={change.after}
+                      diff={change.diff}
+                      currency={subscription.currency}
+                    />
+                    {subscription.canWrite ? (
+                      <ConfirmActionDialog
+                        action={keepDeliverySubscriptionAfterDeclineAction.bind(
+                          null,
+                          slug,
+                          subscription.id,
+                        )}
+                        confirmVariant="default"
+                        trigger={
+                          <Button variant="outline" size="sm" data-testid="subscription-keep">
+                            <X />
+                            {t('orders.subscriptions.change.keep')}
+                          </Button>
+                        }
+                        title={t('orders.subscriptions.change.keepTitle')}
+                        description={t('orders.subscriptions.change.keepBody')}
+                        confirmLabel={t('orders.subscriptions.change.keep')}
+                      />
+                    ) : null}
+                  </>
+                ) : change?.status === 'APPLIED' ? (
+                  <p data-testid="subscription-change-state">
+                    {t(
+                      change.answeredByBuyer
+                        ? 'orders.subscriptions.change.appliedAccepted'
+                        : 'orders.subscriptions.change.appliedCounter',
+                      {
+                        date: change.appliedAt ? dateTimeLabel(change.appliedAt) : '',
+                        from: change.effectiveFrom ? longDate(change.effectiveFrom) : 'none',
+                      },
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">{t('orders.subscriptions.change.none')}</p>
+                )}
+                {subscription.canPropose ? (
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    data-testid="subscription-change-open"
+                  >
+                    <Link href={routes.orders.subscriptionChange(subscription.id)}>
+                      <Pencil />
+                      {declined
+                        ? t('orders.subscriptions.change.proposeAnother')
+                        : t('orders.subscriptions.change.open')}
+                    </Link>
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader>
               <CardTitle>{t('orders.subscriptions.planTitle')}</CardTitle>
