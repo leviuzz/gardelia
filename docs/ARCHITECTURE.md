@@ -262,6 +262,25 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   (`withdrawPendingSubscriptionChangeTx`). Il Report «Abbonamenti» è
   `core/src/services/subscription-report.ts`; «Mi cuenta → Flores cada semana» legge ogni abbonamento
   dalla sua richiesta con `withBuyerRequest` (`listBuyerDeliverySubscriptions`).
+  **Email e promemoria (V1 passo 7, ADR-096):** il preventivo per email al cliente del banco ha due
+  ingressi in `core/src/services/quote-email.ts` («Segna come inviato» con la casella,
+  `markQuoteSent`; «Manda per email», `emailQuoteToCustomer`), che prendono sotto il lock del
+  preventivo il posto nel contatore (`Quote.emailCount`, CHECK 0–5) e il link pubblico
+  (`ensureQuotePublicLinkTx`, solo allungato fino alla validità) e mandano dopo il commit,
+  restituendo il posto se il server di posta non prende l'email; il testo sta in
+  `core/src/quote-mail.ts` e `email-templates.ts`, e `acceptPublicQuote` avvisa proprietari e
+  gerenti dopo il commit. Il riassunto del giorno per la squadra è un passo di
+  `runDailyMaintenance` (`core/src/jobs/daily-summary.ts`, dopo gli ordini degli abbonamenti e prima
+  di Floral Care, con un tetto di 8 secondi): le fiorerie dal DEFINER `app_daily_summaries_due`
+  (solo ID, LIVE, ordine che cambia ogni giorno), poi per ciascuna una transazione con il `JobScope`
+  che legge la giornata (`loadDailySummaryTx` in `core/src/daily-summary-internals.ts`), prende in
+  carico una riga `DailySummaryEmail` per persona e giorno (SENDING, o SKIPPED se per lei il giorno
+  è vuoto) e prepara le email con il contenuto del dominio (`buildDailySummary`, le parti per
+  permesso); l'invio dopo il commit, poi SENT o FAILED (3 tentativi). La scelta della persona è
+  `Membership.dailySummary` (vuota = il default del ruolo), cambiata da «Le mie notifiche»
+  (`core/src/services/my-notifications.ts`, solo `ctx.membershipId`) o dal link firmato dell'email
+  (`core/src/daily-summary-off.ts`: pagina `/avisos/[token]` e POST con un clic su
+  `/api/avisos/[token]`, nel contesto della fioreria senza utente).
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

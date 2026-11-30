@@ -1771,24 +1771,44 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — piano di dettaglio, sul ramo di lavoro
+### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — sul ramo di lavoro
 
 - **Perché:** il passo 7 di `docs/V1_SCOPE.md` §5 («Impostazioni della fioreria ed email ai clienti
-  e al team»); restano le due voci della riga 13: il preventivo per email al cliente (oggi WhatsApp
-  e link pubblico) e i promemoria interni (consegne del giorno, ricorrenze, manutenzioni; spec
-  ORD-01 P0).
-- **Parte 1, il preventivo per email:** «Segna come inviato» con la casella «Mandalo anche per
-  email» (solo se un'email può partire: fioreria LIVE, cliente con l'email, preventivo del banco),
-  «Manda per email» di nuovo (non prima di 10 minuti, al massimo 5 volte), l'email al cliente con
-  il link per vedere e accettare, l'email a proprietari e gerenti quando accetta dal link; la pagina
-  pubblica mostra il piano «Ogni settimana» (mancava, M7-1).
-- **Parte 2, il riassunto del giorno:** ogni mattina con il lavoro di ogni giorno, per persona e per
-  fioreria LIVE: gli ordini e le visite di oggi («(tú)» su quelli assegnati), i numeri di domani, le
-  date speciali dei clienti dei prossimi 7 giorni; niente se il giorno è vuoto; acceso di default per
-  proprietario e gerente, spento per lo staff; si cambia in «Le mie notifiche» o con un clic
-  dall'email.
-- **Passi:** S1 dominio, S2 migrazione `quote_email_daily_summary`, S3 servizi e lavoro, S4 pagine,
-  testi ed E2E `email-reminders.spec.ts`, S5 documenti; poi la revisione, staging e il recap.
+  e al team»); restavano le due voci della riga 13: il preventivo per email al cliente (prima solo
+  WhatsApp e link pubblico) e i promemoria interni (consegne del giorno, ricorrenze, manutenzioni;
+  spec ORD-01 P0).
+- **Il fiorista (it-IT):** «Segna come inviato» apre un dialogo con «Mandalo anche per email a …»
+  già spuntata, solo quando un'email può partire (fioreria reale, cliente con l'email, preventivo del
+  banco); nella scheda «Condividi il link» «Mandato per email il … (N volte)», «Puoi rimandarlo
+  dalle …» e «Manda per email» (non prima di 10 minuti, al massimo 5 volte); l'email «Aceptaron la
+  cotización COT-…» a proprietari e gerenti quando il cliente accetta dal link. «Le mie notifiche»
+  dal menu della persona, con «Ricevi il riassunto del giorno per email» (acceso di default per
+  proprietario e gerente, spento per lo staff). Ogni mattina, con il lavoro di ogni giorno, il
+  riassunto: gli ordini di oggi da fare con «(tú)» su quelli assegnati, le visite di Floral Care, i
+  numeri di domani, le date speciali dei clienti dei prossimi 7 giorni; niente se il giorno è vuoto;
+  in fondo «Ya no quiero este resumen», che lo spegne con un clic senza accedere.
+- **Il cliente (es-MX):** l'email «{Florería} te envía la cotización COT-…» con le righe, il totale,
+  la validità, le note, il piano «Se repite cada semana» se c'è e «Ver y aceptar la cotización»; la
+  pagina pubblica del preventivo mostra il piano della settimana e il testo prima di «Aceptar
+  cotización» (mancava, M7-1).
+- **Sotto:** migrazione `quote_email_daily_summary` (`Quote.emailCount` e `lastEmailedAt` con il
+  CHECK, `Membership.dailySummary`, `DailySummaryEmail` con l'enum `SENDING | SENT | FAILED |
+SKIPPED` e la RLS, `app_daily_summaries_due` con l'ordine che cambia ogni giorno); il dominio
+  (`quoteEmailRecipient`, `quoteEmailProblem`, `buildDailySummary` con le parti per permesso); i
+  servizi `markQuoteSent` ed `emailQuoteToCustomer` (posto nel contatore e link sotto il lock,
+  l'email dopo il commit, il posto restituito se la posta non parte), il lavoro
+  `jobs/daily-summary.ts` dentro la manutenzione (8 secondi, presa in carico per persona e giorno, 3
+  tentativi), «Le mie notifiche» (`tenant:read`, solo la propria riga) e il link firmato per
+  spegnere. Commit `ef73a75` (dominio), `0026c79` (migrazione), `ecace7f` (servizi e lavoro),
+  `94a9e37` (pagine, testi ed E2E `email-reminders.spec.ts` a 320 px), poi i documenti (ADR-096,
+  V1_SCOPE riga 13, ARCHITECTURE).
+- **Limiti noti** (ADR-096): il tetto di 8 secondi dentro i 60 della rotta, con la Cron una volta al
+  giorno (una fioreria che il giro non raggiunge salta quel giorno); `DailySummaryEmail` senza
+  pulizia; il link del preventivo allungato solo dall'email.
+- **PROPOSTO e DA VALIDARE:** in ADR-096 (niente di nuovo da validare).
+- **Prossimo:** la revisione di tutto il blocco (`/code-review xhigh` e l'elenco fisso), le
+  correzioni con un test ciascuna, i controlli completi ed E2E completo, CI, staging, la nota del
+  rilascio e il recap al founder.
 
 ### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — su staging
 
