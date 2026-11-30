@@ -159,7 +159,12 @@ export default async function TenantLayout({ children, params }: LayoutProps<'/a
           <SidebarNav items={items} label={t('nav.mainNavigation')} />
         </div>
         <div className="border-t border-sidebar-border pt-3">
-          <UserMenu name={user.name} email={user.email} roleLabel={roleLabel} />
+          <UserMenu
+            name={user.name}
+            email={user.email}
+            roleLabel={roleLabel}
+            notificationsHref={routes.notifications}
+          />
         </div>
       </aside>
 
@@ -171,7 +176,13 @@ export default async function TenantLayout({ children, params }: LayoutProps<'/a
           <div className="min-w-0 flex-1">
             <TenantSwitcher current={current} shops={shops} />
           </div>
-          <UserMenu name={user.name} email={user.email} roleLabel={roleLabel} compact />
+          <UserMenu
+            name={user.name}
+            email={user.email}
+            roleLabel={roleLabel}
+            notificationsHref={routes.notifications}
+            compact
+          />
         </header>
 
         {ctx.mode === 'DEMO' ? (

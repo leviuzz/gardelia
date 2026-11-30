@@ -68,6 +68,14 @@ export type ConflictReason =
   | 'quote_not_editable'
   | 'quote_line_limit'
   | 'quote_empty'
+  /** Una bozza con la data «Valido fino al» già passata non si invia (scadrebbe subito). */
+  | 'quote_valid_until_passed'
+  /** ADR-096: il preventivo per email al cliente del banco. */
+  | 'quote_email_unavailable'
+  | 'quote_email_no_address'
+  | 'quote_email_limit'
+  | 'quote_email_too_soon'
+  | 'quote_email_failed'
   | 'invalid_status_transition'
   | 'builder_configuration_archived'
   | 'builder_configuration_outdated'

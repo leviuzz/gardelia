@@ -42,6 +42,15 @@ export function orderLinkExpiry(from: Date, deliveryDate: Date | null): Date {
 }
 
 /**
+ * Fin quando il link di un preventivo mandato per email deve valere almeno (ADR-096): fino alla fine
+ * del suo ultimo giorno di validità in qualunque fuso orario (`validUntil` è la mezzanotte UTC di
+ * quel giorno), così un preventivo valido 90 giorni non ha un link che scade a 60.
+ */
+export function quoteLinkValidityExpiry(validUntil: Date): Date {
+  return new Date(validUntil.getTime() + 2 * 24 * 60 * 60 * 1000);
+}
+
+/**
  * Un preventivo si condivide quando è stato inviato o accettato (stato effettivo: uno scaduto
  * no). La bozza no: prima si segna come inviata.
  */

@@ -35,6 +35,10 @@ import { NotFoundError } from './errors';
 import { followQuoteStatusTx, lockRequestOfQuoteTx } from './service-request-thread-internals';
 import { readQuoteWeeklyPlanTx, type QuoteWeeklyPlanDto } from './quote-weekly-plan-internals';
 import { logger } from './logger';
+import type { EmailMessage } from './mailer';
+import { sendOrderMails, type OrderMailDeps } from './order-mail';
+import { shopQuoteAcceptedMailsTx } from './quote-mail';
+import { shopServiceQuoteAnsweredMailsTx } from './service-request-mail';
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careUpsellTx, type CareUpsellDto } from './public-store';
 import { loadCareVisitReportTx, type CareVisitReportDto } from './services/care-report';
@@ -310,14 +314,18 @@ export type AcceptQuoteResult = 'accepted' | 'unavailable';
 /**
  * "Aceptar cotización" dal link: solo un preventivo inviato e ancora valido. Registrato
  * nell'attività della fioreria senza utente (il cliente non ha un account). Null se il link non
- * vale più.
+ * vale più. Con `mail`, proprietari e gerenti ricevono l'email dopo il commit (ADR-096): per il
+ * preventivo di una richiesta la stessa di quando chi compra accetta dal conto (M5-2), per uno del
+ * banco quella nuova; il passaggio a «Accettato» avviene una volta sola sotto il lock, quindi una
+ * sola email.
  */
 export async function acceptPublicQuote(
   secret: string,
   token: unknown,
   request: RequestMeta = {},
+  mail: OrderMailDeps | null = null,
 ): Promise<AcceptQuoteResult | null> {
-  return withActiveLink(secret, token, 'QUOTE', async (tx, scope) => {
+  const result = await withActiveLink(secret, token, 'QUOTE', async (tx, scope) => {
     if (!scope.quoteId) return null;
     // M5-2: il preventivo di una richiesta blocca prima la richiesta (l'ordine dei lock), che poi
     // diventa accettata come dal conto di chi compra.
@@ -353,8 +361,33 @@ export async function acceptPublicQuote(
       },
     });
     logger.info({ tenantId: scope.tenantId, quoteId: quote.id }, 'preventivo accettato dal link');
-    return 'accepted' as const;
+    // L'accettazione del cliente vale anche se l'email per la fioreria non si prepara (solo
+    // letture): l'errore va nel log, il «sì» resta.
+    let messages: EmailMessage[] = [];
+    if (mail) {
+      try {
+        messages = serviceRequest
+          ? await shopServiceQuoteAnsweredMailsTx(
+              tx,
+              scope.tenantId,
+              serviceRequest.id,
+              quote.id,
+              true,
+              mail,
+            )
+          : await shopQuoteAcceptedMailsTx(tx, scope.tenantId, quote.id, mail);
+      } catch (error) {
+        logger.error(
+          { err: error, tenantId: scope.tenantId, quoteId: quote.id },
+          'email dell’accettazione del preventivo non preparata',
+        );
+      }
+    }
+    return { outcome: 'accepted' as const, messages };
   });
+  if (result === null || result === 'unavailable') return result;
+  if (mail && result.messages.length > 0) await sendOrderMails(mail.mailer, result.messages);
+  return result.outcome;
 }
 
 // -----------------------------------------------------------------------------

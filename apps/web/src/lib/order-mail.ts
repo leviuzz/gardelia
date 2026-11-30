@@ -31,6 +31,11 @@ export function orderMailDeps(): OrderMailDeps {
       // M7-1: l'abbonamento di consegne nel gestionale (l'email ai gestori quando chi compra annulla).
       deliverySubscription: (tenantSlug, subscriptionId) =>
         `${base}${tenantRoutes(tenantSlug).orders.subscription(subscriptionId)}`,
+      // ADR-096: il preventivo accettato dal link e il riassunto del giorno della squadra.
+      quote: (tenantSlug, quoteId) => `${base}${tenantRoutes(tenantSlug).quotes.detail(quoteId)}`,
+      ordersDay: (tenantSlug) => `${base}${tenantRoutes(tenantSlug).orders.day()}`,
+      careAgenda: (tenantSlug) => `${base}${tenantRoutes(tenantSlug).agenda.day()}`,
+      notifications: (tenantSlug) => `${base}${tenantRoutes(tenantSlug).notifications}`,
     },
   };
 }

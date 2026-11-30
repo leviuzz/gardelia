@@ -82,3 +82,6 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
   consegne degli abbonamenti già in programma contano come ordini.
 - **Revisione e recap:** a fine blocco si ricontrolla tutto, si corregge quello che si trova e si
   scrive il riassunto per il founder.
+- **Stripe:** il servizio che fa pagare con la carta; lo useremo per l'abbonamento delle fiorerie a
+  Gardelia. Ha una **modalità di prova**, con carte finte e nessun soldo vero: serve un conto Stripe
+  del founder per le sue chiavi di prova.

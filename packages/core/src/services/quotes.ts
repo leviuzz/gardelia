@@ -25,7 +25,9 @@ import {
   isIngredientType,
   isQuoteEditable,
   isUuid,
+  nextQuoteEmailAt,
   quoteDetailsSchema,
+  quoteEmailProblem,
   quoteLineQuantitySchema,
   quoteListFiltersSchema,
   toFieldErrors,
@@ -34,6 +36,7 @@ import {
   type AcquisitionSource,
   type Availability,
   type CatalogItemType,
+  type QuoteEmailProblem,
   type QuoteStatus,
   type SaleUnit,
   type StorefrontServiceKind,
@@ -52,6 +55,7 @@ import {
   recalculateTotals,
 } from './quote-internals';
 import { readStoredImage } from '../media/stored-files';
+import type { EmailMessage } from '../mailer';
 import { sendOrderMails, type OrderMailDeps } from '../order-mail';
 import { buyerServiceQuoteSentMailTx } from '../service-request-mail';
 import {
@@ -163,6 +167,18 @@ export interface QuoteDetailDto extends QuoteSummaryDto {
     /** Solo i servizi della fioreria; i predefiniti hanno il nome dalla lingua. */
     readonly serviceName: string | null;
   } | null;
+  /**
+   * ADR-096, il preventivo per email al cliente del banco: quante ne sono partite e l'ultima;
+   * `canSendOnMark` = passando a «Inviato» un'email può partire (la casella del dialogo); `problem` =
+   * perché «Manda per email» non si può usare adesso; `nextAt` = da quando si può rimandare.
+   */
+  readonly email: {
+    readonly count: number;
+    readonly lastAt: Date | null;
+    readonly canSendOnMark: boolean;
+    readonly problem: QuoteEmailProblem | null;
+    readonly nextAt: Date | null;
+  };
   /**
    * M7-1 «Fiori ogni settimana»: il piano della settimana (il preventivo vale per una consegna e si
    * ripete), o null. Accettato, diventa un abbonamento invece di un ordine.
@@ -331,6 +347,35 @@ export async function listCustomerQuotes(
   });
 }
 
+/** Lo stato dell'email del preventivo per la pagina (ADR-096). */
+function quoteEmailInfo(
+  ctx: TenantContext,
+  quote: {
+    readonly emailCount: number;
+    readonly lastEmailedAt: Date | null;
+    readonly customer: { readonly email: string | null };
+  },
+  status: QuoteStatus,
+  fromServiceRequest: boolean,
+): QuoteDetailDto['email'] {
+  const now = new Date();
+  const base = {
+    fromServiceRequest,
+    tenantMode: ctx.mode,
+    customerEmail: quote.customer.email,
+    emailCount: quote.emailCount,
+    lastEmailedAt: quote.lastEmailedAt,
+    now,
+  };
+  return {
+    count: quote.emailCount,
+    lastAt: quote.lastEmailedAt,
+    canSendOnMark: quoteEmailProblem({ ...base, kind: 'send', effectiveStatus: 'SENT' }) === null,
+    problem: quoteEmailProblem({ ...base, kind: 'resend', effectiveStatus: status }),
+    nextAt: nextQuoteEmailAt(quote.lastEmailedAt),
+  };
+}
+
 export async function getQuote(ctx: TenantContext, quoteId: string): Promise<QuoteDetailDto> {
   requirePermission(ctx, 'quotes:read');
   if (!isUuid(quoteId)) throw new NotFoundError('Quote');
@@ -446,6 +491,7 @@ export async function getQuote(ctx: TenantContext, quoteId: string): Promise<Quo
           serviceName: request.service.name,
         }
       : null,
+    email: quoteEmailInfo(ctx, quote, summary.status, request !== null),
     weeklyPlan: weeklyPlan ? toQuoteWeeklyPlanDto(weeklyPlan, quote) : null,
     weeklyPlanProblem: weeklyPlanProblem?.code ?? null,
     fromCareContract: quote.subscriptionId !== null,
@@ -699,72 +745,107 @@ export async function changeQuoteStatus(
   const target = QUOTE_STATUSES.find((status) => status === rawStatus);
   if (!target) throw new ValidationError({ status: 'invalid_option' });
 
-  const result = await withTenantContext(getDb(), ctx, async (tx) => {
-    // M5-2: il preventivo di una richiesta blocca prima la richiesta (l'ordine dei lock).
-    const request = await lockRequestOfQuoteTx(tx, ctx.tenantId, quoteId);
-    const quote = await lockQuote(tx, ctx, quoteId);
-    if (!quote) return null;
-    // Stato effettivo: un inviato oltre la validità è scaduto e non cambia più stato, anche se
-    // il lavoro giornaliero non l'ha ancora salvato come tale.
-    const current = effectiveQuoteStatus(
-      quote.status,
-      dateToParts(quote.validUntil),
-      todayInTimeZone(ctx.timezone),
-    );
-    if (!canTransitionQuote(current, target)) throw new ConflictError('invalid_status_transition');
-    if (target === 'SENT') {
-      const lines = await tx.quoteLine.count({ where: { tenantId: ctx.tenantId, quoteId } });
-      if (lines === 0) throw new ConflictError('quote_empty');
-      // La richiesta chiusa (rifiutata, annullata, chiusa) non riceve più preventivi.
-      if (request && request.status !== 'NEW' && request.status !== 'QUOTED') {
-        throw new ConflictError('service_request_closed');
-      }
-      // M7-1: il piano della settimana si ricontrolla con le regole di oggi (data passata, giorno
-      // chiuso, fascia cambiata): chi compra non accetta un piano che la fioreria non può fare.
-      const plan = await tx.quoteWeeklyPlan.findUnique({
-        where: { tenantId_quoteId: { tenantId: ctx.tenantId, quoteId: quote.id } },
-        select: weeklyPlanSelect,
-      });
-      if (
-        plan &&
-        (await weeklyPlanProblemTx(
-          tx,
-          ctx.tenantId,
-          weeklyPlanRuleOf(plan),
-          todayInTimeZone(ctx.timezone),
-        ))
-      ) {
-        throw new ConflictError('quote_weekly_plan_outdated');
-      }
-    }
-    await tx.quote.update({
-      where: { id: quote.id },
-      data: { status: target, statusChangedAt: new Date() },
-    });
-    const requestStatus = request
-      ? await followQuoteStatusTx(tx, ctx.tenantId, request, target)
-      : null;
-    await recordAudit(tx, ctx, {
-      action: AUDIT_ACTIONS.quoteStatusChanged,
-      entityType: 'Quote',
-      entityId: quote.id,
-      metadata: {
-        number: formatQuoteNumber(quote.number),
-        from: quote.status,
-        to: target,
-        ...(request ? { serviceRequest: formatServiceRequestNumber(request.number) } : {}),
-      },
-    });
-    // Inviato: chi ha fatto la richiesta lo vede nel conto e riceve l'email (dopo il commit).
-    const message =
-      request && target === 'SENT' && requestStatus === 'QUOTED' && mail
-        ? await buyerServiceQuoteSentMailTx(tx, ctx.tenantId, request.id, quote.id, mail)
-        : null;
-    return { target, message };
-  });
+  const result = await withTenantContext(getDb(), ctx, (tx) =>
+    applyQuoteTransitionTx(tx, ctx, quoteId, target, mail),
+  );
   if (!result) return notFound(ctx, 'Quote', quoteId);
   if (mail && result.message) await sendOrderMails(mail.mailer, [result.message]);
   return result.target;
+}
+
+/**
+ * Il passaggio di stato di un preventivo, dentro la transazione di chi chiama (`changeQuoteStatus`
+ * e, con l'email al cliente del banco, `markQuoteSent` di ADR-096): blocca la richiesta (M5-2) e poi
+ * il preventivo, controlla il passaggio, scrive lo stato e il registro. Null se il preventivo non è
+ * della fioreria. Il permesso lo controlla chi chiama. Restituisce anche l'email a chi ha fatto la
+ * richiesta, da mandare dopo il commit.
+ */
+export async function applyQuoteTransitionTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  quoteId: string,
+  target: QuoteStatus,
+  mail: OrderMailDeps | null,
+): Promise<{
+  readonly target: QuoteStatus;
+  readonly quote: { readonly id: string; readonly number: number };
+  readonly fromServiceRequest: boolean;
+  readonly message: EmailMessage | null;
+} | null> {
+  // M5-2: il preventivo di una richiesta blocca prima la richiesta (l'ordine dei lock).
+  const request = await lockRequestOfQuoteTx(tx, ctx.tenantId, quoteId);
+  const quote = await lockQuote(tx, ctx, quoteId);
+  if (!quote) return null;
+  // Stato effettivo: un inviato oltre la validità è scaduto e non cambia più stato, anche se
+  // il lavoro giornaliero non l'ha ancora salvato come tale.
+  const current = effectiveQuoteStatus(
+    quote.status,
+    dateToParts(quote.validUntil),
+    todayInTimeZone(ctx.timezone),
+  );
+  if (!canTransitionQuote(current, target)) throw new ConflictError('invalid_status_transition');
+  if (target === 'SENT') {
+    // Una bozza con la validità già passata scadrebbe appena inviata: il cliente non la potrebbe
+    // accettare e l'email (ADR-096) partirebbe con un link che dice «scaduto». Prima la data.
+    if (
+      effectiveQuoteStatus('SENT', dateToParts(quote.validUntil), todayInTimeZone(ctx.timezone)) ===
+      'EXPIRED'
+    ) {
+      throw new ConflictError('quote_valid_until_passed');
+    }
+    const lines = await tx.quoteLine.count({ where: { tenantId: ctx.tenantId, quoteId } });
+    if (lines === 0) throw new ConflictError('quote_empty');
+    // La richiesta chiusa (rifiutata, annullata, chiusa) non riceve più preventivi.
+    if (request && request.status !== 'NEW' && request.status !== 'QUOTED') {
+      throw new ConflictError('service_request_closed');
+    }
+    // M7-1: il piano della settimana si ricontrolla con le regole di oggi (data passata, giorno
+    // chiuso, fascia cambiata): chi compra non accetta un piano che la fioreria non può fare.
+    const plan = await tx.quoteWeeklyPlan.findUnique({
+      where: { tenantId_quoteId: { tenantId: ctx.tenantId, quoteId: quote.id } },
+      select: weeklyPlanSelect,
+    });
+    if (
+      plan &&
+      (await weeklyPlanProblemTx(
+        tx,
+        ctx.tenantId,
+        weeklyPlanRuleOf(plan),
+        todayInTimeZone(ctx.timezone),
+      ))
+    ) {
+      throw new ConflictError('quote_weekly_plan_outdated');
+    }
+  }
+  await tx.quote.update({
+    where: { id: quote.id },
+    data: { status: target, statusChangedAt: new Date() },
+  });
+  const requestStatus = request
+    ? await followQuoteStatusTx(tx, ctx.tenantId, request, target)
+    : null;
+  await recordAudit(tx, ctx, {
+    action: AUDIT_ACTIONS.quoteStatusChanged,
+    entityType: 'Quote',
+    entityId: quote.id,
+    metadata: {
+      number: formatQuoteNumber(quote.number),
+      from: quote.status,
+      to: target,
+      ...(request ? { serviceRequest: formatServiceRequestNumber(request.number) } : {}),
+    },
+  });
+  // Inviato: chi ha fatto la richiesta lo vede nel conto e riceve l'email (dopo il commit).
+  const message =
+    request && target === 'SENT' && requestStatus === 'QUOTED' && mail
+      ? await buyerServiceQuoteSentMailTx(tx, ctx.tenantId, request.id, quote.id, mail)
+      : null;
+  return {
+    target,
+    quote: { id: quote.id, number: quote.number },
+    fromServiceRequest: request !== null,
+    message,
+  };
 }
 
 export interface QuotableItemOption {

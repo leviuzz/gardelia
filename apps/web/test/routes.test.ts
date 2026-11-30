@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountRoutes,
   buyerRoutes,
+  dailySummaryOffRoutes,
   isAccountPath,
   legalRoutes,
   previewStoreLinks,
@@ -268,6 +269,16 @@ describe('percorsi della fioreria (routes.ts)', () => {
     expect(withQuery('/x')).toBe('/x');
     expect(withQuery('/x', { a: '', b: null, c: undefined, d: false })).toBe('/x');
     expect(withQuery('/x', { n: 0 })).toBe('/x?n=0');
+  });
+});
+
+describe('email alla squadra (ADR-096)', () => {
+  it('«Le mie notifiche» e lo «spegni» del riassunto del giorno', () => {
+    expect(tenantRoutes('las-camelias').notifications).toBe('/app/las-camelias/notifications');
+    expect(dailySummaryOffRoutes.page('ab_c-1')).toBe('/avisos/ab_c-1');
+    expect(dailySummaryOffRoutes.oneClick('ab_c-1')).toBe('/api/avisos/ab_c-1');
+    // Il percorso dell'email (core) e quello della pagina coincidono.
+    expect(dailySummaryOffRoutes.page('x/y')).toBe('/avisos/x%2Fy');
   });
 });
 

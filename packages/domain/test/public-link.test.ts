@@ -5,6 +5,7 @@ import {
   orderLinkDeliveryExpiry,
   orderLinkExpiry,
   publicLinkExpiry,
+  quoteLinkValidityExpiry,
 } from '../src/index';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,5 +33,16 @@ describe('scadenza del link di un ordine (M0)', () => {
     const lastDay = new Date(delivery.getTime() + ORDER_LINK_DAYS_AFTER_DELIVERY * DAY);
     expect(lastDay < expiry).toBe(true);
     expect(orderLinkDeliveryExpiry(delivery)).toEqual(expiry);
+  });
+});
+
+describe('il link del preventivo mandato per email (ADR-096)', () => {
+  it('vale fino alla fine dell’ultimo giorno di validità anche a Città del Messico', () => {
+    const validUntil = new Date('2027-02-23T00:00:00Z');
+    const expiry = quoteLinkValidityExpiry(validUntil);
+    // Le 23:59 del 23 febbraio a Città del Messico (UTC-6) sono le 05:59 UTC del 24.
+    expect(new Date('2027-02-24T05:59:00Z') < expiry).toBe(true);
+    // Un preventivo valido 90 giorni ha il link oltre i soliti 60.
+    expect(expiry > publicLinkExpiry(now)).toBe(true);
   });
 });

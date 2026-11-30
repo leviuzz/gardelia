@@ -435,10 +435,10 @@ rilascio su staging) e lascia qualcosa di usabile.
      mis datos».
    - **6c (Stripe per i clienti):** non si fa.
 7. **Consegne periodiche:** diventate il blocco M7 «Fiori ogni settimana» del marketplace (ADR-095,
-   `docs/MARKETPLACE_FLOWS.md` §13). M7-1 (sul ramo di lavoro, 30/11): righe, cadenza ogni
-   settimana, ordini creati 2 giorni prima e mai doppi (indice unico), salti, etichetta e filtro negli
-   ordini, la pagina dell'abbonamento; apartados e inventario portati sullo scope senza utente
-   (`WriteScope`). Pausa e cambi in M7-2.
+   `docs/MARKETPLACE_FLOWS.md` §13), su staging il 30/11. M7-1: righe, cadenza ogni settimana,
+   ordini creati 2 giorni prima e mai doppi (indice unico), salti, etichetta e filtro negli ordini,
+   la pagina dell'abbonamento; apartados e inventario portati sullo scope senza utente
+   (`WriteScope`). M7-2: la pausa e i cambi accettati da chi compra.
 
 ## 8. Punti tecnici delicati
 

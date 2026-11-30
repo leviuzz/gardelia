@@ -247,7 +247,13 @@
       "subscription_change_outdated": "Esta propuesta ya no está vigente: la suscripción cambió.",
       "subscription_change_not_pending": "Este cambio ya no está esperando respuesta.",
       "subscription_change_not_declined": "No hay una respuesta «No, gracias» por atender.",
-      "subscription_delivery_paused": "Esa entrega está en pausa: para recibirla, quita o cambia la pausa."
+      "subscription_delivery_paused": "Esa entrega está en pausa: para recibirla, quita o cambia la pausa.",
+      "quote_email_unavailable": "Esta cotización no se puede enviar por correo: solo una cotización enviada a un cliente del mostrador, desde una florería real (no de prueba).",
+      "quote_email_no_address": "Tu cliente no tiene correo: agrégalo en su ficha o mándale el enlace por WhatsApp.",
+      "quote_email_limit": "Ya enviaste esta cotización por correo 5 veces.",
+      "quote_email_too_soon": "Acabas de enviarla: espera 10 minutos para volver a enviarla.",
+      "quote_email_failed": "El correo no salió. Inténtalo de nuevo en un momento.",
+      "quote_valid_until_passed": "La fecha «Válida hasta» ya pasó: cámbiala antes de enviar la cotización."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -1480,7 +1486,8 @@
     "reports": "Reportes",
     "ordersPending": "{count, plural, one {# pedido en línea por aceptar} other {# pedidos en línea por aceptar}}",
     "requests": "Solicitudes",
-    "requestsNew": "{count, plural, one {# solicitud por atender} other {# solicitudes por atender}}"
+    "requestsNew": "{count, plural, one {# solicitud por atender} other {# solicitudes por atender}}",
+    "notifications": "Mis avisos"
   },
   "roles": {
     "OWNER": "Propietario",
@@ -1570,7 +1577,8 @@
       "added_by_platform": "{actor} agregó a una persona al equipo como {role} (soporte de la plataforma)",
       "role_changed": "{actor} cambió el rol de un miembro a {role}",
       "deactivated": "{actor} desactivó a un miembro del equipo",
-      "reactivated": "{actor} reactivó a un miembro del equipo"
+      "reactivated": "{actor} reactivó a un miembro del equipo",
+      "daily_summary_changed": "{actor} cambió su resumen del día por correo"
     },
     "invitation": {
       "revoked": "{actor} canceló una invitación",
@@ -1622,7 +1630,8 @@
       "status_changed": "{actor} marcó {number} como «{status}»",
       "accepted_online": "El cliente aceptó la cotización {number} desde el enlace",
       "weekly_plan_saved": "{actor} guardó el plan semanal de {number}",
-      "weekly_plan_removed": "{actor} quitó el plan semanal de {number}"
+      "weekly_plan_removed": "{actor} quitó el plan semanal de {number}",
+      "emailed": "{actor} envió por correo la cotización {number}"
     },
     "subscription": {
       "assigned": "Se asignó el plan {plan} a la florería"
@@ -2833,6 +2842,21 @@
       "subscriptionDone": "Creaste la suscripción {number}.",
       "viewSubscription": "Ver la suscripción {number}",
       "createSubscription": "Crear la suscripción"
+    },
+    "email": {
+      "markTitle": "Marcar como enviada",
+      "markBody": "Tu cliente la ve con el enlace y la puede aceptar ahí.",
+      "notify": "Enviarla también por correo a {email}",
+      "notifyHint": "Le llega la cotización con el botón para verla y aceptarla.",
+      "markedEmailed": "Cotización marcada como enviada y enviada por correo a tu cliente.",
+      "markedNotEmailed": "Cotización marcada como enviada. El correo no salió: {reason}",
+      "send": "Enviar por correo",
+      "sendTitle": "¿Enviar la cotización por correo?",
+      "sendBody": "Le enviamos a {email} la cotización con el botón para verla y aceptarla. Usa el mismo enlace de arriba.",
+      "sent": "Cotización enviada por correo.",
+      "lastSent": "Enviada por correo el {date} ({count, plural, one {# vez} other {# veces}}).",
+      "again": "Puedes volver a enviarla a partir de las {time}.",
+      "noAddress": "Tu cliente no tiene correo: mándale el enlace por WhatsApp."
     }
   },
   "orders": {
@@ -4241,7 +4265,9 @@
       "expired": "Esta cotización venció el {date}. Escribe a la florería para actualizarla.",
       "updating": "La florería está actualizando esta cotización. Vuelve a abrir el enlace más tarde.",
       "unavailable": "Esta cotización ya no está disponible. Escribe a la florería si tienes dudas.",
-      "contactText": "Hola, tengo una pregunta sobre la cotización {number}."
+      "contactText": "Hola, tengo una pregunta sobre la cotización {number}.",
+      "weeklyTitle": "Se repite cada semana",
+      "weeklyAccept": "Al aceptar, cada semana se crea tu pedido solo. Pagas cada entrega directo a {shop}; no se cobra nada por adelantado."
     },
     "order": {
       "title": "Pedido {number}",
@@ -7454,5 +7480,32 @@
     "anyTime": "a cualquier hora",
     "address": "Dirección: {address}",
     "total": "Por entrega: {before} → {after}"
+  },
+  "notifications": {
+    "title": "Mis avisos",
+    "description": "Los correos que recibes de {shop}. Solo cambian los tuyos.",
+    "dailySummary": {
+      "title": "Resumen del día",
+      "label": "Recibir el resumen del día por correo",
+      "when": "Cada mañana, hacia las 9, un correo con lo que hay que hacer hoy. Si un día no hay nada, no te llega nada.",
+      "contains": "Incluye:",
+      "orders": "los pedidos de hoy por entregar o recoger, con «(tú)» en los que tienes asignados, y cuántos hay mañana",
+      "visits": "las visitas de Floral Care de hoy y cuántas hay mañana",
+      "occasions": "las fechas especiales de tus clientes de los próximos 7 días",
+      "defaultOn": "Activado de forma predeterminada para dueños y gerentes; desactivado para el personal.",
+      "demo": "Las florerías de prueba no envían correos: te llegará cuando la florería sea real."
+    },
+    "save": "Guardar",
+    "saved": "Tus avisos se guardaron."
+  },
+  "dailySummaryOff": {
+    "question": "¿Ya no quieres el resumen del día de {shop}?",
+    "explanation": "Dejarás de recibir el correo de cada mañana. Lo puedes volver a activar en «Mis avisos».",
+    "confirm": "Ya no quiero el resumen",
+    "doneTitle": "Listo",
+    "done": "Ya no recibirás el resumen del día de {shop}.",
+    "openSettings": "Ir a «Mis avisos»",
+    "invalidTitle": "Este enlace no es válido",
+    "invalid": "El enlace está incompleto o ya no existe. Puedes cambiar tus avisos en la app, en «Mis avisos»."
   }
 }

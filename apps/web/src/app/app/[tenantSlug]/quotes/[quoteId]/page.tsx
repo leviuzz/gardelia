@@ -1,4 +1,4 @@
-import { ArrowLeft, ClipboardList, Inbox, Info, MessageCircle, Repeat } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Inbox, Info, Mail, MessageCircle, Repeat } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -32,6 +32,7 @@ import { PrintLetterhead } from '@/components/common/print-letterhead';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { ShareLinkPanel } from '@/components/common/share-link-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { deliveryFormOptions } from '@/lib/delivery-options';
@@ -46,6 +47,8 @@ import {
   addCatalogLineAction,
   addCustomLineAction,
   changeStatusAction,
+  emailQuoteAction,
+  markQuoteSentAction,
   removeLineAction,
   removeWeeklyPlanAction,
   revokeQuoteLinkAction,
@@ -54,7 +57,12 @@ import {
   updateDetailsAction,
   updateLineQuantityAction,
 } from '../actions';
-import { PrintButton, QuoteDetailsForm, QuoteStatusActions } from './quote-controls';
+import {
+  MarkSentDialog,
+  PrintButton,
+  QuoteDetailsForm,
+  QuoteStatusActions,
+} from './quote-controls';
 import { QuoteLineComposer, QuoteLineList, type QuoteLineView } from './quote-lines';
 import { WeeklyPlanForm } from './weekly-plan-form';
 
@@ -150,6 +158,12 @@ export default async function QuotePage({
   const publicLink = quote.canWrite
     ? await getPublicLink(ctx, serverEnv().BETTER_AUTH_SECRET, { kind: 'QUOTE', id: quote.id })
     : null;
+  // ADR-096: «Manda per email» solo per un preventivo del banco inviato, da una fioreria reale.
+  const emailable =
+    quote.canWrite &&
+    quote.serviceRequest === null &&
+    ctx.mode === 'LIVE' &&
+    quote.status === 'SENT';
   const publicUrl = publicLink
     ? publicLinkUrl(serverEnv().APP_URL, 'QUOTE', publicLink.token)
     : null;
@@ -576,6 +590,14 @@ export default async function QuotePage({
                 <QuoteStatusActions
                   action={changeStatusAction.bind(null, slug, quote.id)}
                   transitions={quote.allowedTransitions}
+                  markSent={
+                    quote.email.canSendOnMark && quote.customer.email ? (
+                      <MarkSentDialog
+                        action={markQuoteSentAction.bind(null, slug, quote.id)}
+                        email={quote.customer.email}
+                      />
+                    ) : null
+                  }
                 />
               </CardContent>
             </Card>
@@ -613,6 +635,52 @@ export default async function QuotePage({
                       : null
                   }
                 />
+                {emailable ? (
+                  <div className="mt-4 grid gap-2 border-t pt-4" data-testid="quote-email">
+                    {quote.email.count > 0 && quote.email.lastAt ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t('quotes.email.lastSent', {
+                          date: format.dateTime(quote.email.lastAt, {
+                            dateStyle: 'long',
+                            timeStyle: 'short',
+                            timeZone: ctx.timezone,
+                          }),
+                          count: quote.email.count,
+                        })}
+                      </p>
+                    ) : null}
+                    {!quote.customer.email ? (
+                      <p className="text-sm text-muted-foreground">{t('quotes.email.noAddress')}</p>
+                    ) : quote.email.problem === 'quote_email_too_soon' && quote.email.nextAt ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t('quotes.email.again', {
+                          time: format.dateTime(quote.email.nextAt, {
+                            timeStyle: 'short',
+                            timeZone: ctx.timezone,
+                          }),
+                        })}
+                      </p>
+                    ) : quote.email.problem ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t(`errors.conflict.${quote.email.problem}`)}
+                      </p>
+                    ) : (
+                      <ConfirmActionDialog
+                        action={emailQuoteAction.bind(null, slug, quote.id)}
+                        trigger={
+                          <Button variant="secondary" className="w-full sm:w-auto">
+                            <Mail />
+                            {t('quotes.email.send')}
+                          </Button>
+                        }
+                        title={t('quotes.email.sendTitle')}
+                        description={t('quotes.email.sendBody', { email: quote.customer.email })}
+                        confirmLabel={t('quotes.email.send')}
+                        confirmVariant="default"
+                      />
+                    )}
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}

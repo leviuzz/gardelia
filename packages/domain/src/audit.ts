@@ -64,6 +64,8 @@ export const AUDIT_ACTIONS = {
   memberRoleChanged: 'member.role_changed',
   memberDeactivated: 'member.deactivated',
   memberReactivated: 'member.reactivated',
+  /** Il riassunto del giorno acceso o spento dalla persona (ADR-096), anche dal link dell'email. */
+  memberDailySummaryChanged: 'member.daily_summary_changed',
   catalogItemCreated: 'catalog_item.created',
   catalogItemUpdated: 'catalog_item.updated',
   catalogItemArchived: 'catalog_item.archived',
@@ -118,6 +120,8 @@ export const AUDIT_ACTIONS = {
   quoteWeeklyPlanRemoved: 'quote.weekly_plan_removed',
   /** Accettato dal cliente con il link pubblico (ADR-056), senza utente. */
   quoteAcceptedOnline: 'quote.accepted_online',
+  /** Mandato per email al cliente del banco, con il link per accettarlo (ADR-096). */
+  quoteEmailed: 'quote.emailed',
   publicLinkCreated: 'public_link.created',
   publicLinkRevoked: 'public_link.revoked',
   orderCreated: 'order.created',

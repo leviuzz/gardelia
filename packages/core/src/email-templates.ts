@@ -468,6 +468,128 @@ export function counterOrderConfirmedEmail(input: {
   };
 }
 
+/** Una riga del preventivo nell'email: «2 × Ramo Clásico: $1,180.00». */
+export interface QuoteEmailLine {
+  readonly description: string;
+  readonly quantity: number;
+  readonly totalLabel: string;
+}
+
+/**
+ * Al cliente del banco (ADR-096): la fioreria gli manda il preventivo per email, con il link per
+ * vederlo e accettarlo (lo stesso di «Condividi il link»). Le righe, lo sconto, il totale e fino a
+ * quando vale; per un preventivo che si ripete ogni settimana, il piano e il prezzo di ogni consegna.
+ */
+export function quoteSentEmail(input: {
+  to: string;
+  name: string;
+  shopName: string;
+  numberLabel: string;
+  lines: readonly QuoteEmailLine[];
+  /** Righe non mostrate (oltre il tetto dell'email): «y 3 conceptos más». */
+  moreLines: number;
+  subtotalLabel: string;
+  discountLabel: string | null;
+  totalLabel: string;
+  validUntilLabel: string | null;
+  notes: string | null;
+  /**
+   * «Cada jueves, de 10:00 a 14:00, desde el 7 de enero de 2027, …», il costo di consegna di ogni
+   * volta (null se è 0) e il prezzo a consegna.
+   */
+  weekly: {
+    readonly planSentence: string;
+    readonly deliveryFeeLabel: string | null;
+    readonly perDeliveryLabel: string;
+  } | null;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const lines = [
+    ...input.lines.map((line) => `${line.quantity} × ${line.description}: ${line.totalLabel}`),
+    ...(input.moreLines > 0
+      ? [`y ${input.moreLines} ${input.moreLines === 1 ? 'concepto más' : 'conceptos más'}`]
+      : []),
+  ].join('\n');
+  // Come la pagina del link: con uno sconto o la consegna, prima il subtotale, così i conti tornano.
+  const adjustments = [
+    ...(input.discountLabel ? [`Descuento: −${input.discountLabel}`] : []),
+    ...(input.weekly?.deliveryFeeLabel ? [`Envío: ${input.weekly.deliveryFeeLabel}`] : []),
+  ];
+  const totals = [
+    ...(adjustments.length > 0 ? [`Subtotal: ${input.subtotalLabel}`] : []),
+    ...adjustments,
+    input.weekly ? `Por entrega: ${input.weekly.perDeliveryLabel}` : `Total: ${input.totalLabel}`,
+  ].join('\n');
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${input.shopName} te envía la cotización ${input.numberLabel}.`,
+      lines,
+      totals,
+      ...(input.weekly
+        ? [
+            `Es una suscripción semanal: ${input.weekly.planSentence}.`,
+            `Pagas cada entrega directo a ${input.shopName}; no se cobra nada por adelantado.`,
+          ]
+        : []),
+      ...(input.validUntilLabel ? [`Válida hasta el ${input.validUntilLabel}.`] : []),
+      ...(input.notes ? [`Notas de ${input.shopName}: ${input.notes}`] : []),
+      'Con el botón la ves completa y, si te parece bien, la aceptas en línea.',
+      input.replyTo
+        ? 'Si tienes dudas, responde a este correo y le llega a la florería.'
+        : 'Si tienes dudas, ponte en contacto con la florería.',
+    ],
+    { label: 'Ver y aceptar la cotización', url: input.url },
+    `Recibiste este correo porque ${input.shopName} te preparó una cotización.`,
+    'Tu cotización',
+  );
+  return {
+    to: input.to,
+    category: 'quote_sent',
+    subject: `${input.shopName} te envía la cotización ${input.numberLabel}`,
+    fromName: input.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * A proprietari e gerenti (ADR-096): il cliente ha accettato dal link un preventivo del banco. Il
+ * nome del cliente solo nel testo, non nell'oggetto; il pulsante porta al preventivo, da dove si crea
+ * l'ordine (o l'abbonamento, se si ripete ogni settimana).
+ */
+export function quoteAcceptedShopEmail(input: {
+  to: string;
+  shopName: string;
+  customerName: string;
+  numberLabel: string;
+  totalLabel: string;
+  weekly: boolean;
+  url: string;
+}): EmailMessage {
+  const body = plainAndHtml(
+    'Hola:',
+    [
+      `${input.customerName} aceptó la cotización ${input.numberLabel} desde el enlace. ${
+        input.weekly ? 'Por entrega' : 'Total'
+      }: ${input.totalLabel}.`,
+      input.weekly
+        ? 'Ahora crea la suscripción desde la cotización.'
+        : 'Ahora crea el pedido desde la cotización.',
+    ],
+    { label: 'Ver la cotización', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${input.shopName}.`,
+    'Cotización aceptada',
+  );
+  return {
+    to: input.to,
+    category: 'quote_accepted_shop',
+    subject: `Aceptaron la cotización ${input.numberLabel}`,
+    ...body,
+  };
+}
+
 /** A propietari e gerenti: chi compra ha annullato un ordine online prima che lo accettassero. */
 export function onlineOrderWithdrawnEmail(input: {
   to: string;

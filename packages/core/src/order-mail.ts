@@ -84,6 +84,12 @@ export interface OrderMailDeps {
     readonly storeService?: (shopSlug: string, serviceId: string) => string;
     /** M7-1: la pagina dell'abbonamento di consegne nel gestionale (Ordini → «Abbonamenti»). */
     readonly deliverySubscription?: (tenantSlug: string, subscriptionId: string) => string;
+    /** ADR-096: il preventivo nel gestionale (l'email dell'accettazione dal link). */
+    readonly quote?: (tenantSlug: string, quoteId: string) => string;
+    /** ADR-096: dal riassunto del giorno a Ordini → Giorno, all'Agenda e a «Le mie notifiche». */
+    readonly ordersDay?: (tenantSlug: string) => string;
+    readonly careAgenda?: (tenantSlug: string) => string;
+    readonly notifications?: (tenantSlug: string) => string;
   };
 }
 

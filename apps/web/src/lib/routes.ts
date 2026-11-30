@@ -94,6 +94,8 @@ export function tenantRoutes(slug: string) {
     /** M7-2: Report → «Abbonamenti» (stesso mese o anno dei Report). */
     reportsSubscriptions: (query?: { readonly mes?: string; readonly ano?: string }) =>
       withQuery(`${home}/reports/subscriptions`, query),
+    /** ADR-096: «Le mie notifiche» di chi è collegato (il riassunto del giorno per email). */
+    notifications: `${home}/notifications`,
     /** Calendario delle date speciali dei clienti (`view`: month, week, day, agenda). */
     calendar: (query?: { readonly view?: string; readonly date?: string }) =>
       withQuery(`${home}/calendar`, query),
@@ -404,6 +406,16 @@ export const accountRoutes = {
 export const reminderRoutes = {
   page: (token: string) => `/recordatorios/${segment(token)}`,
   oneClick: (token: string) => `/api/recordatorios/${segment(token)}`,
+} as const;
+
+/**
+ * ADR-096: «Ya no quiero este resumen» dal riassunto del giorno della squadra (pagina con il
+ * pulsante e clic unico, RFC 8058). Gli stessi percorsi li scrive il core nell'email
+ * (`dailySummaryOffUrls`).
+ */
+export const dailySummaryOffRoutes = {
+  page: (token: string) => `/avisos/${segment(token)}`,
+  oneClick: (token: string) => `/api/avisos/${segment(token)}`,
 } as const;
 
 function requestAccountRoutes() {

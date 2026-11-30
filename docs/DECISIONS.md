@@ -3291,9 +3291,11 @@ niente codice nuovo»):**
   «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
   e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094: M8-1
   «Consenso, date speciali e codici online», M8-2 «Opinioni, ordina di nuovo e report online» e la
-  revisione di tutto il blocco) su staging il 30/11; M7 «Fiori ogni settimana» (ADR-095): M7-1
-  «L'abbonamento e gli ordini automatici» e M7-2 «Cambi, pausa e numeri» sul ramo di lavoro, poi
-  la revisione di tutto il blocco.
+  revisione di tutto il blocco) su staging il 30/11; M7 «Fiori ogni settimana» (ADR-095: M7-1
+  «L'abbonamento e gli ordini automatici», M7-2 «Cambi, pausa e numeri» e la revisione di tutto il
+  blocco) su staging il 30/11. Dopo il giro del marketplace, il passo 7 della V1 «Email e
+  promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra) sul ramo
+  di lavoro il 30/11.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4563,7 +4565,7 @@ Corretti, ognuno con il suo test:
   può cancellarla da sé (così non la ripubblica uguale); la può chiedere con i diritti ARCO. Va bene
   per la LFPDPPP, o deve poterla cancellare comunque?
 
-### ADR-095 — Marketplace M7: fiori ogni settimana come abbonamento — M7-1 E M7-2 SUL RAMO DI LAVORO (30/11/2026)
+### ADR-095 — Marketplace M7: fiori ogni settimana come abbonamento — SU STAGING (M7-1, M7-2 e la revisione, 30/11/2026)
 
 - **Contesto:** blocco M7 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §13):
   «Flores cada semana» c'era in vetrina da M5, ma il preventivo accettato diventava un ordine solo e
@@ -4672,8 +4674,12 @@ Corretti, ognuno con il suo test:
   facile, niente rinnovo tacito, consegne saltate per chiusura, l'ordine già nato dopo
   l'annullamento); contador (CFDI per consegna o al mese, IVA di fiori e consegna, fee D-24 per
   consegna); aviso de privacidad (indirizzo e chi riceve tenuti per la durata).
+- **Stato:** M7-1 (S1 `e2b8c17` dominio, S2 `df83d26` migrazione `delivery_subscriptions`, S3
+  `59ab8f6`…`a81c1e8` servizi con `subscription_review_rule`, S4 `7a70564` e `15e65be` pagine, E2E
+  `marketplace-weekly.spec.ts` a 320 px), M7-2 (sotto) e la revisione di tutto M7 (sotto, `a7aeac4`)
+  su staging: merge `0090e13` (CI run 421 sul ramo, 422 su `staging`).
 
-#### M7-2 «Cambi, pausa e numeri» (30/11/2026, sul ramo di lavoro)
+#### M7-2 «Cambi, pausa e numeri» (30/11/2026)
 
 - **La pausa è un periodo, non uno stato:** `CustomerSubscriptionPause` (FK composita `CASCADE`):
   `startDate` (la prima consegna in pausa), `resumeDate` (il primo giorno fuori dalla pausa; vuota =
@@ -4785,6 +4791,151 @@ Corretti, ognuno con il suo test:
      l'utente del contesto, migrazione `buyer_open_subscriptions`).
      Resta com'è, per scelta scritta qui sopra: gestire un abbonamento già nato non chiede il piano
      (CLAUDE.md §4.10 vale per creare).
+
+### ADR-096 — Email e promemoria: il preventivo per email e il riassunto del giorno per la squadra — SUL RAMO DI LAVORO (30/11/2026)
+
+- **Contesto:** passo 7 di `docs/V1_SCOPE.md` §5 («Impostazioni della fioreria complete ed email
+  agli utenti»): restavano le due voci della riga 13, il preventivo per email al cliente (prima solo
+  WhatsApp e link pubblico) e i promemoria interni (spec ORD-01 P0: «promemoria operativi e
+  calendario ordini»). I modelli: la conferma degli ordini del banco (ADR-072) e il riassunto dei
+  messaggi di Floral Care (ADR-084). Piano approvato dal founder il 30/11 («Vai pure avanti»).
+- **Il preventivo per email, solo per i clienti del banco** (`core/src/services/quote-email.ts`):
+  - le regole nel dominio (`quote.ts`): `quoteEmailRecipient` (fioreria LIVE, preventivo che non
+    viene da una richiesta della vetrina, cliente con l'email) e `quoteEmailProblem`
+    (`quote_email_unavailable`, `quote_email_no_address`, `quote_email_limit`,
+    `quote_email_too_soon`) con `QUOTE_EMAIL_LIMITS` (al massimo 5 email per preventivo, 10 minuti
+    fra l'una e l'altra); nel database `Quote.emailCount` e `Quote.lastEmailedAt` con il CHECK
+    `Quote_email_check` (0–5, e l'ultima c'è solo se ne è partita almeno una);
+  - due ingressi, tutti e due con `quotes:write`: «Segna come inviato» con la casella «Mandalo anche
+    per email a …» già spuntata (`markQuoteSent`; il dialogo compare solo quando un'email può
+    partire, altrimenti resta il pulsante di prima) e «Manda per email» nella scheda «Condividi il
+    link» di un preventivo inviato (`emailQuoteToCustomer`). Sotto il lock del preventivo si
+    prendono il posto nel contatore e il link pubblico (`ensureQuotePublicLinkTx`: quello di
+    «Condividi il link» se è attivo, altrimenti uno nuovo; da quando parte l'email vale come un link
+    nuovo, 60 giorni, e almeno fino a 2 giorni dopo la validità del preventivo,
+    `quoteLinkValidityExpiry`; solo allungato); il registro `quote.emailed` ha il numero e quante
+    volte, mai l'indirizzo. L'email parte dopo il commit; se il server di posta non la prende il
+    posto torna, così «Manda per email» si ripete subito; un errore del database dopo l'invio
+    (registro, posto da restituire) va nel log e non cambia la risposta. Il passaggio di stato è lo
+    stesso di «Cambia stato» (`applyQuoteTransitionTx`, il corpo comune con `changeQuoteStatus`), che
+    ora rifiuta una bozza con la data «Valido fino al» già passata (`quote_valid_until_passed`). Un
+    preventivo di un'altra fioreria risponde 404 con l'evento (`notFound`);
+  - l'email al cliente (lingua del mercato, `quoteSentEmail`): «{Florería} te envía la cotización
+    COT-…» con le righe, il subtotale quando c'è uno sconto o la consegna, lo sconto, la consegna di
+    ogni settimana, il totale (o il prezzo a consegna), «Válida hasta el …», le note, il piano «Se
+    repite cada semana» se c'è (M7-1) e «Ver y aceptar la cotización»;
+  - la pagina del preventivo dice «Mandato per email il … (N volte)» e «Puoi rimandarlo dalle …»;
+    senza l'email del cliente: «Il cliente non ha un'email: mandagli il link su WhatsApp»;
+  - quando il cliente accetta dal link (`acceptPublicQuote`), proprietari e gerenti ricevono
+    «Aceptaron la cotización COT-…» con il cliente, il totale e il pulsante al preventivo
+    (`shopQuoteAcceptedMailsTx`), dopo il commit e una volta sola (il passaggio ad «Accettato»
+    avviene una volta, sotto lock); per il preventivo di una richiesta la stessa email di quando si
+    accetta dal conto (M5-2). Se l'email non si prepara, l'accettazione del cliente resta (l'errore
+    va nel log). Le fiorerie demo non mandano niente;
+  - la pagina pubblica `/cotizacion/<token>` mostra il piano «Si ripete ogni settimana» (giorno,
+    fascia, da quando, quante consegne, totale a consegna) e il testo prima di «Aceptar
+    cotización»: il piano arrivava alla pagina ma non si vedeva (trovato studiando M7-1).
+- **Il riassunto del giorno per la squadra:**
+  - **contenuto** (dominio `daily-summary.ts`, puro): `buildDailySummary(data, recipient)` mette
+    solo le parti che il ruolo di chi legge può vedere: gli ordini di oggi ancora da fare con
+    `orders:read` (numero, fascia, consegna o ritiro, colonia, «por aceptar», «(tú)» su quelli
+    assegnati a chi legge), le visite di Floral Care di oggi con `subscriptions:read` e Floral Care
+    nel piano, i numeri di domani, le date speciali dei clienti dei prossimi 7 giorni con
+    `customers:read`; vuoto se non c'è niente. `DAILY_SUMMARY_LIMITS`: 3 tentativi, righe ferme
+    chiuse dopo 60 minuti, 200 fiorerie per giro, 8 secondi, 7 giorni, 25 righe per parte (poi «y N
+    más»). `dailySummaryEnabled(role, setting)`: acceso di default per proprietario e gerente,
+    spento per lo staff;
+  - **database** (migrazione `20261201000200_quote_email_daily_summary`): `Membership.dailySummary`
+    (vuoto = il default del ruolo); `DailySummaryEmail` (fioreria, appartenenza con la FK composita
+    `CASCADE`, giorno della fioreria, stato `SENDING | SENT | FAILED | SKIPPED` con l'enum
+    `DailySummaryEmailStatus`, tentativi 1–3, `sentAt` solo se partita, l'errore solo come codice;
+    unica per persona e giorno; RLS nella stessa migrazione); `app_daily_summaries_due(max_rows)`
+    (DEFINER, solo ID): le fiorerie attive e LIVE con almeno una persona a cui oggi il riassunto
+    non è partito né saltato, in un ordine che cambia ogni giorno (`md5(id || giorno)`), così quelle
+    che un giro non serve non restano indietro sempre le stesse;
+  - **il lavoro** (`core/src/jobs/daily-summary.ts`) è un passo di `runDailyMaintenance`, dopo gli
+    ordini degli abbonamenti e la pulizia delle foto e prima di Floral Care, con il suo tetto di 8
+    secondi e `dailySummariesSent` nella risposta. Per ogni fioreria, in una transazione con il
+    `JobScope` (mai un contesto di sistema): chiude le righe in invio da più di un'ora (FAILED,
+    `interrupted`, senza rimandarle: meglio un'email in meno che una doppia), sceglie chi deve
+    ancora riceverlo (`dailySummaryRecipientsTx`: appartenenza attiva, persona attiva con l'email
+    verificata, riassunto acceso), legge la giornata una volta (`loadDailySummaryTx`: ordini negli
+    stati da fare, visite con gli stati dell'Agenda, date speciali con `nextOccurrence`) e crea la
+    riga SENDING prima dell'invio (giorno vuoto → SKIPPED, la fioreria esce dal giro). L'email
+    parte dopo il commit; poi SENT o FAILED. Un riassunto fallito si riprova subito, nello stesso
+    giro (su Vercel il lavoro gira una volta al giorno e il giro dopo è già un giorno nuovo), e ai
+    giri dopo dello stesso giorno dove la manutenzione gira più spesso: al massimo 3 tentativi. Due
+    giri insieme non mandano due email (la riga è unica per persona e giorno). La giornata si legge
+    intera, come Ordini → Giorno e l'Agenda, e le date speciali filtrate nel database per mese e
+    giorno: nessun tetto che tagli i conti o le date;
+  - **l'email** (`daily-summary-email.ts`, nelle tre lingue, quella del mercato come le altre email
+    alla squadra): «Resumen del {día} · {florería}», le parti, «Ver el día» e «Ver la agenda», in
+    fondo «Recibes este resumen porque está activado en «Mis avisos»», «Cambiar mis avisos» e «Ya no
+    quiero este resumen», con le intestazioni `List-Unsubscribe` e `List-Unsubscribe-Post` per il
+    «no» con un clic dal programma di posta;
+  - **«Le mie notifiche»** (es-MX «Mis avisos»), dal menu della persona
+    (`/app/[tenantSlug]/notifications`): l'interruttore «Ricevi il riassunto del giorno per email»,
+    cosa contiene e quando arriva. `getMyNotificationSettings` e `updateMyNotificationSettings` con
+    `tenant:read` e solo la riga di chi è collegato (`ctx.membershipId`); registro
+    `member.daily_summary_changed`. Nessun permesso nuovo;
+  - **il «no» con un clic dall'email** (`core/src/daily-summary-off.ts`): token firmato
+    (`gardelia:daily-summary-off:v1`) con fioreria e appartenenza; la pagina `/avisos/[token]` chiede
+    conferma (aprirla non cambia niente: le anteprime dei link non spengono) e la rotta
+    `/api/avisos/[token]` spegne con un POST (il GET porta alla pagina). Si scrive nel contesto della
+    fioreria senza utente, solo quella riga, con il registro a nome della persona e
+    `via: 'email_link'`; spegnere due volte non cambia niente. Un token falso, firmato con un altro
+    segreto o di una fioreria non attiva: «Questo link non è valido».
+- **PROPOSTO (da confermare in staging):**
+  1. il preventivo per email solo ai clienti del banco con l'email e solo dalle fiorerie LIVE (come
+     ADR-072); quelli delle richieste restano con la loro email (M5-2);
+  2. la casella già spuntata in «Segna come inviato»; «Manda per email» di nuovo non prima di 10
+     minuti e al massimo 5 volte per preventivo; il link dell'email vale almeno fino alla validità
+     del preventivo;
+  3. un'email a proprietari e gerenti quando il cliente accetta dal link;
+  4. il riassunto del giorno ogni mattina con il lavoro di ogni giorno, per persona e per fioreria,
+     niente se il giorno è vuoto; oggi in dettaglio, domani in numeri, le date speciali dei prossimi
+     7 giorni;
+  5. acceso di default per proprietario e gerente, spento per lo staff; si spegne da «Le mie
+     notifiche» o con un clic dall'email;
+  6. nella lingua del mercato, come le altre email alla squadra.
+- **DA VALIDARE:** niente di nuovo: l'email del preventivo è come la conferma degli ordini del banco
+  (ADR-072), e il riassunto è un'email interna alla squadra della fioreria con i dati che la squadra
+  vede già nell'app.
+- **Limiti noti, da rivedere con più fiorerie:**
+  1. il tempo: 8 secondi dentro i 60 della rotta (`maxDuration`), guardati fra una fioreria e
+     l'altra, e ogni email aspetta il server di posta; con la Cron una volta al giorno una fioreria
+     che il giro non raggiunge salta quel giorno (l'ordine che cambia ogni giorno evita che siano
+     sempre le stesse), e così un riassunto che fallisce anche il secondo tentativo dello stesso giro
+     (un server di posta giù per minuti). Con molte fiorerie: una rotta sua o una `maxDuration` più
+     alta (`docs/DEPLOY_VERCEL.md`);
+  2. `DailySummaryEmail` cresce di una riga per persona e giorno (anche SKIPPED): nessuna pulizia
+     per ora;
+  3. il link del preventivo si allunga fino alla validità solo quando parte l'email; «Condividi il
+     link» resta di 60 giorni.
+- **Commit:** `ef73a75` (dominio), `0026c79` (migrazione con i test RLS), `ecace7f` (servizi,
+  lavoro, email e test di integrazione), `94a9e37` (pagine, testi nelle tre lingue ed E2E
+  `email-reminders.spec.ts` a 320 px), `dae2abc` (documenti).
+- **Revisione del blocco (30/11, `/code-review xhigh` più l'elenco fisso), corretto con un test
+  ciascuno:**
+  1. una bozza con la data «Valido fino al» già passata si poteva inviare (e mandare per email):
+     scadeva subito e il cliente riceveva un link che non poteva accettare. Ora «Segna come
+     inviato» e «Cambia stato» la rifiutano con `quote_valid_until_passed` (il secondo caso c'era
+     già prima del blocco);
+  2. un riassunto fallito non si riprovava mai su Vercel (un giro al giorno, la riga è del giorno):
+     ora un secondo tentativo parte subito nello stesso giro;
+  3. la giornata si leggeva con dei tetti (500 ordini, 500 visite, 5000 date speciali senza ordine):
+     con un import da CSV una data vicina poteva sparire e i conti di una giornata grande erano
+     sbagliati. Ora si legge tutto il giorno e le date speciali si filtrano nel database;
+  4. il link dell'email riusava un link condiviso tanto tempo prima, anche se scadeva il giorno dopo:
+     ora vale come uno nuovo da quando parte l'email;
+  5. un errore del database dopo l'invio (registro, posto da restituire) faceva rispondere «non
+     partita» a un'email arrivata (e la fioreria l'avrebbe rimandata): ora va nel log;
+  6. se l'email per la fioreria non si preparava, l'accettazione del cliente dal link si perdeva:
+     ora resta;
+  7. l'email di un preventivo settimanale non tornava nei conti (mancava la consegna): ora ha il
+     subtotale e la consegna, come la pagina del link.
+     Piccole: `quote.emailed` con quante volte; il contatore filtra anche per fioreria; i test delle
+     righe ferme con l'ora in UTC (non dipendono dal fuso del database).
 
 ## 3. Proposte da approvare
 

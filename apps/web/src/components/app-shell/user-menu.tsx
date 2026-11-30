@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, LogOut, ShieldCheck } from 'lucide-react';
+import { Bell, Check, LogOut, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -25,11 +25,14 @@ export function UserMenu({
   name,
   email,
   roleLabel,
+  notificationsHref = null,
   compact = false,
 }: {
   name: string;
   email: string;
   roleLabel: string;
+  /** ADR-096: «Le mie notifiche» della fioreria aperta (null fuori da una fioreria). */
+  notificationsHref?: string | null;
   compact?: boolean;
 }) {
   const t = useTranslations();
@@ -99,6 +102,14 @@ export function UserMenu({
           ))}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        {notificationsHref ? (
+          <DropdownMenuItem asChild>
+            <Link href={notificationsHref}>
+              <Bell />
+              {t('nav.notifications')}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         {/* Verifica in due passaggi e dispositivi collegati (ADR-077). */}
         <DropdownMenuItem asChild>
           <Link href={securityRoutes.home({ volver: pathname })}>

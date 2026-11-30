@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { MAX_AMOUNT_MINOR, multiplyMinor, sumMinor, type CurrencyCode } from './money';
 import {
+  checkboxField,
   moneyField,
   optionalMoneyField,
   optionalText,
@@ -188,3 +189,76 @@ export const quoteListFiltersSchema = z.object({
 export type QuoteListFilters = z.infer<typeof quoteListFiltersSchema>;
 
 export const QUOTE_PAGE_SIZE = 20;
+
+// -----------------------------------------------------------------------------
+// Il preventivo per email al cliente del banco (ADR-096)
+// -----------------------------------------------------------------------------
+
+/**
+ * Come la conferma degli ordini del banco (ADR-072): l'email parte solo dalle fiorerie LIVE (mai
+ * dalle demo, ADR-016), al cliente con l'email, e mai per il preventivo di una richiesta della
+ * vetrina (M5-2: quello arriva già a chi l'ha chiesto, nel suo conto). «Manda per email» di nuovo
+ * non prima di 10 minuti; al massimo 5 email per preventivo (lo stesso tetto del CHECK).
+ */
+export const QUOTE_EMAIL_LIMITS = { perQuote: 5, minMinutes: 10 } as const;
+
+/** La casella «Mandalo anche per email» del passaggio a «Inviato». */
+export const quoteEmailNoticeSchema = z.object({ notifyCustomer: checkboxField() });
+
+export type QuoteEmailProblem =
+  | 'quote_email_unavailable'
+  | 'quote_email_no_address'
+  | 'quote_email_limit'
+  | 'quote_email_too_soon';
+
+/** L'indirizzo del cliente, se il preventivo si può mandare per email (vuoto = nessun indirizzo). */
+function usableEmail(email: string | null): string | null {
+  const value = email?.trim() ?? '';
+  return value === '' ? null : value;
+}
+
+/**
+ * A chi va l'email del preventivo appena segnato «Inviato», o null: solo se chi lo segna l'ha
+ * chiesta e il preventivo è del banco, da una fioreria LIVE, con il cliente che ha l'email.
+ */
+export function quoteEmailRecipient(input: {
+  readonly requested: boolean;
+  readonly tenantMode: 'DEMO' | 'LIVE';
+  readonly fromServiceRequest: boolean;
+  readonly customerEmail: string | null;
+}): string | null {
+  if (!input.requested || input.tenantMode !== 'LIVE' || input.fromServiceRequest) return null;
+  return usableEmail(input.customerEmail);
+}
+
+/**
+ * Perché l'email del preventivo non può partire, o null. `kind`: `send` quando passa a «Inviato»
+ * (un preventivo riaperto e corretto si rimanda subito: conta solo il tetto delle 5), `resend` con
+ * «Manda per email» su un preventivo già inviato (anche i 10 minuti, contro i doppi clic).
+ */
+export function quoteEmailProblem(input: {
+  readonly kind: 'send' | 'resend';
+  readonly effectiveStatus: QuoteStatus;
+  readonly fromServiceRequest: boolean;
+  readonly tenantMode: 'DEMO' | 'LIVE';
+  readonly customerEmail: string | null;
+  readonly emailCount: number;
+  readonly lastEmailedAt: Date | null;
+  readonly now: Date;
+}): QuoteEmailProblem | null {
+  if (input.effectiveStatus !== 'SENT' || input.fromServiceRequest || input.tenantMode !== 'LIVE') {
+    return 'quote_email_unavailable';
+  }
+  if (usableEmail(input.customerEmail) === null) return 'quote_email_no_address';
+  if (input.emailCount >= QUOTE_EMAIL_LIMITS.perQuote) return 'quote_email_limit';
+  if (input.kind === 'resend') {
+    const next = nextQuoteEmailAt(input.lastEmailedAt);
+    if (next !== null && input.now.getTime() < next.getTime()) return 'quote_email_too_soon';
+  }
+  return null;
+}
+
+/** Da quando si può mandare di nuovo per email (null = subito). */
+export function nextQuoteEmailAt(last: Date | null): Date | null {
+  return last ? new Date(last.getTime() + QUOTE_EMAIL_LIMITS.minMinutes * 60_000) : null;
+}

@@ -9,10 +9,17 @@
 import { redirect } from 'next/navigation';
 import { acceptPublicQuote } from '@floral/core';
 import { serverEnv } from '@/lib/env';
+import { orderMailDeps } from '@/lib/order-mail';
 import { getRequestMeta } from '@/lib/request-meta';
 
 export async function acceptQuoteAction(token: string): Promise<void> {
-  await acceptPublicQuote(serverEnv().BETTER_AUTH_SECRET, token, await getRequestMeta());
+  // ADR-096: proprietari e gerenti ricevono l'email dell'accettazione (dopo il commit, una volta).
+  await acceptPublicQuote(
+    serverEnv().BETTER_AUTH_SECRET,
+    token,
+    await getRequestMeta(),
+    orderMailDeps(),
+  );
   // Stessa pagina, che ora mostra l'esito (funziona anche senza JavaScript).
   redirect(`/cotizacion/${encodeURIComponent(token)}`);
 }
