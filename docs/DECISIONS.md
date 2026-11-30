@@ -3288,8 +3288,8 @@ niente codice nuovo»):**
   M2-1 «Tamaños e colori», M2-2 «Complementi, confezione e Floral Care» e la revisione) su staging
   il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» con la revisione su staging
   il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; M4
-  «Calendario e capienza» (ADR-093): M4-1 «Giorni e orari» e M4-2 «Capienza, giorni di punta e
-  zona» sul ramo di lavoro il 30/11, poi la revisione di tutto il blocco; poi M8, M7.
+  «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
+  e la revisione di tutto il blocco) su staging il 30/11; poi M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4121,7 +4121,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   fiori esauriti, il `tenantId` esplicito). Su staging il 30/11 (merge `54b4e20`, CI run 352 sul
   ramo e 353 su `staging`); M9-2 con il suo piano dopo le risposte del founder.
 
-### ADR-093 — Marketplace M4: calendario e capienza — M4-1 «Giorni e orari» e M4-2 «Capienza, giorni di punta e zona» SUL RAMO DI LAVORO (30/11/2026)
+### ADR-093 — Marketplace M4: calendario e capienza — FATTO (M4-1, M4-2 e la revisione su staging, 30/11/2026)
 
 - **Contesto:** blocco M4 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §11),
   «prima del 14 febbraio»: la fioreria dice quando non consegna, fino a che ora prende gli ordini
@@ -4274,11 +4274,11 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     mancante mandava in errore la pagina dell'ordine (il controllo della merce dei sostituti
     supera il suo limite di righe); ora si controllano a gruppi di 200.
   - Resta com'è (PROPOSTO 7): le schede della ricerca non guardano i giorni pieni.
-- **Stato:** M4-1 sul ramo di lavoro (S1 `07c1925`, S2 `fb49939`, S3 `b463bf9`, `06d640a` e
-  `db81510`, S4 `72fa958` e `901ab53`); E2E `delivery-calendar.spec.ts` a 320 px. M4-2 sul ramo di
-  lavoro (S1 `9d64b99`, S2 `8ece9a4`, S3 `31aa08f`, S4 `29d6a65` e `3b85910`); E2E
-  `delivery-capacity.spec.ts` a 320 px. La revisione di tutto M4 con le sue correzioni; poi
-  staging.
+- **Stato:** M4-1 (S1 `07c1925`, S2 `fb49939`, S3 `b463bf9`, `06d640a` e `db81510`, S4 `72fa958`
+  e `901ab53`; E2E `delivery-calendar.spec.ts` a 320 px), M4-2 (S1 `9d64b99`, S2 `8ece9a4`, S3
+  `31aa08f`, S4 `29d6a65` e `3b85910`; E2E `delivery-capacity.spec.ts` a 320 px) e la revisione di
+  tutto M4 (`df3892b`, `118f367`, `a31408f`) su staging: merge `189ba64`, CI run 370 sul ramo e
+  371 su `staging`.
 
 ## 3. Proposte da approvare
 

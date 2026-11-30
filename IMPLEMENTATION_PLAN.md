@@ -1770,7 +1770,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M4 — chiusura: revisione minuziosa di tutto M4 (30/11, ADR-093)
+### Marketplace M4 — chiusura: revisione minuziosa di tutto M4 (30/11, ADR-093) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M4 (M4-1 e M4-2, da `07c1925`),
   più la mia rilettura con l'elenco fisso. 11 punti dalla revisione (10 corretti, 1 lasciato com'è
@@ -1794,8 +1794,15 @@ founder il 26/11, in cinque passi come M3-1.
   - di prima (ADR-081): con più di 200 fiori compatibili un fiore mancante mandava in errore la
     pagina dell'ordine; i sostituti si controllano a gruppi di 200, con il test.
 - **Controlli:** lint, formato, tipi, 1867 test (177 file), build; E2E completo in locale.
+- **CI e staging:** CI run 370 verde su `a31408f` (commit delle correzioni), E2E compreso; le run
+  368 e 369 annullate dai push dopo, la 367 su `7aea206` (documenti di M4-2) verde. Merge `189ba64`
+  su `staging` (`--no-ff`, autore il founder), CI run 371 verde su `staging`. Le migrazioni
+  `delivery_calendar`, `delivery_capacity` e `order_accept_days` le applica il deploy di Vercel;
+  nessuna variabile nuova.
+- **Prossimo:** M8 «Clienti che tornano», con il piano di dettaglio in `docs/MARKETPLACE_FLOWS.md`
+  §12; M9-2 dopo le risposte del founder sui costi.
 
-### Marketplace M4-2 «Capienza, giorni di punta e zona» (30/11, ADR-093) — sul ramo di lavoro
+### Marketplace M4-2 «Capienza, giorni di punta e zona» (30/11, ADR-093) — su staging
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §11 (piano di dettaglio del 30/11, dopo M4-1).
 - **Fatto:**
@@ -1828,7 +1835,7 @@ founder il 26/11, in cinque passi come M3-1.
   correzioni con un test ciascuna, i controlli completi con l'E2E completo, la CI, staging e il
   recap; poi il piano di dettaglio di M8.
 
-### Marketplace M4-1 «Giorni e orari» (30/11, ADR-093) — sul ramo di lavoro
+### Marketplace M4-1 «Giorni e orari» (30/11, ADR-093) — su staging
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §11. Due rilasci: M4-1 «Giorni e orari» (qui) e M4-2
   «Capienza, giorni di punta e zona», con il suo piano di dettaglio prima di partire.
