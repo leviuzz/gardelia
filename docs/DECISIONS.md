@@ -3289,9 +3289,11 @@ niente codice nuovo»):**
   il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» con la revisione su staging
   il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; M4
   «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
-  e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094): M8-1
-  «Consenso, date speciali e codici online» e M8-2 «Opinioni, ordina di nuovo e report online» sul
-  ramo di lavoro, poi la revisione di tutto il blocco e staging; poi M7.
+  e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094: M8-1
+  «Consenso, date speciali e codici online», M8-2 «Opinioni, ordina di nuovo e report online» e la
+  revisione di tutto il blocco) su staging il 30/11; M7 «Fiori ogni settimana» (ADR-095): M7-1
+  «L'abbonamento e gli ordini automatici» e M7-2 «Cambi, pausa e numeri» sul ramo di lavoro, poi
+  la revisione di tutto il blocco.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4282,7 +4284,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   tutto M4 (`df3892b`, `118f367`, `a31408f`) su staging: merge `189ba64`, CI run 370 sul ramo e
   371 su `staging`.
 
-### ADR-094 — Marketplace M8: clienti che tornano — M8-1 E M8-2 SUL RAMO DI LAVORO (30/11/2026)
+### ADR-094 — Marketplace M8: clienti che tornano — SU STAGING (M8-1, M8-2 e la revisione, 30/11/2026)
 
 - **Contesto:** blocco M8 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §12): chi
   ha comprato una volta deve tornare. Prima di M8 chi compra online entrava nel CRM senza poter dire
@@ -4506,9 +4508,10 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
 - **DA VALIDARE** (`docs/legal/README.md`): opinioni pubblicate con nome e iniziale, le regole, la
   risposta pubblica e la moderazione (PROFECO, LFPDPPP; termini per chi compra e per le fiorerie);
   l'email del giorno dopo è una finalità necessaria o in più (aviso de privacidad).
-- **Stato:** M8-1 sul ramo di lavoro (S1 `defc543` dominio, S2 `812aeaa` migrazione `buyer_marketing`,
-  S3 `49eeb08` servizi con `20261130200000_buyer_occasion_shops`, S4 `2b666ad` pagine ed E2E
-  `marketplace-loyalty.spec.ts` a 320 px); M8-2 dopo (sotto), poi la revisione di tutto M8.
+- **Stato:** M8-1 (S1 `defc543` dominio, S2 `812aeaa` migrazione `buyer_marketing`, S3 `49eeb08`
+  servizi con `20261130200000_buyer_occasion_shops`, S4 `2b666ad` pagine ed E2E
+  `marketplace-loyalty.spec.ts` a 320 px), M8-2 (sotto) e la revisione di tutto M8 (sotto) su staging:
+  merge `c82893a` (CI run 397 sul ramo, 398 su `staging`).
 
 #### Revisione di tutto M8 (30/11/2026)
 
@@ -4559,6 +4562,229 @@ Corretti, ognuno con il suo test:
 - **DA VALIDARE nuovo** (`docs/legal/README.md`): chi ha scritto un'opinione nascosta da Gardelia non
   può cancellarla da sé (così non la ripubblica uguale); la può chiedere con i diritti ARCO. Va bene
   per la LFPDPPP, o deve poterla cancellare comunque?
+
+### ADR-095 — Marketplace M7: fiori ogni settimana come abbonamento — M7-1 E M7-2 SUL RAMO DI LAVORO (30/11/2026)
+
+- **Contesto:** blocco M7 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §13):
+  «Flores cada semana» c'era in vetrina da M5, ma il preventivo accettato diventava un ordine solo e
+  le altre settimane si facevano a mano. Spec SUB-01 (P0: abbonamento anche per il banco, con pausa,
+  ripresa e chiusura; il pagamento ricorrente è P1), FLORAL_CARE_PLAN blocco 7 (DECISO: consegne
+  periodiche dopo Floral Care, ordini collegati, pagamenti registrati a mano), C7 e F9 (il preventivo
+  accettato diventa l'abbonamento), D-23 (abbonamenti dei clienti nel Profesional). Due rilasci:
+  **M7-1 «L'abbonamento e gli ordini automatici»** (sotto) e **M7-2 «Cambi, pausa e numeri»** (più
+  sotto, «M7-2»).
+- **Le quattro domande al founder** (MARKETPLACE_FLOWS §13) non bloccano; uso i default: si paga per
+  consegna come un ordine; il prezzo viene dal preventivo; solo ogni settimana (il dominio è scritto
+  per «ogni N settimane»); per crearli serve l'entitlement `floralCare` (D-29: oggi tutto acceso).
+- **Il piano della settimana sta nel preventivo:** `QuoteWeeklyPlan` (uno per preventivo, FK
+  composita `CASCADE`; giorno 0–6, fascia con i due minuti o nessuno, da quando, per quanto
+  `ONE_MONTH | THREE_MONTHS | SIX_MONTHS | OPEN`, consegna o ritiro, costo di consegna di ogni volta,
+  0 con il ritiro; RLS e la guardia di chi compra tramite il preventivo, come `QuoteLine`). Il
+  preventivo di una richiesta «Flores cada semana» nasce con il piano compilato dalle risposte
+  (`weeklyPlanFromRequest`, il costo dalla distanza); negli altri preventivi la fioreria lo accende con
+  «Si ripete ogni settimana» (clienti del banco). Si cambia solo in bozza (`saveQuoteWeeklyPlan`,
+  `removeQuoteWeeklyPlan`, `quotes:write`, Floral Care nel piano) e si ricontrolla con le regole di
+  oggi della fioreria quando si salva e quando si invia (`weeklyPlanProblem`: da oggi a 12 mesi, mai
+  in un giorno chiuso, la fascia di quel giorno, la prima consegna non in una chiusura;
+  `quote_weekly_plan_outdated`). Un preventivo con il piano non diventa mai un ordine
+  (`quote_is_weekly`); un extra di Floral Care non ha il piano (`quote_weekly_care_quote`).
+- **L'abbonamento è un `CustomerSubscription` di tipo `DELIVERY`** (il numero SUS- in comune con
+  Floral Care): `quoteId` e `serviceRequestId` (FK composite `RESTRICT`, unici parziali), giorno,
+  fascia, modo, i prezzi di ogni consegna copiati dal preventivo accettato (prodotti, sconto,
+  consegna, imposte, totale), l'indirizzo della rubrica, `endReason`
+  (`TERM | BUYER | SHOP | ACCOUNT_DELETED`) e il messaggio di fine; CHECK
+  `CustomerSubscription_delivery_check`; le voci in `CustomerSubscriptionLine`; i salti in
+  `CustomerSubscriptionSkip` (data, `BUYER | SHOP | CLOSED`, chi, nota per la fioreria, `undoneAt`;
+  un salto valido per data). La guardia delle richieste (`app_enable_buyer_request_guard`) vale
+  sull'abbonamento, sulle voci e sui salti tramite la richiesta: un contratto di Floral Care (senza
+  richiesta) resta invisibile a chi compra. Floral Care filtra `kind = 'CARE'` dappertutto.
+- **«Crea l'abbonamento»** (`createDeliverySubscription`, `subscriptions:write` e `orders:write`,
+  Floral Care nel piano) dal preventivo accettato: lock richiesta → preventivo → abbonamento →
+  ordine; l'indirizzo della richiesta entra nella rubrica del cliente (o uno della rubrica); per un
+  cliente del banco «Sì, ho avvisato il cliente»; la richiesta si chiude; se la prima consegna è entro
+  2 giorni il suo ordine nasce subito; lo stesso preventivo due volte restituisce lo stesso
+  abbonamento. Pagina «Trasforma in abbonamento» con il piano, le prime 8 consegne (quelle in un
+  giorno chiuso segnate) e la conferma.
+- **Gli ordini nascono da soli** (`createSubscriptionOrdersTx`, comune a fioreria e lavoro di ogni
+  giorno `jobs/delivery-subscriptions.ts`, 10 secondi di budget, Floral Care da 45 a 35): 2 giorni
+  prima della consegna, già confermati e con la merce da parte (apartados con `WriteScope`, S3a),
+  `placedOnline` con chi compra se c'è la richiesta, chi riceve e indirizzo dalla rubrica;
+  `Order.subscriptionId` e `subscriptionDate` con l'indice unico parziale (un ordine per consegna,
+  anche annullato: mai doppio); gli ID dal DEFINER `app_delivery_subscriptions_due` (solo fiorerie
+  attive). Un giorno chiuso diventa un salto `CLOSED` con l'avviso a chi compra (non si sposta); un
+  salto `CLOSED` annullato dalla fioreria vale come «consegna lo stesso». Finita la durata
+  l'abbonamento finisce (`TERM`) con l'email «Pídela otra vez». Il lavoro non guarda la capienza
+  (PROPOSTO).
+- **Salti, fine e annullamento:** la fioreria salta una consegna finché il suo ordine non c'è (con
+  una nota per sé) e annulla un salto fino al giorno della consegna (`skipSubscriptionDelivery`,
+  `undoSubscriptionSkip`); termina l'abbonamento con un messaggio facoltativo
+  (`endDeliverySubscription`); gli ordini già nati restano. Chi compra, solo da `withBuyerRequest`,
+  salta e rimette una propria consegna fino a 3 giorni prima e annulla quando vuole
+  (`skipBuyerSubscriptionDelivery`, `undoBuyerSubscriptionSkip`, `cancelBuyerDeliverySubscription`;
+  `subscription_delivery_too_late`, `subscription_skip_not_yours`,
+  `subscription_delivery_closed_day`); i gestori ricevono l'email «Se canceló la suscripción».
+  Conto eliminato: gli abbonamenti aperti finiscono con `ACCOUNT_DELETED` prima della cancellazione.
+- **Capienza:** le consegne in programma (non ancora ordini, non saltate, non in un giorno chiuso)
+  occupano un posto come un ordine (`loadPlannedDeliveriesTx`, `addPlannedLoads`): calendario del
+  modulo d'ordine e invio, avvisi al banco, Ordini → Giorno («In programma», contate in «N/M»),
+  Calendario; nato l'ordine conta l'ordine. Impostazioni → Consegne → «Chiusure» dice quante consegne
+  di abbonamenti cadono nei giorni chiusi (`deliveriesInClosure`).
+- **Le email:** a chi compra «Tu suscripción … empieza el …», «Tu pedido de esta semana», «Sin
+  entrega el …», la consegna rimessa e la fine; fra le email dei passi dell'ordine solo
+  «Entregado»; l'opinione una volta sola, sul primo ordine consegnato
+  (`app_buyer_review_subscription_later`, che per leggere gli altri ordini toglie per un momento
+  anche `app.buyer_order_id`: la guardia RESTRICTIVE vale pure con `app.bypass_rls`).
+- **Le pagine:** fioreria (it-IT) Ordini → «Abbonamenti» (attivi e finiti, ricerca), la pagina
+  dell'abbonamento, la scheda «Ogni settimana» del preventivo, «Crea l'abbonamento» nella richiesta,
+  il segno e il filtro «Solo abbonamenti» negli ordini, «Dall'abbonamento SUS-…» nell'ordine, «Da
+  gestire» con «crea l'ordine o l'abbonamento»; chi compra (es-MX) «Así funciona», nel modulo solo le
+  fasce del giorno scelto e la prima consegna, «Tu cotización» con il piano e il prezzo a consegna,
+  «Tu suscripción» con le prossime consegne, «Saltar esta entrega», «Quiero recibirla» e «Cancelar
+  suscripción», i segni in «Mis solicitudes» e «Mis pedidos», «Es una entrega de tu suscripción» con
+  «Ver mi suscripción». Niente «Pedir de nuevo» né «Ripeti l'ordine» per gli ordini di un abbonamento.
+- **Dati:** Report con il canale «Abbonamenti» (fuori dagli ordini online arrivati); archiviare un
+  cliente o un indirizzo usato da un abbonamento aperto è un conflitto
+  (`customer_has_subscription`, `address_has_subscription`); eliminare la fioreria è bloccato dagli
+  abbonamenti aperti (`tenant_deletion_open_subscriptions`); esportazione `suscripciones.csv` e
+  `suscripciones_saltos.csv` (mai note o indirizzi), la colonna «Suscripción» in `pedidos.csv`,
+  «Descargar mis datos» con `app_buyer_delivery_subscriptions()`. Registro: creato, saltato, salto
+  annullato, finito, con numeri, giorni e scelte; mai indirizzi, note o messaggi.
+- **Permessi:** nessuno nuovo (`subscriptions:read` a tutta la squadra, `subscriptions:write` a
+  proprietario e gerente). Un ID di un'altra fioreria risponde 404 con l'evento.
+- **PROPOSTO (da confermare in staging):**
+  1. abbonamenti come `CustomerSubscription` `DELIVERY`;
+  2. il piano nel preventivo, accettato con le voci;
+  3. il preventivo vale per una consegna; il prezzo cambia solo con M7-2 e il sì di chi compra;
+  4. l'ordine nasce 2 giorni prima, già confermato; chi compra salta fino a 3 giorni prima;
+  5. ogni consegna si paga come un ordine;
+  6. un giorno chiuso salta la settimana;
+  7. le consegne in programma contano nella capienza; il lavoro non si ferma per la capienza;
+  8. annullamento libero e senza costi, l'ordine già nato resta, niente rinnovo tacito;
+  9. la richiesta si chiude quando parte l'abbonamento;
+  10. solo «Entregado» fra le email dei passi, e un'opinione sola;
+  11. anche i clienti del banco, con «Sì, ho avvisato il cliente»;
+  12. chi riceve e indirizzo dalla rubrica a ogni ordine;
+  13. conto eliminato = abbonamento finito; cliente e indirizzo si archiviano dopo averlo terminato;
+  14. il canale «Abbonamenti» nei Report;
+  15. la scheda in Ordini e l'entitlement `floralCare` per crearli;
+  16. il modulo con le sole fasce del giorno scelto.
+- **DA VALIDARE** (`docs/legal/README.md`): PROFECO (cosa dire prima di accettare, annullamento
+  facile, niente rinnovo tacito, consegne saltate per chiusura, l'ordine già nato dopo
+  l'annullamento); contador (CFDI per consegna o al mese, IVA di fiori e consegna, fee D-24 per
+  consegna); aviso de privacidad (indirizzo e chi riceve tenuti per la durata).
+
+#### M7-2 «Cambi, pausa e numeri» (30/11/2026, sul ramo di lavoro)
+
+- **La pausa è un periodo, non uno stato:** `CustomerSubscriptionPause` (FK composita `CASCADE`):
+  `startDate` (la prima consegna in pausa), `resumeDate` (il primo giorno fuori dalla pausa; vuota =
+  finché non si riprende), chi l'ha messa (`SHOP | BUYER`), chi l'ha finita e quando; CHECK
+  `CustomerSubscriptionPause_values_check` (ritorno dopo la partenza, uguale solo per una pausa
+  annullata prima di cominciare). L'abbonamento resta `ACTIVE` e la sua fine non si sposta. Una pausa
+  alla volta, in corso o in programma (`subscription_pause_exists`). La pausa entra nelle regole del
+  dominio di tutte le consegne (`SubscriptionDeliveryContext.pauses`, lo stato `PAUSED`): in pausa non
+  nascono ordini né salti per chiusura, la capienza non la conta, la prossima consegna la salta;
+  l'ordine già nato resta.
+  - **Chi compra** («Pausar mis entregas», «Reanudar», «Cancelar la pausa», da `withBuyerRequest`
+    con il lock): parte da una consegna che può ancora cambiare (fino a 3 giorni prima), torna su
+    una consegna dopo o finché non la riprende; riprende solo una pausa sua, e le consegne entro 3
+    giorni restano in pausa (`pauseResumeDate`). I gestori ricevono l'email.
+  - **La fioreria** («Metti in pausa», «Riprendi», «Annulla la pausa»): parte da una consegna senza
+    ordine; riprende o annulla qualunque pausa (anche quella di chi compra) da oggi: se una consegna
+    è vicina, il suo ordine nasce subito. Per un cliente del banco «Sì, ho avvisato il cliente»; chi
+    ha il conto riceve l'email.
+  - Errori: `pause_not_a_delivery`, `pause_too_late`, `pause_after_end`,
+    `pause_resume_before_start`, `subscription_pause_none`.
+- **Il cambio:** `CustomerSubscriptionChange` (FK composita `CASCADE`): stato
+  `PENDING | APPLIED | DECLINED | WITHDRAWN`, `fromVersion` (il `priceVersion` dell'abbonamento),
+  `before` e `after` (le condizioni intere in JSON, `SubscriptionTerms`: voci, prezzi, sconto, costo
+  di consegna, fascia, consegna o ritiro, indirizzo in una riga), il messaggio della fioreria (500),
+  la risposta di chi compra con il motivo facoltativo del «no» (300), «tenuto com'era»
+  (`handledAt`), `appliedAt` ed `effectiveFrom`; CHECK `CustomerSubscriptionChange_values_check`;
+  un cambio in attesa per abbonamento (indice unico parziale).
+  - **«Cambia l'abbonamento»** (`proposeDeliverySubscriptionChange`): quantità e prezzi delle voci,
+    voci tolte e nuove (libere, fino a 10), sconto, costo di consegna, consegna o ritiro con un
+    indirizzo della rubrica del cliente, la fascia (solo quelle del giorno dell'abbonamento); il
+    giorno della settimana non si cambia. Prezzi e totali si calcolano solo nel server
+    (`subscriptionChangeAfter`, con `priceOrder`). Errori: `subscription_change_nothing`,
+    `subscription_change_no_lines`, `subscription_change_too_many_lines`,
+    `subscription_change_amount_too_large`, `weekly_window_not_that_day`,
+    `subscription_change_pending`.
+  - **Chi ha il conto** riceve l'email e lo accetta o no da «Tu suscripción» (da `withBuyerRequest`
+    con il lock): vale solo il cambio visto, ancora in attesa e partito dalla versione di adesso
+    (`subscription_change_outdated`, `subscription_change_not_pending`). **Un cliente del banco:**
+    vale subito con «Sì, ho avvisato il cliente», senza email.
+  - **Applicato** (`applySubscriptionChangeTx`, comune ai due casi): voci aggiornate, tolte e nuove,
+    prezzi, fascia, modo e indirizzo sull'abbonamento, `priceVersion` + 1; vale dalla prima consegna
+    che non ha ancora il suo ordine (`effectiveFrom`): gli ordini già nati restano come erano.
+  - **Il «no»** resta in «Da gestire» e nell'elenco («No al cambio», `change=declined`, lo stesso
+    insieme) finché la fioreria tiene com'era o manda un altro cambio. **Ritiro:** dalla fioreria
+    («Ritira») e da solo alle quattro fini dell'abbonamento (fioreria, chi compra, conto eliminato,
+    durata). Un indirizzo usato da un cambio in attesa non si archivia
+    (`address_has_subscription`).
+- **I numeri:** Report → «Abbonamenti» (`getSubscriptionReport`, `reports:read`, lo stesso mese o
+  anno dei Report): attivi adesso, in pausa, a tempo che finiscono nei prossimi 30 giorni; nuovi e
+  finiti per motivo; cambi mandati, accettati, rifiutati e applicati al banco; le consegne del
+  periodo per esito (consegnate, annullate, saltate per motivo, in pausa) con le vendite consegnate;
+  la stima dei prossimi 30 giorni (consegne in programma al prezzo di oggi più gli ordini già nati e
+  non consegnati).
+- **«Mi cuenta → Flores cada semana»** (`listBuyerDeliverySubscriptions`): gli abbonamenti della
+  persona in tutte le fiorerie (gli aperti prima, al massimo 10), ognuno letto dalla sua richiesta
+  con la guardia, con la prossima consegna, la pausa e «Cambio por revisar».
+- **La cronologia del cliente** (`subscriptions:read`): abbonamento iniziato, in pausa, ripreso,
+  cambio mandato, accettato, rifiutato o applicato, finito con il motivo (i salti no: uno a
+  settimana).
+- **Dati:** `suscripciones_pausas.csv` e `suscripciones_cambios.csv` nell'esportazione della
+  fioreria (date, stati, totali; mai messaggi, motivi né indirizzi); «Descargar mis datos» con le
+  proprie pause e le risposte ai cambi (il motivo è suo: `app_buyer_subscription_pauses()`,
+  `app_buyer_subscription_changes()`). Registro: `customer_subscription.delivery_paused`,
+  `.delivery_resumed`, `.delivery_change_sent`, `.delivery_change_applied`,
+  `.delivery_change_withdrawn`, `.delivery_change_accepted`, `.delivery_change_declined`,
+  `.delivery_change_kept`, con numeri, giorni e totali; mai testi, motivi o indirizzi.
+- **La guardia di chi compra** vale sulle due tabelle nuove tramite l'abbonamento della sua
+  richiesta (RESTRICTIVE `FOR ALL`, come voci e salti); `BUYER_REQUEST_GUARD_TABLES` le elenca.
+- **Il piano non ferma gli abbonamenti già attivi (scostamento dal piano di M7-2):** il piano
+  diceva «Floral Care nel piano» anche per pausa e cambio. Gestire un abbonamento già nato (salti,
+  pausa, cambio, fine) non chiede l'entitlement `floralCare`: lo chiede solo crearne uno nuovo.
+  Così una fioreria che cambia piano non lascia i suoi clienti con consegne che non può più fermare
+  o correggere (PROPOSTO 15 di M7-1: «un cambio di piano non ferma quelli attivi»). Permessi come
+  sempre (`subscriptions:write` per cambiare, `subscriptions:read` per leggere).
+- **PROPOSTO (da confermare in staging):**
+  1. la pausa è un periodo dal giorno di una consegna, fino a un giorno o finché non si riprende;
+     l'abbonamento resta attivo e la fine non si sposta;
+  2. chi compra mette in pausa e riprende con il preavviso dei salti (3 giorni); la fioreria fino al
+     giorno della consegna senza ordine;
+  3. una pausa alla volta;
+  4. il cambio tocca voci, quantità, prezzi, sconto, costo di consegna, fascia (stesso giorno),
+     consegna o ritiro e indirizzo; il giorno della settimana no;
+  5. con chi ha il conto il cambio vale solo con il suo sì, dalla prima consegna senza ordine; un
+     cambio in attesa alla volta; si ritira da solo se l'abbonamento finisce;
+  6. con il cliente del banco «Sì, ho avvisato il cliente», vale subito;
+  7. il «no» resta in «Da gestire» finché la fioreria tiene com'era o manda un altro cambio;
+  8. le email: a chi compra la pausa e la ripresa della fioreria e il cambio proposto; ai gestori la
+     pausa e la ripresa di chi compra, il sì e il no al cambio (senza il motivo); nessuna per il
+     cambio applicato al banco;
+  9. «Mi cuenta → Flores cada semana» con la prossima consegna, la pausa e il cambio da guardare;
+  10. il Report «Abbonamenti» con la stima dei 30 giorni al prezzo di oggi;
+  11. la cronologia del cliente con inizio, pause, cambi e fine;
+  12. gestire gli abbonamenti già attivi non chiede il piano (sopra).
+- **DA VALIDARE:** PROFECO (i cambi di prezzo solo accettati, cosa dire nella proposta, pausa e
+  ripresa: termini per chi compra §6 bis); aviso de privacidad (il motivo del «no» al cambio, scritto
+  da chi compra, tenuto dalla fioreria).
+- **Revisione di tutto M7 (30/11, `/code-review xhigh` più l'elenco fisso), corretto con un test
+  ciascuno:**
+  1. il lavoro di ogni giorno riceveva come «da fare» anche le consegne in pausa: tornavano a ogni
+     giro davanti agli altri e, con 500 abbonamenti così, gli altri restavano senza ordine. La
+     migrazione `subscription_due_pauses` rifà `app_delivery_subscriptions_due` con la pausa;
+  2. il Report «Abbonamenti» contava «In pausa» anche dopo la fine di un abbonamento (la pausa senza
+     ritorno resta aperta): ora conta fino al giorno della fine;
+  3. una consegna in pausa non si salta (`subscription_delivery_paused`, per la fioreria e per chi
+     compra): prima la fioreria poteva saltarla e mandare «Sin entrega», chi compra leggeva «ya no se
+     puede cambiar»;
+  4. alla cancellazione del conto finiscono tutti gli abbonamenti aperti della persona, non solo
+     quelli fra le sue ultime 100 richieste (`app_buyer_open_delivery_subscriptions()`, DEFINER, solo
+     l'utente del contesto, migrazione `buyer_open_subscriptions`).
+     Resta com'è, per scelta scritta qui sopra: gestire un abbonamento già nato non chiede il piano
+     (CLAUDE.md §4.10 vale per creare).
 
 ## 3. Proposte da approvare
 

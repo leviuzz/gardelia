@@ -246,15 +246,21 @@ export type OrderNoticeKind = (typeof ORDER_NOTICE_KINDS)[number];
 /**
  * L'email a chi compra per un passo dell'ordine: in preparazione, pronto per il ritiro, in consegna,
  * consegnato. Niente per «Ritirato» (chi compra era lì) né per «Pronto» di una consegna (lo segue
- * «In consegna»).
+ * «In consegna»). Un ordine di un abbonamento (M7-1) arriva ogni settimana: solo il passo che conta,
+ * «Entregamos tu pedido» per la consegna e «Tu pedido está listo» per il ritiro (PROPOSTO).
  */
 export function orderStepNotice(
   status: OrderStatus,
   mode: FulfillmentMode,
+  options: { readonly subscription?: boolean } = {},
 ): Extract<
   OrderNoticeKind,
   'STEP_IN_PREPARATION' | 'STEP_READY_PICKUP' | 'STEP_OUT_FOR_DELIVERY' | 'STEP_DELIVERED'
 > | null {
+  if (options.subscription) {
+    if (status === 'DELIVERED') return 'STEP_DELIVERED';
+    return status === 'READY' && mode === 'PICKUP' ? 'STEP_READY_PICKUP' : null;
+  }
   switch (status) {
     case 'IN_PREPARATION':
       return 'STEP_IN_PREPARATION';

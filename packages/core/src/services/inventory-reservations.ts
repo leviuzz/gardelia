@@ -11,7 +11,8 @@
  *    manager (`inventory:write`). Piano: `inventory`.
  *  - Per gli ordini (chi li collega): `reserveStockTx`, `consumeReservationTx` e
  *    `releaseReservationTx` nella sua transazione, senza controllare i permessi dell'inventario
- *    (come `consumeStockTx`).
+ *    (come `consumeStockTx`). Apartar, aggiornare e liberare ricevono uno `WriteScope`: li usa
+ *    anche il lavoro che crea gli ordini degli abbonamenti (M7), senza un utente.
  */
 import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@floral/db';
 import {
@@ -47,7 +48,15 @@ import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
-import { getEntitlements, requireEntitlement } from './billing';
+import {
+  memberScope,
+  recordScopeAudit,
+  scopeTenant,
+  scopeTenantId,
+  scopeUserId,
+  type WriteScope,
+} from '../scope';
+import { getEntitlements, requireEntitlement, tenantEntitlementsTx } from './billing';
 import {
   aggregateRequest,
   checkLines,
@@ -68,7 +77,7 @@ function parse<T>(schema: ZodType<T>, raw: unknown): T {
   return parsed.data;
 }
 
-function todayOf(ctx: TenantContext): CalendarDate {
+function todayOf(ctx: { readonly timezone: string }): CalendarDate {
   return todayInTimeZone(ctx.timezone);
 }
 
@@ -367,7 +376,7 @@ interface HoldLine {
 /** Scrive un apartado ACTIVE con le sue righe (prodotti bloccati, attivi e diversi fra loro). */
 async function writeReservation(
   tx: TransactionClient,
-  ctx: TenantContext,
+  scope: WriteScope,
   input: {
     readonly label: string;
     readonly note: string | null;
@@ -377,7 +386,8 @@ async function writeReservation(
     readonly confirmShortage: boolean;
   },
 ): Promise<{ readonly reservationId: string; readonly missing: number }> {
-  const reserved = await reservedQuantities(tx, ctx, {
+  const tenant = scopeTenant(scope);
+  const reserved = await reservedQuantities(tx, tenant, {
     inventoryItemIds: input.lines.map((line) => line.item.id),
   });
   const missing = input.lines.reduce(
@@ -389,18 +399,18 @@ async function writeReservation(
   }
   const created = await tx.inventoryReservation.create({
     data: {
-      tenantId: ctx.tenantId,
+      tenantId: tenant.tenantId,
       label: input.label,
       note: input.note,
       expiresOn: toDateColumn(input.expiresOn),
       holdsFrom: input.holdsFrom ? toDateColumn(input.holdsFrom) : null,
-      createdById: ctx.userId,
+      createdById: scopeUserId(scope),
     },
     select: { id: true },
   });
   await tx.inventoryReservationLine.createMany({
     data: input.lines.map((line) => ({
-      tenantId: ctx.tenantId,
+      tenantId: tenant.tenantId,
       reservationId: created.id,
       inventoryItemId: line.item.id,
       quantity: line.quantity,
@@ -408,7 +418,7 @@ async function writeReservation(
   });
   const single = input.lines.length === 1 ? input.lines[0] : undefined;
   // Nei metadati niente "Para" né nota: possono contenere il nome del cliente.
-  await recordAudit(tx, ctx, {
+  await recordScopeAudit(tx, scope, {
     action: AUDIT_ACTIONS.inventoryReservationCreated,
     entityType: 'InventoryReservation',
     entityId: created.id,
@@ -426,7 +436,7 @@ async function writeReservation(
 /** Blocca la riga dell'apartado fino alla fine della transazione e la legge; null se non c'è. */
 async function lockReservation(
   tx: TransactionClient,
-  ctx: TenantContext,
+  ctx: { readonly tenantId: string },
   reservationId: string,
 ): Promise<ReservationRow | null> {
   await tx.$queryRaw`SELECT "id" FROM "InventoryReservation" WHERE "id" = ${reservationId}::uuid AND "tenantId" = ${ctx.tenantId}::uuid FOR UPDATE`;
@@ -448,14 +458,14 @@ function requireManual(row: ReservationRow): void {
 
 async function closeAsReleased(
   tx: TransactionClient,
-  ctx: TenantContext,
+  scope: WriteScope,
   row: ReservationRow,
 ): Promise<void> {
   await tx.inventoryReservation.update({
-    where: { id: row.id, tenantId: ctx.tenantId },
-    data: { status: 'RELEASED', closedAt: new Date(), closedById: ctx.userId },
+    where: { id: row.id, tenantId: scopeTenantId(scope) },
+    data: { status: 'RELEASED', closedAt: new Date(), closedById: scopeUserId(scope) },
   });
-  await recordAudit(tx, ctx, {
+  await recordScopeAudit(tx, scope, {
     action: AUDIT_ACTIONS.inventoryReservationReleased,
     entityType: 'InventoryReservation',
     entityId: row.id,
@@ -586,7 +596,7 @@ export async function createReservation(
       if (item.status !== 'ACTIVE') throw new ConflictError('inventory_item_archived');
       lines.push({ item, quantity });
     }
-    return writeReservation(tx, ctx, {
+    return writeReservation(tx, memberScope(ctx), {
       label: input.label,
       note: input.note,
       expiresOn: input.expiresOn,
@@ -639,7 +649,7 @@ export async function releaseReservation(ctx: TenantContext, reservationId: stri
     const row = await lockReservation(tx, ctx, reservationId);
     if (!row) return false;
     requireManual(row);
-    await closeAsReleased(tx, ctx, row);
+    await closeAsReleased(tx, memberScope(ctx), row);
     return true;
   });
   if (!found) await notFound(ctx, 'InventoryReservation', reservationId);
@@ -713,14 +723,15 @@ export interface ReserveStockResult {
  */
 export async function reserveStockTx(
   tx: TransactionClient,
-  ctx: TenantContext,
+  scope: WriteScope,
   input: ReserveStockInput,
 ): Promise<ReserveStockResult> {
+  const tenant = scopeTenant(scope);
   const requested = aggregateRequest(input.lines);
   const label = input.label.trim();
   if (label === '') throw new ValidationError({ label: 'required' });
   if (label.length > RESERVATION_LIMITS.label) throw new ValidationError({ label: 'too_long' });
-  const range = reservationExpiryRange(todayOf(ctx));
+  const range = reservationExpiryRange(todayOf(tenant));
   const holdsFrom = input.holdsFrom ?? null;
   if (compareDates(input.expiresOn, range.min) < 0) {
     throw new ValidationError({ expiresOn: 'inventory_expiry_past' });
@@ -730,16 +741,16 @@ export async function reserveStockTx(
       daysBetween(holdsFrom, input.expiresOn) > RESERVATION_LIMITS.maxDays
     : compareDates(input.expiresOn, range.max) > 0;
   if (tooLong) throw new ValidationError({ expiresOn: 'inventory_expiry_too_far' });
-  if (requested.size === 0 || !(await getEntitlements(ctx, tx)).inventory) {
+  if (requested.size === 0 || !(await tenantEntitlementsTx(tx, tenant.tenantId)).inventory) {
     return { reservationId: null, lines: checkLines(requested, new Map()).lines };
   }
-  const locked = await lockInventoryItems(tx, ctx, { catalogItemIds: [...requested.keys()] });
+  const locked = await lockInventoryItems(tx, tenant, { catalogItemIds: [...requested.keys()] });
   const active = new Map(
     [...locked.values()]
       .filter((item) => item.status === 'ACTIVE')
       .map((item) => [item.catalogItemId, item]),
   );
-  const reserved = await reservedQuantities(tx, ctx, {
+  const reserved = await reservedQuantities(tx, tenant, {
     inventoryItemIds: [...active.values()].map((item) => item.id),
   });
   const check = checkLines(requested, active, reserved);
@@ -750,7 +761,7 @@ export async function reserveStockTx(
   }
   if (lines.length === 0) return { reservationId: null, lines: check.lines };
   const note = input.note?.trim().slice(0, RESERVATION_LIMITS.note) || null;
-  const written = await writeReservation(tx, ctx, {
+  const written = await writeReservation(tx, scope, {
     label,
     note,
     expiresOn: input.expiresOn,
@@ -803,14 +814,14 @@ export async function consumeReservationTx(
  */
 export async function releaseReservationTx(
   tx: TransactionClient,
-  ctx: TenantContext,
+  scope: WriteScope,
   reservationId: string,
 ): Promise<boolean> {
   if (!isUuid(reservationId)) throw new NotFoundError('InventoryReservation');
-  const row = await lockReservation(tx, ctx, reservationId);
+  const row = await lockReservation(tx, scopeTenant(scope), reservationId);
   if (!row) throw new NotFoundError('InventoryReservation');
   if (row.status !== 'ACTIVE') return false;
-  await closeAsReleased(tx, ctx, row);
+  await closeAsReleased(tx, scope, row);
   return true;
 }
 
@@ -823,7 +834,7 @@ export async function releaseReservationTx(
  */
 export async function updateReservationHoldTx(
   tx: TransactionClient,
-  ctx: TenantContext,
+  scope: WriteScope,
   reservationId: string,
   input: {
     readonly lines: readonly StockRequestLine[];
@@ -832,13 +843,14 @@ export async function updateReservationHoldTx(
   },
 ): Promise<'unchanged' | 'updated' | 'released'> {
   if (!isUuid(reservationId)) throw new NotFoundError('InventoryReservation');
+  const tenantId = scopeTenantId(scope);
   const requested = aggregateRequest(input.lines);
-  const row = await lockReservation(tx, ctx, reservationId);
+  const row = await lockReservation(tx, { tenantId }, reservationId);
   if (!row) throw new NotFoundError('InventoryReservation');
   requireActive(row);
-  const enabled = requested.size > 0 && (await getEntitlements(ctx, tx)).inventory;
+  const enabled = requested.size > 0 && (await tenantEntitlementsTx(tx, tenantId)).inventory;
   const locked = enabled
-    ? await lockInventoryItems(tx, ctx, { catalogItemIds: [...requested.keys()] })
+    ? await lockInventoryItems(tx, { tenantId }, { catalogItemIds: [...requested.keys()] })
     : new Map<string, LockedInventoryItem>();
   /** Quantità voluta per prodotto dell'inventario (solo quelli ancora controllati). */
   const wanted = new Map<string, number>();
@@ -847,7 +859,7 @@ export async function updateReservationHoldTx(
     if (item.status === 'ACTIVE' && quantity) wanted.set(item.id, quantity);
   }
   if (wanted.size === 0) {
-    await closeAsReleased(tx, ctx, row);
+    await closeAsReleased(tx, scope, row);
     return 'released';
   }
 
@@ -859,7 +871,7 @@ export async function updateReservationHoldTx(
     (row.holdsFrom?.getTime() ?? null) !== (holdsFrom?.getTime() ?? null)
   ) {
     await tx.inventoryReservation.update({
-      where: { id: row.id, tenantId: ctx.tenantId },
+      where: { id: row.id, tenantId },
       data: { expiresOn, holdsFrom },
     });
     changed = true;
@@ -869,12 +881,12 @@ export async function updateReservationHoldTx(
     const line = current.get(inventoryItemId);
     if (!line) {
       await tx.inventoryReservationLine.create({
-        data: { tenantId: ctx.tenantId, reservationId: row.id, inventoryItemId, quantity },
+        data: { tenantId, reservationId: row.id, inventoryItemId, quantity },
       });
       changed = true;
     } else if (line.quantity !== quantity) {
       await tx.inventoryReservationLine.update({
-        where: { id: line.id, tenantId: ctx.tenantId },
+        where: { id: line.id, tenantId },
         data: { quantity },
       });
       changed = true;
@@ -885,13 +897,13 @@ export async function updateReservationHoldTx(
   const removed = row.lines.filter((line) => !wanted.has(line.inventoryItemId));
   if (removed.length > 0) {
     await tx.inventoryReservationLine.deleteMany({
-      where: { tenantId: ctx.tenantId, id: { in: removed.map((line) => line.id) } },
+      where: { tenantId, id: { in: removed.map((line) => line.id) } },
     });
     changed = true;
   }
   if (!changed) return 'unchanged';
   // Nei metadati niente "Para" né nota (ADR-062).
-  await recordAudit(tx, ctx, {
+  await recordScopeAudit(tx, scope, {
     action: AUDIT_ACTIONS.inventoryReservationUpdated,
     entityType: 'InventoryReservation',
     entityId: row.id,

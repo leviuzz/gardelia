@@ -392,6 +392,7 @@ export default async function SettingsPage({ params }: PageProps<'/app/[tenantSl
                 rangeLabel: rangeLabel(closure.startDate, closure.endDate),
                 note: closure.note,
                 openOrders: closure.openOrders,
+                subscriptionDeliveries: closure.subscriptionDeliveries,
                 removeAction: removeDeliveryClosureAction.bind(null, slug, closure.id),
               }))}
             />

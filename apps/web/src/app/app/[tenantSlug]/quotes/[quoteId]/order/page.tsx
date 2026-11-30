@@ -50,6 +50,8 @@ export default async function QuoteToOrderPage({
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
+  // M7-1: un preventivo che si ripete ogni settimana diventa un abbonamento, non un ordine.
+  if (quote.weeklyPlan) redirect(routes.orders.newSubscription(quote.id));
   // Già convertito: si va all'ordine. Senza permesso: si torna al preventivo.
   const existing = await getQuoteOrder(ctx, quote.id);
   if (existing) redirect(routes.orders.detail(existing.id));

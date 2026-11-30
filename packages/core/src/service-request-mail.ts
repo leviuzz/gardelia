@@ -30,6 +30,8 @@ import {
 } from './email-templates';
 import type { EmailMessage } from './mailer';
 import { buyerNameTx, managerEmailsTx, type OrderMailDeps } from './order-mail';
+import { weeklyPlanSentenceEs } from './export/labels-es';
+import { readQuoteWeeklyPlanTx } from './quote-weekly-plan-internals';
 
 const LOCALE = 'es-MX';
 
@@ -162,10 +164,19 @@ export async function buyerServiceQuoteSentMailTx(
     requestBuyerTx(tx, found.request.buyerUserId),
     tx.quote.findFirst({
       where: { tenantId, id: quoteId, serviceRequestId: requestId },
-      select: { number: true, totalMinor: true, currency: true, validUntil: true },
+      select: {
+        id: true,
+        number: true,
+        subtotalMinor: true,
+        discountMinor: true,
+        totalMinor: true,
+        currency: true,
+        validUntil: true,
+      },
     }),
   ]);
   if (!buyer || !quote) return null;
+  const plan = await readQuoteWeeklyPlanTx(tx, tenantId, quote);
   return serviceQuoteSentEmail({
     to: buyer.email,
     name: buyer.name,
@@ -175,6 +186,16 @@ export async function buyerServiceQuoteSentMailTx(
     validUntilLabel: dateLabel(quote.validUntil),
     url: buyerRequestUrl(requestId, deps),
     replyTo: found.tenant.contactEmail,
+    weekly: plan
+      ? {
+          perDeliveryLabel: formatMoney(
+            plan.perDeliveryTotalMinor,
+            quote.currency as CurrencyCode,
+            LOCALE,
+          ),
+          planSentence: weeklyPlanSentenceEs(plan),
+        }
+      : null,
   });
 }
 

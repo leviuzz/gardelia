@@ -99,11 +99,12 @@ export async function ReportsTabs({
   period,
   routes,
 }: {
-  readonly current: 'sales' | 'online';
+  readonly current: 'sales' | 'online' | 'subscriptions';
   readonly period: ReportPeriod;
   readonly routes: {
     readonly reports: (query?: PeriodQuery) => string;
     readonly reportsOnline: (query?: PeriodQuery) => string;
+    readonly reportsSubscriptions: (query?: PeriodQuery) => string;
   };
 }) {
   const t = await getTranslations('reports.tabs');
@@ -117,9 +118,13 @@ export async function ReportsTabs({
   const tabs = [
     { key: 'sales', href: routes.reports(query) },
     { key: 'online', href: routes.reportsOnline(query) },
+    { key: 'subscriptions', href: routes.reportsSubscriptions(query) },
   ] as const;
   return (
-    <nav aria-label={t('label')} className="flex gap-1 rounded-xl bg-muted p-1 sm:w-fit">
+    <nav
+      aria-label={t('label')}
+      className="flex flex-wrap gap-1 rounded-xl bg-muted p-1 sm:w-fit sm:flex-nowrap"
+    >
       {tabs.map((tab) => (
         <Link
           key={tab.key}

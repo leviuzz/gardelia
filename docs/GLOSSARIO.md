@@ -1,0 +1,84 @@
+# Glossario
+
+Le parole che usiamo nei documenti e nei messaggi al founder, spiegate in modo semplice. Quando nei
+messaggi al founder compare una parola tecnica nuova, si aggiunge qui (CLAUDE.md §2).
+
+## Le parole del prodotto
+
+Dal «Glossario rapido» della specifica (`docs/FLORAL_OS_MASTER_SPEC.md` §21), con i nomi di oggi.
+
+- **Merchant / fiorista:** chi vende: paga Gardelia e realizza i servizi.
+- **Tenant:** lo spazio dei dati di una fioreria (o di un'azienda che vende), isolato da quello delle
+  altre.
+- **Buyer (chi compra):** un privato o un'azienda che compra da una fioreria, o tramite Gardelia
+  Network.
+- **BOM (Bill of Materials), cioè la ricetta:** gli ingredienti e le quantità che servono per fare
+  un bouquet.
+- **MRR:** quanto incassa la piattaforma ogni mese dagli abbonamenti delle fiorerie.
+- **GMV:** il valore di tutto quello che le fiorerie vendono tramite il marketplace. Non è un ricavo
+  della piattaforma.
+- **Take rate:** la percentuale del GMV che va alla piattaforma.
+- **Livelli del piano:** Esencial, Profesional e Premium; al lancio solo Esencial e Profesional
+  (D-23). Prima c'erano Basic e Plus: «Floral OS Plus» era il piano con il Bouquet Builder.
+- **Gardelia Network:** il canale per trovare clienti aziendali, con l'abbinamento alle fiorerie e i
+  contratti.
+- **Gardelia Studio:** l'editor con l'IA per gli allestimenti degli ambienti.
+- **Subscription merchant (abbonamento della fioreria):** quello che la fioreria paga per usare
+  Gardelia.
+- **Customer subscription (abbonamento del cliente):** il contratto che si ripete, venduto dalla
+  fioreria a un suo cliente; per esempio un contratto di Floral Care.
+- **Direct merchant order (ordine diretto):** una vendita che nasce dalla fioreria stessa. Usare il
+  gestionale non fa pagare la commissione del marketplace.
+
+**Nomi di prima:** Floral OS oggi si chiama Gardelia (22/11/2026, O-03); Floral Network e Flora
+Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene come erano.
+
+## Le legende
+
+**Stato dei lavori** (in `IMPLEMENTATION_PLAN.md`): ✅ fatto e testato · 🟡 parziale · ⬜ da fare ·
+⛔ bloccato da una decisione aperta.
+
+**Stato delle decisioni** (in `docs/DECISIONS.md`):
+
+- **DECISO:** confermato dai founder.
+- **ADOTTATO:** una scelta tecnica; si cambia solo con un nuovo ADR.
+- **PROPOSTO:** un suggerimento da confermare, di solito provandolo su staging. Non è definitivo.
+- **APERTO:** aspetta una risposta dei founder o di un professionista.
+- **DA VALIDARE:** lo deve controllare un professionista (avvocato, contador) prima dei clienti veri.
+
+## Le parole dei recap
+
+- **Ramo di lavoro:** la copia del codice dove si costruisce. Non va mai online.
+- **Commit e push:** il commit salva un passo del lavoro; il push lo manda su GitHub.
+- **CI verde:** su GitHub sono passati tutti i controlli automatici: stile del codice, tipi, test e
+  prove nel browser.
+- **Staging:** l'app di prova online (`staging.gardelia.co`), dove si provano le novità prima dei
+  clienti veri.
+- **Merge su staging:** il lavoro finito e controllato passa su staging, a nome del founder; Vercel
+  lo pubblica da solo.
+- **Deploy:** la pubblicazione di una versione su Vercel. È pronta quando Vercel dice «Ready».
+- **Prod (produzione):** l'app dei clienti veri. Si aggiorna da staging solo con il via libera del
+  founder.
+- **Migrazione:** un cambio alla struttura del database. Su staging la applica il deploy.
+- **I tre tipi di test:**
+  - **unit:** controlla una regola da sola;
+  - **integrazione:** controlla un servizio con il database vero;
+  - **E2E:** fa il percorso intero nel browser, come una persona, anche a 320 px (il telefono più
+    stretto).
+- **Isolamento A↔B:** la prova che una fioreria non vede mai i dati di un'altra. **RLS** è la regola
+  del database che lo garantisce.
+- **Marketplace:** la parte per chi compra: ricerca delle fiorerie, vetrine, ordini e servizi.
+- **Vetrina:** la pagina pubblica di una fioreria (l'indirizzo che comincia con `/f/`).
+- **Blocchi M0…M9:** i pezzi del marketplace, nell'ordine approvato il 25/11; per esempio M7 è
+  «Fiori ogni settimana». Ogni blocco si divide in rilasci (M7-1, M7-2) e ogni rilascio in passi
+  (S1…S5).
+- **ADR:** una decisione scritta in `docs/DECISIONS.md`, con il perché.
+- **Entitlement:** una funzione compresa nel piano della fioreria, per esempio Floral Care. Nella
+  fase di prova sono tutte accese (D-29).
+- **Lavoro di ogni giorno:** il giro automatico che Gardelia fa ogni mattina da sola: per esempio
+  crea gli ordini degli abbonamenti «Fiori ogni settimana», annulla gli ordini online scaduti e
+  manda i promemoria.
+- **Capienza:** quanti ordini al massimo la fioreria prende in una fascia o in un giorno (M4); le
+  consegne degli abbonamenti già in programma contano come ordini.
+- **Revisione e recap:** a fine blocco si ricontrolla tutto, si corregge quello che si trova e si
+  scrive il riassunto per il founder.

@@ -50,7 +50,11 @@ import {
   type VenueType,
   type WeeklyDuration,
   type AssistantPackRequestStatus,
+  type DeliverySubscriptionEndReason,
   type MarketingConsentSource,
+  type SubscriptionChangeStatus,
+  type SubscriptionPauseActor,
+  type SubscriptionSkipReason,
 } from '@floral/domain';
 
 export const YES = 'sí';
@@ -161,6 +165,32 @@ export const LABELS = {
     CARE: 'Floral Care',
     DELIVERY: 'Entregas periódicas',
   } satisfies Record<CustomerSubscriptionKind, string>,
+  /** M7-1: perché è finita una suscripción de entregas. */
+  subscriptionEndReason: {
+    TERM: 'Terminó su plazo',
+    BUYER: 'La canceló el cliente',
+    SHOP: 'La terminó la florería',
+    ACCOUNT_DELETED: 'El cliente eliminó su cuenta',
+  } satisfies Record<DeliverySubscriptionEndReason, string>,
+  /** M7-1: quién saltó una entrega. */
+  subscriptionSkipReason: {
+    BUYER: 'El cliente',
+    SHOP: 'La florería',
+    CLOSED: 'Día cerrado',
+  } satisfies Record<SubscriptionSkipReason, string>,
+  /** M7-2: chi ha messo o tolto una pausa. */
+  subscriptionActor: {
+    BUYER: 'El cliente',
+    SHOP: 'La florería',
+  } satisfies Record<SubscriptionPauseActor, string>,
+  /** M7-2: lo stato di un cambio (applicato al banco: senza la risposta del cliente). */
+  subscriptionChangeStatus: {
+    PENDING: 'Espera la respuesta del cliente',
+    APPLIED: 'Aceptado por el cliente',
+    APPLIED_AT_COUNTER: 'Aplicado (cliente avisado por la florería)',
+    DECLINED: 'El cliente dijo que no',
+    WITHDRAWN: 'Retirado',
+  } satisfies Record<SubscriptionChangeStatus | 'APPLIED_AT_COUNTER', string>,
   contractStatus: {
     DRAFT: 'Borrador',
     ACTIVE: 'Activo',
@@ -388,4 +418,49 @@ export function serviceRequestDetailsEs(value: unknown): string | null {
     answers.frequency ? `Visitas: ${LABELS.frequency[answers.frequency]}` : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join('; ') : null;
+}
+
+/** «7 de enero de 2027» da "AAAA-MM-GG" (una data del calendario, senza ora). */
+function longDateEs(isoDate: string): string {
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+/**
+ * M7-1 «Flores cada semana»: il piano della settimana in una frase, nella lingua del mercato (email
+ * ed esportazioni): «Cada jueves, de 10:00 a 14:00, desde el 7 de enero de 2027, por 3 meses (13
+ * entregas), a domicilio».
+ */
+export function weeklyPlanSentenceEs(plan: {
+  readonly weekday: number;
+  /** "HH:MM", o null: a qualsiasi ora. */
+  readonly windowStart: string | null;
+  readonly windowEnd: string | null;
+  /** "AAAA-MM-GG": la prima consegna. */
+  readonly firstDelivery: string;
+  readonly duration: WeeklyDuration;
+  readonly deliveries: number | null;
+  readonly fulfillmentMode: FulfillmentMode;
+}): string {
+  const day = LABELS.weekday[plan.weekday] ?? '';
+  const parts = [
+    `Cada ${day}`,
+    plan.windowStart && plan.windowEnd
+      ? `de ${plan.windowStart} a ${plan.windowEnd}`
+      : 'a cualquier hora',
+    `desde el ${longDateEs(plan.firstDelivery)}`,
+    plan.duration === 'OPEN'
+      ? 'sin fecha de fin'
+      : `por ${LABELS.weeklyDuration[plan.duration]}${
+          plan.deliveries !== null
+            ? ` (${plan.deliveries} ${plan.deliveries === 1 ? 'entrega' : 'entregas'})`
+            : ''
+        }`,
+    plan.fulfillmentMode === 'DELIVERY' ? 'a domicilio' : 'para recoger en la tienda',
+  ];
+  return parts.join(', ');
 }

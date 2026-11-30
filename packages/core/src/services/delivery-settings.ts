@@ -12,6 +12,7 @@ import {
   ORDER_LIMITS,
   addDays,
   compareDates,
+  deliveriesInClosure,
   deliveryDayPlanProblem,
   deliveryDayPlanSchema,
   deliveryClosureProblem,
@@ -34,6 +35,10 @@ import {
   type CarePeakDayKey,
   type Coordinates,
   type DeliveryFeeTier,
+  type SubscriptionPauseRecord,
+  type SubscriptionSkipRecord,
+  type SubscriptionSkipReason,
+  type WeeklyScheduleRule,
   type Weekday,
 } from '@floral/domain';
 import { notFound, recordAudit } from '../audit';
@@ -41,6 +46,7 @@ import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { loadCapacityRulesTx, loadOrderLoadsTx } from '../delivery-calendar';
+import { loadPausesTx } from '../subscription-pauses';
 import { dateToParts, partsToDate } from './quote-internals';
 
 export interface DeliveryWindowDto {
@@ -81,6 +87,11 @@ export interface DeliveryClosureDto {
    * consegna): la chiusura non li tocca, la fioreria decide che cosa farne.
    */
   readonly openOrders: number;
+  /**
+   * M7-1: le consegne degli abbonamenti «Fiori ogni settimana» in quei giorni (da oggi, senza
+   * l'ordine): saltano, e chi ha il conto riceve l'avviso quando il lavoro di ogni giorno le salta.
+   */
+  readonly subscriptionDeliveries: number;
 }
 
 export interface DeliverySettingsDto {
@@ -420,6 +431,7 @@ async function currentClosuresTx(
     },
     _count: { _all: true },
   });
+  const subscriptions = await closureSubscriptionsTx(tx, tenantId, today, from, to);
   return closures.map((closure) => ({
     id: closure.id,
     startDate: toIsoDate(dateToParts(closure.startDate)!),
@@ -433,7 +445,86 @@ async function currentClosuresTx(
           row.scheduledDate <= closure.endDate,
       )
       .reduce((sum, row) => sum + row._count._all, 0),
+    subscriptionDeliveries: subscriptions.reduce((sum, subscription) => {
+      const start = dateToParts(closure.startDate)!;
+      return (
+        sum +
+        deliveriesInClosure({
+          ...subscription,
+          from: compareDates(start, today) < 0 ? today : start,
+          to: dateToParts(closure.endDate)!,
+        }).length
+      );
+    }, 0),
   }));
+}
+
+/**
+ * Gli abbonamenti di consegne attivi che toccano il periodo delle chiusure, con i loro salti e gli
+ * ordini già nati (per contare le consegne che salteranno).
+ */
+async function closureSubscriptionsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  today: CalendarDate,
+  from: Date,
+  to: Date,
+): Promise<
+  {
+    readonly schedule: WeeklyScheduleRule;
+    readonly skips: SubscriptionSkipRecord[];
+    readonly orderedDates: CalendarDate[];
+    readonly pauses: SubscriptionPauseRecord[];
+  }[]
+> {
+  const start = from < partsToDate(today) ? partsToDate(today) : from;
+  const rows = await tx.customerSubscription.findMany({
+    where: {
+      tenantId,
+      kind: 'DELIVERY',
+      status: 'ACTIVE',
+      startDate: { lte: to },
+      OR: [{ endDate: null }, { endDate: { gte: start } }],
+    },
+    select: { id: true, weekday: true, startDate: true, endDate: true },
+  });
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const [skips, orders] = await Promise.all([
+    tx.customerSubscriptionSkip.findMany({
+      where: { tenantId, subscriptionId: { in: ids }, date: { gte: start, lte: to } },
+      select: { subscriptionId: true, date: true, reason: true, undoneAt: true },
+    }),
+    tx.order.findMany({
+      where: { tenantId, subscriptionId: { in: ids }, subscriptionDate: { gte: start, lte: to } },
+      select: { subscriptionId: true, subscriptionDate: true },
+    }),
+  ]);
+  const pauses = await loadPausesTx(tx, tenantId, ids, dateToParts(start)!, dateToParts(to)!);
+  return rows.flatMap((row) =>
+    row.weekday === null
+      ? []
+      : [
+          {
+            schedule: {
+              weekday: row.weekday,
+              startDate: dateToParts(row.startDate)!,
+              endDate: dateToParts(row.endDate),
+            },
+            skips: skips
+              .filter((skip) => skip.subscriptionId === row.id)
+              .map((skip) => ({
+                date: dateToParts(skip.date)!,
+                reason: skip.reason as SubscriptionSkipReason,
+                undone: skip.undoneAt !== null,
+              })),
+            orderedDates: orders
+              .filter((order) => order.subscriptionId === row.id && order.subscriptionDate)
+              .map((order) => dateToParts(order.subscriptionDate)!),
+            pauses: pauses.get(row.id) ?? [],
+          },
+        ],
+  );
 }
 
 /**

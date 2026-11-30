@@ -464,6 +464,8 @@ export interface DeliveryClosureView {
   readonly note: string;
   /** Ordini ancora da fare in quei giorni. */
   readonly openOrders: number;
+  /** M7-1: consegne degli abbonamenti in quei giorni, che salteranno. */
+  readonly subscriptionDeliveries: number;
   readonly removeAction: Action;
 }
 
@@ -499,6 +501,11 @@ export function DeliveryClosuresEditor({
                 {closure.openOrders > 0 ? (
                   <span className="text-sm text-warning">
                     {t('closureOrders', { count: closure.openOrders })}
+                  </span>
+                ) : null}
+                {closure.subscriptionDeliveries > 0 ? (
+                  <span className="text-sm text-warning" data-testid="closure-subscriptions">
+                    {t('closureSubscriptions', { count: closure.subscriptionDeliveries })}
                   </span>
                 ) : null}
               </span>

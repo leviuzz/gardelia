@@ -223,8 +223,11 @@ const weekdayField = z.preprocess(
     .max(6, { error: 'invalid_option' }),
 );
 
-/** "HH:MM-HH:MM" facoltativa (vuoto = qualsiasi ora). */
-const optionalWindowField = z.preprocess(
+/**
+ * "HH:MM-HH:MM" facoltativa (vuoto = qualsiasi ora): la fascia di «Flores cada semana», nella
+ * richiesta e nel piano della settimana del preventivo (M7-1).
+ */
+export const optionalWindowRangeField = z.preprocess(
   toTrimmedString,
   z.string().transform((value, ctx) => {
     if (value === '') return null;
@@ -342,7 +345,7 @@ export function serviceRequestSchema(
         buyerAddressId: optionalUuidField,
         date: orderDateField,
         weekday: weekdayField,
-        window: optionalWindowField,
+        window: optionalWindowRangeField,
         duration: enumField(WEEKLY_DURATIONS),
         budget,
       });

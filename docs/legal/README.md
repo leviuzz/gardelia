@@ -167,6 +167,28 @@ che si registra con ogni ordine online.
   dell'ultima parola del nome (sempre un cognome, a volte il materno: «Lucía Pérez López» → «Lucía
   L.»), mostrato prima di pubblicare: va bene così?
 
+- **Fiori ogni settimana (M7-1, ADR-095, bozze del 30/11/2026):** il preventivo con il piano della
+  settimana vale per una consegna e si ripete; accettato nasce l'abbonamento, l'ordine di ogni
+  settimana nasce da solo 2 giorni prima e si paga come un ordine, senza anticipi né rinnovo tacito;
+  chi compra salta o rimette una consegna fino a 3 giorni prima e annulla quando vuole, senza costi;
+  un giorno chiuso fa saltare la settimana con l'avviso (termini per chi compra §6 bis, aviso §3).
+  Domande: cosa va detto prima di «Aceptar cotización» (prezzo a consegna, durata, come si annulla)
+  per PROFECO? L'annullamento dal conto basta («cancelación tan fácil como la contratación»)? L'ordine
+  già nato che resta dopo l'annullamento va bene? Indirizzo e chi riceve tenuti per la durata
+  dell'abbonamento: detto bene nell'aviso? Con il contador: CFDI per consegna o al mese, IVA dei fiori
+  e della consegna, la fee D-24 su ogni consegna.
+
+- **Pausa e cambi dell'abbonamento (M7-2, ADR-095, bozze del 30/11/2026):** chi compra mette in
+  pausa e riprende dal conto (fino a 3 giorni prima); la fioreria propone un cambio (voci, prezzo,
+  orario dello stesso giorno, consegna o ritiro, indirizzo) che vale solo con il sì di chi compra,
+  dalla prima consegna senza ordine; il «no» può avere un motivo che legge solo la fioreria; con un
+  cliente del banco il cambio vale subito, con «Sì, ho avvisato il cliente» (termini per chi compra
+  §6 bis, aviso §3). Domande: cosa va detto nella proposta di un prezzo nuovo per PROFECO (basta
+  prima e dopo, da quando vale, e che senza risposta resta tutto com'è)? La pausa senza limite di
+  durata e la fine che non si sposta vanno bene? Il motivo del «no» scritto da chi compra e tenuto
+  dalla fioreria: detto bene nell'aviso? Per un cliente del banco basta che la fioreria dica di
+  averlo avvisato?
+
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
 - Revisione dell'avvocato e testi definitivi (senza riquadro "BORRADOR") sulle pagine già pronte.

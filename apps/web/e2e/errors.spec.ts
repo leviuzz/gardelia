@@ -112,6 +112,10 @@ test('i lavori giornalieri rispondono solo con il segreto e dicono cosa hanno fa
     serviceRequestMessagePhotosDeleted: expect.any(Number),
     // M8-2: email «¿Cómo te fue?» del giorno dopo la consegna.
     orderReviewsAsked: expect.any(Number),
+    // M7-1: ordini degli abbonamenti, consegne saltate per un giorno chiuso, abbonamenti finiti.
+    subscriptionOrdersCreated: expect.any(Number),
+    subscriptionDeliveriesClosed: expect.any(Number),
+    subscriptionsFinished: expect.any(Number),
     // M6-2a: prezzi nuovi di Floral Care accettati dal cliente e applicati.
     carePriceChangesApplied: expect.any(Number),
     // M6-3: domande del mese dell'assistente date, e i contratti rimasti senza per il saldo.

@@ -1175,13 +1175,25 @@ export function serviceQuoteSentEmail(input: {
   validUntilLabel: string | null;
   url: string;
   replyTo: string | null;
+  /**
+   * M7-1 «Flores cada semana»: la cotización vale per una consegna e si ripete. Il prezzo di ogni
+   * consegna (con l'envío) e il piano in una frase («Cada jueves, de 10:00 a 14:00, …»).
+   */
+  weekly?: { readonly perDeliveryLabel: string; readonly planSentence: string } | null;
 }): EmailMessage {
   const { facts } = input;
+  const price = input.weekly
+    ? [
+        `Por entrega: ${input.weekly.perDeliveryLabel}.`,
+        `${input.weekly.planSentence}.`,
+        `Pagas cada entrega directo a ${facts.shopName}: no se cobra nada por adelantado.`,
+      ]
+    : [`Total: ${input.totalLabel}.`];
   const body = plainAndHtml(
     `Hola ${input.name}:`,
     [
       `${facts.shopName} te envió la cotización ${input.quoteNumber} para tu solicitud ${facts.numberLabel} de «${facts.serviceName}».`,
-      `Total: ${input.totalLabel}.`,
+      ...price,
       ...(input.validUntilLabel ? [`Es válida hasta el ${input.validUntilLabel}.`] : []),
       'Revísala en tu cuenta: ahí la aceptas o le dices a la florería que no.',
     ],
@@ -1392,6 +1404,447 @@ export function serviceRequestMessageForShopEmail(input: {
     to: input.to,
     category: 'service_request_message_shop',
     subject: `Mensaje del cliente sobre la solicitud ${facts.numberLabel}`,
+    ...body,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// «Flores cada semana» (marketplace M7-1, ADR-095): a chi compra, nella lingua del mercato
+// -----------------------------------------------------------------------------
+
+/** Quello che serve a ogni email dell'abbonamento. */
+export interface DeliverySubscriptionEmailFacts {
+  readonly shopName: string;
+  /** «SUS-0012». */
+  readonly numberLabel: string;
+}
+
+/** L'abbonamento è nato: da quando, il piano in una frase, il prezzo di ogni consegna. */
+export function deliverySubscriptionStartedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** «jueves 7 de enero». */
+  firstDeliveryLabel: string;
+  /** «Cada jueves, de 10:00 a 14:00, desde el 7 de enero de 2027, por 3 meses (13 entregas), …». */
+  planSentence: string;
+  perDeliveryLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} confirmó tu suscripción ${facts.numberLabel}: ${input.planSentence}.`,
+      `Por entrega: ${input.perDeliveryLabel}. Pagas cada entrega directo a ${facts.shopName}: no se cobra nada por adelantado.`,
+      'Cada semana tu pedido se crea solo, 2 días antes de la entrega, y te avisamos por correo.',
+      'Puedes saltar una entrega hasta 3 días antes, o cancelar la suscripción cuando quieras, desde tu cuenta.',
+    ],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque aceptaste una cotización en ${BRAND.productName}.`,
+    'Tu suscripción empieza',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_started',
+    subject: `Tu suscripción con ${facts.shopName} empieza el ${input.firstDeliveryLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** Il pedido della settimana è nato da solo, già confermato: quando, totale e come pagare. */
+export function subscriptionOrderCreatedEmail(input: {
+  to: string;
+  name: string;
+  facts: OnlineOrderEmailFacts;
+  subscriptionLabel: string;
+  /** Forme di pagamento già tradotte (es. "Transferencia, Efectivo"). */
+  paymentMethods: readonly string[];
+  paymentInstructions: string | null;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const payment =
+    input.paymentMethods.length > 0
+      ? `Cómo pagar: ${input.paymentMethods.join(', ')}.`
+      : 'La florería te contactará para acordar el pago.';
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `Ya está tu pedido de esta semana de la suscripción ${input.subscriptionLabel}: ${facts.numberLabel}, ${modeLine(facts)}. Total: ${facts.totalLabel}.`,
+      payment,
+      ...(input.paymentInstructions ? [input.paymentInstructions] : []),
+      `Le pagas directamente a la florería: ${BRAND.productName} no recibe tu dinero.`,
+      `Si esta semana no lo quieres, escríbele a ${facts.shopName} desde el pedido.`,
+    ],
+    { label: 'Ver mi pedido', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Tu pedido de esta semana',
+  );
+  return {
+    to: input.to,
+    category: 'subscription_order_created',
+    subject: `Tu pedido de esta semana: ${facts.numberLabel} para el ${facts.when}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * Una consegna saltata dalla fioreria (`SHOP`) o per il giorno chiuso (`CLOSED`): quella settimana
+ * non c'è consegna e non si paga niente. Mai la nota della fioreria.
+ */
+export function subscriptionDeliverySkippedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  reason: 'SHOP' | 'CLOSED';
+  /** «jueves 14 de enero». */
+  dateLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const first =
+    input.reason === 'CLOSED'
+      ? `${facts.shopName} cierra el ${input.dateLabel}, así que esa semana no hay entrega de tu suscripción ${facts.numberLabel}.`
+      : `${facts.shopName} no podrá hacer la entrega del ${input.dateLabel} de tu suscripción ${facts.numberLabel}: esa semana no hay entrega.`;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [first, 'No se cobra nada por esa semana. Las demás entregas siguen igual.'],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Una semana sin entrega',
+  );
+  return {
+    to: input.to,
+    category: 'subscription_delivery_skipped',
+    subject: `Sin entrega el ${input.dateLabel}: ${facts.shopName}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** La fioreria ha rimesso una consegna che aveva saltato (anche un giorno chiuso). */
+export function subscriptionDeliveryRestoredEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  dateLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} sí hará la entrega del ${input.dateLabel} de tu suscripción ${facts.numberLabel}: vuelve a estar en programa.`,
+    ],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'La entrega sigue en pie',
+  );
+  return {
+    to: input.to,
+    category: 'subscription_delivery_restored',
+    subject: `La entrega del ${input.dateLabel} sigue en pie`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * L'abbonamento è finito: terminato dalla fioreria (con il suo messaggio facoltativo) o per la sua
+ * durata. Con il link per chiederlo di nuovo, se il servizio è ancora in vetrina.
+ */
+export function deliverySubscriptionEndedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  reason: 'SHOP' | 'TERM';
+  message: string | null;
+  againUrl: string | null;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const paragraphs =
+    input.reason === 'SHOP'
+      ? [
+          `${facts.shopName} terminó tu suscripción ${facts.numberLabel}: ya no se crean más pedidos.`,
+          ...(input.message ? [`Mensaje de la florería: ${input.message}`] : []),
+          'Si ya se creó el pedido de esta semana, sigue en pie: si no lo quieres, escríbele a la florería desde ese pedido.',
+        ]
+      : [
+          `Tu suscripción ${facts.numberLabel} con ${facts.shopName} terminó: ya pasó la última entrega del plan.`,
+        ];
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      ...paragraphs,
+      ...(input.againUrl
+        ? [`¿Quieres seguir recibiendo flores? Pídela otra vez: ${input.againUrl}`]
+        : []),
+    ],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque tenías una suscripción en ${BRAND.productName}.`,
+    'Tu suscripción terminó',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_ended',
+    subject:
+      input.reason === 'SHOP'
+        ? `${facts.shopName} terminó tu suscripción ${facts.numberLabel}`
+        : `Tu suscripción ${facts.numberLabel} terminó`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * M7-2: la fioreria ha messo in pausa l'abbonamento: da quale consegna e, se c'è, quella del
+ * ritorno. Si paga solo quello che si riceve: la pausa non costa niente.
+ */
+export function deliverySubscriptionPausedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** «jueves 14 de enero»: la prima consegna in pausa. */
+  fromLabel: string;
+  /** La prima consegna dopo la pausa, o null: finché la fioreria non la riprende. */
+  backLabel: string | null;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} pausó tu suscripción ${facts.numberLabel}: no hay entregas desde el ${input.fromLabel}.`,
+      input.backLabel
+        ? `Las entregas vuelven el ${input.backLabel}.`
+        : `Las entregas vuelven cuando ${facts.shopName} la reanude: te avisamos.`,
+      'Solo pagas las entregas que recibes: la pausa no tiene costo.',
+    ],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Tu suscripción está en pausa',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_paused',
+    subject: `Tu suscripción con ${facts.shopName} queda en pausa desde el ${input.fromLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** M7-2: la fioreria ha ripreso l'abbonamento (o annullato la pausa): la prossima consegna. */
+export function deliverySubscriptionResumedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** «jueves 14 de enero»: la prima consegna dopo la ripresa. */
+  nextLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} reanudó tu suscripción ${facts.numberLabel}: la próxima entrega es el ${input.nextLabel}.`,
+    ],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Tu suscripción sigue',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_resumed',
+    subject: `Tu suscripción con ${facts.shopName} sigue el ${input.nextLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * M7-2, a proprietari e gerenti: chi compra ha messo in pausa (o ripreso) il suo abbonamento dal
+ * conto. Le consegne in pausa non diventano ordini; l'ordine già nato resta.
+ */
+export function deliverySubscriptionPauseShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** `PAUSED`: dalla consegna del…; `RESUMED`: ripresa (o la pausa in programma annullata). */
+  kind: 'PAUSED' | 'RESUMED';
+  /** PAUSED: la prima consegna in pausa; RESUMED: la prossima consegna. */
+  dateLabel: string;
+  /** PAUSED: la prima consegna dopo la pausa, o null (finché non la riprende). */
+  backLabel: string | null;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const lines =
+    input.kind === 'PAUSED'
+      ? [
+          `${input.buyerName} pausó su suscripción ${facts.numberLabel} desde la entrega del ${input.dateLabel}.`,
+          input.backLabel
+            ? `Las entregas vuelven el ${input.backLabel}.`
+            : 'Las entregas vuelven cuando la reanude.',
+          'En pausa no se crean pedidos; si ya se creó uno, sigue en pie.',
+        ]
+      : [
+          `${input.buyerName} reanudó su suscripción ${facts.numberLabel}: la próxima entrega es el ${input.dateLabel}.`,
+        ];
+  const body = plainAndHtml(
+    'Hola:',
+    lines,
+    { label: 'Ver la suscripción', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    input.kind === 'PAUSED' ? 'Suscripción en pausa' : 'Suscripción reanudada',
+  );
+  return {
+    to: input.to,
+    category:
+      input.kind === 'PAUSED'
+        ? 'delivery_subscription_paused_shop'
+        : 'delivery_subscription_resumed_shop',
+    subject:
+      input.kind === 'PAUSED'
+        ? `${input.buyerName} pausó la suscripción ${facts.numberLabel}`
+        : `${input.buyerName} reanudó la suscripción ${facts.numberLabel}`,
+    ...body,
+  };
+}
+
+/**
+ * A proprietari e gerenti: chi compra ha annullato il suo abbonamento dal conto. Non nascono più
+ * ordini; quello già nato della settimana resta (lo si guarda nell'app).
+ */
+export function deliverySubscriptionCancelledShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** `BUYER`: annullato da chi compra; `ACCOUNT_DELETED`: ha eliminato il suo conto. */
+  reason: 'BUYER' | 'ACCOUNT_DELETED';
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const first =
+    input.reason === 'BUYER'
+      ? `${input.buyerName} canceló su suscripción ${facts.numberLabel}: ya no se crean más pedidos.`
+      : `${input.buyerName} eliminó su cuenta, así que su suscripción ${facts.numberLabel} terminó: ya no se crean más pedidos.`;
+  const body = plainAndHtml(
+    'Hola:',
+    [
+      first,
+      'Si ya se creó el pedido de esta semana, sigue en pie: revisa con el cliente si lo quiere.',
+    ],
+    { label: 'Ver la suscripción', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    'Suscripción cancelada',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_cancelled',
+    subject: `Se canceló la suscripción ${facts.numberLabel}`,
+    ...body,
+  };
+}
+
+/**
+ * M7-2, a chi ha il conto: la fioreria propone un cambio dell'abbonamento (voci, prezzi, orario,
+ * consegna o ritiro). Il prezzo di ogni consegna prima e dopo; mai il messaggio della fioreria (si
+ * legge nella pagina). Vale solo se lo accetta; senza risposta l'abbonamento resta com'è.
+ */
+export function deliverySubscriptionChangeProposedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** «$730.00» e «$780.00»: il prezzo di ogni consegna prima e dopo il cambio. */
+  beforeLabel: string;
+  afterLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const price =
+    input.beforeLabel === input.afterLabel
+      ? `El precio por entrega no cambia: ${input.afterLabel}.`
+      : `Precio por entrega: antes ${input.beforeLabel}, ahora ${input.afterLabel}.`;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} te propone un cambio en tu suscripción ${facts.numberLabel}.`,
+      price,
+      'Revisa qué cambia y acéptalo o dile que no desde tu cuenta. Solo vale si lo aceptas, desde la próxima entrega que aún no tiene pedido. Si no respondes, tu suscripción sigue como está.',
+    ],
+    { label: 'Ver el cambio', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Un cambio en tu suscripción',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_change_proposed',
+    subject: `${facts.shopName} te propone un cambio en tu suscripción ${facts.numberLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * M7-2, a proprietari e gerenti: chi compra ha accettato il cambio (vale dalla consegna detta) o ha
+ * detto «No, gracias» (l'abbonamento resta com'era). Mai il motivo scritto da chi compra.
+ */
+export function deliverySubscriptionChangeAnsweredShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: DeliverySubscriptionEmailFacts;
+  accepted: boolean;
+  /** Accettato: la prima consegna con le condizioni nuove («jueves 14 de enero»), o null. */
+  effectiveLabel: string | null;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const lines = input.accepted
+    ? [
+        `${input.buyerName} aceptó el cambio de su suscripción ${facts.numberLabel}.`,
+        input.effectiveLabel
+          ? `Ya está aplicado: vale desde la entrega del ${input.effectiveLabel}. Los pedidos ya creados siguen como estaban.`
+          : 'Ya está aplicado. Los pedidos ya creados siguen como estaban.',
+      ]
+    : [
+        `${input.buyerName} dijo que no al cambio de su suscripción ${facts.numberLabel}: sigue como estaba.`,
+        'Abre la suscripción para dejarla como está o proponer otro cambio.',
+      ];
+  const body = plainAndHtml(
+    'Hola:',
+    lines,
+    { label: 'Ver la suscripción', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    input.accepted ? 'Cambio aceptado' : 'Cambio no aceptado',
+  );
+  return {
+    to: input.to,
+    category: input.accepted
+      ? 'delivery_subscription_change_accepted'
+      : 'delivery_subscription_change_declined',
+    subject: input.accepted
+      ? `${input.buyerName} aceptó el cambio de la suscripción ${facts.numberLabel}`
+      : `${input.buyerName} no aceptó el cambio de la suscripción ${facts.numberLabel}`,
     ...body,
   };
 }

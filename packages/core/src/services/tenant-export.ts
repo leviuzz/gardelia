@@ -21,6 +21,7 @@ import {
   formatTimeOfDay,
   minorToDecimalString,
   parseCarePriceSnapshot,
+  parseSubscriptionTerms,
   reviewAuthorLabel,
   toCsv,
   todayInTimeZone,
@@ -129,6 +130,9 @@ export async function exportTenantData(
       assistantRequests,
       catalogExtras,
       orderReviews,
+      subscriptionSkips,
+      subscriptionPauses,
+      subscriptionChanges,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -395,6 +399,31 @@ export async function exportTenantData(
           buyer: { select: { name: true } },
         },
       }),
+      // M7-1: i salti delle consegne degli abbonamenti (anche quelli annullati, per la storia).
+      tx.customerSubscriptionSkip.findMany({
+        where,
+        orderBy: [{ subscriptionId: 'asc' }, { date: 'asc' }, { createdAt: 'asc' }],
+      }),
+      // M7-2: le pause e i cambi degli abbonamenti (date, stati e totali: mai messaggi né motivi).
+      tx.customerSubscriptionPause.findMany({
+        where,
+        orderBy: [{ subscriptionId: 'asc' }, { startDate: 'asc' }, { createdAt: 'asc' }],
+      }),
+      tx.customerSubscriptionChange.findMany({
+        where,
+        orderBy: [{ subscriptionId: 'asc' }, { sentAt: 'asc' }],
+        select: {
+          subscriptionId: true,
+          status: true,
+          before: true,
+          after: true,
+          sentAt: true,
+          answeredAt: true,
+          handledAt: true,
+          appliedAt: true,
+          effectiveFrom: true,
+        },
+      }),
     ]);
     return {
       customers,
@@ -433,6 +462,9 @@ export async function exportTenantData(
       assistantRequests,
       catalogExtras,
       orderReviews,
+      subscriptionSkips,
+      subscriptionPauses,
+      subscriptionChanges,
     };
   });
 
@@ -475,6 +507,9 @@ export async function exportTenantData(
   type Supplier = (typeof data.suppliers)[number];
   type Member = (typeof data.members)[number];
   type Contract = (typeof data.contracts)[number];
+  type SubscriptionSkip = (typeof data.subscriptionSkips)[number];
+  type SubscriptionPause = (typeof data.subscriptionPauses)[number];
+  type SubscriptionChange = (typeof data.subscriptionChanges)[number];
   type Visit = (typeof data.visits)[number];
   type Plant = (typeof data.plants)[number];
   type Charge = (typeof data.charges)[number];
@@ -732,6 +767,11 @@ export async function exportTenantData(
         { header: 'Origen', value: (r) => LABELS.source[r.acquisitionSource] },
         { header: 'Pedido en línea', value: (r) => yesNo(r.placedOnline) },
         { header: 'Cotización', value: (r) => (r.quoteId ? quoteNumber.get(r.quoteId) : null) },
+        // M7-1: el pedido de una entrega de una suscripción.
+        {
+          header: 'Suscripción',
+          value: (r) => (r.subscriptionId ? contractNumber.get(r.subscriptionId) : null),
+        },
         { header: 'Motivo de cancelación', value: (r) => r.cancelReason },
         { header: 'Creado', value: (r) => dateTime(r.createdAt) },
       ],
@@ -822,7 +862,7 @@ export async function exportTenantData(
     ),
     section<Contract>(
       'floral_care_contratos.csv',
-      'contratos de Floral Care y entregas periódicas',
+      'contratos de Floral Care',
       [
         { header: 'Número', value: (r) => formatSubscriptionNumber(r.number) },
         { header: 'cliente_id', value: (r) => r.customerId },
@@ -842,7 +882,140 @@ export async function exportTenantData(
         { header: 'Acceso', value: (r) => r.accessNotes },
         { header: 'Notas', value: (r) => r.notes },
       ],
-      data.contracts,
+      data.contracts.filter((row) => row.kind === 'CARE'),
+    ),
+    // M7-1: las suscripciones de entregas («Flores cada semana»), con el precio de cada entrega.
+    section<Contract>(
+      'suscripciones.csv',
+      'suscripciones de entregas («Flores cada semana»)',
+      [
+        { header: 'Número', value: (r) => formatSubscriptionNumber(r.number) },
+        { header: 'cliente_id', value: (r) => r.customerId },
+        { header: 'Cliente', value: (r) => customerName.get(r.customerId) },
+        { header: 'Estado', value: (r) => LABELS.contractStatus[r.status] },
+        {
+          header: 'Día',
+          value: (r) => (r.weekday === null ? null : (LABELS.weekday[r.weekday] ?? null)),
+        },
+        { header: 'Desde', value: (r) => time(r.windowStartMinutes) },
+        { header: 'Hasta', value: (r) => time(r.windowEndMinutes) },
+        {
+          header: 'Entrega',
+          value: (r) => (r.fulfillmentMode ? LABELS.mode[r.fulfillmentMode] : null),
+        },
+        { header: 'Inicio', value: (r) => day(r.startDate) },
+        { header: 'Fin', value: (r) => day(r.endDate) },
+        {
+          header: 'Subtotal por entrega',
+          value: (r) => money(r.perDeliverySubtotalMinor),
+          numeric: true,
+        },
+        {
+          header: 'Descuento por entrega',
+          value: (r) => money(r.perDeliveryDiscountMinor),
+          numeric: true,
+        },
+        { header: 'Envío por entrega', value: (r) => money(r.perDeliveryFeeMinor), numeric: true },
+        {
+          header: 'Total por entrega',
+          value: (r) => money(r.perDeliveryTotalMinor),
+          numeric: true,
+        },
+        { header: 'Cotización', value: (r) => (r.quoteId ? quoteNumber.get(r.quoteId) : null) },
+        {
+          header: 'Solicitud',
+          value: (r) => (r.serviceRequestId ? requestNumber.get(r.serviceRequestId) : null),
+        },
+        {
+          header: 'Motivo del fin',
+          value: (r) =>
+            r.endReason
+              ? (LABELS.subscriptionEndReason[
+                  r.endReason as keyof typeof LABELS.subscriptionEndReason
+                ] ?? r.endReason)
+              : null,
+        },
+        { header: 'Mensaje del fin', value: (r) => r.endMessage },
+        { header: 'Terminada', value: (r) => dateTime(r.endedAt) },
+        { header: 'Creada', value: (r) => dateTime(r.createdAt) },
+      ],
+      data.contracts.filter((row) => row.kind === 'DELIVERY'),
+    ),
+    section<SubscriptionSkip>(
+      'suscripciones_saltos.csv',
+      'entregas saltadas de las suscripciones',
+      [
+        { header: 'Suscripción', value: (r) => contractNumber.get(r.subscriptionId) },
+        { header: 'Fecha', value: (r) => day(r.date) },
+        {
+          header: 'Motivo',
+          value: (r) =>
+            LABELS.subscriptionSkipReason[r.reason as keyof typeof LABELS.subscriptionSkipReason] ??
+            r.reason,
+        },
+        { header: 'Nota', value: (r) => r.note },
+        { header: 'Saltada el', value: (r) => dateTime(r.createdAt) },
+        { header: 'Vuelve a estar en programa desde', value: (r) => dateTime(r.undoneAt) },
+      ],
+      data.subscriptionSkips,
+    ),
+    section<SubscriptionPause>(
+      'suscripciones_pausas.csv',
+      'pausas de las suscripciones',
+      [
+        { header: 'Suscripción', value: (r) => contractNumber.get(r.subscriptionId) },
+        { header: 'Desde la entrega del', value: (r) => day(r.startDate) },
+        { header: 'Vuelve el', value: (r) => day(r.resumeDate) },
+        {
+          header: 'La pausó',
+          value: (r) =>
+            LABELS.subscriptionActor[r.createdByKind as keyof typeof LABELS.subscriptionActor] ??
+            r.createdByKind,
+        },
+        { header: 'Pausada el', value: (r) => dateTime(r.createdAt) },
+        { header: 'Reanudada el', value: (r) => dateTime(r.endedAt) },
+        {
+          header: 'La reanudó',
+          value: (r) =>
+            r.endedByKind
+              ? (LABELS.subscriptionActor[r.endedByKind as keyof typeof LABELS.subscriptionActor] ??
+                r.endedByKind)
+              : null,
+        },
+      ],
+      data.subscriptionPauses,
+    ),
+    section<SubscriptionChange>(
+      'suscripciones_cambios.csv',
+      'cambios de las suscripciones',
+      [
+        { header: 'Suscripción', value: (r) => contractNumber.get(r.subscriptionId) },
+        {
+          header: 'Estado',
+          value: (r) =>
+            r.status === 'APPLIED' && r.answeredAt === null
+              ? LABELS.subscriptionChangeStatus.APPLIED_AT_COUNTER
+              : (LABELS.subscriptionChangeStatus[
+                  r.status as keyof typeof LABELS.subscriptionChangeStatus
+                ] ?? r.status),
+        },
+        { header: 'Enviado el', value: (r) => dateTime(r.sentAt) },
+        {
+          header: 'Total por entrega antes',
+          value: (r) => money(parseSubscriptionTerms(r.before)?.totalMinor ?? null),
+          numeric: true,
+        },
+        {
+          header: 'Total por entrega después',
+          value: (r) => money(parseSubscriptionTerms(r.after)?.totalMinor ?? null),
+          numeric: true,
+        },
+        { header: 'Respondido el', value: (r) => dateTime(r.answeredAt) },
+        { header: 'Aplicado el', value: (r) => dateTime(r.appliedAt) },
+        { header: 'Vale desde la entrega del', value: (r) => day(r.effectiveFrom) },
+        { header: 'Revisado por la florería el', value: (r) => dateTime(r.handledAt) },
+      ],
+      data.subscriptionChanges,
     ),
     section<Visit>(
       'floral_care_visitas.csv',

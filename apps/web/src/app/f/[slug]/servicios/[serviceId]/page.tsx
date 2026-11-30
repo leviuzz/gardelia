@@ -95,7 +95,11 @@ export default async function PublicServicePage({
                 <p className="mt-1 text-sm whitespace-pre-line">{service.includes}</p>
               </div>
             ) : null}
-            <p className="text-sm text-muted-foreground">{t('howItWorks', { shop: store.name })}</p>
+            <p className="text-sm text-muted-foreground">
+              {service.kind === 'WEEKLY'
+                ? t('howItWorksWeekly', { shop: store.name })
+                : t('howItWorks', { shop: store.name })}
+            </p>
           </div>
         </div>
 
@@ -144,6 +148,7 @@ export default async function PublicServicePage({
                   maxDate={form.maxDate}
                   windows={form.windows}
                   closedWeekdays={form.closedWeekdays}
+                  closures={form.closures}
                   careFrequencies={form.careFrequencies}
                   care={form.care}
                   carePreview={previewCareBookingAction.bind(null, store.slug, service.id)}

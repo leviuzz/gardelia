@@ -8,15 +8,21 @@
  * di `service-request-thread-internals.ts`.
  */
 import { getDb, withTenantContext } from '@floral/db';
+import type { TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
   CUSTOMER_LIMITS,
   canPrepareServiceQuote,
   canShopCloseServiceRequest,
+  formatQuoteNumber,
   formatServiceRequestNumber,
+  freshCoordinates,
   isUuid,
   parseServiceRequestAnswers,
+  quoteDeliveryFee,
   storefrontServiceDisplayName,
+  todayInTimeZone,
+  weeklyPlanFromRequest,
   type CareFrequency,
   type StorefrontServiceKind,
 } from '@floral/domain';
@@ -33,7 +39,8 @@ import {
   openServiceQuoteTx,
 } from '../service-request-thread-internals';
 import { requireEntitlement } from './billing';
-import { insertDraftQuote } from './quote-internals';
+import { loadDeliveryPricing } from './delivery-settings';
+import { dateToParts, insertDraftQuote, partsToDate } from './quote-internals';
 
 const LOCALE = 'es-MX';
 
@@ -113,6 +120,9 @@ export async function quoteFromServiceRequest(
         answers: true,
         neighborhood: true,
         city: true,
+        latitude: true,
+        longitude: true,
+        coordinatesAt: true,
         service: { select: { kind: true, name: true } },
       },
     });
@@ -127,6 +137,10 @@ export async function quoteFromServiceRequest(
     });
     // Il cliente del CRM è stato archiviato: va ripristinato prima.
     if (!quote) throw new ConflictError('service_request_no_customer');
+    // M7-1: «Flores cada semana» nasce con la scheda «Ogni settimana» già compilata dalla richiesta.
+    if (row.service.kind === 'WEEKLY') {
+      await prefillWeeklyPlanTx(tx, ctx, quote, row);
+    }
     return { quoteId: quote.id, created: true };
   });
   if (!result) return notFound(ctx, 'ServiceRequest', requestId);
@@ -137,6 +151,71 @@ export async function quoteFromServiceRequest(
     );
   }
   return result;
+}
+
+/**
+ * M7-1: il piano della settimana proposto dalla richiesta «Flores cada semana» (giorno, fascia, da
+ * quando, per quanto, a domicilio) con il costo di consegna dalla distanza, come gli ordini online;
+ * senza la posizione, o fuori zona, il costo abituale: decide la fioreria. Non si controlla qui
+ * (la fascia può non esserci più): la scheda lo dice e l'invio lo ricontrolla.
+ */
+async function prefillWeeklyPlanTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  quote: { readonly id: string; readonly number: number },
+  request: {
+    readonly answers: unknown;
+    readonly preferredDate: Date | null;
+    readonly latitude: number | null;
+    readonly longitude: number | null;
+    readonly coordinatesAt: Date | null;
+  },
+): Promise<void> {
+  const answers = parseServiceRequestAnswers(request.answers);
+  const draft = answers
+    ? weeklyPlanFromRequest({
+        answers,
+        preferredDate: dateToParts(request.preferredDate),
+        today: todayInTimeZone(ctx.timezone),
+      })
+    : null;
+  if (!draft) return;
+  const pricing = await loadDeliveryPricing(tx, ctx.tenantId);
+  const fee = quoteDeliveryFee({
+    tiers: pricing.tiers,
+    defaultFeeMinor: pricing.defaultFeeMinor,
+    from: pricing.origin,
+    to: freshCoordinates(request, new Date()),
+    radiusKm: pricing.radiusKm,
+  });
+  const deliveryFeeMinor = fee.kind === 'out_of_zone' ? pricing.defaultFeeMinor : fee.feeMinor;
+  await tx.quoteWeeklyPlan.create({
+    data: {
+      tenantId: ctx.tenantId,
+      quoteId: quote.id,
+      weekday: draft.weekday,
+      windowStartMinutes: draft.window?.start ?? null,
+      windowEndMinutes: draft.window?.end ?? null,
+      startDate: partsToDate(draft.startDate),
+      duration: draft.duration,
+      fulfillmentMode: draft.mode,
+      deliveryFeeMinor,
+    },
+  });
+  await recordAudit(tx, ctx, {
+    action: AUDIT_ACTIONS.quoteWeeklyPlanSaved,
+    entityType: 'Quote',
+    entityId: quote.id,
+    metadata: {
+      number: formatQuoteNumber(quote.number),
+      weekday: draft.weekday,
+      duration: draft.duration,
+      mode: draft.mode,
+      deliveryFeeMinor,
+      created: true,
+      fromRequest: true,
+    },
+  });
 }
 
 /**
@@ -205,18 +284,7 @@ export async function prepareCareContractFromRequest(
     if (booking) throw new ConflictError('care_booking_use_accept');
     const row = await tx.serviceRequest.findFirstOrThrow({
       where: { tenantId: ctx.tenantId, id: requestId },
-      select: {
-        kind: true,
-        answers: true,
-        addressLine1: true,
-        addressLine2: true,
-        neighborhood: true,
-        city: true,
-        region: true,
-        postalCode: true,
-        addressNotes: true,
-        contactPhone: true,
-      },
+      select: { kind: true, answers: true },
     });
     if (row.kind !== 'CARE') throw new ConflictError('service_request_not_care');
     if (!canShopCloseServiceRequest(request.status))
@@ -230,57 +298,100 @@ export async function prepareCareContractFromRequest(
     if (!customer) throw new ConflictError('service_request_no_customer');
     const answers = parseServiceRequestAnswers(row.answers);
     const frequency = answers?.frequency ?? null;
-    if (!row.addressLine1 || !row.city || !row.region || !row.postalCode) {
-      return { customerId: customer.id, customerAddressId: null, frequency };
-    }
-    const same = await tx.customerAddress.findFirst({
-      where: {
-        tenantId: ctx.tenantId,
-        customerId: customer.id,
-        status: 'ACTIVE',
-        addressLine1: row.addressLine1,
-        postalCode: row.postalCode,
-      },
-      select: { id: true },
-    });
-    if (same) return { customerId: customer.id, customerAddressId: same.id, frequency };
-    const active = await tx.customerAddress.count({
-      where: { tenantId: ctx.tenantId, customerId: customer.id, status: 'ACTIVE' },
-    });
-    // La rubrica è piena: il fiorista sceglie o aggiunge l'indirizzo nel modulo.
-    if (active >= CUSTOMER_LIMITS.addressesPerCustomer) {
-      return { customerId: customer.id, customerAddressId: null, frequency };
-    }
-    const address = await tx.customerAddress.create({
-      data: {
-        tenantId: ctx.tenantId,
-        customerId: customer.id,
-        label: 'Floral Care',
-        recipientName: customer.displayName,
-        recipientPhone: row.contactPhone,
-        addressLine1: row.addressLine1,
-        addressLine2: row.addressLine2,
-        neighborhood: row.neighborhood,
-        city: row.city,
-        region: row.region,
-        postalCode: row.postalCode,
-        deliveryNotes: row.addressNotes,
-        countryCode: ctx.country,
-        isDefault: active === 0,
-      },
-      select: { id: true },
-    });
-    await recordAudit(tx, ctx, {
-      action: AUDIT_ACTIONS.customerAddressAdded,
-      entityType: 'CustomerAddress',
-      entityId: address.id,
-      metadata: {
-        customerId: customer.id,
-        serviceRequest: formatServiceRequestNumber(request.number),
-      },
-    });
-    return { customerId: customer.id, customerAddressId: address.id, frequency };
+    const customerAddressId = await requestAddressToBookTx(
+      tx,
+      ctx,
+      request,
+      customer,
+      'Floral Care',
+    );
+    return { customerId: customer.id, customerAddressId, frequency };
   });
   if (!result) return notFound(ctx, 'ServiceRequest', requestId);
   return result;
+}
+
+/**
+ * L'indirizzo di una richiesta nella rubrica del cliente (Floral Care, «Flores cada semana»): uno
+ * uguale (stessa via e CAP) se c'è, se no uno nuovo con l'etichetta, chi lo riceve (il cliente) e
+ * la posizione di Google se la richiesta ce l'ha. Null se la richiesta non ha l'indirizzo completo o
+ * la rubrica è piena: la fioreria lo sceglie o lo aggiunge nel modulo. Nella transazione di chi
+ * chiama, che ha già bloccato la richiesta.
+ */
+export async function requestAddressToBookTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  request: { readonly id: string; readonly number: number },
+  customer: { readonly id: string; readonly displayName: string },
+  label: string,
+): Promise<string | null> {
+  const row = await tx.serviceRequest.findFirstOrThrow({
+    where: { tenantId: ctx.tenantId, id: request.id },
+    select: {
+      addressLine1: true,
+      addressLine2: true,
+      neighborhood: true,
+      city: true,
+      region: true,
+      postalCode: true,
+      addressNotes: true,
+      contactPhone: true,
+      placeId: true,
+      latitude: true,
+      longitude: true,
+      coordinatesAt: true,
+    },
+  });
+  if (!row.addressLine1 || !row.city || !row.region || !row.postalCode) return null;
+  const same = await tx.customerAddress.findFirst({
+    where: {
+      tenantId: ctx.tenantId,
+      customerId: customer.id,
+      status: 'ACTIVE',
+      addressLine1: row.addressLine1,
+      postalCode: row.postalCode,
+    },
+    select: { id: true },
+  });
+  if (same) return same.id;
+  const active = await tx.customerAddress.count({
+    where: { tenantId: ctx.tenantId, customerId: customer.id, status: 'ACTIVE' },
+  });
+  // La rubrica è piena: il fiorista sceglie o aggiunge l'indirizzo nel modulo.
+  if (active >= CUSTOMER_LIMITS.addressesPerCustomer) return null;
+  const coordinates =
+    row.latitude !== null && row.longitude !== null && row.coordinatesAt !== null
+      ? { latitude: row.latitude, longitude: row.longitude, coordinatesAt: row.coordinatesAt }
+      : {};
+  const address = await tx.customerAddress.create({
+    data: {
+      tenantId: ctx.tenantId,
+      customerId: customer.id,
+      label,
+      recipientName: customer.displayName,
+      recipientPhone: row.contactPhone,
+      addressLine1: row.addressLine1,
+      addressLine2: row.addressLine2,
+      neighborhood: row.neighborhood,
+      city: row.city,
+      region: row.region,
+      postalCode: row.postalCode,
+      deliveryNotes: row.addressNotes,
+      countryCode: ctx.country,
+      placeId: row.placeId,
+      ...coordinates,
+      isDefault: active === 0,
+    },
+    select: { id: true },
+  });
+  await recordAudit(tx, ctx, {
+    action: AUDIT_ACTIONS.customerAddressAdded,
+    entityType: 'CustomerAddress',
+    entityId: address.id,
+    metadata: {
+      customerId: customer.id,
+      serviceRequest: formatServiceRequestNumber(request.number),
+    },
+  });
+  return address.id;
 }

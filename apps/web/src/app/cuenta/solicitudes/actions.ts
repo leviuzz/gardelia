@@ -8,11 +8,18 @@
  */
 import {
   acceptBuyerServiceQuote,
+  acceptBuyerSubscriptionChange,
   answerCareBookingProposal,
+  cancelBuyerDeliverySubscription,
   cancelBuyerServiceRequest,
   declineBuyerServiceQuote,
+  declineBuyerSubscriptionChange,
   markBuyerServiceRequestRead,
+  pauseBuyerSubscription,
   postBuyerServiceRequestMessage,
+  resumeBuyerSubscription,
+  skipBuyerSubscriptionDelivery,
+  undoBuyerSubscriptionSkip,
 } from '@floral/core';
 import type { ActionState } from '@/lib/action-state';
 import { runBuyerAction } from '@/lib/buyer';
@@ -129,6 +136,133 @@ export async function answerCareBookingAction(
         success: accepted
           ? 'account.requests.booking.accepted'
           : 'account.requests.booking.declined',
+      };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/**
+ * M7-1 «Saltar esta entrega»: il giorno arriva dal modulo; il servizio controlla che sia una
+ * consegna della propria suscripción, fino a 3 giorni prima.
+ */
+export async function skipSubscriptionDeliveryAction(
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await skipBuyerSubscriptionDelivery(ctx, requestId, formDataToObject(formData));
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.skipped' };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/** M7-1 «Quiero recibirla»: solo un salto proprio, fino a 3 giorni prima. */
+export async function undoSubscriptionSkipAction(
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await undoBuyerSubscriptionSkip(ctx, requestId, formDataToObject(formData));
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.restored' };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/** M7-1 «Cancelar suscripción»: niente più ordini; quello già nato resta. I gestori lo sanno. */
+export async function cancelSubscriptionAction(
+  requestId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await cancelBuyerDeliverySubscription(ctx, requestId, orderMailDeps());
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.cancelled' };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/**
+ * M7-2 «Pausar mis entregas»: il giorno d'inizio e il ritorno arrivano dal modulo; il servizio
+ * controlla che siano consegne della propria suscripción che si possono ancora cambiare.
+ */
+export async function pauseSubscriptionAction(
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await pauseBuyerSubscription(ctx, requestId, formDataToObject(formData), orderMailDeps());
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.pause.paused' };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/** M7-2 «Reanudar» (o «Cancelar la pausa»): solo una pausa propria. */
+export async function resumeSubscriptionAction(
+  requestId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await resumeBuyerSubscription(ctx, requestId, orderMailDeps());
+      return { revalidate: requestPaths(requestId), success: 'account.subscription.pause.resumed' };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/** M7-2 «Aceptar cambio»: solo il cambio visto, se è ancora quello in attesa. */
+export async function acceptSubscriptionChangeAction(
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await acceptBuyerSubscriptionChange(
+        ctx,
+        requestId,
+        formDataToObject(formData),
+        orderMailDeps(),
+      );
+      return {
+        revalidate: requestPaths(requestId),
+        success: 'account.subscription.change.acceptedToast',
+      };
+    },
+    { next: accountRoutes.requests.detail(requestId) },
+  );
+}
+
+/** M7-2 «No, gracias»: il motivo è facoltativo e lo legge solo la fioreria. */
+export async function declineSubscriptionChangeAction(
+  requestId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await declineBuyerSubscriptionChange(
+        ctx,
+        requestId,
+        formDataToObject(formData),
+        orderMailDeps(),
+      );
+      return {
+        revalidate: requestPaths(requestId),
+        success: 'account.subscription.change.declinedToast',
       };
     },
     { next: accountRoutes.requests.detail(requestId) },

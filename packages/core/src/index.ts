@@ -257,6 +257,25 @@ export {
   type ServiceRequestFormDto,
   type SubmittedServiceRequestDto,
 } from './buyer-service-requests';
+export {
+  acceptBuyerSubscriptionChange,
+  cancelBuyerDeliverySubscription,
+  declineBuyerSubscriptionChange,
+  endBuyerSubscriptionsForDeletion,
+  listBuyerDeliverySubscriptions,
+  pauseBuyerSubscription,
+  resumeBuyerSubscription,
+  skipBuyerSubscriptionDelivery,
+  undoBuyerSubscriptionSkip,
+  type BuyerSubscriptionSummaryDto,
+} from './buyer-delivery-subscriptions';
+export type {
+  BuyerDeliverySubscriptionDto,
+  BuyerSubscriptionDeliveryDto,
+  ShopSubscriptionChangeView,
+  SubscriptionChangeView,
+  SubscriptionPauseDto,
+} from './delivery-subscription-internals';
 export type { ServiceRequestDetailDto, ServiceRequestPhotoDto } from './service-request-internals';
 export {
   getStorePreview,
@@ -627,8 +646,29 @@ export {
   type RouteVisitStopDto,
 } from './services/day-route';
 export { runCareMaintenance, type CareMaintenanceResult } from './jobs/care';
+export {
+  runDeliverySubscriptions,
+  type DeliverySubscriptionsJobResult,
+} from './jobs/delivery-subscriptions';
 export * from './services/public-links';
 export * from './services/quotes';
+export * from './services/quote-weekly-plans';
+export * from './services/delivery-subscriptions';
+export {
+  getSubscriptionReport,
+  SUBSCRIPTION_FORECAST_DAYS,
+  type SubscriptionReportDto,
+} from './services/subscription-report';
+export {
+  countDeclinedDeliverySubscriptionChanges,
+  getDeliverySubscriptionChangeForm,
+  keepDeliverySubscriptionAfterDecline,
+  proposeDeliverySubscriptionChange,
+  withdrawDeliverySubscriptionChange,
+  type DeliverySubscriptionChangeFormDto,
+  type ProposedDeliverySubscriptionChange,
+} from './services/delivery-subscription-changes';
+export type { QuoteWeeklyPlanDto } from './quote-weekly-plan-internals';
 export * from './services/recipes';
 export * from './services/team';
 export * from './services/account-security';

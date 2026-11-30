@@ -25,6 +25,7 @@ import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
 import type { EmailMessage } from './mailer';
 import { newOrderReviewMailsForShop, sendOrderMails, type OrderMailDeps } from './order-mail';
+import { laterSubscriptionDeliveryTx } from './order-review-internals';
 import type { BuyerContext } from './services/buyer-account';
 
 /**
@@ -56,6 +57,8 @@ export async function publishBuyerOrderReview(
         handedOverAt: order.statusChangedAt,
         hasReview: existing !== null,
         now,
+        // M7-1: di un abbonamento si dà un'opinione sola, sulla prima consegna.
+        laterSubscriptionDelivery: await laterSubscriptionDeliveryTx(tx, order),
       });
       if (problem) throw new ConflictError(problem);
       await tx.orderReview.create({

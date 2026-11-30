@@ -5,6 +5,7 @@ import {
   Download,
   Leaf,
   Megaphone,
+  Repeat,
   RotateCcw,
   ShieldCheck,
   ShoppingBag,
@@ -12,10 +13,11 @@ import {
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import {
   getBuyerAccountDeletionBlockers,
   getPlacesProvider,
+  listBuyerDeliverySubscriptions,
   listBuyerOccasions,
   listBuyerOrders,
   listBuyerShopPromotions,
@@ -39,6 +41,7 @@ import { money, phoneForInput } from '@/lib/format';
 import { ORDER_STATUS_BADGE } from '@/lib/order-ui';
 import { calendarDate } from '@/lib/quote-ui';
 import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
+import { weekdayName } from '@/lib/weekly-ui';
 import {
   accountRoutes,
   buyerRoutes,
@@ -80,6 +83,7 @@ export default async function AccountPage() {
     requests,
     specialDates,
     shopPromotions,
+    deliverySubscriptions,
   ] = await Promise.all([
     openBuyerAccount(ctx),
     listUserTenants(ctx.userId),
@@ -90,10 +94,13 @@ export default async function AccountPage() {
     // M8-1: «Mis fechas especiales» e «Promociones de tus florerías».
     listBuyerOccasions(ctx),
     listBuyerShopPromotions(ctx),
+    // M7-2: «Flores cada semana», gli abbonamenti della persona in tutte le fiorerie.
+    listBuyerDeliverySubscriptions(ctx),
   ]);
   const remindedDates = specialDates.filter((date) => date.remind).length;
   const t = await getTranslations();
   const format = await getFormatter();
+  const locale = await getLocale();
   const careUnread = careContracts.reduce((total, contract) => total + contract.unreadMessages, 0);
   // M6-2a: un prezzo nuovo da guardare in Mi Floral Care.
   const carePricePending = careContracts.some((contract) => contract.priceChangePending);
@@ -153,6 +160,12 @@ export default async function AccountPage() {
                           <Badge variant={ORDER_STATUS_BADGE[order.status]}>
                             {t(`account.orders.statuses.${order.status}`)}
                           </Badge>
+                          {/* M7-1: una consegna dell'abbonamento «Flores cada semana». */}
+                          {order.fromSubscription ? (
+                            <Badge variant="secondary" data-testid="order-from-subscription">
+                              {t('serviceNames.WEEKLY')}
+                            </Badge>
+                          ) : null}
                           {order.changesToConfirm ? (
                             <Badge variant="warning" data-testid="order-changes-to-confirm">
                               {t('account.orders.changesToConfirm')}
@@ -245,9 +258,27 @@ export default async function AccountPage() {
                           : ''}
                       </span>
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={SERVICE_REQUEST_STATUS_BADGE[request.status]}>
-                          {t(`account.requests.statuses.${request.status}`)}
-                        </Badge>
+                        {/* M7-1: la richiesta «Flores cada semana» diventata abbonamento. */}
+                        {request.subscriptionStatus ? (
+                          <Badge
+                            variant={
+                              request.subscriptionStatus === 'ACTIVE' ||
+                              request.subscriptionStatus === 'PAUSED'
+                                ? 'success'
+                                : 'muted'
+                            }
+                            data-testid="request-subscription-status"
+                          >
+                            {request.subscriptionStatus === 'ACTIVE' ||
+                            request.subscriptionStatus === 'PAUSED'
+                              ? t('account.subscription.listActive')
+                              : t('account.subscription.listEnded')}
+                          </Badge>
+                        ) : (
+                          <Badge variant={SERVICE_REQUEST_STATUS_BADGE[request.status]}>
+                            {t(`account.requests.statuses.${request.status}`)}
+                          </Badge>
+                        )}
                         {request.newMessages > 0 ? (
                           <Badge variant="warning">
                             {t('account.requests.newMessages', { count: request.newMessages })}
@@ -262,6 +293,91 @@ export default async function AccountPage() {
                   </Link>
                 </li>
               ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* M7-2: «Flores cada semana», con la prossima consegna, la pausa e il cambio da guardare. */}
+      {deliverySubscriptions.length > 0 ? (
+        <Card id="suscripciones" className="scroll-mt-20" data-testid="account-subscriptions">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Repeat className="size-4 text-muted-foreground" aria-hidden="true" />
+              {t('account.subscription.mine.title')}
+            </CardTitle>
+            <CardDescription>{t('account.subscription.mine.subtitle')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y rounded-xl border">
+              {deliverySubscriptions.map((subscription) => {
+                const open = subscription.status === 'ACTIVE' || subscription.status === 'PAUSED';
+                return (
+                  <li key={subscription.requestId} data-testid="account-subscription-row">
+                    <Link
+                      href={accountRoutes.requests.detail(subscription.requestId)}
+                      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
+                    >
+                      <span className="min-w-0 flex-1 space-y-1">
+                        <span className="block truncate font-medium">{subscription.shopName}</span>
+                        <span className="block text-sm text-muted-foreground">
+                          {[
+                            subscription.numberLabel,
+                            t('account.subscription.every', {
+                              weekday: weekdayName(subscription.weekday, locale),
+                            }),
+                            subscription.windowStart && subscription.windowEnd
+                              ? t('orders.window', {
+                                  start: subscription.windowStart,
+                                  end: subscription.windowEnd,
+                                })
+                              : t('orders.allDay'),
+                            t('account.subscription.mine.perDelivery', {
+                              total: money(
+                                subscription.perDeliveryTotalMinor,
+                                subscription.currency,
+                              ),
+                            }),
+                          ].join(' · ')}
+                        </span>
+                        {open && subscription.nextDelivery ? (
+                          <span className="block text-sm">
+                            {t('account.subscription.mine.next', {
+                              date: format.dateTime(calendarDate(subscription.nextDelivery), {
+                                weekday: 'long',
+                                day: 'numeric',
+                                month: 'long',
+                                timeZone: 'UTC',
+                              }),
+                            })}
+                          </span>
+                        ) : null}
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={open && !subscription.paused ? 'success' : 'muted'}
+                            data-testid="account-subscription-status"
+                          >
+                            {open
+                              ? subscription.paused
+                                ? t('account.subscription.statusPaused')
+                                : t('account.subscription.statusActive')
+                              : t('account.subscription.statusEnded')}
+                          </Badge>
+                          {subscription.changePending ? (
+                            <Badge variant="warning" data-testid="account-subscription-change">
+                              {t('account.subscription.mine.changePending')}
+                            </Badge>
+                          ) : null}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </CardContent>
         </Card>

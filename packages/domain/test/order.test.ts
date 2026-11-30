@@ -231,6 +231,7 @@ describe('pagamenti e filtri', () => {
       messages: false,
       changes: null,
       money: null,
+      subscription: false,
       page: 2,
     });
     expect(orderListFiltersSchema.parse({ when: 'yesterday', status: 'LOST' })).toMatchObject({
@@ -243,6 +244,12 @@ describe('pagamenti e filtri', () => {
     expect(orderListFiltersSchema.parse({ money: 'proofs' }).money).toBe('proofs');
     expect(orderListFiltersSchema.parse({ money: 'cash' }).money).toBe('cash');
     expect(orderListFiltersSchema.parse({ money: 'todo' }).money).toBeNull();
+  });
+
+  it('«Abbonamento» (M7-1) con `subscription=1`', () => {
+    expect(orderListFiltersSchema.parse({ subscription: '1' }).subscription).toBe(true);
+    expect(orderListFiltersSchema.parse({ subscription: 'sì' }).subscription).toBe(false);
+    expect(orderListFiltersSchema.parse({}).subscription).toBe(false);
   });
 
   it('«Con messaggi da leggere» (M3) solo con `messages=unread`', () => {

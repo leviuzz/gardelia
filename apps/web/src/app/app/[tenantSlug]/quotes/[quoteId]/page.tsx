@@ -1,8 +1,8 @@
-import { ArrowLeft, ClipboardList, Inbox, Info, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Inbox, Info, MessageCircle, Repeat } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { cache } from 'react';
 import {
   getLetterhead,
@@ -17,8 +17,11 @@ import {
   type TenantContext,
 } from '@floral/core';
 import {
+  DELIVERY_SUBSCRIPTION_LIMITS,
   QUOTE_LIMITS,
+  addMonths,
   canShareQuote,
+  dayOfWeek,
   getMarket,
   minorToDecimalString,
   todayInTimeZone,
@@ -31,24 +34,29 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ShareLinkPanel } from '@/components/common/share-link-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { deliveryFormOptions } from '@/lib/delivery-options';
 import { serverEnv } from '@/lib/env';
 import { money, phoneForInput } from '@/lib/format';
 import { lineFormatters, lineWarning } from '@/lib/line-ui';
 import { calendarDate } from '@/lib/quote-ui';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
+import { weekdayName } from '@/lib/weekly-ui';
 import {
   addCatalogLineAction,
   addCustomLineAction,
   changeStatusAction,
   removeLineAction,
+  removeWeeklyPlanAction,
   revokeQuoteLinkAction,
+  saveWeeklyPlanAction,
   shareQuoteLinkAction,
   updateDetailsAction,
   updateLineQuantityAction,
 } from '../actions';
 import { PrintButton, QuoteDetailsForm, QuoteStatusActions } from './quote-controls';
 import { QuoteLineComposer, QuoteLineList, type QuoteLineView } from './quote-lines';
+import { WeeklyPlanForm } from './weekly-plan-form';
 
 /** Una sola lettura per richiesta (metadata + pagina condividono il risultato). */
 const loadQuote = cache(async (ctx: TenantContext, quoteId: string): Promise<QuoteDetailDto> => {
@@ -175,9 +183,24 @@ export default async function QuotePage({
       : null;
 
   const today = todayInTimeZone(ctx.timezone);
+  const locale = await getLocale();
+  // M7-1: un preventivo con il piano della settimana diventa un abbonamento, mai un ordine.
+  const weekly = quote.weeklyPlan;
   // Dal preventivo accettato si passa all'ordine (ADR-054).
-  const order = quote.status === 'ACCEPTED' ? await getQuoteOrder(ctx, quote.id) : null;
-  const canOrder = quote.status === 'ACCEPTED' && !order && hasPermission(ctx, 'orders:write');
+  const order = quote.status === 'ACCEPTED' && !weekly ? await getQuoteOrder(ctx, quote.id) : null;
+  const canOrder =
+    quote.status === 'ACCEPTED' && !weekly && !order && hasPermission(ctx, 'orders:write');
+  const subscription = quote.deliverySubscription;
+  const canSubscribe =
+    quote.status === 'ACCEPTED' &&
+    weekly !== null &&
+    !subscription &&
+    hasPermission(ctx, 'subscriptions:write') &&
+    hasPermission(ctx, 'orders:write');
+  // La scheda «Ogni settimana» si cambia in bozza (non per gli extra di Floral Care).
+  const weeklyOptions =
+    quote.editable && !quote.fromCareContract ? await deliveryFormOptions(ctx) : null;
+  const tomorrow = addDays(today, 1);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -383,6 +406,138 @@ export default async function QuotePage({
               ) : null}
             </CardContent>
           </Card>
+
+          {weeklyOptions || weekly ? (
+            <Card className="print:hidden" data-testid="weekly-card">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Repeat className="size-4" aria-hidden="true" />
+                  {t('quotes.weekly.title')}
+                </CardTitle>
+                {weekly ? (
+                  <CardDescription>{t('quotes.weekly.oneDeliveryNote')}</CardDescription>
+                ) : null}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {quote.weeklyPlanProblem ? (
+                  <Alert variant="warning" data-testid="weekly-problem">
+                    <Info aria-hidden="true" />
+                    <AlertDescription>
+                      {t('quotes.weekly.problem', {
+                        problem: t(`validation.${quote.weeklyPlanProblem}`),
+                      })}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {weekly ? (
+                  <div className="space-y-1 text-sm" data-testid="weekly-summary">
+                    <p className="font-medium">
+                      {[
+                        t('orders.subscriptions.every', {
+                          weekday: weekdayName(weekly.weekday, locale),
+                        }),
+                        weekly.windowStart && weekly.windowEnd
+                          ? t('orders.window', { start: weekly.windowStart, end: weekly.windowEnd })
+                          : t('orders.allDay'),
+                        t(`orders.modes.${weekly.fulfillmentMode}`),
+                      ].join(' · ')}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {weekly.endDate
+                        ? t('quotes.weekly.periodEnd', {
+                            first: calendar(weekly.firstDelivery),
+                            to: calendar(weekly.endDate),
+                            count: weekly.deliveries ?? 0,
+                          })
+                        : t('quotes.weekly.periodOpen', { first: calendar(weekly.firstDelivery) })}
+                    </p>
+                    <p>
+                      {weekly.fulfillmentMode === 'DELIVERY'
+                        ? t('quotes.weekly.perDeliveryWithFee', {
+                            total: fmt(weekly.perDeliveryTotalMinor),
+                            fee: fmt(weekly.deliveryFeeMinor),
+                          })
+                        : t('orders.subscriptions.perDelivery', {
+                            amount: fmt(weekly.perDeliveryTotalMinor),
+                          })}
+                    </p>
+                  </div>
+                ) : null}
+                {weeklyOptions ? (
+                  <WeeklyPlanForm
+                    key={
+                      weekly ? `${weekly.weekday}-${weekly.startDate}-${weekly.duration}` : 'new'
+                    }
+                    action={saveWeeklyPlanAction.bind(null, slug, quote.id)}
+                    removeAction={weekly ? removeWeeklyPlanAction.bind(null, slug, quote.id) : null}
+                    windows={weeklyOptions.windows}
+                    closedWeekdays={weeklyOptions.closedWeekdays}
+                    defaults={
+                      weekly
+                        ? {
+                            weekday: weekly.weekday,
+                            window:
+                              weekly.windowStart && weekly.windowEnd
+                                ? `${weekly.windowStart}-${weekly.windowEnd}`
+                                : '',
+                            startDate: weekly.startDate,
+                            duration: weekly.duration,
+                            mode: weekly.fulfillmentMode,
+                            deliveryFee:
+                              weekly.deliveryFeeMinor > 0
+                                ? minorToDecimalString(weekly.deliveryFeeMinor, ctx.currency)
+                                : '',
+                          }
+                        : {
+                            weekday: dayOfWeek(tomorrow),
+                            window: '',
+                            startDate: isoDate(tomorrow),
+                            duration: 'THREE_MONTHS',
+                            mode: 'DELIVERY',
+                            deliveryFee: weeklyOptions.defaultFee,
+                          }
+                    }
+                    dateMin={isoDate(today)}
+                    dateMax={isoDate(
+                      addMonths(today, DELIVERY_SUBSCRIPTION_LIMITS.startMonthsAhead),
+                    )}
+                    currency={currency}
+                    startOpen={weekly !== null}
+                  />
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {subscription || canSubscribe ? (
+            <Card className="print:hidden">
+              <CardHeader>
+                <CardTitle>{t('quotes.weekly.subscriptionTitle')}</CardTitle>
+                <CardDescription>
+                  {subscription
+                    ? t('quotes.weekly.subscriptionDone', { number: subscription.numberLabel })
+                    : t('quotes.weekly.subscriptionHint')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild className="w-full" variant={subscription ? 'outline' : 'default'}>
+                  <Link
+                    href={
+                      subscription
+                        ? routes.orders.subscription(subscription.id)
+                        : routes.orders.newSubscription(quote.id)
+                    }
+                    data-testid="quote-subscription-link"
+                  >
+                    <Repeat />
+                    {subscription
+                      ? t('quotes.weekly.viewSubscription', { number: subscription.numberLabel })
+                      : t('quotes.weekly.createSubscription')}
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
 
           {order || canOrder ? (
             <Card className="print:hidden">

@@ -4,7 +4,8 @@ Documento vivo per la continuità fra sessioni di sviluppo. **Aggiornalo alla fi
 Requisiti: [`docs/FLORAL_OS_MASTER_SPEC.md`](docs/FLORAL_OS_MASTER_SPEC.md) · Decisioni:
 [`docs/DECISIONS.md`](docs/DECISIONS.md) · Architettura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
-Legenda: ✅ fatto e testato · 🟡 parziale · ⬜ da fare · ⛔ bloccato da una decisione aperta
+Legenda: ✅ fatto e testato · 🟡 parziale · ⬜ da fare · ⛔ bloccato da una decisione aperta ·
+le parole usate qui sono spiegate in [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md)
 
 ---
 
@@ -1770,7 +1771,80 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — sul ramo di lavoro
+### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — sul ramo di lavoro
+
+- **Chi compra:** in «Tu suscripción» «Pausar mis entregas» (dalla consegna che può ancora cambiare,
+  fino a una consegna o finché non la riprende), lo stato della pausa (sua o della fioreria) con
+  «Reanudar» o «Cancelar la pausa» per la sua, le consegne «En pausa»; in cima «{Florería} te propone
+  un cambio» con il messaggio, prima e dopo, da quale consegna vale, «Aceptar cambio» e «No, gracias»
+  con un motivo facoltativo, poi la risposta data; «Mi cuenta → Flores cada semana» con la prossima
+  consegna, «Activa / En pausa / Terminada» e «Cambio por revisar»; le email della pausa e della
+  ripresa della fioreria e del cambio proposto.
+- **Il fiorista:** nella pagina dell'abbonamento la scheda «Pausa» («Metti in pausa», «Riprendi»,
+  «Annulla la pausa», «Sì, ho avvisato il cliente» per il banco) e la scheda dei cambi (in attesa con
+  «Ritira», il «no» con il motivo e «Tieni com'era», l'ultimo applicato); la pagina «Cambia
+  l'abbonamento» (voci, prezzi, voci nuove, sconto, consegna o ritiro con l'indirizzo, costo di
+  consegna, fascia dello stesso giorno, messaggio, il totale prima e dopo; «Manda al cliente» o
+  «Applica il cambio» al banco); nell'elenco i segni «In pausa», «Pausa in programma», «Cambio in
+  attesa», «No al cambio» e il filtro dei «no» usato da «Da gestire»; Report → «Abbonamenti»; la
+  cronologia del cliente; le email della pausa e della ripresa di chi compra e della sua risposta.
+- **Sotto:** migrazione `subscription_pauses_changes` (`CustomerSubscriptionPause`,
+  `CustomerSubscriptionChange` con i CHECK, un cambio in attesa per abbonamento, RLS e la guardia
+  delle richieste, le funzioni di «Descargar mis datos»); la pausa nelle regole di tutte le consegne
+  (lavoro, capienza, prossima consegna, giorni chiusi); `applySubscriptionChangeTx` comune; il ritiro
+  del cambio alle quattro fini; esportazioni `suscripciones_pausas.csv` e
+  `suscripciones_cambios.csv`. Commit `0ad43ec` (dominio), `c39d12b` (migrazione), `581d9d0` (pausa),
+  `b3c6cce` (cambio), `4e01e68` (numeri, «Mi cuenta», cronologia, esportazioni), `a261379` (pagine
+  della fioreria), `807b51f` (pagine di chi compra), poi E2E `marketplace-weekly.spec.ts` allungato
+  (cambio accettato, pausa tolta dalla fioreria, «Mi cuenta», Report) a 320 px e documenti.
+- **Rispetto al piano:** gestire un abbonamento già nato (salti, pausa, cambio, fine) non chiede il
+  piano, solo crearlo (ADR-095); chi compra riprende solo una pausa sua.
+- **PROPOSTO e DA VALIDARE:** in ADR-095 (M7-2); bozze legali aggiornate (termini per chi compra
+  §6 bis, aviso de privacidad) e `legal:sync`.
+- **Revisione di tutto M7** (`/code-review xhigh` su `e2b8c17^..HEAD` e l'elenco fisso): 5 punti,
+  4 corretti con un test ciascuno (ADR-095, «Revisione di tutto M7»): il lavoro di ogni giorno ora
+  salta le consegne in pausa (prima tornavano a ogni giro e potevano lasciare gli altri senza
+  ordine); il Report non conta più «In pausa» dopo la fine di un abbonamento; una consegna in pausa
+  non si salta, con il messaggio giusto; alla cancellazione del conto finiscono tutti gli
+  abbonamenti aperti, anche oltre le ultime 100 richieste. Il quinto (il piano non chiesto per
+  gestire gli abbonamenti già nati) resta per scelta, scritto in ADR-095.
+- **Prossimo:** i controlli completi ed E2E completo, la CI, staging e il recap.
+
+### Marketplace M7-1 «L'abbonamento e gli ordini automatici» (30/11, ADR-095) — sul ramo di lavoro
+
+- **Chi compra:** nel modulo «Flores cada semana» «Así funciona», solo le fasce del giorno scelto e
+  la prima consegna detta subito (con l'avviso se cade in un giorno chiuso); «Tu cotización» con il
+  piano, il costo di consegna e il prezzo a consegna; accettata, «Tu suscripción» nella pagina della
+  richiesta con le prossime 8 consegne, «Saltar esta entrega» e «Quiero recibirla» fino a 3 giorni
+  prima, «Ver pedido», gli ordini dell'abbonamento e «Cancelar suscripción»; i segni in «Mis
+  solicitudes» e «Mis pedidos»; nell'ordine «Es una entrega de tu suscripción» con «Ver mi
+  suscripción»; le email (inizio, l'ordine della settimana, consegna saltata o rimessa, fine).
+- **Il fiorista:** la scheda «Ogni settimana» nel preventivo (già compilata da una richiesta;
+  «Si ripete ogni settimana» per i clienti del banco); «Crea l'abbonamento» dalla richiesta o dal
+  preventivo accettato, con le prime 8 consegne e «Conferma l'abbonamento»; Ordini → «Abbonamenti»
+  (attivi e finiti, ricerca) e la pagina dell'abbonamento con «Salta questa consegna», «Annulla il
+  salto», gli ordini nati e «Termina l'abbonamento»; il filtro «Solo abbonamenti» e il segno negli
+  ordini; Ordini → Giorno e Calendario con le consegne in programma (contate nella capienza); le
+  chiusure dicono quante consegne di abbonamenti saltano; «Da gestire» dice «crea l'ordine o
+  l'abbonamento».
+- **Sotto:** migrazioni `delivery_subscriptions` (piano nel preventivo, abbonamento `DELIVERY`, voci,
+  salti, `Order.subscriptionId`/`subscriptionDate` con l'indice unico, guardia delle richieste,
+  funzioni del lavoro e di «Descargar mis datos») e `subscription_review_rule`; apartados e inventario
+  sullo scope senza utente; il lavoro di ogni giorno `jobs/delivery-subscriptions.ts`; Report,
+  archivio, conto e fioreria eliminati, esportazioni. Commit `e2b8c17` (dominio), `df83d26`
+  (migrazione), `59ab8f6` (apartados), `34ce6ea`, `6e17334`, `2169564`, `1a0c430`, `a81c1e8`
+  (servizi), `7a70564` (pagine della fioreria), `15e65be` (pagine di chi compra), poi E2E
+  `marketplace-weekly.spec.ts` a 320 px e documenti.
+- **Trovato con l'E2E e corretto:** con un piano che parte fra qualche settimana «le prossime 8
+  consegne» erano meno di 8 (si contavano entro 8 settimane da oggi) e l'elenco poteva dire «nessuna
+  consegna»: ora si contano dalla prima. La «prossima consegna» dell'elenco e della pagina segue le
+  stesse regole: né saltata, né in un giorno chiuso, né con l'ordine annullato. Con i test (dominio e
+  servizio).
+- **PROPOSTO e DA VALIDARE:** in ADR-095; le quattro domande al founder con i default (si paga per
+  consegna, prezzo dal preventivo, solo ogni settimana, l'entitlement di Floral Care).
+- **Dopo:** M7-2 «Cambi, pausa e numeri» (sopra).
+
+### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — su staging
 
 - **Chi compra:** nella pagina dell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te
   fue?» con le stelle e un commento facoltativo, poi «Eliminar mi opinión»; l'email «¿Cómo te fue con
@@ -1815,10 +1889,19 @@ founder il 26/11, in cinque passi come M3-1.
   «+55 …» messicani e +1 di 11 cifre; nessuna risposta a un'opinione nascosta; il dialogo di
   «Eliminar mi opinión» senza date passate; il riepilogo delle opinioni letto una volta; CLAUDE.md
   §4.3 e §5 allineati. Due lasciati come sono, con il perché (ADR-094).
-- **Prossimo:** i controlli completi e l'E2E completo, la CI, staging, la nota e il recap; poi il piano
-  di dettaglio di M7.
+- **Controlli della chiusura:** lint, formato, tipi, 2004 test (190 file), migrazioni uguali allo
+  schema, build; E2E completo in locale 141 su 142 al primo giro (`marketplace-services.spec.ts` si
+  fermava ai massimi di 20 servizi e 6 foto lasciati dalle esecuzioni di prima nel database locale:
+  ora li archivia prima di partire, `018cf8e`), poi verde. CI run 397 verde su `018cf8e`,
+  E2E compreso.
+- **Staging:** merge `c82893a` su `staging` (autore il founder, ADR-041), CI run 398 verde. Le
+  migrazioni nuove (`buyer_marketing`, `buyer_occasion_shops`, `order_reviews`,
+  `buyer_orders_reorder`, `order_repeat_source`, `buyer_orders_reorder_rule`,
+  `order_first_response_backfill`) le applica il deploy di Vercel; nessuna variabile nuova.
+- **Prossimo:** M7 «Fiori ogni settimana», con il piano di dettaglio in `docs/MARKETPLACE_FLOWS.md`
+  §13; M9-2 aspetta le tre risposte del founder sui costi.
 
-### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — sul ramo di lavoro
+### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — su staging
 
 - **Chi compra:** nel modulo d'ordine «Código de descuento» con «Aplicar» (il codice personale della
   promo arrivato per email vale online, lo sconto lo calcola il server), «¿Es para una fecha

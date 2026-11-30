@@ -33,6 +33,7 @@ import { orderPromoDto, type OrderPromoDto } from './online-promo-codes';
 import type { RequestMeta } from './context';
 import { NotFoundError } from './errors';
 import { followQuoteStatusTx, lockRequestOfQuoteTx } from './service-request-thread-internals';
+import { readQuoteWeeklyPlanTx, type QuoteWeeklyPlanDto } from './quote-weekly-plan-internals';
 import { logger } from './logger';
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careUpsellTx, type CareUpsellDto } from './public-store';
@@ -256,6 +257,8 @@ export interface PublicQuoteDto {
   readonly canAccept: boolean;
   /** Quando è stato accettato (dal link o dalla fioreria). */
   readonly acceptedAt: Date | null;
+  /** M7-1: il piano della settimana, accettato insieme alle voci; null se vale per un ordine. */
+  readonly weeklyPlan: QuoteWeeklyPlanDto | null;
 }
 
 export async function getPublicQuote(
@@ -274,6 +277,7 @@ export async function getPublicQuote(
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       select: lineSelect,
     });
+    const weeklyPlan = await readQuoteWeeklyPlanTx(tx, scope.tenantId, quote);
     const status = effectiveQuoteStatus(
       quote.status,
       dateToParts(quote.validUntil),
@@ -296,6 +300,7 @@ export async function getPublicQuote(
       totalMinor: quote.totalMinor,
       canAccept: canAcceptQuoteOnline(status),
       acceptedAt: quote.status === 'ACCEPTED' ? quote.statusChangedAt : null,
+      weeklyPlan,
     };
   });
 }

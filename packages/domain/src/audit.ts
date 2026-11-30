@@ -113,6 +113,9 @@ export const AUDIT_ACTIONS = {
   quoteLineUpdated: 'quote.line_updated',
   quoteLineRemoved: 'quote.line_removed',
   quoteStatusChanged: 'quote.status_changed',
+  /** M7-1 «Fiori ogni settimana»: la scheda «Ogni settimana» del preventivo, salvata o tolta. */
+  quoteWeeklyPlanSaved: 'quote.weekly_plan_saved',
+  quoteWeeklyPlanRemoved: 'quote.weekly_plan_removed',
   /** Accettato dal cliente con il link pubblico (ADR-056), senza utente. */
   quoteAcceptedOnline: 'quote.accepted_online',
   publicLinkCreated: 'public_link.created',
@@ -134,6 +137,8 @@ export const AUDIT_ACTIONS = {
   orderCancelled: 'order.cancelled',
   /** Ordine del cliente dalla tienda en línea (ADR-067): fatto, accettato, scaduto senza risposta. */
   orderPlacedOnline: 'order.placed_online',
+  /** M7-1: l'ordine di una consegna nato dall'abbonamento (dal lavoro di ogni giorno o subito). */
+  orderFromSubscription: 'order.from_subscription',
   /** «Togli il codice»: lo sconto del codice della promo tolto da un ordine (M8-1). */
   orderPromoCodeRemoved: 'order.promo_code_removed',
   orderAccepted: 'order.accepted',
@@ -369,6 +374,31 @@ export const AUDIT_ACTIONS = {
   subscriptionRepriced: 'customer_subscription.repriced',
   /** Bozza mai confermata messa da parte. */
   subscriptionDiscarded: 'customer_subscription.discarded',
+  /**
+   * M7-1 «Fiori ogni settimana»: l'abbonamento di consegne (tipo `DELIVERY`), creato dal preventivo
+   * accettato; una consegna saltata (da chi compra o dalla fioreria) o rimessa; la consegna che salta
+   * per il giorno chiuso (il lavoro di ogni giorno, senza autore); la fine decisa da qualcuno o
+   * arrivata da sola (durata finita, conto eliminato). Mai indirizzi, telefoni o note.
+   */
+  deliverySubscriptionCreated: 'customer_subscription.delivery_created',
+  deliverySubscriptionSkipped: 'customer_subscription.delivery_skipped',
+  deliverySubscriptionSkipUndone: 'customer_subscription.delivery_skip_undone',
+  deliverySubscriptionClosedDay: 'customer_subscription.delivery_closed_day',
+  deliverySubscriptionEnded: 'customer_subscription.delivery_ended',
+  deliverySubscriptionFinished: 'customer_subscription.delivery_finished',
+  /**
+   * M7-2: la pausa (messa, ripresa o annullata prima di cominciare: da chi compra o dalla fioreria)
+   * e il cambio della fioreria (mandato a chi compra, applicato, ritirato, accettato o rifiutato da
+   * chi compra, il «no» tenuto com'era). Numeri, giorni e totali: mai testi, motivi o indirizzi.
+   */
+  deliverySubscriptionPaused: 'customer_subscription.delivery_paused',
+  deliverySubscriptionResumed: 'customer_subscription.delivery_resumed',
+  deliverySubscriptionChangeSent: 'customer_subscription.delivery_change_sent',
+  deliverySubscriptionChangeApplied: 'customer_subscription.delivery_change_applied',
+  deliverySubscriptionChangeWithdrawn: 'customer_subscription.delivery_change_withdrawn',
+  deliverySubscriptionChangeAccepted: 'customer_subscription.delivery_change_accepted',
+  deliverySubscriptionChangeDeclined: 'customer_subscription.delivery_change_declined',
+  deliverySubscriptionChangeKept: 'customer_subscription.delivery_change_kept',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

@@ -162,6 +162,21 @@ describe('i passi che avvisano chi compra', () => {
     expect(orderStepNotice('CONFIRMED', 'DELIVERY')).toBeNull();
     expect(orderStepNotice('CANCELLED', 'DELIVERY')).toBeNull();
   });
+
+  it('un ordine di un abbonamento (M7-1) avvisa solo del passo che conta', () => {
+    const subscription = { subscription: true };
+    expect(orderStepNotice('DELIVERED', 'DELIVERY', subscription)).toBe('STEP_DELIVERED');
+    expect(orderStepNotice('READY', 'PICKUP', subscription)).toBe('STEP_READY_PICKUP');
+    for (const status of ['IN_PREPARATION', 'OUT_FOR_DELIVERY', 'CONFIRMED'] as const) {
+      expect(orderStepNotice(status, 'DELIVERY', subscription)).toBeNull();
+      expect(orderStepNotice(status, 'PICKUP', subscription)).toBeNull();
+    }
+    expect(orderStepNotice('READY', 'DELIVERY', subscription)).toBeNull();
+    expect(orderStepNotice('PICKED_UP', 'PICKUP', subscription)).toBeNull();
+    expect(orderStepNotice('IN_PREPARATION', 'DELIVERY', { subscription: false })).toBe(
+      'STEP_IN_PREPARATION',
+    );
+  });
 });
 
 describe('domande «sì / no» (M3-2)', () => {

@@ -243,6 +243,7 @@ describe('chiusure per data', () => {
       endDate: toIsoDate(addDays(day, 1)),
       note: 'Vacaciones de la dueña',
       openOrders: 1,
+      subscriptionDeliveries: 0,
     });
     const [audit] = await auditOf(added.id, 'delivery_closure.added');
     expect(audit!.metadata).toEqual({

@@ -1,12 +1,16 @@
 import 'server-only';
 import {
+  Ban,
   Banknote,
   FileText,
   Mail,
   Package,
   PackageCheck,
   PackageX,
+  Pause,
+  Play,
   Receipt,
+  Repeat,
   Sprout,
   Ticket,
   UserPlus,
@@ -42,6 +46,11 @@ function EventIcon({ event }: { readonly event: CustomerTimelineEvent }) {
       return <Receipt />;
     case 'care_payment':
       return <Banknote />;
+    case 'delivery_subscription':
+      if (event.event === 'PAUSED') return <Pause />;
+      if (event.event === 'RESUMED') return <Play />;
+      if (event.event === 'ENDED') return <Ban />;
+      return <Repeat />;
   }
 }
 
@@ -182,6 +191,28 @@ export async function CustomerTimeline({
                 }),
           detail: null,
           href: routes.customers.statement(customerId),
+        };
+      case 'delivery_subscription':
+        return {
+          text: t(`customers.timeline.subscription.${event.event}`, {
+            number: event.number,
+            date: event.date
+              ? format.dateTime(new Date(`${event.date}T12:00:00Z`), {
+                  day: 'numeric',
+                  month: 'long',
+                  timeZone: 'UTC',
+                })
+              : '',
+          }),
+          detail:
+            event.event === 'ENDED' && event.endReason
+              ? t(`orders.subscriptions.endReasons.${event.endReason}`)
+              : event.byBuyer && event.event === 'PAUSED'
+                ? t('customers.timeline.subscription.byBuyerPaused')
+                : event.byBuyer && event.event === 'RESUMED'
+                  ? t('customers.timeline.subscription.byBuyerResumed')
+                  : null,
+          href: routes.orders.subscription(event.subscriptionId),
         };
     }
   }

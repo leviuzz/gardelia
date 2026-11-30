@@ -81,6 +81,12 @@ archiva al cliente y 30 días después del fin del contrato.
    la dirección (para la distancia; se borra a los 30 días); si la florería acepta, esos datos
    pasan a tu servicio de Floral Care y entras a Mi Floral Care.
    [Borrador del 26/11/2026 y del 28/11/2026 — validar con el abogado.]
+   Si aceptas una suscripción de «Flores cada semana»: el plan (día, horario, desde cuándo, por
+   cuánto tiempo, envío o recoger), la dirección y quién recibe mientras dure, las entregas que
+   saltas o vuelves a pedir y cuándo la cancelas; los pedidos de cada semana se guardan como los
+   demás. Si pausas tus entregas o respondes a un cambio que te propone la florería: desde cuándo y
+   hasta cuándo pausas, cuándo reanudas, si aceptas o no el cambio y, si lo escribes, tu motivo
+   (solo lo lee la florería). [Borrador del 30/11/2026 — validar con el abogado.]
    Tus **fechas especiales** («Mis fechas especiales»: qué fecha, de quién, el día y, si lo das, el
    año, si quieres el recordatorio y cuántos días antes) y los recordatorios que te enviamos; las
    florerías de las que aceptaste recibir promociones y desde cuándo; el código de una promoción

@@ -6,6 +6,7 @@ import { nextCookies } from 'better-auth/next-js';
 import { twoFactor } from 'better-auth/plugins';
 import {
   deleteAccountEmail,
+  endBuyerSubscriptionsForDeletion,
   getBuyerAccountDeletionBlockers,
   getMailer,
   logger,
@@ -17,6 +18,7 @@ import {
 import { getDb } from '@floral/db';
 import { AUDIT_ACTIONS, BRAND, TWO_FACTOR_POLICY, newId } from '@floral/domain';
 import { googleCredentials, serverEnv } from './env';
+import { orderMailDeps } from './order-mail';
 import { accountRoutes } from './routes';
 
 /**
@@ -88,6 +90,9 @@ function createAuth() {
               code: 'ACCOUNT_DELETION_BLOCKED',
             });
           }
+          // M7-1: gli abbonamenti «Flores cada semana» finiscono con il conto (le fiorerie lo
+          // sanno per email); gli ordini già nati restano alle fiorerie.
+          await endBuyerSubscriptionsForDeletion({ userId: user.id }, orderMailDeps());
         },
         afterDelete: async (user) => {
           logger.info({ userId: user.id }, 'conto cliente eliminato');

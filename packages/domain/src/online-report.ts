@@ -3,8 +3,8 @@
  * tempo di risposta.
  *
  *  - **Canali delle vendite:** al banco (`placedOnline` falso, anche dai preventivi fatti in
- *    negozio), dal negozio online (`placedOnline` senza preventivo) e dalle richieste dei servizi
- *    (`placedOnline` con il preventivo della richiesta, M5-2).
+ *    negozio), dal negozio online (`placedOnline` senza preventivo), dalle richieste dei servizi
+ *    (`placedOnline` con il preventivo della richiesta, M5-2) e dagli abbonamenti (M7-1).
  *  - **«Da Gardelia»** è l'origine del cliente (`MARKETPLACE_B2C`), come per la commissione (D-24):
  *    l'attribuzione resta quella di oggi (domanda aperta al founder, O-10).
  *  - **Esiti** degli ordini online arrivati: ancora da accettare, accettati, annullati dopo
@@ -22,14 +22,20 @@ import type { OrderStatus } from './order';
 
 const MINUTE_MS = 60 * 1000;
 
-export const SALES_CHANNELS = ['COUNTER', 'ONLINE', 'REQUEST'] as const;
+export const SALES_CHANNELS = ['COUNTER', 'ONLINE', 'REQUEST', 'SUBSCRIPTION'] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
 
-/** Il canale di un ordine per i Report. */
+/**
+ * Il canale di un ordine per i Report. Gli ordini nati da un abbonamento (M7-1, «Fiori ogni
+ * settimana») sono un canale loro, del banco o del negozio online, e fuori dagli ordini online
+ * arrivati (non si accettano: nascono già confermati).
+ */
 export function salesChannel(order: {
   readonly placedOnline: boolean;
   readonly quoteId: string | null;
+  readonly subscriptionId?: string | null;
 }): SalesChannel {
+  if (order.subscriptionId) return 'SUBSCRIPTION';
   if (!order.placedOnline) return 'COUNTER';
   return order.quoteId === null ? 'ONLINE' : 'REQUEST';
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { ImagePlus, LoaderCircle, Send, X } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import {
   EVENT_TYPES,
@@ -26,6 +26,14 @@ import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { idleState, type ActionState } from '@/lib/action-state';
 
 const NEW_ADDRESS = 'new';
+
+/** La prima data dal giorno `from` ("AAAA-MM-GG") che cade di `weekday` (0 = domenica). */
+function firstOn(from: string, weekday: number): string | null {
+  const date = new Date(`${from}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setUTCDate(date.getUTCDate() + ((weekday - date.getUTCDay() + 7) % 7));
+  return date.toISOString().slice(0, 10);
+}
 /** Le foto di una richiesta viaggiano insieme: più piccole di quelle del catalogo. */
 const PHOTO_MAX_SIDE = 1600;
 
@@ -39,8 +47,15 @@ export interface ServiceRequestFormProps {
   readonly currency: string;
   readonly minDate: string;
   readonly maxDate: string;
-  readonly windows: readonly { readonly start: string; readonly end: string }[];
+  /** Le fasce con i giorni in cui valgono (M7-1: in «Horario» solo quelle del giorno scelto). */
+  readonly windows: readonly {
+    readonly start: string;
+    readonly end: string;
+    readonly weekdays: readonly number[];
+  }[];
   readonly closedWeekdays: readonly number[];
+  /** Le chiusure per data ("AAAA-MM-GG"): la prima consegna non ci cade. */
+  readonly closures?: readonly { readonly startDate: string; readonly endDate: string }[];
   readonly careFrequencies: readonly CareFrequency[];
   /** M6-1: la prenotazione di Floral Care (null per gli altri servizi). */
   readonly care?: CareBookingFormDto | null;
@@ -63,6 +78,7 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
   const t = useTranslations('serviceRequest');
   const tCheckout = useTranslations('checkout');
   const tValidation = useTranslations('validation');
+  const format = useFormatter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [submitKey] = useState(() => crypto.randomUUID());
   const [files, setFiles] = useState<readonly File[]>([]);
@@ -70,6 +86,24 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
   const [state, setState] = useState<ActionState>(idleState);
   const [addressChoice, setAddressChoice] = useState(props.buyer.addresses[0]?.id ?? NEW_ADDRESS);
   const newAddress = addressChoice === NEW_ADDRESS;
+  // M7-1 «Flores cada semana»: il giorno scelto decide le fasce e la prima consegna.
+  const [weekday, setWeekday] = useState('');
+  const [windowValue, setWindowValue] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const dayWindows =
+    weekday === ''
+      ? []
+      : props.windows.filter((window) => window.weekdays.includes(Number(weekday)));
+  const windowShown = dayWindows.some((w) => `${w.start}-${w.end}` === windowValue)
+    ? windowValue
+    : '';
+  const firstDelivery =
+    weekday !== '' && startDate !== '' ? firstOn(startDate, Number(weekday)) : null;
+  const firstClosed =
+    firstDelivery !== null &&
+    (props.closures ?? []).some(
+      (closure) => closure.startDate <= firstDelivery && firstDelivery <= closure.endDate,
+    );
   const err = (field: string) =>
     state.status === 'error' ? state.fieldErrors?.[field] : undefined;
   const { kind } = props;
@@ -219,7 +253,8 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
             <NativeSelect
               {...controlProps('request-weekday', err('weekday'), true)}
               name="weekday"
-              defaultValue=""
+              value={weekday}
+              onChange={(event) => setWeekday(event.target.value)}
               required
             >
               <option value="" disabled>
@@ -234,14 +269,21 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
                 ))}
             </NativeSelect>
           </Field>
-          <Field id="request-window" label={t('window')} error={err('window')}>
+          <Field
+            id="request-window"
+            label={t('window')}
+            error={err('window')}
+            hint={weekday === '' ? t('windowPickDay') : undefined}
+          >
             <NativeSelect
               {...controlProps('request-window', err('window'))}
               name="window"
-              defaultValue=""
+              value={windowShown}
+              onChange={(event) => setWindowValue(event.target.value)}
+              disabled={weekday === ''}
             >
               <option value="">{t('anyTime')}</option>
-              {props.windows.map((window) => (
+              {dayWindows.map((window) => (
                 <option
                   key={`${window.start}-${window.end}`}
                   value={`${window.start}-${window.end}`}
@@ -281,7 +323,22 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
             <Field
               id="request-date"
               label={kind === 'WEEKLY' || kind === 'VENUE' ? t('startDate') : t('date')}
-              hint={dateRequired ? undefined : t('dateOptional')}
+              hint={
+                kind === 'WEEKLY' && firstDelivery
+                  ? firstClosed
+                    ? t('firstDeliveryClosed')
+                    : t('firstDelivery', {
+                        date: format.dateTime(new Date(`${firstDelivery}T12:00:00Z`), {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                          timeZone: 'UTC',
+                        }),
+                      })
+                  : dateRequired
+                    ? undefined
+                    : t('dateOptional')
+              }
               error={err('date')}
               required={dateRequired}
             >
@@ -292,6 +349,9 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
                 min={props.minDate}
                 max={props.maxDate}
                 required={dateRequired}
+                {...(kind === 'WEEKLY'
+                  ? { value: startDate, onChange: (event) => setStartDate(event.target.value) }
+                  : {})}
               />
             </Field>
           ) : null}

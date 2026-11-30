@@ -224,14 +224,18 @@ export function openVisitsFrom(
   };
 }
 
-/** Blocca il contratto fino alla fine della transazione (prima delle fasce e delle visite). */
+/**
+ * Blocca il contratto fino alla fine della transazione (prima delle fasce e delle visite). Solo un
+ * contratto di Floral Care: un abbonamento di consegne (M7-1) con lo stesso ID non c'è (404).
+ */
 export async function lockSubscription(
   tx: TransactionClient,
   tenantId: string,
   subscriptionId: string,
 ): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "CustomerSubscription"
-    WHERE "id" = ${subscriptionId}::uuid AND "tenantId" = ${tenantId}::uuid FOR UPDATE`;
+    WHERE "id" = ${subscriptionId}::uuid AND "tenantId" = ${tenantId}::uuid AND "kind" = 'CARE'
+    FOR UPDATE`;
   return rows.length > 0;
 }
 

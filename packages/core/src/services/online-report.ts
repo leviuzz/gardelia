@@ -67,6 +67,8 @@ export interface OnlineReportDto {
 interface ChannelRow {
   readonly placedOnline: boolean;
   readonly quoted: boolean;
+  /** M7-1: nato da un abbonamento di consegne (canale «Abbonamenti»). */
+  readonly subscribed: boolean;
   readonly gardelia: boolean;
   readonly orders: number;
   readonly total: bigint;
@@ -104,15 +106,17 @@ export async function getOnlineReport(
     const [channelRows, arrivedRows, reviewRows] = await Promise.all([
       tx.$queryRaw<ChannelRow[]>`
         SELECT o."placedOnline" AS "placedOnline", (o."quoteId" IS NOT NULL) AS "quoted",
+          (o."subscriptionId" IS NOT NULL) AS "subscribed",
           (o."acquisitionSource" = 'MARKETPLACE_B2C') AS "gardelia",
           count(*)::int AS "orders", COALESCE(sum(o."totalMinor"), 0)::bigint AS "total"
         FROM "Order" o
         WHERE o."tenantId" = ${tenantId}::uuid
           AND o."status" IN ('DELIVERED', 'PICKED_UP')
           AND o."scheduledDate" >= ${fromIso}::date AND o."scheduledDate" < ${toIso}::date
-        GROUP BY 1, 2, 3`,
+        GROUP BY 1, 2, 3, 4`,
       // Accettato: è uscito da «Da accettare» verso un passo che non è l'annullamento (dalla
-      // fioreria, o dalla conferma dei cambi di chi compra).
+      // fioreria, o dalla conferma dei cambi di chi compra). Gli ordini degli abbonamenti (M7-1)
+      // non arrivano da accettare: nascono già confermati, e restano fuori.
       tx.$queryRaw<ArrivedRow[]>`
         SELECT o."status" AS "status", o."cancelReason" AS "cancelReason",
           o."createdAt" AS "createdAt", o."firstResponseAt" AS "firstResponseAt",
@@ -124,7 +128,7 @@ export async function getOnlineReport(
           ) AS "accepted"
         FROM "Order" o
         WHERE o."tenantId" = ${tenantId}::uuid
-          AND o."placedOnline" AND o."quoteId" IS NULL
+          AND o."placedOnline" AND o."quoteId" IS NULL AND o."subscriptionId" IS NULL
           AND o."createdAt" >= (${arrivedFrom}::timestamptz AT TIME ZONE 'UTC')
           AND o."createdAt" < (${arrivedTo}::timestamptz AT TIME ZONE 'UTC')`,
       tx.orderReview.groupBy({
@@ -146,7 +150,13 @@ export async function getOnlineReport(
   const fromGardelia = { totalMinor: 0, orders: 0 };
   for (const row of data.channelRows) {
     const bucket =
-      channels[salesChannel({ placedOnline: row.placedOnline, quoteId: row.quoted ? 'q' : null })];
+      channels[
+        salesChannel({
+          placedOnline: row.placedOnline,
+          quoteId: row.quoted ? 'q' : null,
+          subscriptionId: row.subscribed ? 's' : null,
+        })
+      ];
     bucket.totalMinor += Number(row.total);
     bucket.orders += row.orders;
     if (row.gardelia) {

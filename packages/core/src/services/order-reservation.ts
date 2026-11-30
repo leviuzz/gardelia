@@ -9,12 +9,13 @@
  * Un ordine non si blocca mai per l'inventario: se la merce non basta l'apartado si fa lo stesso
  * (si vede nel disponibile e negli avvisi), e un ordine fuori dai limiti dell'inventario va avanti
  * senza apartado (nel log). Le funzioni vanno chiamate nella transazione che ha bloccato l'ordine.
+ * Chi scrive è uno `WriteScope`: un membro, o il lavoro che crea gli ordini degli abbonamenti (M7).
  */
 import type { TransactionClient } from '@floral/db';
 import { formatOrderNumber, orderHoldWindow, todayInTimeZone } from '@floral/domain';
-import type { TenantContext } from '../context';
 import { ValidationError } from '../errors';
 import { logger } from '../logger';
+import { scopeTenantId, scopeTimezone, type WriteScope } from '../scope';
 import {
   releaseReservationTx,
   reserveStockTx,
@@ -26,7 +27,7 @@ import { dateToParts } from './quote-internals';
 /** L'apartado ancora attivo dell'ordine (ID), o null. */
 export async function activeOrderReservationId(
   tx: TransactionClient,
-  ctx: TenantContext,
+  ctx: { readonly tenantId: string },
   orderId: string,
 ): Promise<string | null> {
   const order = await tx.order.findFirst({
@@ -42,11 +43,12 @@ export async function activeOrderReservationId(
  */
 export async function syncOrderReservationTx(
   tx: TransactionClient,
-  ctx: TenantContext,
+  scope: WriteScope,
   orderId: string,
 ): Promise<void> {
+  const tenantId = scopeTenantId(scope);
   const order = await tx.order.findFirst({
-    where: { tenantId: ctx.tenantId, id: orderId },
+    where: { tenantId, id: orderId },
     select: {
       id: true,
       number: true,
@@ -66,20 +68,20 @@ export async function syncOrderReservationTx(
       scheduledDate: dateToParts(order.scheduledDate),
       consumed: order.inventoryEntryId !== null,
     },
-    todayInTimeZone(ctx.timezone),
+    todayInTimeZone(scopeTimezone(scope)),
   );
   if (!window) {
-    if (active) await releaseReservationTx(tx, ctx, active);
+    if (active) await releaseReservationTx(tx, scope, active);
     return;
   }
   try {
-    const lines = await orderStockRequest(tx, ctx.tenantId, order.id);
+    const lines = await orderStockRequest(tx, tenantId, order.id);
     if (active) {
-      await updateReservationHoldTx(tx, ctx, active, { lines, ...window });
+      await updateReservationHoldTx(tx, scope, active, { lines, ...window });
       return;
     }
     if (lines.length === 0) return;
-    const created = await reserveStockTx(tx, ctx, {
+    const created = await reserveStockTx(tx, scope, {
       // Il numero dell'ordine, come la nota del registro di uso (ADR-071): niente dati del cliente.
       label: formatOrderNumber(order.number),
       expiresOn: window.expiresOn,
@@ -89,7 +91,7 @@ export async function syncOrderReservationTx(
     });
     if (created.reservationId) {
       await tx.order.update({
-        where: { id: order.id, tenantId: ctx.tenantId },
+        where: { id: order.id, tenantId },
         data: { inventoryReservationId: created.reservationId },
       });
     }
@@ -98,7 +100,7 @@ export async function syncOrderReservationTx(
     // scrivere, quindi la transazione è sana. L'ordine va avanti senza apartado, come lo scarico.
     if (error instanceof ValidationError) {
       logger.warn({ orderId: order.id }, "apartado dell'ordine non aggiornato: fuori dai limiti");
-      if (active) await releaseReservationTx(tx, ctx, active);
+      if (active) await releaseReservationTx(tx, scope, active);
       return;
     }
     throw error;

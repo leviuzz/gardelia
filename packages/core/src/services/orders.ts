@@ -28,6 +28,7 @@ import {
   diffFields,
   effectiveQuoteStatus,
   formatOrderNumber,
+  formatSubscriptionNumber,
   formatQuoteNumber,
   formatServiceRequestNumber,
   formatTimeOfDay,
@@ -99,6 +100,7 @@ import {
 import { claimOnceNoticeTx } from '../order-message-internals';
 import { markOrderFirstResponseTx } from '../order-response-internals';
 import { lockRequestOfQuoteTx } from '../service-request-thread-internals';
+import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
 import { consumeStockTx } from './inventory';
 import { consumeReservationTx, releaseReservationTx } from './inventory-reservations';
@@ -179,6 +181,8 @@ export interface OrderSummaryDto {
    * `DECLINED` è tornato dopo un «No, gracias»; null per gli altri ordini.
    */
   readonly changeStatus: OrderChangeStatus | null;
+  /** M7-1: nato da un abbonamento di consegne (segno «Abbonamento»). */
+  readonly fromSubscription: boolean;
 }
 
 export interface OrderRecipeLineSnapshot {
@@ -267,6 +271,13 @@ export interface OrderDetailDto extends OrderSummaryDto {
   readonly quote: { readonly id: string; readonly numberLabel: string } | null;
   /** M8-2: la bozza nata da «Ripeti l'ordine» ricorda l'ordine di prima. */
   readonly repeatedFrom: { readonly id: string; readonly numberLabel: string } | null;
+  /** M7-1: l'ordine di una consegna di un abbonamento («Dall'abbonamento SUS-0012»). */
+  readonly subscription: {
+    readonly id: string;
+    readonly numberLabel: string;
+    /** Il giorno della consegna dell'abbonamento ("AAAA-MM-GG"). */
+    readonly date: string;
+  } | null;
   readonly serviceZone: OrderServiceZoneDto | null;
   readonly customer: {
     readonly id: string;
@@ -400,6 +411,7 @@ function toSummary(
       : null,
     changeStatus:
       pending && order.changeRequest ? (order.changeRequest.status as OrderChangeStatus) : null,
+    fromSubscription: order.subscriptionId !== null,
   };
 }
 
@@ -462,6 +474,8 @@ export interface OrderListResult {
   readonly pendingProofsCount: number;
   readonly pendingCashCount: number;
   readonly moneyFilter: OrderMoneyFilter | null;
+  /** M7-1: filtro «Abbonamento» acceso (solo gli ordini nati da un abbonamento). */
+  readonly subscriptionFilter: boolean;
 }
 
 /** M3-3: ordini con una prova di pagamento o dei contanti da decidere. */
@@ -531,6 +545,7 @@ export async function listOrders(
       filters.messages ? { messages: { some: { authorKind: 'BUYER', readByShopAt: null } } } : {},
       changesWhere(filters.changes),
       moneyWhere(filters.money),
+      filters.subscription ? { subscriptionId: { not: null } } : {},
       filters.q
         ? {
             OR: [
@@ -607,6 +622,7 @@ export async function listOrders(
       pendingProofsCount,
       pendingCashCount,
       moneyFilter: filters.money,
+      subscriptionFilter: filters.subscription,
     };
   });
 }
@@ -679,6 +695,7 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
         ...orderInclude,
         quote: { select: { id: true, number: true } },
         repeatedFrom: { select: { id: true, number: true } },
+        subscription: { select: { id: true, number: true, kind: true } },
         assignedTo: { select: { id: true, user: { select: { name: true } } } },
         photos: {
           where: { status: 'ACTIVE' },
@@ -801,6 +818,14 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
     repeatedFrom: order.repeatedFrom
       ? { id: order.repeatedFrom.id, numberLabel: formatOrderNumber(order.repeatedFrom.number) }
       : null,
+    subscription:
+      order.subscription && order.subscription.kind === 'DELIVERY' && order.subscriptionDate
+        ? {
+            id: order.subscription.id,
+            numberLabel: formatSubscriptionNumber(order.subscription.number),
+            date: dateString(order.subscriptionDate),
+          }
+        : null,
     serviceZone,
     customer: order.customer,
     customerAddressId: order.customerAddressId,
@@ -1145,6 +1170,12 @@ export async function createOrderFromQuote(
       todayInTimeZone(ctx.timezone),
     );
     if (status !== 'ACCEPTED') throw new ConflictError('quote_not_accepted');
+    // M7-1: un preventivo che si ripete ogni settimana diventa un abbonamento, non un ordine.
+    const weekly = await tx.quoteWeeklyPlan.findUnique({
+      where: { tenantId_quoteId: { tenantId: ctx.tenantId, quoteId } },
+      select: { quoteId: true },
+    });
+    if (weekly) throw new ConflictError('quote_is_weekly');
     // L'ordine di una richiesta segue chi l'ha fatta nel suo conto, come un ordine online già
     // accettato (pagina, messaggi, prova di pagamento, avvisi). Senza conto, un ordine del banco.
     const buyerUserId = request?.buyerUserId ?? null;
@@ -1219,7 +1250,7 @@ export async function createOrderFromQuote(
       },
     });
     // I materiali dell'ordine si mettono da parte (ADR-072).
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     // La richiesta è fatta: si chiude (la conversazione continua sull'ordine).
     if (
       request &&
@@ -1347,7 +1378,7 @@ export async function updateOrderFulfillment(
     await tx.order.update({ where: { id: order.id }, data: changes });
     // Nuovo giorno: l'apartado dei materiali lo segue (ADR-072), e il link per seguire l'ordine
     // vale fino a 30 giorni dopo la nuova consegna (M0).
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await extendOrderPublicLinkTx(tx, ctx, order.id, changes.scheduledDate ?? null);
     // Una richiesta di conferma già fatta si ritira se l'ordine non è più quello chiesto (M3-2).
     await settlePendingOrderEditTx(tx, ctx, order.id);
@@ -1469,7 +1500,7 @@ export async function changeOrderStatus(
     });
     // L'apartado segue lo stato (ADR-072): un ordine confermato prima di questa versione lo prende
     // qui, uno tornato indietro da "Listo" senza scarico lo riprende.
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderStatusChanged,
       entityType: 'Order',
@@ -1477,9 +1508,12 @@ export async function changeOrderStatus(
       metadata: { number: formatOrderNumber(order.number), from: order.status, to: target },
     });
     // M3: a chi ha fatto l'ordine online un'email per il passo, solo la prima volta che ci arriva.
+    // M7-1: per l'ordine di un abbonamento solo «Entregado» (o «Listo» per il ritiro).
     const step =
       order.placedOnline && order.buyerUserId
-        ? orderStepNotice(target, order.fulfillmentMode)
+        ? orderStepNotice(target, order.fulfillmentMode, {
+            subscription: order.subscriptionId !== null,
+          })
         : null;
     const mail = options.mail ?? null;
     const message =
@@ -1518,7 +1552,7 @@ async function consumeOrderMaterials(
   const lines = await orderStockRequest(tx, ctx.tenantId, order.id);
   const reservationId = await activeOrderReservationId(tx, ctx, order.id);
   if (lines.length === 0) {
-    if (reservationId) await releaseReservationTx(tx, ctx, reservationId);
+    if (reservationId) await releaseReservationTx(tx, memberScope(ctx), reservationId);
     return null;
   }
   try {
@@ -1539,7 +1573,7 @@ async function consumeOrderMaterials(
     // prima di scrivere: l'apartado, se c'era, si libera.
     if (error instanceof ValidationError) {
       logger.warn({ orderId: order.id }, "materiali dell'ordine non scaricati: fuori dai limiti");
-      if (reservationId) await releaseReservationTx(tx, ctx, reservationId);
+      if (reservationId) await releaseReservationTx(tx, memberScope(ctx), reservationId);
       return null;
     }
     throw error;
@@ -1585,7 +1619,7 @@ export async function cancelOrder(
       data: { status: 'CANCELLED', statusChangedAt: new Date(), cancelReason: reason },
     });
     // La merce messa da parte per l'ordine torna disponibile (ADR-072).
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await tx.orderStatusEvent.create({
       data: {
         tenantId: ctx.tenantId,
@@ -1662,7 +1696,7 @@ export async function acceptOnlineOrder(
       where: { id: order.id },
       data: { status: 'CONFIRMED', statusChangedAt: new Date() },
     });
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await tx.orderStatusEvent.create({
       data: {
         tenantId: ctx.tenantId,
@@ -2093,7 +2127,7 @@ async function insertOrderLine(
     });
   }
   await recalculateOrderTotals(tx, ctx, order);
-  await syncOrderReservationTx(tx, ctx, order.id);
+  await syncOrderReservationTx(tx, memberScope(ctx), order.id);
   await settlePendingOrderEditTx(tx, ctx, order.id);
   await recordAudit(tx, ctx, {
     action: AUDIT_ACTIONS.orderLineAdded,
@@ -2178,7 +2212,7 @@ export async function updateOrderLineQuantity(
       data: { quantity, lineTotalMinor: quantity * line.unitPriceMinor },
     });
     await recalculateOrderTotals(tx, ctx, order);
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await settlePendingOrderEditTx(tx, ctx, order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderLineUpdated,
@@ -2213,7 +2247,7 @@ export async function removeOrderLine(
     }
     await tx.orderLine.delete({ where: { id: line.id } });
     await recalculateOrderTotals(tx, ctx, order);
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await settlePendingOrderEditTx(tx, ctx, order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderLineRemoved,
@@ -2353,7 +2387,7 @@ export async function confirmDraftOrder(
         createdById: ctx.userId,
       },
     });
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     const recipient = mail ? await confirmationRecipientTx(tx, ctx, order, requested) : null;
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderConfirmed,

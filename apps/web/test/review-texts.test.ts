@@ -40,6 +40,7 @@ const REVIEW_PROBLEMS: readonly OrderReviewProblem[] = [
   'review_not_delivered',
   'review_window_closed',
   'review_exists',
+  'review_subscription_later',
 ];
 
 const CODES = [

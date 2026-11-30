@@ -36,6 +36,7 @@ export function BuyerServiceQuoteActions({
   version,
   shop,
   total,
+  weekly = false,
 }: {
   readonly accept: Action;
   readonly decline: Action;
@@ -43,6 +44,8 @@ export function BuyerServiceQuoteActions({
   readonly version: string;
   readonly shop: string;
   readonly total: string;
+  /** M7-1: si ripete ogni settimana (il prezzo è a consegna; accettata nasce la suscripción). */
+  readonly weekly?: boolean;
 }) {
   const t = useTranslations('account.requests.quote');
   const tc = useTranslations('common');
@@ -62,8 +65,12 @@ export function BuyerServiceQuoteActions({
         </DialogTrigger>
         <DialogContent closeLabel={tc('close')}>
           <DialogHeader>
-            <DialogTitle>{t('acceptTitle', { total })}</DialogTitle>
-            <DialogDescription>{t('acceptBody', { shop })}</DialogDescription>
+            <DialogTitle>
+              {weekly ? t('acceptTitleWeekly', { total }) : t('acceptTitle', { total })}
+            </DialogTitle>
+            <DialogDescription>
+              {weekly ? t('acceptBodyWeekly', { shop }) : t('acceptBody', { shop })}
+            </DialogDescription>
           </DialogHeader>
           <form action={acceptAction} className="grid gap-4">
             <input type="hidden" name="quoteId" value={quoteId} />

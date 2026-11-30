@@ -85,10 +85,10 @@ interface Candidate {
 
 /**
  * Il tempo di tutti i lavori di Floral Care in un giro: la route della manutenzione ha 60 secondi
- * anche per gli altri lavori. Ogni passo prende il minimo fra il suo tetto e quello che resta; ciò
- * che non entra lo prende il giro dopo.
+ * anche per gli altri lavori (10 per gli abbonamenti di consegne, M7-1). Ogni passo prende il minimo
+ * fra il suo tetto e quello che resta; ciò che non entra lo prende il giro dopo.
  */
-const CARE_MAINTENANCE_BUDGET_MS = 45_000;
+const CARE_MAINTENANCE_BUDGET_MS = 35_000;
 
 function stepDeadline(until: number, budgetMs: number): number {
   return Math.min(until, Date.now() + budgetMs);

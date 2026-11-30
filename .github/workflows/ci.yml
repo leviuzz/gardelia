@@ -35,7 +35,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Il lint con i tipi carica tutto il client Prisma: da M7-1 supera i 4 GB che Node si dà da
+      # solo sul runner (run 402–411 fermate per memoria). 6 GB bastano (provato), con margine.
       - run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test:unit

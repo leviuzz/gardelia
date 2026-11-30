@@ -36,6 +36,21 @@ export interface BuyerOrderReviewStateDto {
   readonly canDelete: boolean;
 }
 
+/**
+ * M7-1: un ordine di un abbonamento riceve l'opinione solo se è la prima consegna (nessun altro
+ * ordine dello stesso abbonamento consegnato prima, nessun'altra opinione). Dentro `withBuyerOrder`
+ * la guardia vede solo questo ordine: decide la funzione del database, per la persona del contesto.
+ */
+export async function laterSubscriptionDeliveryTx(
+  tx: TransactionClient,
+  order: { readonly id: string; readonly subscriptionId: string | null },
+): Promise<boolean> {
+  if (!order.subscriptionId) return false;
+  const rows = await tx.$queryRaw<{ later: boolean }[]>`
+    SELECT app_buyer_review_subscription_later(${order.id}::uuid) AS later`;
+  return rows[0]?.later === true;
+}
+
 /** La scheda dell'opinione per la pagina dell'ordine (dentro `withBuyerOrder`). */
 export async function readBuyerOrderReviewTx(
   tx: TransactionClient,
@@ -44,6 +59,7 @@ export async function readBuyerOrderReviewTx(
     readonly id: string;
     readonly status: OrderStatus;
     readonly statusChangedAt: Date;
+    readonly subscriptionId: string | null;
   },
   now: Date = new Date(),
 ): Promise<BuyerOrderReviewStateDto> {
@@ -79,6 +95,7 @@ export async function readBuyerOrderReviewTx(
         handedOverAt: order.statusChangedAt,
         hasReview: row !== null,
         now,
+        laterSubscriptionDelivery: await laterSubscriptionDeliveryTx(tx, order),
       }) === null,
     canDelete: mine !== null && !mine.hidden,
   };

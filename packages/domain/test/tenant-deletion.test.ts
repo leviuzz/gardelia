@@ -26,6 +26,17 @@ describe('eliminazione della fioreria', () => {
     }
   });
 
+  it('M7-1: gli abbonamenti di consegne aperti bloccano, anche insieme agli ordini', () => {
+    expect(tenantDeletionBlockers({ orderStatuses: [], openSubscriptions: 0 })).toEqual([]);
+    expect(tenantDeletionBlockers({ orderStatuses: [], openSubscriptions: 2 })).toEqual([
+      'tenant_deletion_open_subscriptions',
+    ]);
+    expect(tenantDeletionBlockers({ orderStatuses: ['CONFIRMED'], openSubscriptions: 1 })).toEqual([
+      'tenant_deletion_open_orders',
+      'tenant_deletion_open_subscriptions',
+    ]);
+  });
+
   it('si cancella davvero 30 giorni dopo la richiesta', () => {
     expect(TENANT_DELETION.graceDays).toBe(30);
     expect(tenantDeleteAfter(new Date('2026-11-24T10:00:00Z')).toISOString()).toBe(

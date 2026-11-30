@@ -169,6 +169,33 @@ con el precio de antes y la florería se pondrá en contacto contigo. Responden 
 que ven los precios en Mi Floral Care. [Borrador del 29/11/2026 — validar con el abogado:
 aceptación del precio nuevo dentro de la app, Ley Federal de Protección al Consumidor.]
 
+**Flores cada semana.** Si pides «Flores cada semana», la cotización de la florería trae también el
+plan: el día, el horario, desde cuándo, por cuánto tiempo (1, 3 o 6 meses, o sin fecha de fin) y si
+es envío o recoger. El precio de la cotización es **por entrega** y se repite igual cada semana. Si
+la aceptas, la florería crea tu suscripción: el pedido de cada semana se crea solo 2 días antes, ya
+confirmado, y lo pagas directo a la florería como cualquier pedido; no se cobra nada por adelantado
+ni se renueva sola al terminar el plazo. En «Mi cuenta», en tu solicitud, ves tus próximas entregas:
+puedes saltar una entrega o volver a pedirla hasta 3 días antes, y cancelar la suscripción cuando
+quieras, sin costo; si el pedido de esa semana ya se creó, sigue en pie (si no lo quieres, escríbele
+a la florería desde ese pedido). Si la florería cierra el día de una entrega, esa semana no hay
+entrega (no se mueve a otro día) y te avisamos por correo. La florería también puede saltar una
+entrega o terminar la suscripción, y te avisa. El precio solo cambia si tú aceptas uno nuevo.
+[Borrador del 30/11/2026 — validar con el abogado: lo que se informa antes de aceptar, cancelación
+fácil y sin costo, ausencia de renovación automática, entregas saltadas por cierre, el pedido ya
+creado después de cancelar, Ley Federal de Protección al Consumidor.]
+
+**Pausa y cambios de tu suscripción.** Puedes pausar tus entregas desde una entrega que todavía
+puedes cambiar (hasta 3 días antes), hasta la entrega que elijas o hasta que las reanudes: mientras
+tanto no se crean pedidos, tu suscripción sigue activa y su fecha de fin no cambia. La florería
+también puede pausar o reanudar tus entregas, y te avisa por correo. Si la florería quiere cambiar
+lo que lleva cada entrega, el precio, el horario (siempre el mismo día de la semana), el envío o la
+dirección, te lo propone en «Mi cuenta»: ves lo de antes y lo nuevo y lo aceptas o le dices que no,
+con un motivo si quieres (solo lo lee la florería). Si lo aceptas, vale desde la próxima entrega
+que todavía no tiene pedido; los pedidos ya creados siguen como estaban. Si dices que no o no
+respondes, tu suscripción sigue igual. [Borrador del 30/11/2026 — validar con el abogado: la pausa,
+los cambios de precio solo aceptados, lo que se informa en la propuesta, Ley Federal de Protección
+al Consumidor.]
+
 ## 6 ter. Fechas especiales y promociones
 
 1. En «Mi cuenta → Mis fechas especiales» puedes guardar cumpleaños, aniversarios y otras fechas,

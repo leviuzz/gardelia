@@ -112,6 +112,56 @@ export type ConflictReason =
   | 'review_window_closed'
   | 'review_exists'
   | 'review_hidden'
+  /** M7-1: di un abbonamento si dà un'opinione sola, sulla prima consegna. */
+  | 'review_subscription_later'
+  /**
+   * M7-1 «Fiori ogni settimana»: un preventivo che si ripete diventa un abbonamento, non un ordine;
+   * il suo piano si ricontrolla prima di inviarlo (data passata, giorno chiuso, fascia cambiata).
+   */
+  | 'quote_is_weekly'
+  | 'quote_weekly_plan_outdated'
+  /** Un preventivo di Floral Care (un extra del contratto) non si ripete ogni settimana. */
+  | 'quote_weekly_care_quote'
+  /**
+   * M7-1: l'abbonamento nasce solo da un preventivo accettato con il piano della settimana, una
+   * volta sola, per un cliente attivo; salti, «Annulla il salto» e la fine valgono su un abbonamento
+   * attivo e su una consegna in programma (non passata, senza il suo ordine).
+   */
+  | 'quote_not_weekly'
+  | 'delivery_subscription_customer_archived'
+  | 'delivery_subscription_closed'
+  | 'subscription_delivery_not_scheduled'
+  | 'subscription_delivery_ordered'
+  | 'subscription_delivery_skipped'
+  | 'subscription_delivery_not_skipped'
+  /**
+   * M7-1, chi compra: salta o rimette fino a 3 giorni prima, non salta un giorno chiuso, rimette
+   * solo un salto suo.
+   */
+  | 'subscription_delivery_too_late'
+  | 'subscription_delivery_closed_day'
+  /** M7-2: quella consegna è in pausa (si toglie la pausa, non si salta). */
+  | 'subscription_delivery_paused'
+  | 'subscription_skip_not_yours'
+  /** M7-1: un cliente o un indirizzo con un abbonamento di consegne aperto non si archiviano. */
+  | 'customer_has_subscription'
+  | 'address_has_subscription'
+  /**
+   * M7-2: una pausa alla volta (in corso o in programma), e da riprendere ce ne vuole una; il cambio
+   * della fioreria: qualcosa da cambiare, almeno una voce, uno in attesa alla volta, la risposta e il
+   * ritiro solo su quello in attesa (con la versione di quando è partito), «Tieni com'era» solo su
+   * un «no» da gestire.
+   */
+  | 'subscription_pause_exists'
+  | 'subscription_pause_none'
+  | 'subscription_change_nothing'
+  | 'subscription_change_no_lines'
+  | 'subscription_change_too_many_lines'
+  | 'subscription_change_amount_too_large'
+  | 'subscription_change_pending'
+  | 'subscription_change_outdated'
+  | 'subscription_change_not_pending'
+  | 'subscription_change_not_declined'
   // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
   | 'review_hidden_reply'
   | 'review_already_reported'
@@ -345,6 +395,8 @@ export type ConflictReason =
   | 'service_request_not_care'
   /** "Eliminar florería" con ordini ancora da consegnare o ritirare (ADR-074). */
   | 'tenant_deletion_open_orders'
+  /** M7-1: abbonamenti di consegne attivi, da terminare prima. */
+  | 'tenant_deletion_open_subscriptions'
   | 'session_is_current';
 
 export class ConflictError extends AppError {

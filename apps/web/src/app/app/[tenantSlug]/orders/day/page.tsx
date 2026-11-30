@@ -6,6 +6,7 @@ import {
   Globe,
   Mail,
   Printer,
+  Repeat,
   Scissors,
   Store,
   Truck,
@@ -90,11 +91,13 @@ export default async function OrdersDayPage({
   const openGroups = view.groups
     .map((group) => ({
       ...group,
-      // M4-2: per «5 su 6» contano anche gli ordini già usciti o consegnati.
-      total: group.orders.length,
+      // M4-2: per «5 su 6» contano anche gli ordini già usciti o consegnati; M7-1: e le consegne
+      // degli abbonamenti in programma (il loro ordine nasce 2 giorni prima).
+      total: group.orders.length + group.subscriptionDeliveries.length,
       orders: group.orders.filter((order) => !isDone(order)),
     }))
-    .filter((group) => group.orders.length > 0);
+    .filter((group) => group.orders.length > 0 || group.subscriptionDeliveries.length > 0);
+  const dayLoad = view.counts.total + view.counts.subscriptionDeliveries;
   const doneOrders = view.groups.flatMap((group) => group.orders.filter(isDone));
   const renderOrder = (order: DayOrder) => (
     <article className="grid gap-3 rounded-2xl border bg-card p-4">
@@ -249,7 +252,7 @@ export default async function OrdersDayPage({
         </div>
       ) : null}
 
-      {view.counts.total === 0 ? (
+      {view.counts.total === 0 && view.counts.subscriptionDeliveries === 0 ? (
         <EmptyState
           icon={<ClipboardList />}
           title={t('orders.day.emptyTitle')}
@@ -264,6 +267,9 @@ export default async function OrdersDayPage({
               pickups: view.counts.pickups,
               pending: view.counts.pending,
             })}
+            {view.counts.subscriptionDeliveries > 0
+              ? ` ${t('orders.day.plannedSubscriptions', { count: view.counts.subscriptionDeliveries })}`
+              : ''}
           </p>
           {/* M4-2: gli ordini al massimo di quel giorno (di sempre o del giorno preparato). */}
           {view.capacity.daily !== null || view.capacity.planned ? (
@@ -274,12 +280,12 @@ export default async function OrdersDayPage({
               {view.capacity.daily !== null ? (
                 <span className="tabular-nums">
                   {t('orders.day.dayLoad', {
-                    count: view.counts.total,
+                    count: dayLoad,
                     capacity: view.capacity.daily,
                   })}
                 </span>
               ) : null}
-              {view.capacity.daily !== null && view.counts.total >= view.capacity.daily ? (
+              {view.capacity.daily !== null && dayLoad >= view.capacity.daily ? (
                 <Badge variant="warning">{t('orders.day.full')}</Badge>
               ) : null}
             </p>
@@ -316,6 +322,27 @@ export default async function OrdersDayPage({
                   <ul className="grid gap-3">
                     {group.orders.map((order) => (
                       <li key={order.id}>{renderOrder(order)}</li>
+                    ))}
+                    {/* M7-1: le consegne degli abbonamenti che non sono ancora ordini. */}
+                    {group.subscriptionDeliveries.map((delivery) => (
+                      <li key={delivery.subscriptionId} data-testid="day-planned-subscription">
+                        <Link
+                          href={routes.orders.subscription(delivery.subscriptionId)}
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-dashed bg-muted/30 p-4 text-sm transition-colors hover:bg-muted/50"
+                        >
+                          <Badge variant="info">
+                            <Repeat aria-hidden="true" />
+                            {t('orders.day.plannedBadge')}
+                          </Badge>
+                          <span className="min-w-0 font-medium">
+                            <span className="tabular-nums">{delivery.numberLabel}</span> ·{' '}
+                            {delivery.customerName}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {t(`orders.modes.${delivery.fulfillmentMode}`)}
+                          </span>
+                        </Link>
+                      </li>
                     ))}
                   </ul>
                 </section>

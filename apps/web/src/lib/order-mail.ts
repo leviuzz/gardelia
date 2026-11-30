@@ -28,6 +28,9 @@ export function orderMailDeps(): OrderMailDeps {
       // M2-2: l'invito a Floral Care porta alla pagina pubblica del servizio.
       storeService: (shopSlug, serviceId) =>
         `${base}${publicStoreRoutes(shopSlug).service(serviceId)}`,
+      // M7-1: l'abbonamento di consegne nel gestionale (l'email ai gestori quando chi compra annulla).
+      deliverySubscription: (tenantSlug, subscriptionId) =>
+        `${base}${tenantRoutes(tenantSlug).orders.subscription(subscriptionId)}`,
     },
   };
 }

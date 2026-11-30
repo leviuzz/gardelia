@@ -95,13 +95,29 @@ export default async function DeleteShopPage({
       {overview.blockers.length > 0 ? (
         <Alert variant="warning" data-testid="delete-blocked">
           <AlertDescription className="space-y-2">
-            <p>{t('deleteShop.blocked', { count: overview.openOrders })}</p>
-            <Link
-              href={routes.orders.list()}
-              className="font-medium underline-offset-4 hover:underline"
-            >
-              {t('deleteShop.goToOrders')}
-            </Link>
+            {overview.openOrders > 0 ? (
+              <>
+                <p>{t('deleteShop.blocked', { count: overview.openOrders })}</p>
+                <Link
+                  href={routes.orders.list()}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {t('deleteShop.goToOrders')}
+                </Link>
+              </>
+            ) : null}
+            {/* M7-1: gli abbonamenti di consegne attivi bloccano come gli ordini in corso. */}
+            {overview.openSubscriptions > 0 ? (
+              <>
+                <p>{t('deleteShop.blockedSubscriptions', { count: overview.openSubscriptions })}</p>
+                <Link
+                  href={routes.orders.subscriptions()}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {t('deleteShop.goToSubscriptions')}
+                </Link>
+              </>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : (

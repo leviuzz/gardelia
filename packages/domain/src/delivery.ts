@@ -127,9 +127,19 @@ export function windowsOn<T extends DeliveryWindowRule>(
   windows: readonly T[],
   date: CalendarDate,
 ): T[] {
-  const day = dayOfWeek(date);
+  return windowsOnWeekday(windows, dayOfWeek(date));
+}
+
+/**
+ * Le fasce di un giorno della settimana (0 = domenica … 6 = sabato), nell'ordine dell'orario: il
+ * modulo «Flores cada semana» e il piano della settimana di un preventivo (M7-1).
+ */
+export function windowsOnWeekday<T extends DeliveryWindowRule>(
+  windows: readonly T[],
+  weekday: number,
+): T[] {
   return windows
-    .filter((window) => window.weekdays.includes(day))
+    .filter((window) => window.weekdays.includes(weekday))
     .sort((a, b) => a.startMinutes - b.startMinutes || a.endMinutes - b.endMinutes);
 }
 
