@@ -99,6 +99,7 @@ import {
 import { claimOnceNoticeTx } from '../order-message-internals';
 import { markOrderFirstResponseTx } from '../order-response-internals';
 import { lockRequestOfQuoteTx } from '../service-request-thread-internals';
+import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
 import { consumeStockTx } from './inventory';
 import { consumeReservationTx, releaseReservationTx } from './inventory-reservations';
@@ -1219,7 +1220,7 @@ export async function createOrderFromQuote(
       },
     });
     // I materiali dell'ordine si mettono da parte (ADR-072).
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     // La richiesta è fatta: si chiude (la conversazione continua sull'ordine).
     if (
       request &&
@@ -1347,7 +1348,7 @@ export async function updateOrderFulfillment(
     await tx.order.update({ where: { id: order.id }, data: changes });
     // Nuovo giorno: l'apartado dei materiali lo segue (ADR-072), e il link per seguire l'ordine
     // vale fino a 30 giorni dopo la nuova consegna (M0).
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await extendOrderPublicLinkTx(tx, ctx, order.id, changes.scheduledDate ?? null);
     // Una richiesta di conferma già fatta si ritira se l'ordine non è più quello chiesto (M3-2).
     await settlePendingOrderEditTx(tx, ctx, order.id);
@@ -1469,7 +1470,7 @@ export async function changeOrderStatus(
     });
     // L'apartado segue lo stato (ADR-072): un ordine confermato prima di questa versione lo prende
     // qui, uno tornato indietro da "Listo" senza scarico lo riprende.
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderStatusChanged,
       entityType: 'Order',
@@ -1518,7 +1519,7 @@ async function consumeOrderMaterials(
   const lines = await orderStockRequest(tx, ctx.tenantId, order.id);
   const reservationId = await activeOrderReservationId(tx, ctx, order.id);
   if (lines.length === 0) {
-    if (reservationId) await releaseReservationTx(tx, ctx, reservationId);
+    if (reservationId) await releaseReservationTx(tx, memberScope(ctx), reservationId);
     return null;
   }
   try {
@@ -1539,7 +1540,7 @@ async function consumeOrderMaterials(
     // prima di scrivere: l'apartado, se c'era, si libera.
     if (error instanceof ValidationError) {
       logger.warn({ orderId: order.id }, "materiali dell'ordine non scaricati: fuori dai limiti");
-      if (reservationId) await releaseReservationTx(tx, ctx, reservationId);
+      if (reservationId) await releaseReservationTx(tx, memberScope(ctx), reservationId);
       return null;
     }
     throw error;
@@ -1585,7 +1586,7 @@ export async function cancelOrder(
       data: { status: 'CANCELLED', statusChangedAt: new Date(), cancelReason: reason },
     });
     // La merce messa da parte per l'ordine torna disponibile (ADR-072).
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await tx.orderStatusEvent.create({
       data: {
         tenantId: ctx.tenantId,
@@ -1662,7 +1663,7 @@ export async function acceptOnlineOrder(
       where: { id: order.id },
       data: { status: 'CONFIRMED', statusChangedAt: new Date() },
     });
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await tx.orderStatusEvent.create({
       data: {
         tenantId: ctx.tenantId,
@@ -2093,7 +2094,7 @@ async function insertOrderLine(
     });
   }
   await recalculateOrderTotals(tx, ctx, order);
-  await syncOrderReservationTx(tx, ctx, order.id);
+  await syncOrderReservationTx(tx, memberScope(ctx), order.id);
   await settlePendingOrderEditTx(tx, ctx, order.id);
   await recordAudit(tx, ctx, {
     action: AUDIT_ACTIONS.orderLineAdded,
@@ -2178,7 +2179,7 @@ export async function updateOrderLineQuantity(
       data: { quantity, lineTotalMinor: quantity * line.unitPriceMinor },
     });
     await recalculateOrderTotals(tx, ctx, order);
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await settlePendingOrderEditTx(tx, ctx, order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderLineUpdated,
@@ -2213,7 +2214,7 @@ export async function removeOrderLine(
     }
     await tx.orderLine.delete({ where: { id: line.id } });
     await recalculateOrderTotals(tx, ctx, order);
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await settlePendingOrderEditTx(tx, ctx, order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderLineRemoved,
@@ -2353,7 +2354,7 @@ export async function confirmDraftOrder(
         createdById: ctx.userId,
       },
     });
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     const recipient = mail ? await confirmationRecipientTx(tx, ctx, order, requested) : null;
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderConfirmed,

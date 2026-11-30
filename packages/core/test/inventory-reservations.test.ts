@@ -34,6 +34,7 @@ import {
   type TenantContext,
 } from '../src/index';
 import { assignTenantPlan } from '../src/platform';
+import { jobWriteScope, loadJobScope, memberScope } from '../src/scope';
 import { createTestShop, itemInput, type TestShop } from '../src/testing';
 
 const db = getDb();
@@ -364,7 +365,7 @@ describe('per gli ordini', () => {
     const expiresOn = addDays(todayInTimeZone(ctx.timezone), 2);
     // Lo staff può farlo da un ordine: i permessi li controlla chi chiama.
     const reserved = await withTenantContext(db, ctx, (tx) =>
-      reserveStockTx(tx, ctx, {
+      reserveStockTx(tx, memberScope(ctx), {
         label: 'PED-0007',
         expiresOn,
         lines: [
@@ -383,7 +384,7 @@ describe('per gli ordini', () => {
 
     // Solo prodotti non controllati: niente da apartar.
     const none = await withTenantContext(db, ctx, (tx) =>
-      reserveStockTx(tx, ctx, {
+      reserveStockTx(tx, memberScope(ctx), {
         label: 'PED-0008',
         expiresOn,
         lines: [{ catalogItemId: kit.ribbon.id, quantity: 2 }],
@@ -411,10 +412,12 @@ describe('per gli ordini', () => {
 
     // Liberare un apartado già usato non fa nulla; uno attivo si libera una volta.
     expect(
-      await withTenantContext(db, ctx, (tx) => releaseReservationTx(tx, ctx, reservationId)),
+      await withTenantContext(db, ctx, (tx) =>
+        releaseReservationTx(tx, memberScope(ctx), reservationId),
+      ),
     ).toBe(false);
     const other = await withTenantContext(db, ctx, (tx) =>
-      reserveStockTx(tx, ctx, {
+      reserveStockTx(tx, memberScope(ctx), {
         label: 'PED-0009',
         expiresOn,
         lines: [{ catalogItemId: kit.rose.id, quantity: 5 }],
@@ -422,13 +425,64 @@ describe('per gli ordini', () => {
       }),
     );
     const otherId = other.reservationId ?? '';
-    expect(await withTenantContext(db, ctx, (tx) => releaseReservationTx(tx, ctx, otherId))).toBe(
-      true,
-    );
-    expect(await withTenantContext(db, ctx, (tx) => releaseReservationTx(tx, ctx, otherId))).toBe(
-      false,
-    );
+    expect(
+      await withTenantContext(db, ctx, (tx) => releaseReservationTx(tx, memberScope(ctx), otherId)),
+    ).toBe(true);
+    expect(
+      await withTenantContext(db, ctx, (tx) => releaseReservationTx(tx, memberScope(ctx), otherId)),
+    ).toBe(false);
     expect((await getInventoryItem(kit.shop.owner, kit.roseItemId)).reserved).toBe(0);
+  });
+
+  it('da un lavoro senza utente (M7): apartado e liberazione senza autore, col nome del lavoro', async () => {
+    const kit = await createKit();
+    const tenantId = kit.shop.owner.tenantId;
+    const expiresOn = addDays(todayInTimeZone(kit.shop.owner.timezone), 2);
+    const reservationId = await withTenantContext(db, { tenantId, userId: null }, async (tx) => {
+      const job = await loadJobScope(tx, tenantId, 'subscriptions.orders');
+      if (!job) throw new Error('fioreria non attiva');
+      const created = await reserveStockTx(tx, jobWriteScope(job), {
+        label: 'PED-0010',
+        expiresOn,
+        lines: [{ catalogItemId: kit.rose.id, quantity: 4 }],
+        confirmShortage: true,
+      });
+      return created.reservationId ?? '';
+    });
+    expect((await getInventoryItem(kit.shop.owner, kit.roseItemId)).reserved).toBe(4);
+    expect(
+      await withTenantContext(db, { tenantId, userId: null }, async (tx) => {
+        const job = await loadJobScope(tx, tenantId, 'subscriptions.orders');
+        if (!job) throw new Error('fioreria non attiva');
+        return releaseReservationTx(tx, jobWriteScope(job), reservationId);
+      }),
+    ).toBe(true);
+    expect((await getInventoryItem(kit.shop.owner, kit.roseItemId)).reserved).toBe(0);
+
+    const { reservation, events } = await withSystemContext(
+      db,
+      { reason: 'test: apartado di un lavoro' },
+      async (tx) => ({
+        reservation: await tx.inventoryReservation.findUniqueOrThrow({
+          where: { id: reservationId },
+          select: { createdById: true, closedById: true, status: true },
+        }),
+        events: await tx.auditLog.findMany({
+          where: { tenantId, entityId: reservationId },
+          select: { action: true, actorUserId: true, metadata: true },
+          orderBy: { createdAt: 'asc' },
+        }),
+      }),
+    );
+    expect(reservation).toEqual({ createdById: null, closedById: null, status: 'RELEASED' });
+    expect(events.map((event) => event.action)).toEqual([
+      'inventory.reservation_created',
+      'inventory.reservation_released',
+    ]);
+    for (const event of events) {
+      expect(event.actorUserId).toBeNull();
+      expect(event.metadata).toMatchObject({ job: 'subscriptions.orders' });
+    }
   });
 
   it('fase di prova (D-29): senza abbonamento si apparta solo la merce controllata', async () => {
@@ -436,7 +490,7 @@ describe('per gli ordini', () => {
     const rose = await createCatalogItem(basic.owner, itemInput());
     const ctx = basic.owner;
     const result = await withTenantContext(db, ctx, (tx) =>
-      reserveStockTx(tx, ctx, {
+      reserveStockTx(tx, memberScope(ctx), {
         label: 'PED-0001',
         expiresOn: todayInTimeZone(ctx.timezone),
         lines: [{ catalogItemId: rose.id, quantity: 3 }],
@@ -509,7 +563,9 @@ describe('ruoli e isolamento', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
     // Dalla transazione di B l'apartado di A non esiste.
     await expect(
-      withTenantContext(db, owner, (tx) => releaseReservationTx(tx, owner, reservationId)),
+      withTenantContext(db, owner, (tx) =>
+        releaseReservationTx(tx, memberScope(owner), reservationId),
+      ),
     ).rejects.toBeInstanceOf(NotFoundError);
 
     expect(await getInventoryItem(a.shop.owner, a.roseItemId)).toMatchObject({

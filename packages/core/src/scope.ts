@@ -63,6 +63,17 @@ export function scopeTimezone(scope: WriteScope): string {
   return scope.kind === 'member' ? scope.ctx.timezone : scope.job.timezone;
 }
 
+/**
+ * Fioreria e fuso di chi scrive: quello che serve alle letture comuni dei due casi (es. la merce
+ * apartada che vale oggi nel calendario della fioreria).
+ */
+export function scopeTenant(scope: WriteScope): {
+  readonly tenantId: string;
+  readonly timezone: string;
+} {
+  return { tenantId: scopeTenantId(scope), timezone: scopeTimezone(scope) };
+}
+
 /** L'utente che agisce, o null per un lavoro automatico. */
 export function scopeUserId(scope: WriteScope): string | null {
   return scope.kind === 'member' ? scope.ctx.userId : null;

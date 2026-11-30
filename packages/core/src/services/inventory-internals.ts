@@ -25,6 +25,15 @@ import {
 import type { TenantContext } from '../context';
 import { ValidationError } from '../errors';
 
+/**
+ * La fioreria per le letture e i lock della merce: un membro (`TenantContext`) o un lavoro senza
+ * utente (`scopeTenant` di uno `WriteScope`, ADR-075 §8). Niente utente: chi scrive lo passa a parte.
+ */
+export interface InventoryTenant {
+  readonly tenantId: string;
+  readonly timezone: string;
+}
+
 /** Prodotto controllato letto con la riga bloccata, con i dati del catalogo che servono. */
 export interface LockedInventoryItem {
   readonly id: string;
@@ -76,7 +85,7 @@ function toLocked(row: LockedRow): LockedInventoryItem {
  */
 export async function lockInventoryItems(
   tx: TransactionClient,
-  ctx: TenantContext,
+  ctx: Pick<InventoryTenant, 'tenantId'>,
   by: { readonly ids: readonly string[] } | { readonly catalogItemIds: readonly string[] },
 ): Promise<Map<string, LockedInventoryItem>> {
   const values = 'ids' in by ? by.ids : by.catalogItemIds;
@@ -199,7 +208,7 @@ export function missingFor(item: LockedInventoryItem, quantity: number, reserved
 }
 
 /** Oggi nel calendario della fioreria, come una colonna `@db.Date` (mezzanotte UTC). */
-export function shopToday(ctx: TenantContext): Date {
+export function shopToday(ctx: Pick<InventoryTenant, 'timezone'>): Date {
   const today = todayInTimeZone(ctx.timezone);
   return new Date(Date.UTC(today.year, today.month - 1, today.day));
 }
@@ -213,7 +222,7 @@ export function shopToday(ctx: TenantContext): Date {
  * Gli apartados che tolgono merce dal disponibile oggi: attivi, non vencidos e già cominciati
  * (`holdsFrom`, per quelli degli ordini: ADR-072).
  */
-export function holdingReservationWhere(ctx: TenantContext) {
+export function holdingReservationWhere(ctx: InventoryTenant) {
   const today = shopToday(ctx);
   return {
     tenantId: ctx.tenantId,
@@ -225,7 +234,7 @@ export function holdingReservationWhere(ctx: TenantContext) {
 
 export async function reservedQuantities(
   tx: TransactionClient,
-  ctx: TenantContext,
+  ctx: InventoryTenant,
   options: {
     readonly inventoryItemIds?: readonly string[];
     readonly excludeReservationId?: string;

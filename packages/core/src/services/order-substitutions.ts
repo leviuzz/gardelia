@@ -43,6 +43,7 @@ import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import type { OrderMailDeps } from '../order-mail';
+import { memberScope } from '../scope';
 import { checkStockTx } from './inventory';
 import { postShopQuestion } from './order-messages';
 import { orderStockRequest } from './order-inventory';
@@ -498,7 +499,7 @@ export async function substituteOrderIngredient(
       where: { id: line.id, tenantId: ctx.tenantId },
       data: { snapshot: nextSnapshot as unknown as Prisma.InputJsonValue, unitCostMinor },
     });
-    await syncOrderReservationTx(tx, ctx, order.id);
+    await syncOrderReservationTx(tx, memberScope(ctx), order.id);
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.orderIngredientSubstituted,
       entityType: 'Order',
