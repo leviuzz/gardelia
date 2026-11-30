@@ -38,6 +38,13 @@ const CODES = [
   'quote_is_weekly',
   'quote_weekly_plan_outdated',
   'quote_weekly_care_quote',
+  'quote_not_weekly',
+  'delivery_subscription_customer_archived',
+  'delivery_subscription_closed',
+  'subscription_delivery_not_scheduled',
+  'subscription_delivery_ordered',
+  'subscription_delivery_skipped',
+  'subscription_delivery_not_skipped',
 ];
 
 describe('i testi di M7', () => {

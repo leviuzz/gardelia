@@ -34,6 +34,7 @@ import {
   onlineOrderExpiredShopEmail,
   onlineOrderReceivedEmail,
   onlineOrderStepEmail,
+  subscriptionOrderCreatedEmail,
   onlineOrderWithdrawnEmail,
   orderChangeAnsweredShopEmail,
   orderChangeAskedEmail,
@@ -336,6 +337,49 @@ export async function buyerOrderMail(
     default:
       return null;
   }
+}
+
+/**
+ * M7-1 «Flores cada semana»: l'ordine della settimana è nato da solo, già confermato. A chi ha
+ * l'abbonamento dal suo conto (l'ordine è online con chi compra), con il totale e come pagare; null
+ * per un cliente del banco o un conto cancellato. Dentro la transazione, DOPO l'ordine.
+ */
+export async function subscriptionOrderMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  orderId: string,
+  subscriptionLabel: string,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const order = await tx.order.findFirst({ where: { tenantId, id: orderId } });
+  if (!order?.placedOnline || !order.buyerUserId) return null;
+  const [buyer, tenant, store] = await Promise.all([
+    tx.user.findUnique({
+      where: { id: order.buyerUserId },
+      select: { name: true, email: true },
+    }),
+    tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { displayName: true, contactEmail: true },
+    }),
+    tx.onlineStore.findUnique({
+      where: { tenantId },
+      select: { paymentMethods: true, paymentInstructions: true },
+    }),
+  ]);
+  if (!buyer) return null;
+  return subscriptionOrderCreatedEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts: orderFacts(tenant.displayName, order),
+    subscriptionLabel,
+    paymentMethods: ((store?.paymentMethods ?? []) as StorePaymentMethod[]).map(
+      (method) => PAYMENT_LABELS[method],
+    ),
+    paymentInstructions: store?.paymentInstructions ?? null,
+    url: buyerOrderUrl(order.id, deps),
+    replyTo: tenant.contactEmail,
+  });
 }
 
 /**

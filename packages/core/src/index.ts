@@ -630,6 +630,7 @@ export { runCareMaintenance, type CareMaintenanceResult } from './jobs/care';
 export * from './services/public-links';
 export * from './services/quotes';
 export * from './services/quote-weekly-plans';
+export * from './services/delivery-subscriptions';
 export type { QuoteWeeklyPlanDto } from './quote-weekly-plan-internals';
 export * from './services/recipes';
 export * from './services/team';

@@ -219,7 +219,14 @@
       "review_subscription_later": "Di un abbonamento si dà un'opinione sola, sulla prima consegna.",
       "quote_is_weekly": "Questo preventivo si ripete ogni settimana: crea l'abbonamento invece dell'ordine.",
       "quote_weekly_plan_outdated": "Il piano «Ogni settimana» non vale più (data passata, giorno chiuso o fascia cambiata): correggilo prima di inviare.",
-      "quote_weekly_care_quote": "Un preventivo di Floral Care non si ripete ogni settimana."
+      "quote_weekly_care_quote": "Un preventivo di Floral Care non si ripete ogni settimana.",
+      "quote_not_weekly": "Questo preventivo non si ripete ogni settimana: crea l'ordine.",
+      "delivery_subscription_customer_archived": "Il cliente è archiviato: ripristinalo prima di creare l'abbonamento.",
+      "delivery_subscription_closed": "L'abbonamento è finito: non si cambia più.",
+      "subscription_delivery_not_scheduled": "Quel giorno non c'è una consegna in programma.",
+      "subscription_delivery_ordered": "L'ordine di quella consegna c'è già: se non serve, annulla l'ordine.",
+      "subscription_delivery_skipped": "Quella consegna è già saltata.",
+      "subscription_delivery_not_skipped": "Quella consegna non è saltata."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",

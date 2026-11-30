@@ -219,7 +219,14 @@
       "review_subscription_later": "De una suscripción se da una sola opinión, en la primera entrega.",
       "quote_is_weekly": "Esta cotización se repite cada semana: crea la suscripción en lugar del pedido.",
       "quote_weekly_plan_outdated": "El plan semanal ya no es válido (fecha pasada, día cerrado u horario cambiado): corrígelo antes de enviar.",
-      "quote_weekly_care_quote": "Una cotización de Floral Care no se repite cada semana."
+      "quote_weekly_care_quote": "Una cotización de Floral Care no se repite cada semana.",
+      "quote_not_weekly": "Esta cotización no se repite cada semana: crea el pedido.",
+      "delivery_subscription_customer_archived": "El cliente está archivado: restáuralo antes de crear la suscripción.",
+      "delivery_subscription_closed": "La suscripción ya terminó: no se puede cambiar.",
+      "subscription_delivery_not_scheduled": "Ese día no hay una entrega programada.",
+      "subscription_delivery_ordered": "El pedido de esa entrega ya está creado: si no se necesita, cancela el pedido.",
+      "subscription_delivery_skipped": "Esa entrega ya está saltada.",
+      "subscription_delivery_not_skipped": "Esa entrega no está saltada."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",

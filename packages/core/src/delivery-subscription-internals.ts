@@ -1,0 +1,548 @@
+/**
+ * «Fiori ogni settimana» (marketplace M7-1, ADR-095): i pezzi comuni dell'abbonamento di consegne
+ * (`CustomerSubscription` di tipo `DELIVERY`) per la fioreria, per chi compra e per il lavoro di
+ * ogni giorno.
+ *
+ *  - **Il lock:** prima la richiesta (se c'è), poi il preventivo, poi l'abbonamento, poi l'ordine;
+ *    `lockDeliverySubscriptionTx` blocca solo abbonamenti di consegne: un contratto di Floral Care
+ *    con lo stesso ID non c'è (404), e viceversa (`lockSubscription` di Floral Care vuole `CARE`).
+ *  - **Le consegne:** il calendario (giorno, partenza, fine), i salti, gli ordini già nati e i
+ *    giorni chiusi, letti qui; le decisioni sono nel dominio (`delivery-subscriptions.ts`).
+ *  - **`createSubscriptionOrdersTx`:** l'ordine di ogni consegna da oggi a 2 giorni, già confermato
+ *    e con la merce messa da parte; un giorno chiuso (non rimesso a mano) diventa un salto `CLOSED`.
+ *    Comune alla fioreria (creazione, «Annulla il salto») e al lavoro di ogni giorno: chi scrive è
+ *    uno `WriteScope`. Un ordine per consegna, anche annullato (indice unico): mai doppio.
+ *  - Le email partono dopo il commit: qui si preparano soltanto.
+ */
+import type { TransactionClient } from '@floral/db';
+import {
+  AUDIT_ACTIONS,
+  DELIVERY_SUBSCRIPTION_LIMITS,
+  addDays,
+  formatMoney,
+  formatOrderNumber,
+  formatSubscriptionNumber,
+  orderPaymentStatus,
+  subscriptionDeliveriesDue,
+  toIsoDate,
+  type AcquisitionSource,
+  type CalendarDate,
+  type CurrencyCode,
+  type CustomerSubscriptionStatus,
+  type DeliveryClosedRules,
+  type FulfillmentMode,
+  type OrderPaymentStatus,
+  type OrderStatus,
+  type SubscriptionSkipReason,
+  type SubscriptionSkipRecord,
+  type WeeklyScheduleRule,
+} from '@floral/domain';
+import { loadWeeklyRulesTx } from './delivery-calendar';
+import {
+  subscriptionDeliveryRestoredEmail,
+  subscriptionDeliverySkippedEmail,
+  type DeliverySubscriptionEmailFacts,
+} from './email-templates';
+import { logger } from './logger';
+import type { EmailMessage } from './mailer';
+import { subscriptionOrderMailTx, type OrderMailDeps } from './order-mail';
+import { recordScopeAudit, scopeTenantId, scopeUserId, type WriteScope } from './scope';
+import { syncOrderReservationTx } from './services/order-reservation';
+import { dateToParts, nextTenantCounter, partsToDate } from './services/quote-internals';
+
+const LOCALE = 'es-MX';
+
+// -----------------------------------------------------------------------------
+// L'abbonamento
+// -----------------------------------------------------------------------------
+
+/** Le colonne di un abbonamento di consegne che servono a chi lo usa. */
+export const deliverySubscriptionSelect = {
+  id: true,
+  number: true,
+  status: true,
+  customerId: true,
+  customerAddressId: true,
+  quoteId: true,
+  serviceRequestId: true,
+  weekday: true,
+  windowStartMinutes: true,
+  windowEndMinutes: true,
+  fulfillmentMode: true,
+  startDate: true,
+  endDate: true,
+  endedAt: true,
+  endReason: true,
+  endMessage: true,
+  currency: true,
+  perDeliverySubtotalMinor: true,
+  perDeliveryDiscountMinor: true,
+  perDeliveryFeeMinor: true,
+  perDeliveryTaxMinor: true,
+  perDeliveryTotalMinor: true,
+  acquisitionSource: true,
+  createdAt: true,
+} as const;
+
+/** Un abbonamento di consegne (le colonne che il CHECK rende obbligatorie, già senza null). */
+export interface DeliverySubscriptionRow {
+  readonly id: string;
+  readonly number: number;
+  readonly status: CustomerSubscriptionStatus;
+  readonly customerId: string;
+  readonly customerAddressId: string | null;
+  readonly quoteId: string | null;
+  readonly serviceRequestId: string | null;
+  readonly weekday: number;
+  readonly windowStartMinutes: number | null;
+  readonly windowEndMinutes: number | null;
+  readonly fulfillmentMode: FulfillmentMode;
+  readonly startDate: Date;
+  readonly endDate: Date | null;
+  readonly endedAt: Date | null;
+  readonly endReason: string | null;
+  readonly endMessage: string | null;
+  readonly currency: string;
+  readonly perDeliverySubtotalMinor: number;
+  readonly perDeliveryDiscountMinor: number;
+  readonly perDeliveryFeeMinor: number;
+  readonly perDeliveryTaxMinor: number;
+  readonly perDeliveryTotalMinor: number;
+  readonly acquisitionSource: AcquisitionSource;
+  readonly createdAt: Date;
+}
+
+type SelectedRow = {
+  readonly [K in keyof DeliverySubscriptionRow]: K extends
+    | 'weekday'
+    | 'fulfillmentMode'
+    | 'perDeliverySubtotalMinor'
+    | 'perDeliveryDiscountMinor'
+    | 'perDeliveryFeeMinor'
+    | 'perDeliveryTaxMinor'
+    | 'perDeliveryTotalMinor'
+    ? DeliverySubscriptionRow[K] | null
+    : DeliverySubscriptionRow[K];
+};
+
+/** La riga letta, con le colonne del tipo `DELIVERY` (il CHECK le vuole tutte) senza null. */
+export function toDeliverySubscriptionRow(row: SelectedRow): DeliverySubscriptionRow {
+  return {
+    ...row,
+    weekday: row.weekday ?? 0,
+    fulfillmentMode: row.fulfillmentMode ?? 'PICKUP',
+    perDeliverySubtotalMinor: row.perDeliverySubtotalMinor ?? 0,
+    perDeliveryDiscountMinor: row.perDeliveryDiscountMinor ?? 0,
+    perDeliveryFeeMinor: row.perDeliveryFeeMinor ?? 0,
+    perDeliveryTaxMinor: row.perDeliveryTaxMinor ?? 0,
+    perDeliveryTotalMinor: row.perDeliveryTotalMinor ?? 0,
+  };
+}
+
+/**
+ * L'abbonamento di consegne bloccato (FOR UPDATE) nella fioreria, o null: un ID di un'altra
+ * fioreria, o un contratto di Floral Care, non c'è.
+ */
+export async function lockDeliverySubscriptionTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+): Promise<DeliverySubscriptionRow | null> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "CustomerSubscription"
+    WHERE "tenantId" = ${tenantId}::uuid AND "id" = ${subscriptionId}::uuid AND "kind" = 'DELIVERY'
+    FOR UPDATE`;
+  if (rows.length === 0) return null;
+  return readDeliverySubscriptionTx(tx, tenantId, subscriptionId);
+}
+
+/** L'abbonamento di consegne senza lock (letture), o null. */
+export async function readDeliverySubscriptionTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+): Promise<DeliverySubscriptionRow | null> {
+  const row = await tx.customerSubscription.findFirst({
+    where: { tenantId, id: subscriptionId, kind: 'DELIVERY' },
+    select: deliverySubscriptionSelect,
+  });
+  return row ? toDeliverySubscriptionRow(row) : null;
+}
+
+/** Il calendario dell'abbonamento: il giorno, da quando, fino a quando (null senza fine). */
+export function deliveryScheduleOf(row: DeliverySubscriptionRow): WeeklyScheduleRule {
+  return {
+    weekday: row.weekday,
+    startDate: dateToParts(row.startDate)!,
+    endDate: dateToParts(row.endDate),
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Le consegne di un periodo
+// -----------------------------------------------------------------------------
+
+export interface SubscriptionOrderRow {
+  readonly id: string;
+  readonly number: number;
+  readonly date: CalendarDate;
+  readonly status: OrderStatus;
+  readonly paymentStatus: OrderPaymentStatus;
+  readonly totalMinor: number;
+}
+
+export interface DeliveryState {
+  readonly skips: readonly SubscriptionSkipRecord[];
+  /** I giorni che hanno già il loro ordine (anche annullato). */
+  readonly orderedDates: readonly CalendarDate[];
+  readonly orders: readonly SubscriptionOrderRow[];
+  readonly closed: DeliveryClosedRules;
+}
+
+/** Salti, ordini nati e giorni chiusi dell'abbonamento da `from` a `to` (compresi). */
+export async function loadDeliveryStateTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  from: CalendarDate,
+  to: CalendarDate,
+): Promise<DeliveryState> {
+  const skips = await tx.customerSubscriptionSkip.findMany({
+    where: {
+      tenantId,
+      subscriptionId,
+      date: { gte: partsToDate(from), lte: partsToDate(to) },
+    },
+    select: { date: true, reason: true, undoneAt: true },
+  });
+  const orders = await tx.order.findMany({
+    where: {
+      tenantId,
+      subscriptionId,
+      subscriptionDate: { gte: partsToDate(from), lte: partsToDate(to) },
+    },
+    orderBy: { subscriptionDate: 'asc' },
+    select: {
+      id: true,
+      number: true,
+      subscriptionDate: true,
+      status: true,
+      paymentStatus: true,
+      totalMinor: true,
+    },
+  });
+  const rules = await loadWeeklyRulesTx(tx, tenantId, from, to);
+  const orderRows = orders.map((order) => ({
+    id: order.id,
+    number: order.number,
+    date: dateToParts(order.subscriptionDate)!,
+    status: order.status,
+    paymentStatus: order.paymentStatus,
+    totalMinor: order.totalMinor,
+  }));
+  return {
+    skips: skips.map((skip) => ({
+      date: dateToParts(skip.date)!,
+      reason: skip.reason as SubscriptionSkipReason,
+      undone: skip.undoneAt !== null,
+    })),
+    orderedDates: orderRows.map((order) => order.date),
+    orders: orderRows,
+    closed: { closedWeekdays: rules.closedWeekdays, closures: rules.closures },
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Chi ha l'abbonamento dal suo conto (per le email)
+// -----------------------------------------------------------------------------
+
+export interface SubscriptionBuyer {
+  readonly userId: string;
+  readonly name: string;
+  readonly email: string;
+}
+
+/** Chi ha fatto la richiesta «Flores cada semana», se ha ancora il conto; null per il banco. */
+export async function subscriptionBuyerTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: Pick<DeliverySubscriptionRow, 'serviceRequestId'>,
+): Promise<SubscriptionBuyer | null> {
+  if (!row.serviceRequestId) return null;
+  const request = await tx.serviceRequest.findFirst({
+    where: { tenantId, id: row.serviceRequestId },
+    select: { buyerUserId: true },
+  });
+  if (!request?.buyerUserId) return null;
+  const user = await tx.user.findUnique({
+    where: { id: request.buyerUserId },
+    select: { name: true, email: true },
+  });
+  return user ? { userId: request.buyerUserId, name: user.name, email: user.email } : null;
+}
+
+/** «jueves 14 de enero» (una data del calendario, senza ora), nella lingua del mercato. */
+export function deliveryDateLabelEs(date: CalendarDate): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(partsToDate(date));
+}
+
+/** Il prezzo di ogni consegna già scritto («$730.00»). */
+export function perDeliveryLabel(row: DeliverySubscriptionRow): string {
+  return formatMoney(row.perDeliveryTotalMinor, row.currency as CurrencyCode, LOCALE);
+}
+
+/** La pagina della richiesta nel conto di chi compra (dove vede l'abbonamento), o "Mi cuenta". */
+export function buyerSubscriptionUrl(row: DeliverySubscriptionRow, deps: OrderMailDeps): string {
+  return row.serviceRequestId && deps.links.buyerServiceRequest
+    ? deps.links.buyerServiceRequest(row.serviceRequestId)
+    : deps.links.account;
+}
+
+async function emailFactsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+): Promise<DeliverySubscriptionEmailFacts & { readonly replyTo: string | null }> {
+  const tenant = await tx.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { displayName: true, contactEmail: true },
+  });
+  return {
+    shopName: tenant.displayName,
+    numberLabel: formatSubscriptionNumber(row.number),
+    replyTo: tenant.contactEmail,
+  };
+}
+
+/** L'email «Sin entrega el …» (salto della fioreria o giorno chiuso), o null per il banco. */
+export async function skippedDeliveryMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  date: CalendarDate,
+  reason: 'SHOP' | 'CLOSED',
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const buyer = await subscriptionBuyerTx(tx, tenantId, row);
+  if (!buyer) return null;
+  const { replyTo, ...facts } = await emailFactsTx(tx, tenantId, row);
+  return subscriptionDeliverySkippedEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts,
+    reason,
+    dateLabel: deliveryDateLabelEs(date),
+    url: buyerSubscriptionUrl(row, deps),
+    replyTo,
+  });
+}
+
+/** L'email «La entrega del … sigue en pie» (la fioreria ha annullato un salto), o null. */
+export async function restoredDeliveryMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  date: CalendarDate,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const buyer = await subscriptionBuyerTx(tx, tenantId, row);
+  if (!buyer) return null;
+  const { replyTo, ...facts } = await emailFactsTx(tx, tenantId, row);
+  return subscriptionDeliveryRestoredEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts,
+    dateLabel: deliveryDateLabelEs(date),
+    url: buyerSubscriptionUrl(row, deps),
+    replyTo,
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Gli ordini di ogni settimana
+// -----------------------------------------------------------------------------
+
+export interface SubscriptionOrdersResult {
+  readonly orders: readonly {
+    readonly id: string;
+    readonly number: number;
+    readonly date: CalendarDate;
+  }[];
+  readonly closedDates: readonly CalendarDate[];
+  readonly mails: readonly EmailMessage[];
+}
+
+const NOTHING: SubscriptionOrdersResult = { orders: [], closedDates: [], mails: [] };
+
+/**
+ * Le consegne da oggi a 2 giorni senza ordine né salto: un giorno chiuso diventa un salto `CLOSED`
+ * (con l'avviso a chi compra), le altre un ordine già confermato con la merce messa da parte. Solo
+ * su un abbonamento attivo, già bloccato da chi chiama. La capienza non ferma niente (PROPOSTO):
+ * le consegne in programma contano già nei conti dei giorni.
+ */
+export async function createSubscriptionOrdersTx(
+  tx: TransactionClient,
+  scope: WriteScope,
+  row: DeliverySubscriptionRow,
+  today: CalendarDate,
+  mail: OrderMailDeps | null,
+): Promise<SubscriptionOrdersResult> {
+  if (row.status !== 'ACTIVE') return NOTHING;
+  const tenantId = scopeTenantId(scope);
+  const to = addDays(today, DELIVERY_SUBSCRIPTION_LIMITS.orderDaysBefore);
+  const state = await loadDeliveryStateTx(tx, tenantId, row.id, today, to);
+  const due = subscriptionDeliveriesDue({
+    schedule: deliveryScheduleOf(row),
+    today,
+    skips: state.skips,
+    orderedDates: state.orderedDates,
+    closed: state.closed,
+  });
+  if (due.order.length === 0 && due.closed.length === 0) return NOTHING;
+  const numberLabel = formatSubscriptionNumber(row.number);
+  const mails: EmailMessage[] = [];
+
+  for (const date of due.closed) {
+    await tx.customerSubscriptionSkip.create({
+      data: { tenantId, subscriptionId: row.id, date: partsToDate(date), reason: 'CLOSED' },
+    });
+    await recordScopeAudit(tx, scope, {
+      action: AUDIT_ACTIONS.deliverySubscriptionClosedDay,
+      entityType: 'CustomerSubscription',
+      entityId: row.id,
+      metadata: { number: numberLabel, date: toIsoDate(date) },
+    });
+    const message = mail
+      ? await skippedDeliveryMailTx(tx, tenantId, row, date, 'CLOSED', mail)
+      : null;
+    if (message) mails.push(message);
+  }
+
+  const orders: { id: string; number: number; date: CalendarDate }[] = [];
+  if (due.order.length > 0) {
+    const [lines, address, tenant, buyer] = [
+      await tx.customerSubscriptionLine.findMany({
+        where: { tenantId, subscriptionId: row.id },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      }),
+      row.fulfillmentMode === 'DELIVERY' && row.customerAddressId
+        ? await tx.customerAddress.findFirst({
+            where: { tenantId, id: row.customerAddressId, customerId: row.customerId },
+          })
+        : null,
+      await tx.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        select: { marketCountry: true },
+      }),
+      await subscriptionBuyerTx(tx, tenantId, row),
+    ];
+    // Senza voci (non succede: il preventivo inviato ne ha sempre) o senza l'indirizzo della
+    // consegna non si crea niente: lo dice il log, e la fioreria lo vede nella pagina (in
+    // programma, senza l'ordine).
+    if (lines.length === 0 || (row.fulfillmentMode === 'DELIVERY' && !address)) {
+      logger.warn({ tenantId, subscriptionId: row.id }, "ordine dell'abbonamento non creato");
+      return { orders, closedDates: due.closed, mails };
+    }
+    const userId = scopeUserId(scope);
+    for (const date of due.order) {
+      const number = await nextTenantCounter(tx, tenantId, 'order');
+      const order = await tx.order.create({
+        data: {
+          tenantId,
+          number,
+          customerId: row.customerId,
+          status: 'CONFIRMED',
+          currency: row.currency,
+          fulfillmentMode: row.fulfillmentMode,
+          scheduledDate: partsToDate(date),
+          windowStartMinutes: row.windowStartMinutes,
+          windowEndMinutes: row.windowEndMinutes,
+          ...(address
+            ? {
+                customerAddressId: address.id,
+                deliveryAddressLine1: address.addressLine1,
+                deliveryAddressLine2: address.addressLine2,
+                deliveryNeighborhood: address.neighborhood,
+                deliveryCity: address.city,
+                deliveryRegion: address.region,
+                deliveryPostalCode: address.postalCode,
+                deliveryCountryCode: tenant.marketCountry,
+                deliveryPlaceId: address.placeId,
+                deliveryLatitude: address.latitude,
+                deliveryLongitude: address.longitude,
+                deliveryCoordinatesAt: address.coordinatesAt,
+                deliveryNotes: address.deliveryNotes,
+                // Chi riceve e il suo telefono dalla rubrica, quando nasce ogni ordine (PROPOSTO).
+                recipientName: address.recipientName,
+                recipientPhone: address.recipientPhone,
+              }
+            : {}),
+          subtotalMinor: row.perDeliverySubtotalMinor,
+          discountMinor: row.perDeliveryDiscountMinor,
+          deliveryFeeMinor: row.perDeliveryFeeMinor,
+          taxMinor: row.perDeliveryTaxMinor,
+          totalMinor: row.perDeliveryTotalMinor,
+          paidMinor: 0,
+          paymentStatus: orderPaymentStatus(0, row.perDeliveryTotalMinor),
+          acquisitionSource: row.acquisitionSource,
+          // Segue chi ha l'abbonamento nel suo conto, come un ordine online già accettato.
+          ...(buyer ? { placedOnline: true, buyerUserId: buyer.userId } : {}),
+          subscriptionId: row.id,
+          subscriptionDate: partsToDate(date),
+          createdById: userId,
+        },
+        select: { id: true },
+      });
+      await tx.orderLine.createMany({
+        data: lines.map((line) => ({
+          tenantId,
+          orderId: order.id,
+          kind: line.kind,
+          catalogItemId: line.catalogItemId,
+          bouquetConfigurationId: line.bouquetConfigurationId,
+          description: line.description,
+          quantity: line.quantity,
+          unitPriceMinor: line.unitPriceMinor,
+          unitCostMinor: line.unitCostMinor,
+          lineTotalMinor: line.lineTotalMinor,
+          snapshot: line.snapshot ?? undefined,
+          previewJobId: line.previewJobId,
+          bouquetPhotoId: line.bouquetPhotoId,
+          sortOrder: line.sortOrder,
+        })),
+      });
+      await tx.orderStatusEvent.create({
+        data: {
+          tenantId,
+          orderId: order.id,
+          fromStatus: null,
+          toStatus: 'CONFIRMED',
+          createdById: userId,
+        },
+      });
+      // I materiali dell'ordine si mettono da parte (ADR-072), anche dal lavoro di ogni giorno.
+      await syncOrderReservationTx(tx, scope, order.id);
+      await recordScopeAudit(tx, scope, {
+        action: AUDIT_ACTIONS.orderFromSubscription,
+        entityType: 'Order',
+        entityId: order.id,
+        metadata: {
+          number: formatOrderNumber(number),
+          subscription: numberLabel,
+          date: toIsoDate(date),
+          mode: row.fulfillmentMode,
+        },
+      });
+      orders.push({ id: order.id, number, date });
+      const message = mail
+        ? await subscriptionOrderMailTx(tx, tenantId, order.id, numberLabel, mail)
+        : null;
+      if (message) mails.push(message);
+    }
+  }
+  return { orders, closedDates: due.closed, mails };
+}

@@ -122,6 +122,18 @@ export type ConflictReason =
   | 'quote_weekly_plan_outdated'
   /** Un preventivo di Floral Care (un extra del contratto) non si ripete ogni settimana. */
   | 'quote_weekly_care_quote'
+  /**
+   * M7-1: l'abbonamento nasce solo da un preventivo accettato con il piano della settimana, una
+   * volta sola, per un cliente attivo; salti, «Annulla il salto» e la fine valgono su un abbonamento
+   * attivo e su una consegna in programma (non passata, senza il suo ordine).
+   */
+  | 'quote_not_weekly'
+  | 'delivery_subscription_customer_archived'
+  | 'delivery_subscription_closed'
+  | 'subscription_delivery_not_scheduled'
+  | 'subscription_delivery_ordered'
+  | 'subscription_delivery_skipped'
+  | 'subscription_delivery_not_skipped'
   // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
   | 'review_hidden_reply'
   | 'review_already_reported'

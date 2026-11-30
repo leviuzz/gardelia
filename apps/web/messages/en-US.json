@@ -219,7 +219,14 @@
       "review_subscription_later": "A subscription gets one review, on its first delivery.",
       "quote_is_weekly": "This quote repeats every week: create the subscription instead of an order.",
       "quote_weekly_plan_outdated": "The weekly plan is no longer valid (past date, closed day or changed time slot): fix it before sending.",
-      "quote_weekly_care_quote": "A Floral Care quote doesn't repeat every week."
+      "quote_weekly_care_quote": "A Floral Care quote doesn't repeat every week.",
+      "quote_not_weekly": "This quote doesn't repeat every week: create the order.",
+      "delivery_subscription_customer_archived": "The customer is archived: restore them before creating the subscription.",
+      "delivery_subscription_closed": "The subscription has ended: it can't be changed.",
+      "subscription_delivery_not_scheduled": "There's no delivery scheduled that day.",
+      "subscription_delivery_ordered": "That delivery's order already exists: cancel the order if it isn't needed.",
+      "subscription_delivery_skipped": "That delivery is already skipped.",
+      "subscription_delivery_not_skipped": "That delivery isn't skipped."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
