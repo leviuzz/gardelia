@@ -11,6 +11,7 @@ import {
   dayLimits,
   daysInMonth,
   formatOrderNumber,
+  formatSubscriptionNumber,
   formatTimeOfDay,
   orderBalanceMinor,
   parseIsoDate,
@@ -25,7 +26,12 @@ import {
 } from '@floral/domain';
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
-import { loadCapacityRulesTx, loadOrderLoadsTx } from '../delivery-calendar';
+import {
+  loadCapacityRulesTx,
+  loadOrderLoadsTx,
+  loadPlannedDeliveriesTx,
+  type ScheduledSubscriptionDelivery,
+} from '../delivery-calendar';
 import { allowedOrderSteps } from './orders';
 import { dateToParts, formatDateParts, partsToDate, type DateParts } from './quote-internals';
 
@@ -60,11 +66,25 @@ export interface DayOrderDto {
   readonly nextSteps: readonly OrderStatus[];
 }
 
+/**
+ * M7-1: una consegna di un abbonamento in programma quel giorno, non ancora un ordine (nasce 2
+ * giorni prima): occupa un posto come un ordine.
+ */
+export interface DaySubscriptionDeliveryDto {
+  readonly subscriptionId: string;
+  /** «SUS-0012». */
+  readonly numberLabel: string;
+  readonly customerName: string;
+  readonly fulfillmentMode: FulfillmentMode;
+}
+
 export interface DayWindowGroup {
   /** null = in giornata. */
   readonly start: string | null;
   readonly end: string | null;
   readonly orders: readonly DayOrderDto[];
+  /** M7-1: le consegne degli abbonamenti in programma in questa fascia (non ancora ordini). */
+  readonly subscriptionDeliveries: readonly DaySubscriptionDeliveryDto[];
   /** M4-2: ordini al massimo in questa fascia quel giorno (null = senza limite o non è una fascia). */
   readonly capacity: number | null;
 }
@@ -94,6 +114,8 @@ export interface OrdersDayDto {
     readonly pickups: number;
     /** Ancora da consegnare o ritirare. */
     readonly pending: number;
+    /** M7-1: le consegne degli abbonamenti in programma (fuori da `total`, nei conti dei posti). */
+    readonly subscriptionDeliveries: number;
   };
   /** Solo ordini confermati, in preparazione o pronti. */
   readonly production: ProductionSummary;
@@ -165,7 +187,9 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
     });
     // M4-2: i limiti di quel giorno (di sempre o del giorno preparato).
     const capacityRules = await loadCapacityRulesTx(tx, ctx.tenantId, day, day);
-    return { orders, lines, prepTimes, closure, capacityRules };
+    // M7-1: le consegne degli abbonamenti non ancora ordini (da oggi in poi).
+    const scheduled = await loadPlannedDeliveriesTx(tx, ctx.tenantId, day, day);
+    return { orders, lines, prepTimes, closure, capacityRules, scheduled };
   });
   const limits = dayLimits(rows.capacityRules, day);
 
@@ -177,29 +201,34 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
   const groups: {
     start: string | null;
     end: string | null;
+    startMinutes: number | null;
     orders: DayOrderDto[];
+    subscriptionDeliveries: DaySubscriptionDeliveryDto[];
     capacity: number | null;
   }[] = [];
-  for (const order of rows.orders) {
-    const start =
-      order.windowStartMinutes === null ? null : formatTimeOfDay(order.windowStartMinutes);
-    const end = order.windowEndMinutes === null ? null : formatTimeOfDay(order.windowEndMinutes);
+  const groupOf = (startMinutes: number | null, endMinutes: number | null) => {
+    const start = startMinutes === null ? null : formatTimeOfDay(startMinutes);
+    const end = endMinutes === null ? null : formatTimeOfDay(endMinutes);
     let group = groups.find((candidate) => candidate.start === start && candidate.end === end);
     if (!group) {
       group = {
         start,
         end,
+        startMinutes,
         orders: [],
+        subscriptionDeliveries: [],
         capacity:
-          order.windowStartMinutes !== null && order.windowEndMinutes !== null
-            ? limits.window({
-                startMinutes: order.windowStartMinutes,
-                endMinutes: order.windowEndMinutes,
-              })
+          startMinutes !== null && endMinutes !== null
+            ? limits.window({ startMinutes, endMinutes })
             : null,
       };
       groups.push(group);
     }
+    return group;
+  };
+  for (const order of rows.orders) {
+    const group = groupOf(order.windowStartMinutes, order.windowEndMinutes);
+    const { start, end } = group;
     group.orders.push({
       id: order.id,
       numberLabel: formatOrderNumber(order.number),
@@ -225,6 +254,23 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
       nextSteps: allowedOrderSteps(ctx, order.status, order.fulfillmentMode),
     });
   }
+
+  for (const delivery of rows.scheduled) {
+    groupOf(
+      delivery.window?.startMinutes ?? null,
+      delivery.window?.endMinutes ?? null,
+    ).subscriptionDeliveries.push(subscriptionDeliveryDto(delivery));
+  }
+  // In giornata per prima, poi per orario (le fasce con le sole consegne in programma comprese).
+  groups.sort((a, b) =>
+    a.startMinutes === b.startMinutes
+      ? (a.end ?? '').localeCompare(b.end ?? '')
+      : a.startMinutes === null
+        ? -1
+        : b.startMinutes === null
+          ? 1
+          : a.startMinutes - b.startMinutes,
+  );
 
   const producing = new Set(
     rows.orders.filter((order) => TO_PRODUCE.includes(order.status)).map((order) => order.id),
@@ -257,26 +303,40 @@ export async function getOrdersDay(ctx: TenantContext, rawDate: unknown): Promis
     isToday: formatDateParts(day) === formatDateParts(today),
     closure: rows.closure ? closureDto(rows.closure) : null,
     capacity: { daily: limits.daily, planned: limits.planned },
-    groups,
+    groups: groups.map(({ startMinutes: _startMinutes, ...group }) => group),
     counts: {
       total: rows.orders.length,
       deliveries: rows.orders.filter((order) => order.fulfillmentMode === 'DELIVERY').length,
       pickups: rows.orders.filter((order) => order.fulfillmentMode === 'PICKUP').length,
       pending: rows.orders.filter((order) => !done(order.status)).length,
+      subscriptionDeliveries: rows.scheduled.length,
     },
     production: aggregateProduction(productionLines),
     productionOrders: producing.size,
   };
 }
 
+function subscriptionDeliveryDto(
+  delivery: ScheduledSubscriptionDelivery,
+): DaySubscriptionDeliveryDto {
+  return {
+    subscriptionId: delivery.subscriptionId,
+    numberLabel: formatSubscriptionNumber(delivery.number),
+    customerName: delivery.customerName,
+    fulfillmentMode: delivery.fulfillmentMode,
+  };
+}
+
 export interface OrdersMonthDto {
   readonly year: number;
   readonly month: number;
-  /** Solo i giorni con ordini. */
+  /** Solo i giorni con ordini (o con consegne degli abbonamenti in programma). */
   readonly days: readonly {
     readonly date: string;
     readonly deliveries: number;
     readonly pickups: number;
+    /** M7-1: consegne degli abbonamenti in programma, non ancora ordini. */
+    readonly subscriptionDeliveries: number;
   }[];
   /** M4-1: le chiusure per data che toccano il mese, in ordine. */
   readonly closures: readonly ScheduleClosureDto[];
@@ -313,7 +373,7 @@ export async function getOrdersMonth(
   const first = partsToDate({ ...target, day: 1 });
   const last = partsToDate({ ...target, day: daysInMonth(target.year, target.month) });
 
-  const [grouped, closures, capacityRules, loads] = await withTenantContext(
+  const [grouped, closures, capacityRules, loads, scheduled] = await withTenantContext(
     getDb(),
     ctx,
     async (tx) =>
@@ -334,15 +394,27 @@ export async function getOrdersMonth(
         }),
         await loadCapacityRulesTx(tx, ctx.tenantId, dateToParts(first)!, dateToParts(last)!),
         await loadOrderLoadsTx(tx, ctx.tenantId, dateToParts(first)!, dateToParts(last)!),
+        await loadPlannedDeliveriesTx(tx, ctx.tenantId, dateToParts(first)!, dateToParts(last)!),
       ] as const,
   );
-  const days = new Map<string, { date: string; deliveries: number; pickups: number }>();
+  const days = new Map<
+    string,
+    { date: string; deliveries: number; pickups: number; subscriptionDeliveries: number }
+  >();
+  const dayEntry = (date: string) =>
+    days.get(date) ?? { date, deliveries: 0, pickups: 0, subscriptionDeliveries: 0 };
   for (const row of grouped) {
     if (!row.scheduledDate) continue;
     const date = row.scheduledDate.toISOString().slice(0, 10);
-    const entry = days.get(date) ?? { date, deliveries: 0, pickups: 0 };
+    const entry = dayEntry(date);
     if (row.fulfillmentMode === 'DELIVERY') entry.deliveries += row._count._all;
     else entry.pickups += row._count._all;
+    days.set(date, entry);
+  }
+  for (const delivery of scheduled) {
+    const date = formatDateParts(delivery.date) ?? '';
+    const entry = dayEntry(date);
+    entry.subscriptionDeliveries += 1;
     days.set(date, entry);
   }
   return {

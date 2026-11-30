@@ -10,10 +10,14 @@ import {
   MARKETPLACE_ORDER_LIMITS,
   ORDER_LOAD_STATUSES,
   addDays,
+  addPlannedLoads,
+  compareDates,
   formatTimeOfDay,
   isWeekday,
   orderCalendar,
+  plannedSubscriptionDeliveries,
   toIsoDate,
+  todayInTimeZone,
   zonedClock,
   type CalendarDate,
   type CapacityState,
@@ -21,8 +25,11 @@ import {
   type DeliveryClosedRules,
   type DeliveryClosureRule,
   type DeliveryWindowRule,
+  type FulfillmentMode,
   type MarketplaceDayRules,
   type OrderDayStatus,
+  type PlannedDelivery,
+  type SubscriptionSkipReason,
   type Weekday,
 } from '@floral/domain';
 import { dateToParts, partsToDate } from './services/quote-internals';
@@ -59,7 +66,9 @@ export interface ShopOrderDays {
 
 /**
  * I conti degli ordini in programma (`ORDER_LOAD_STATUSES`) per giorno e orario, da `from` a `to`
- * compresi. `excludeOrderId`: l'ordine che si sta cambiando al banco non conta.
+ * compresi, più le consegne degli abbonamenti che non sono ancora un ordine (M7-1, PROPOSTO 7: un
+ * posto ciascuna; nato l'ordine conta l'ordine, mai tutte e due). `excludeOrderId`: l'ordine che si
+ * sta cambiando al banco non conta.
  */
 export async function loadOrderLoadsTx(
   tx: TransactionClient,
@@ -67,6 +76,19 @@ export async function loadOrderLoadsTx(
   from: CalendarDate,
   to: CalendarDate,
   options: { readonly excludeOrderId?: string } = {},
+): Promise<DayLoad[]> {
+  const orders = await loadOrdersOnlyLoadsTx(tx, tenantId, from, to, options);
+  const planned = await loadPlannedDeliveriesTx(tx, tenantId, from, to);
+  return planned.length > 0 ? addPlannedLoads(orders, planned) : orders;
+}
+
+/** I conti dei soli ordini (senza le consegne in programma degli abbonamenti). */
+async function loadOrdersOnlyLoadsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  from: CalendarDate,
+  to: CalendarDate,
+  options: { readonly excludeOrderId?: string },
 ): Promise<DayLoad[]> {
   const grouped = await tx.order.groupBy({
     by: ['scheduledDate', 'windowStartMinutes', 'windowEndMinutes'],
@@ -98,6 +120,116 @@ export async function loadOrderLoadsTx(
     byDay.set(key, { date, total: day.total + count, windows });
   }
   return [...byDay.values()];
+}
+
+/** Una consegna in programma di un abbonamento (M7-1), non ancora un ordine. */
+export interface ScheduledSubscriptionDelivery extends PlannedDelivery {
+  readonly subscriptionId: string;
+  readonly number: number;
+  readonly customerName: string;
+  readonly fulfillmentMode: FulfillmentMode;
+}
+
+/**
+ * Le consegne in programma degli abbonamenti di consegne attivi fra `from` e `to` (da oggi in poi:
+ * nel passato una consegna senza ordine non è «in programma»), senza quelle che hanno già il loro
+ * ordine, quelle saltate e i giorni chiusi: le regole sono quelle del dominio
+ * (`plannedSubscriptionDeliveries`), le stesse del lavoro che crea gli ordini.
+ */
+export async function loadPlannedDeliveriesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  from: CalendarDate,
+  to: CalendarDate,
+): Promise<ScheduledSubscriptionDelivery[]> {
+  const tenant = await tx.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { timezone: true },
+  });
+  const today = todayInTimeZone(tenant.timezone);
+  const start = compareDates(from, today) < 0 ? today : from;
+  if (compareDates(start, to) > 0) return [];
+  const subscriptions = await tx.customerSubscription.findMany({
+    where: {
+      tenantId,
+      kind: 'DELIVERY',
+      status: 'ACTIVE',
+      startDate: { lte: partsToDate(to) },
+      OR: [{ endDate: null }, { endDate: { gte: partsToDate(start) } }],
+    },
+    orderBy: { number: 'asc' },
+    select: {
+      id: true,
+      number: true,
+      weekday: true,
+      startDate: true,
+      endDate: true,
+      windowStartMinutes: true,
+      windowEndMinutes: true,
+      fulfillmentMode: true,
+      customer: { select: { displayName: true } },
+    },
+  });
+  if (subscriptions.length === 0) return [];
+  const ids = subscriptions.map((subscription) => subscription.id);
+  const skips = await tx.customerSubscriptionSkip.findMany({
+    where: {
+      tenantId,
+      subscriptionId: { in: ids },
+      date: { gte: partsToDate(start), lte: partsToDate(to) },
+    },
+    select: { subscriptionId: true, date: true, reason: true, undoneAt: true },
+  });
+  const orders = await tx.order.findMany({
+    where: {
+      tenantId,
+      subscriptionId: { in: ids },
+      subscriptionDate: { gte: partsToDate(start), lte: partsToDate(to) },
+    },
+    select: { subscriptionId: true, subscriptionDate: true },
+  });
+  const rules = await loadWeeklyRulesTx(tx, tenantId, start, to);
+  const closed: DeliveryClosedRules = {
+    closedWeekdays: rules.closedWeekdays,
+    closures: rules.closures,
+  };
+  return subscriptions.flatMap((subscription) => {
+    if (subscription.weekday === null || subscription.fulfillmentMode === null) return [];
+    const window =
+      subscription.windowStartMinutes !== null && subscription.windowEndMinutes !== null
+        ? {
+            startMinutes: subscription.windowStartMinutes,
+            endMinutes: subscription.windowEndMinutes,
+          }
+        : null;
+    return plannedSubscriptionDeliveries({
+      schedule: {
+        weekday: subscription.weekday,
+        startDate: dateToParts(subscription.startDate)!,
+        endDate: dateToParts(subscription.endDate),
+      },
+      skips: skips
+        .filter((skip) => skip.subscriptionId === subscription.id)
+        .map((skip) => ({
+          date: dateToParts(skip.date)!,
+          reason: skip.reason as SubscriptionSkipReason,
+          undone: skip.undoneAt !== null,
+        })),
+      orderedDates: orders
+        .filter((order) => order.subscriptionId === subscription.id)
+        .map((order) => dateToParts(order.subscriptionDate)!),
+      closed,
+      from: start,
+      to,
+      window,
+    }).map((planned) => ({
+      ...planned,
+      subscriptionId: subscription.id,
+      number: subscription.number,
+      customerName: subscription.customer.displayName,
+      fulfillmentMode: subscription.fulfillmentMode!,
+    }));
+  });
 }
 
 /**

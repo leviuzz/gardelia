@@ -28,6 +28,7 @@ import {
   diffFields,
   effectiveQuoteStatus,
   formatOrderNumber,
+  formatSubscriptionNumber,
   formatQuoteNumber,
   formatServiceRequestNumber,
   formatTimeOfDay,
@@ -180,6 +181,8 @@ export interface OrderSummaryDto {
    * `DECLINED` è tornato dopo un «No, gracias»; null per gli altri ordini.
    */
   readonly changeStatus: OrderChangeStatus | null;
+  /** M7-1: nato da un abbonamento di consegne (segno «Abbonamento»). */
+  readonly fromSubscription: boolean;
 }
 
 export interface OrderRecipeLineSnapshot {
@@ -268,6 +271,13 @@ export interface OrderDetailDto extends OrderSummaryDto {
   readonly quote: { readonly id: string; readonly numberLabel: string } | null;
   /** M8-2: la bozza nata da «Ripeti l'ordine» ricorda l'ordine di prima. */
   readonly repeatedFrom: { readonly id: string; readonly numberLabel: string } | null;
+  /** M7-1: l'ordine di una consegna di un abbonamento («Dall'abbonamento SUS-0012»). */
+  readonly subscription: {
+    readonly id: string;
+    readonly numberLabel: string;
+    /** Il giorno della consegna dell'abbonamento ("AAAA-MM-GG"). */
+    readonly date: string;
+  } | null;
   readonly serviceZone: OrderServiceZoneDto | null;
   readonly customer: {
     readonly id: string;
@@ -401,6 +411,7 @@ function toSummary(
       : null,
     changeStatus:
       pending && order.changeRequest ? (order.changeRequest.status as OrderChangeStatus) : null,
+    fromSubscription: order.subscriptionId !== null,
   };
 }
 
@@ -463,6 +474,8 @@ export interface OrderListResult {
   readonly pendingProofsCount: number;
   readonly pendingCashCount: number;
   readonly moneyFilter: OrderMoneyFilter | null;
+  /** M7-1: filtro «Abbonamento» acceso (solo gli ordini nati da un abbonamento). */
+  readonly subscriptionFilter: boolean;
 }
 
 /** M3-3: ordini con una prova di pagamento o dei contanti da decidere. */
@@ -532,6 +545,7 @@ export async function listOrders(
       filters.messages ? { messages: { some: { authorKind: 'BUYER', readByShopAt: null } } } : {},
       changesWhere(filters.changes),
       moneyWhere(filters.money),
+      filters.subscription ? { subscriptionId: { not: null } } : {},
       filters.q
         ? {
             OR: [
@@ -608,6 +622,7 @@ export async function listOrders(
       pendingProofsCount,
       pendingCashCount,
       moneyFilter: filters.money,
+      subscriptionFilter: filters.subscription,
     };
   });
 }
@@ -680,6 +695,7 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
         ...orderInclude,
         quote: { select: { id: true, number: true } },
         repeatedFrom: { select: { id: true, number: true } },
+        subscription: { select: { id: true, number: true, kind: true } },
         assignedTo: { select: { id: true, user: { select: { name: true } } } },
         photos: {
           where: { status: 'ACTIVE' },
@@ -802,6 +818,14 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
     repeatedFrom: order.repeatedFrom
       ? { id: order.repeatedFrom.id, numberLabel: formatOrderNumber(order.repeatedFrom.number) }
       : null,
+    subscription:
+      order.subscription && order.subscription.kind === 'DELIVERY' && order.subscriptionDate
+        ? {
+            id: order.subscription.id,
+            numberLabel: formatSubscriptionNumber(order.subscription.number),
+            date: dateString(order.subscriptionDate),
+          }
+        : null,
     serviceZone,
     customer: order.customer,
     customerAddressId: order.customerAddressId,

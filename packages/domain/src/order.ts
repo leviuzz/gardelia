@@ -459,6 +459,8 @@ export const orderListFiltersSchema = z.object({
    * (`cash`); qualsiasi altro valore = nessun filtro.
    */
   money: z.preprocess(toTrimmedString, z.enum(ORDER_MONEY_FILTERS).nullable().catch(null)),
+  /** M7-1: «Abbonamento», solo gli ordini nati da un abbonamento di consegne. */
+  subscription: z.preprocess((value) => value === '1' || value === 'true', z.boolean()),
   page: z.preprocess(
     (value) => (typeof value === 'string' ? Number(value) : value),
     z.int().min(1).max(10_000).catch(1),

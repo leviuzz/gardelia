@@ -151,7 +151,13 @@ describe('il giorno', () => {
       fulfillmentMode: 'PICKUP',
       nextSteps: ['IN_PREPARATION', 'READY'],
     });
-    expect(view.counts).toEqual({ total: 3, deliveries: 0, pickups: 3, pending: 2 });
+    expect(view.counts).toEqual({
+      total: 3,
+      deliveries: 0,
+      pickups: 3,
+      pending: 2,
+      subscriptionDeliveries: 0,
+    });
 
     expect(view.productionOrders).toBe(2);
     expect(view.production.bouquets).toBe(3);
@@ -181,6 +187,7 @@ describe('il mese', () => {
       date: day,
       deliveries: 0,
       pickups: 3,
+      subscriptionDeliveries: 0,
     });
     const fallback = await getOrdersMonth(shop.owner, '2026-13');
     const today = todayInTimeZone(shop.owner.timezone);
