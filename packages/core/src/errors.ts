@@ -112,6 +112,8 @@ export type ConflictReason =
   | 'review_window_closed'
   | 'review_exists'
   | 'review_hidden'
+  /** M7-1: di un abbonamento si dà un'opinione sola, sulla prima consegna. */
+  | 'review_subscription_later'
   // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
   | 'review_hidden_reply'
   | 'review_already_reported'

@@ -19,6 +19,16 @@ describe('i canali delle vendite', () => {
     expect(salesChannel({ placedOnline: false, quoteId: 'q' })).toBe('COUNTER');
     expect(salesChannel({ placedOnline: true, quoteId: null })).toBe('ONLINE');
     expect(salesChannel({ placedOnline: true, quoteId: 'q' })).toBe('REQUEST');
+    // M7-1: gli ordini di un abbonamento sono un canale loro, del banco o del negozio online.
+    expect(salesChannel({ placedOnline: true, quoteId: null, subscriptionId: 's' })).toBe(
+      'SUBSCRIPTION',
+    );
+    expect(salesChannel({ placedOnline: false, quoteId: null, subscriptionId: 's' })).toBe(
+      'SUBSCRIPTION',
+    );
+    expect(salesChannel({ placedOnline: true, quoteId: null, subscriptionId: null })).toBe(
+      'ONLINE',
+    );
   });
 });
 

@@ -134,6 +134,8 @@ export const AUDIT_ACTIONS = {
   orderCancelled: 'order.cancelled',
   /** Ordine del cliente dalla tienda en línea (ADR-067): fatto, accettato, scaduto senza risposta. */
   orderPlacedOnline: 'order.placed_online',
+  /** M7-1: l'ordine di una consegna nato dall'abbonamento (dal lavoro di ogni giorno o subito). */
+  orderFromSubscription: 'order.from_subscription',
   /** «Togli il codice»: lo sconto del codice della promo tolto da un ordine (M8-1). */
   orderPromoCodeRemoved: 'order.promo_code_removed',
   orderAccepted: 'order.accepted',
@@ -369,6 +371,18 @@ export const AUDIT_ACTIONS = {
   subscriptionRepriced: 'customer_subscription.repriced',
   /** Bozza mai confermata messa da parte. */
   subscriptionDiscarded: 'customer_subscription.discarded',
+  /**
+   * M7-1 «Fiori ogni settimana»: l'abbonamento di consegne (tipo `DELIVERY`), creato dal preventivo
+   * accettato; una consegna saltata (da chi compra o dalla fioreria) o rimessa; la consegna che salta
+   * per il giorno chiuso (il lavoro di ogni giorno, senza autore); la fine decisa da qualcuno o
+   * arrivata da sola (durata finita, conto eliminato). Mai indirizzi, telefoni o note.
+   */
+  deliverySubscriptionCreated: 'customer_subscription.delivery_created',
+  deliverySubscriptionSkipped: 'customer_subscription.delivery_skipped',
+  deliverySubscriptionSkipUndone: 'customer_subscription.delivery_skip_undone',
+  deliverySubscriptionClosedDay: 'customer_subscription.delivery_closed_day',
+  deliverySubscriptionEnded: 'customer_subscription.delivery_ended',
+  deliverySubscriptionFinished: 'customer_subscription.delivery_finished',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

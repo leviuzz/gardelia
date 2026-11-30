@@ -210,7 +210,8 @@
       "review_already_reported": "Ya reportaste esta opinión a Gardelia.",
       "repeat_customer_archived": "El cliente está archivado: restáuralo para repetir el pedido.",
       "repeat_nothing": "Ningún producto de este pedido está disponible hoy: no hay nada que repetir.",
-      "review_hidden_reply": "Gardelia ocultó esta opinión: ya no se puede responder."
+      "review_hidden_reply": "Gardelia ocultó esta opinión: ya no se puede responder.",
+      "review_subscription_later": "De una suscripción se da una sola opinión, en la primera entrega."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -1533,7 +1534,8 @@
       "review_reply_removed": "{actor} quitó la respuesta a la opinión del pedido {number}",
       "review_reported": "{actor} reportó a Gardelia la opinión del pedido {number}",
       "review_moderated": "Gardelia revisó la opinión reportada del pedido {number}",
-      "repeated": "{actor} creó un borrador repitiendo el pedido {number}"
+      "repeated": "{actor} creó un borrador repitiendo el pedido {number}",
+      "from_subscription": "Nuevo pedido {number} de una suscripción"
     },
     "delivery_settings": {
       "updated": "{actor} cambió los ajustes de entrega"
@@ -1561,7 +1563,13 @@
       "discarded": "{actor} descartó el borrador {number}",
       "dates_added": "{actor} agregó fechas a {number}",
       "assistant_enabled": "{actor} activó el Asistente de plantas en {number}",
-      "assistant_disabled": "{actor} quitó el Asistente de plantas de {number}"
+      "assistant_disabled": "{actor} quitó el Asistente de plantas de {number}",
+      "delivery_created": "{actor} creó la suscripción {number}",
+      "delivery_skipped": "{actor} saltó una entrega de la suscripción {number}",
+      "delivery_skip_undone": "{actor} volvió a poner una entrega de la suscripción {number}",
+      "delivery_closed_day": "Una entrega de la suscripción {number} se salta: ese día la florería cierra",
+      "delivery_ended": "{actor} terminó la suscripción {number}",
+      "delivery_finished": "La suscripción {number} terminó"
     },
     "storefront_service": {
       "saved": "{actor} actualizó un servicio de la tienda en línea",
@@ -6255,7 +6263,8 @@
         "REQUEST": "De las solicitudes de servicios",
         "orders": "({count, plural, one {# pedido} other {# pedidos}})",
         "fromGardelia": "De ellas, clientes que llegaron por Gardelia",
-        "fromGardeliaHint": "Clientes que llegaron por Gardelia: los que nacieron de un pedido o una solicitud de la tienda en línea (el origen en la ficha del cliente)."
+        "fromGardeliaHint": "Clientes que llegaron por Gardelia: los que nacieron de un pedido o una solicitud de la tienda en línea (el origen en la ficha del cliente).",
+        "SUBSCRIPTION": "De las suscripciones (flores cada semana)"
       },
       "outcomes": {
         "title": "Pedidos en línea recibidos",

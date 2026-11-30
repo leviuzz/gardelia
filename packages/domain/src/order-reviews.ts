@@ -67,8 +67,13 @@ export type OrderReviewDecision = (typeof ORDER_REVIEW_DECISIONS)[number];
 export const ORDER_REVIEW_FILTERS = ['all', 'to_answer', 'reported'] as const;
 export type OrderReviewFilter = (typeof ORDER_REVIEW_FILTERS)[number];
 
-/** Codici dei problemi (testi in `account.orders.reviews.problems.*`). */
-export type OrderReviewProblem = 'review_not_delivered' | 'review_window_closed' | 'review_exists';
+/** Codici dei problemi (testi in `errors.conflict.*`). */
+export type OrderReviewProblem =
+  | 'review_not_delivered'
+  | 'review_window_closed'
+  | 'review_exists'
+  /** M7-1: di un abbonamento si dà un'opinione sola, sulla sua prima consegna (o ritiro). */
+  | 'review_subscription_later';
 
 /**
  * Fino a quando si scrive l'opinione: 30 giorni dopo la consegna o il ritiro (`statusChangedAt`
@@ -78,15 +83,21 @@ export function orderReviewDeadline(handedOverAt: Date): Date {
   return new Date(handedOverAt.getTime() + ORDER_REVIEW_LIMITS.writeDays * DAY_MS);
 }
 
-/** Si può scrivere un'opinione su questo ordine adesso? null se sì. */
+/**
+ * Si può scrivere un'opinione su questo ordine adesso? null se sì. `laterSubscriptionDelivery`: è
+ * un ordine di un abbonamento con una consegna (o un ritiro) prima di lui; l'opinione si dà sulla
+ * prima (PROPOSTO, M7-1).
+ */
 export function orderReviewProblem(input: {
   readonly status: OrderStatus;
   readonly handedOverAt: Date;
   readonly hasReview: boolean;
+  readonly laterSubscriptionDelivery?: boolean;
   readonly now?: Date;
 }): OrderReviewProblem | null {
   if (!isOrderHandedOver(input.status)) return 'review_not_delivered';
   if (input.hasReview) return 'review_exists';
+  if (input.laterSubscriptionDelivery) return 'review_subscription_later';
   const now = input.now ?? new Date();
   if (now.getTime() > orderReviewDeadline(input.handedOverAt).getTime()) {
     return 'review_window_closed';

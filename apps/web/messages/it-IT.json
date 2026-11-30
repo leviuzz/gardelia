@@ -210,7 +210,8 @@
       "review_already_reported": "Hai già segnalato questa opinione a Gardelia.",
       "repeat_customer_archived": "Il cliente è archiviato: ripristinalo per ripetere l'ordine.",
       "repeat_nothing": "Nessun prodotto di questo ordine è disponibile oggi: non c'è niente da ripetere.",
-      "review_hidden_reply": "Gardelia ha nascosto questa opinione: non si può più rispondere."
+      "review_hidden_reply": "Gardelia ha nascosto questa opinione: non si può più rispondere.",
+      "review_subscription_later": "Di un abbonamento si dà un'opinione sola, sulla prima consegna."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -1533,7 +1534,8 @@
       "review_reply_removed": "{actor} ha tolto la risposta all'opinione dell'ordine {number}",
       "review_reported": "{actor} ha segnalato a Gardelia l'opinione dell'ordine {number}",
       "review_moderated": "Gardelia ha valutato l'opinione segnalata dell'ordine {number}",
-      "repeated": "{actor} ha creato una bozza ripetendo l'ordine {number}"
+      "repeated": "{actor} ha creato una bozza ripetendo l'ordine {number}",
+      "from_subscription": "Nuovo ordine {number} da un abbonamento"
     },
     "delivery_settings": {
       "updated": "{actor} ha cambiato le impostazioni di consegna"
@@ -1561,7 +1563,13 @@
       "discarded": "{actor} ha scartato la bozza {number}",
       "dates_added": "{actor} ha aggiunto date a {number}",
       "assistant_enabled": "{actor} ha attivato l’Assistente delle piante in {number}",
-      "assistant_disabled": "{actor} ha tolto l’Assistente delle piante da {number}"
+      "assistant_disabled": "{actor} ha tolto l’Assistente delle piante da {number}",
+      "delivery_created": "{actor} ha creato l’abbonamento {number}",
+      "delivery_skipped": "{actor} ha saltato una consegna dell’abbonamento {number}",
+      "delivery_skip_undone": "{actor} ha rimesso una consegna dell’abbonamento {number}",
+      "delivery_closed_day": "Una consegna dell’abbonamento {number} salta: quel giorno il negozio è chiuso",
+      "delivery_ended": "{actor} ha terminato l’abbonamento {number}",
+      "delivery_finished": "L’abbonamento {number} è finito"
     },
     "storefront_service": {
       "saved": "{actor} ha aggiornato un servizio in vetrina",
@@ -6255,7 +6263,8 @@
         "REQUEST": "Dalle richieste dei servizi",
         "orders": "({count, plural, one {# ordine} other {# ordini}})",
         "fromGardelia": "Di cui clienti arrivati da Gardelia",
-        "fromGardeliaHint": "Clienti arrivati da Gardelia: quelli nati da un ordine o da una richiesta dal negozio online (l'origine nella scheda del cliente)."
+        "fromGardeliaHint": "Clienti arrivati da Gardelia: quelli nati da un ordine o da una richiesta dal negozio online (l'origine nella scheda del cliente).",
+        "SUBSCRIPTION": "Dagli abbonamenti (fiori ogni settimana)"
       },
       "outcomes": {
         "title": "Ordini online arrivati",

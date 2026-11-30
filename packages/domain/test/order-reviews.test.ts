@@ -65,6 +65,43 @@ describe('chi può scrivere un’opinione e fino a quando', () => {
     }
     expect(orderReviewDeadline(delivered).toISOString()).toBe('2026-12-31T18:00:00.000Z');
   });
+
+  it('di un abbonamento (M7-1) solo la prima consegna riceve l’opinione', () => {
+    const base = { handedOverAt: delivered, now: new Date(delivered.getTime() + DAY) };
+    expect(
+      orderReviewProblem({
+        ...base,
+        status: 'DELIVERED',
+        hasReview: false,
+        laterSubscriptionDelivery: false,
+      }),
+    ).toBeNull();
+    expect(
+      orderReviewProblem({
+        ...base,
+        status: 'DELIVERED',
+        hasReview: false,
+        laterSubscriptionDelivery: true,
+      }),
+    ).toBe('review_subscription_later');
+    // Gli altri motivi vengono prima: non consegnato, o l'opinione c'è già.
+    expect(
+      orderReviewProblem({
+        ...base,
+        status: 'CONFIRMED',
+        hasReview: false,
+        laterSubscriptionDelivery: true,
+      }),
+    ).toBe('review_not_delivered');
+    expect(
+      orderReviewProblem({
+        ...base,
+        status: 'PICKED_UP',
+        hasReview: true,
+        laterSubscriptionDelivery: true,
+      }),
+    ).toBe('review_exists');
+  });
 });
 
 describe('i moduli', () => {

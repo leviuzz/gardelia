@@ -21,6 +21,7 @@ import {
   storeFulfillment,
   toFieldErrors,
   windowsOn,
+  windowsOnWeekday,
   zonedClock,
   type CalendarDate,
   type MarketplaceDayRules,
@@ -75,6 +76,13 @@ describe('le fasce per giorno della settimana', () => {
       saturdayOnly,
     ]);
     expect(windowsOn([afternoon, saturdayOnly, morning], TUESDAY)).toEqual([morning, afternoon]);
+    // M7-1: le stesse fasce per un giorno della settimana («Flores cada semana»).
+    expect(windowsOnWeekday([afternoon, saturdayOnly, morning], 6)).toEqual([
+      morning,
+      saturdayOnly,
+    ]);
+    expect(windowsOnWeekday([afternoon, saturdayOnly, morning], 2)).toEqual([morning, afternoon]);
+    expect(windowsOnWeekday([saturdayOnly], 9)).toEqual([]);
   });
 
   it('«Cambia»: almeno un giorno, senza doppioni; la capienza facoltativa', () => {

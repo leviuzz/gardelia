@@ -314,6 +314,7 @@ describe('Report → «Negozio online»', () => {
       COUNTER: { totalMinor: 100000, orders: 1 },
       ONLINE: { totalMinor: 50000, orders: 1 },
       REQUEST: { totalMinor: 0, orders: 0 },
+      SUBSCRIPTION: { totalMinor: 0, orders: 0 },
     });
     expect(report.fromGardelia).toEqual({ totalMinor: 50000, orders: 1 });
     expect(report.arrived).toBe(8);

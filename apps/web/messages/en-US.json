@@ -210,7 +210,8 @@
       "review_already_reported": "You already reported this review to Gardelia.",
       "repeat_customer_archived": "The customer is archived: restore them to repeat the order.",
       "repeat_nothing": "None of this order's products is available today: there's nothing to repeat.",
-      "review_hidden_reply": "Gardelia hid this review: it can no longer be answered."
+      "review_hidden_reply": "Gardelia hid this review: it can no longer be answered.",
+      "review_subscription_later": "A subscription gets one review, on its first delivery."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -1533,7 +1534,8 @@
       "review_reply_removed": "{actor} removed the reply to the review on order {number}",
       "review_reported": "{actor} reported the review on order {number} to Gardelia",
       "review_moderated": "Gardelia checked the reported review on order {number}",
-      "repeated": "{actor} created a draft repeating order {number}"
+      "repeated": "{actor} created a draft repeating order {number}",
+      "from_subscription": "New order {number} from a subscription"
     },
     "delivery_settings": {
       "updated": "{actor} changed the delivery settings"
@@ -1561,7 +1563,13 @@
       "discarded": "{actor} discarded the draft {number}",
       "dates_added": "{actor} added dates to {number}",
       "assistant_enabled": "{actor} turned on the plant assistant for {number}",
-      "assistant_disabled": "{actor} removed the plant assistant from {number}"
+      "assistant_disabled": "{actor} removed the plant assistant from {number}",
+      "delivery_created": "{actor} created the subscription {number}",
+      "delivery_skipped": "{actor} skipped a delivery of subscription {number}",
+      "delivery_skip_undone": "{actor} restored a delivery of subscription {number}",
+      "delivery_closed_day": "A delivery of subscription {number} is skipped: the shop is closed that day",
+      "delivery_ended": "{actor} ended the subscription {number}",
+      "delivery_finished": "Subscription {number} has ended"
     },
     "storefront_service": {
       "saved": "{actor} updated a service in the online store",
@@ -6255,7 +6263,8 @@
         "REQUEST": "From service requests",
         "orders": "({count, plural, one {# order} other {# orders}})",
         "fromGardelia": "Of which customers who came through Gardelia",
-        "fromGardeliaHint": "Customers who came through Gardelia: those created by an online store order or request (the source on the customer card)."
+        "fromGardeliaHint": "Customers who came through Gardelia: those created by an online store order or request (the source on the customer card).",
+        "SUBSCRIPTION": "From subscriptions (weekly flowers)"
       },
       "outcomes": {
         "title": "Online orders received",
