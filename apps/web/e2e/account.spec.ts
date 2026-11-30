@@ -40,7 +40,9 @@ test('chi compra si registra, salva i suoi dati e torna sempre a "Mi cuenta"', a
   const phone = page.getByLabel('Teléfono');
   await phone.fill('123');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText('Escribe un teléfono de 10 dígitos.')).toBeVisible();
+  await expect(
+    page.getByText('Escribe un teléfono de 10 dígitos, o con + y la clave del país.'),
+  ).toBeVisible();
   await phone.fill('449 555 0177');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText('Cambios guardados')).toBeVisible();

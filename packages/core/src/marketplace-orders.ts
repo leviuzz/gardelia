@@ -49,6 +49,11 @@ import {
   marketplaceWindowProblem,
   marketplaceLinesFromForm,
   marketplaceOrderSchema,
+  checkoutOccasion,
+  checkoutPromoCodeField,
+  formatPromoCode,
+  todayInTimeZone,
+  type Discount,
   nextStoredPlace,
   orderPaymentStatus,
   orderWaitsForBuyer,
@@ -95,7 +100,9 @@ import {
   withdrawnOrderMailsForShop,
   type OrderMailDeps,
 } from './order-mail';
-import { linkBuyerCustomerTx } from './buyer-customer';
+import { linkBuyerCustomerTx, shareBuyerOccasionTx } from './buyer-customer';
+import { checkOnlinePromoCodeTx, promoOrderFields } from './online-promo-codes';
+import { rememberCheckoutOccasion } from './services/buyer-occasions';
 import {
   loadOrderDaysTx,
   orderCalendarDto,
@@ -706,6 +713,55 @@ async function placedWithKeyTx(
   };
 }
 
+/** Il codice accettato da «Aplicar» (M8-1): come si legge e lo sconto, calcolato dal modulo. */
+export interface CheckoutPromoCodeDto {
+  /** "K7M-4QH", come nell'email. */
+  readonly code: string;
+  readonly discount: Discount;
+}
+
+/**
+ * «Aplicar» nel modulo d'ordine (M8-1): il codice vale per chi compra in questa fioreria? Non scrive
+ * niente e non blocca il codice: l'invio lo ricontrolla sotto lock. Un codice che non esiste e
+ * quello di un'altra persona rispondono uguale («non valido», prima di guardare scadenza e uso):
+ * provare codici a caso non dice niente e non serve a niente, quindi nessun limite di prove.
+ */
+export async function previewCheckoutPromoCode(
+  buyer: BuyerContext,
+  slug: unknown,
+  rawCode: unknown,
+): Promise<CheckoutPromoCodeDto> {
+  assertBuyer(buyer);
+  const parsed = checkoutPromoCodeField.safeParse(rawCode);
+  if (!parsed.success || parsed.data === null) {
+    throw new ValidationError({ promoCode: 'checkout_promo_invalid' });
+  }
+  const code = parsed.data;
+  const tenantId = await publishedTenantId(slug);
+  if (!tenantId) throw new NotFoundError('OnlineStore');
+  return withTenantContext(getDb(), { tenantId, userId: buyer.userId }, async (tx) => {
+    const [store, tenant, user] = await Promise.all([
+      tx.onlineStore.findUnique({ where: { tenantId }, select: { ordersEnabled: true } }),
+      tx.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        select: { timezone: true, currency: true },
+      }),
+      tx.user.findUniqueOrThrow({ where: { id: buyer.userId }, select: { email: true } }),
+    ]);
+    if (!store?.ordersEnabled) throw new ConflictError('checkout_closed');
+    const check = await checkOnlinePromoCodeTx(tx, {
+      tenantId,
+      code,
+      buyerEmail: user.email,
+      currency: tenant.currency,
+      today: todayInTimeZone(tenant.timezone),
+      lock: false,
+    });
+    if (!check.ok) throw new ValidationError({ promoCode: check.problem });
+    return { code: formatPromoCode(check.row.code), discount: check.row.discount };
+  });
+}
+
 /**
  * "Enviar pedido". L'ordine entra nella fioreria "Por aceptar", con il cliente collegato al CRM
  * (stessa email) o creato; chi compra e la fioreria ricevono un'email.
@@ -775,7 +831,7 @@ export async function placeMarketplaceOrder(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`checkout:${tenantId}:${buyer.userId}`}))`;
       if (submitKey) {
         const twin = await placedWithKeyTx(tx, tenantId, buyer.userId, submitKey, deps.secret);
-        if (twin) return { result: twin, mails: [], duplicate: true };
+        if (twin) return { result: twin, mails: [], duplicate: true, occasion: null };
       }
       const [store, tenant, user] = await Promise.all([
         tx.onlineStore.findUnique({ where: { tenantId } }),
@@ -898,6 +954,37 @@ export async function placeMarketplaceOrder(
         } else if (newAddress) {
           address = newAddress;
           place = nextStoredPlace(raw, null, new Date());
+          // «Pedir de nuevo» (M8-2) riporta il luogo dell'ordine di prima senza le coordinate: si
+          // riusano quelle che chi compra ha già per lo stesso luogo in questa fioreria, ancora
+          // valide, con la loro data (la cache di Google resta di 30 giorni). Così costo per
+          // distanza e zona valgono come la prima volta (revisione di M8).
+          if (place.placeId && !freshCoordinates(place, new Date())) {
+            const known = await tx.order.findFirst({
+              where: {
+                tenantId,
+                buyerUserId: buyer.userId,
+                deliveryPlaceId: place.placeId,
+                deliveryLatitude: { not: null },
+                deliveryLongitude: { not: null },
+                deliveryCoordinatesAt: { not: null },
+              },
+              orderBy: { deliveryCoordinatesAt: 'desc' },
+              select: {
+                deliveryLatitude: true,
+                deliveryLongitude: true,
+                deliveryCoordinatesAt: true,
+              },
+            });
+            const reused = known
+              ? {
+                  placeId: place.placeId,
+                  latitude: known.deliveryLatitude,
+                  longitude: known.deliveryLongitude,
+                  coordinatesAt: known.deliveryCoordinatesAt,
+                }
+              : null;
+            if (reused && freshCoordinates(reused, new Date())) place = reused;
+          }
         }
       }
 
@@ -924,16 +1011,38 @@ export async function placeMarketplaceOrder(
         }
         deliveryFeeMinor = quote.feeMinor;
       }
-      const totals = priceOrder({ subtotalMinor, discountMinor: 0, deliveryFeeMinor });
+      // M8-1: il codice personale di una promo della fioreria, bloccato e legato all'ordine. Lo
+      // sconto lo calcola il server sui prodotti (mai sulla consegna); dal browser arriva il codice.
+      let promo: ReturnType<typeof promoOrderFields> | null = null;
+      if (input.promoCode) {
+        const check = await checkOnlinePromoCodeTx(tx, {
+          tenantId,
+          code: input.promoCode,
+          buyerEmail: user.email,
+          currency: tenant.currency,
+          today: todayInTimeZone(tenant.timezone),
+          lock: true,
+        });
+        if (!check.ok) throw new ValidationError({ promoCode: check.problem });
+        promo = promoOrderFields(check.row, subtotalMinor);
+      }
+      const totals = priceOrder({
+        subtotalMinor,
+        discountMinor: promo?.discountMinor ?? 0,
+        deliveryFeeMinor,
+      });
       if (!totals.ok) throw new ValidationError({ lines: totals.error });
 
       // Cliente del CRM della fioreria: quello con la stessa email, o uno nuovo (il telefono
-      // dell'ordine si scrive su chi non ne aveva uno, M0).
+      // dell'ordine si scrive su chi non ne aveva uno, M0). Con «Quiero recibir promociones» il
+      // consenso si accende (M8-1); spenta non toglie quello che c'era.
       const crm = await linkBuyerCustomerTx(tx, {
         tenantId,
-        user,
+        user: { id: buyer.userId, ...user },
         contactPhone: input.contactPhone,
         fromSearch: options.fromSearch,
+        marketingConsent: input.marketingConsent ? { via: 'online_order' } : null,
+        request: options.request,
       });
       const { acquisitionSource } = crm;
       const customer = { id: crm.customerId };
@@ -983,8 +1092,21 @@ export async function placeMarketplaceOrder(
           // M4: i giorni per accettare che chi compra ha letto; valgono anche se la fioreria li
           // cambia dopo.
           acceptDays: days.acceptDays,
+          ...(promo
+            ? {
+                promoEmailId: promo.promoEmailId,
+                promoCode: promo.promoCode,
+                promoDiscountKind: promo.promoDiscountKind,
+                promoDiscountValue: promo.promoDiscountValue,
+              }
+            : {}),
         },
       });
+      // M8-1: la data dell'ordine nelle ricorrenze della fioreria, solo con il consenso.
+      const occasion = checkoutOccasion(input);
+      const dateShared = occasion?.share
+        ? await shareBuyerOccasionTx(tx, { tenantId, customerId: customer.id, occasion })
+        : false;
       await tx.orderLine.createMany({
         data: lines.map((line, index) => ({
           tenantId,
@@ -1023,6 +1145,9 @@ export async function placeMarketplaceOrder(
             newCustomer: crm.created,
             customerPhoneAdded,
             ...(designLine ? { designed: true } : {}),
+            // M8-1: senza il codice né la data (solo se ci sono).
+            ...(promo ? { promoCode: true } : {}),
+            ...(dateShared ? { dateShared: true } : {}),
             // Versione dei termini e dell'aviso accettati inviando l'ordine (ADR-068).
             termsVersion: LEGAL_VERSION,
           },
@@ -1051,6 +1176,7 @@ export async function placeMarketplaceOrder(
         },
         mails,
         duplicate: false,
+        occasion,
       };
     });
 
@@ -1076,10 +1202,21 @@ export async function placeMarketplaceOrder(
   logger.info({ tenantId, orderId: placed.result.orderId }, 'ordine online ricevuto');
   await sendOrderMails(deps.mailer, placed.mails);
 
-  // "Guardar esta dirección": dopo l'ordine, senza mai farlo fallire (es. rubrica piena).
+  // «Recordármela cada año» (M8-1): la data in «Mis fechas especiales», dopo l'ordine e senza mai
+  // farlo fallire (la stessa data già salvata o la lista piena: la data non si copia).
+  if (placed.occasion?.remind) {
+    try {
+      await rememberCheckoutOccasion(buyer.userId, placed.occasion, tenantId);
+    } catch (error) {
+      logger.warn({ err: error }, "data speciale dell'ordine online non salvata");
+    }
+  }
+
+  // "Guardar esta dirección": dopo l'ordine, senza mai farlo fallire (es. rubrica piena), con il
+  // nome scelto da chi compra («Casa de mamá», M8-1).
   if (newAddress && input.saveAddress) {
     try {
-      await addBuyerAddress(buyer, raw);
+      await addBuyerAddress(buyer, { ...raw, label: input.addressLabel ?? '' });
     } catch (error) {
       if (!(error instanceof ValidationError)) {
         logger.warn({ err: error }, "indirizzo dell'ordine online non salvato");
@@ -1111,6 +1248,8 @@ export interface BuyerOrderDto {
   readonly newMessages: number;
   /** La fioreria chiede di confermare dei cambi (M3-2): «Confirma los cambios» sulla riga. */
   readonly changesToConfirm: boolean;
+  /** «Pedir de nuevo» sulla riga (M8-2): chiuso, con la tienda che prende ancora ordini online. */
+  readonly canReorder: boolean;
 }
 
 /**
@@ -1143,6 +1282,7 @@ export async function listBuyerOrders(
           link_id: string | null;
           new_messages: number;
           changes_to_confirm: boolean;
+          can_reorder: boolean;
         }[]
       >`SELECT * FROM app_buyer_orders()`,
   );
@@ -1169,6 +1309,7 @@ export async function listBuyerOrders(
         : null,
       newMessages: row.new_messages,
       changesToConfirm: row.changes_to_confirm,
+      canReorder: row.can_reorder,
     }));
 }
 

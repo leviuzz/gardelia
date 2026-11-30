@@ -3,7 +3,7 @@
  * poi consegna e tarjeta con "Confirmar pedido" (`?step=delivery`). Mostra anche un borrador scartato, in sola lettura: non ha mai avuto una
  * data, quindi non è mai stato un ordine.
  */
-import { ArrowLeft, ArrowRight, Info } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Info, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { getCustomer, type OrderDetailDto, type TenantContext } from '@floral/core';
@@ -14,7 +14,7 @@ import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { money } from '@/lib/format';
+import { money, phoneForInput } from '@/lib/format';
 import { deliveryFormOptions, savedAddressOptions } from '@/lib/delivery-options';
 import { tenantRoutes } from '@/lib/routes';
 import { confirmDraftOrderAction, discardDraftOrderAction } from '../actions';
@@ -32,11 +32,14 @@ export async function DraftOrderView({
   ctx,
   order,
   step,
+  skipped = 0,
 }: {
   readonly ctx: TenantContext;
   readonly order: OrderDetailDto;
   /** Passo chiesto nell'URL (`?step=delivery`); senza prodotti si resta sui prodotti. */
   readonly step: DraftStep;
+  /** M8-2: le righe di «Ripeti l'ordine» che non si sono ripetute (`?saltati=`, solo all'arrivo). */
+  readonly skipped?: number;
 }) {
   const t = await getTranslations();
   const slug = ctx.tenantSlug;
@@ -51,6 +54,20 @@ export async function DraftOrderView({
   const customer = onDelivery ? await getCustomer(ctx, order.customer.id) : null;
   const defaultAddress =
     customer?.addresses.find((address) => address.isDefault) ?? customer?.addresses[0];
+  // «Ripeti l'ordine» (M8-2): la bozza riparte dal modo, dall'indirizzo e da chi riceve
+  // dell'ordine di prima; l'indirizzo salvato solo se c'è ancora, se no già scritto da confermare.
+  // Le altre bozze partono da «A domicilio» con l'indirizzo principale del cliente.
+  const repeated = order.repeatedFrom !== null;
+  const repeatedAddress = repeated ? order.deliveryAddress : null;
+  const savedRepeatedAddress =
+    repeated && order.customerAddressId
+      ? customer?.addresses.find((address) => address.id === order.customerAddressId)
+      : undefined;
+  const addressChoice = savedRepeatedAddress
+    ? savedRepeatedAddress.id
+    : repeatedAddress
+      ? 'new'
+      : (defaultAddress?.id ?? 'new');
   const today = isoDate(todayInTimeZone(ctx.timezone));
   const delivery = onDelivery ? await deliveryFormOptions(ctx, { excludeOrderId: order.id }) : null;
   const steps = [
@@ -138,6 +155,28 @@ export async function DraftOrderView({
       {/* Nuevo pedido a passi: il cliente è già scelto, poi prodotti, poi consegna e conferma. */}
       {canWrite ? <StepIndicator steps={steps} current={onDelivery ? 2 : 1} /> : null}
 
+      {order.repeatedFrom && !discarded ? (
+        <Alert variant="info" data-testid="order-repeated">
+          <RotateCcw aria-hidden="true" />
+          <AlertDescription>
+            <p>
+              {t('orders.repeat.draftFrom', { number: order.repeatedFrom.numberLabel })}{' '}
+              <Link
+                href={routes.orders.detail(order.repeatedFrom.id)}
+                className="font-medium underline underline-offset-2"
+              >
+                {t('orders.repeat.draftFromLink')}
+              </Link>
+            </p>
+            {skipped > 0 ? (
+              <p className="mt-1 font-medium" data-testid="order-repeated-skipped">
+                {t('orders.repeat.skipped', { count: skipped })}
+              </p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {discarded || (canWrite && !onDelivery) ? (
         <Alert variant="info">
           <Info aria-hidden="true" />
@@ -173,15 +212,26 @@ export async function DraftOrderView({
                   addresses={savedAddressOptions(customer.addresses)}
                   customerNotice={{ email: customer.email, demo: ctx.mode === 'DEMO' }}
                   defaults={{
-                    fulfillmentMode: 'DELIVERY',
+                    fulfillmentMode: repeated ? order.fulfillmentMode : 'DELIVERY',
                     scheduledDate: today,
                     windowStart: '',
                     windowEnd: '',
-                    addressChoice: defaultAddress?.id ?? 'new',
-                    address: { region: 'AGU' },
-                    recipientName: '',
-                    recipientPhone: '',
-                    deliveryNotes: '',
+                    addressChoice,
+                    address:
+                      repeatedAddress && !savedRepeatedAddress
+                        ? {
+                            addressLine1: repeatedAddress.addressLine1,
+                            addressLine2: repeatedAddress.addressLine2 ?? '',
+                            neighborhood: repeatedAddress.neighborhood ?? '',
+                            postalCode: repeatedAddress.postalCode,
+                            city: repeatedAddress.city,
+                            region: repeatedAddress.region,
+                            placeId: repeatedAddress.placeId ?? '',
+                          }
+                        : { region: 'AGU' },
+                    recipientName: repeated ? (order.recipientName ?? '') : '',
+                    recipientPhone: repeated ? phoneForInput(order.recipientPhone) : '',
+                    deliveryNotes: repeated ? (order.deliveryNotes ?? '') : '',
                     cardMessage: '',
                     cardSignature: '',
                     cardAnonymous: false,

@@ -25,6 +25,7 @@ import {
   toFieldErrors,
   upcomingMonthDays,
   type AcquisitionChannel,
+  type MarketingConsentSource,
   type AcquisitionSource,
   type Coordinates,
   type CustomerType,
@@ -78,6 +79,8 @@ export interface CustomerOccasionDto {
   readonly remindDaysBefore: number;
   readonly notes: string | null;
   readonly daysUntil: number;
+  /** M8-1: la data l'ha condivisa il cliente con un ordine online (il segno nelle ricorrenze). */
+  readonly fromBuyer: boolean;
 }
 
 export interface CustomerDetailDto extends CustomerSummaryDto {
@@ -90,6 +93,8 @@ export interface CustomerDetailDto extends CustomerSummaryDto {
   readonly acquisitionChannel: AcquisitionChannel | null;
   readonly marketingConsent: boolean;
   readonly marketingConsentAt: Date | null;
+  /** Chi l'ha registrato (M8-1): la fioreria, il cliente online, o null per quelli di prima. */
+  readonly marketingConsentSource: MarketingConsentSource | null;
   readonly createdAt: Date;
   readonly addresses: readonly CustomerAddressDto[];
   readonly occasions: readonly CustomerOccasionDto[];
@@ -143,6 +148,7 @@ function toOccasionDto(
     remindDaysBefore: occasion.remindDaysBefore,
     notes: occasion.notes,
     daysUntil: nextOccurrence(occasion.month, occasion.day, timeZone).daysUntil,
+    fromBuyer: occasion.fromBuyerAt !== null,
   };
 }
 
@@ -244,6 +250,7 @@ export async function getCustomer(
     acquisitionChannel: customer.acquisitionChannel as AcquisitionChannel | null,
     marketingConsent: customer.marketingConsent,
     marketingConsentAt: customer.marketingConsentAt,
+    marketingConsentSource: customer.marketingConsentSource as MarketingConsentSource | null,
     createdAt: customer.createdAt,
     addresses: customer.addresses.map(toAddressDto),
     occasions: customer.occasions
@@ -295,6 +302,8 @@ export async function createCustomer(
         acquisitionSource: 'MERCHANT_DIRECT',
         marketingConsent: input.marketingConsent,
         marketingConsentAt: input.marketingConsent ? new Date() : null,
+        // Registrato dalla fioreria (M8-1: il cliente online ha la fonte `ONLINE`).
+        marketingConsentSource: input.marketingConsent ? 'SHOP' : null,
       },
     });
     await recordAudit(tx, ctx, {
@@ -370,8 +379,13 @@ export async function updateCustomer(
         tags: [...input.tags],
         acquisitionChannel: input.acquisitionChannel,
         marketingConsent: input.marketingConsent,
+        // Il consenso cambiato dalla fioreria è suo (M8-1); invariato tiene data e fonte di prima,
+        // anche quella del cliente online.
         ...(consentChanged
-          ? { marketingConsentAt: input.marketingConsent ? new Date() : null }
+          ? {
+              marketingConsentAt: input.marketingConsent ? new Date() : null,
+              marketingConsentSource: input.marketingConsent ? 'SHOP' : null,
+            }
           : {}),
       },
     });
@@ -609,6 +623,18 @@ export async function removeCustomerOccasion(
       where: { id: occasionId, tenantId: ctx.tenantId, customerId },
     });
     if (!occasion) return false;
+    // M8-1: un ordine online che ha usato il codice di questa data tiene la sua fotografia (codice e
+    // sconto) e perde solo il legame, che se ne andrebbe con la riga del codice. Prima si bloccano
+    // i codici della data (come all'invio di un ordine): un ordine con il codice inviato in questo
+    // istante aspetta, o viene staccato qui.
+    await tx.$queryRaw`
+      SELECT id FROM "OccasionPromoEmail"
+      WHERE "tenantId" = ${ctx.tenantId}::uuid AND "occasionId" = ${occasion.id}::uuid
+      FOR UPDATE`;
+    await tx.order.updateMany({
+      where: { tenantId: ctx.tenantId, promoEmail: { occasionId: occasion.id } },
+      data: { promoEmailId: null },
+    });
     await tx.customerOccasion.delete({ where: { id: occasion.id } });
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.customerOccasionRemoved,

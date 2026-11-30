@@ -136,6 +136,7 @@ export default async function PublicServicePage({
                 <ServiceRequestForm
                   action={submitServiceRequestAction.bind(null, store.slug, service.id)}
                   kind={form.service.kind}
+                  shopName={store.name}
                   askDate={form.service.askDate}
                   needsAddress={form.needsAddress}
                   currency={form.store.currency}

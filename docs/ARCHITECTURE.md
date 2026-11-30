@@ -202,6 +202,41 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   (`Order.acceptDays`): ogni scadenza (dominio, funzioni SQL del lavoro di ogni giorno, pagine,
   email) legge quelli dell'ordine, poi quelli della fioreria, così un'impostazione cambiata vale per
   gli ordini che arrivano dopo.
+  **Clienti che tornano (M8-1, ADR-094):** il consenso alle promozioni lo accende
+  `linkBuyerCustomerTx` (`core/src/buyer-customer.ts`) dall'ordine, dalla richiesta o dalla
+  prenotazione, con la fonte (`Customer.marketingConsentSource`) e il registro, e non lo spegne mai.
+  Le date speciali di chi compra (`BuyerOccasion`, `BuyerOccasionReminder`) sono dati per utente come
+  gli indirizzi: servizi in `withUserContext` (`core/src/services/buyer-occasions.ts`), il nome della
+  fioreria da `app_buyer_occasion_shops()`. Il promemoria è un lavoro di Gardelia
+  (`core/src/jobs/buyer-reminders.ts`): trova le date con `app_buyer_occasion_candidates`, prende in
+  carico ognuna nel contesto della persona prima dell'invio e mette nell'email il «no» con un clic
+  firmato (`core/src/buyer-reminder-off.ts`). Il codice della promo usato online sta sull'ordine
+  (`Order.promoEmailId` con la fotografia del codice e l'indice unico parziale sugli ordini non
+  annullati): lo stato del codice si deduce dall'ordine, così chi compra non scrive mai sui codici e
+  annullare un ordine libera il codice; l'invio, «Marcar como usado» e l'eliminazione della
+  ricorrenza bloccano la riga del codice (`FOR UPDATE`). «Promociones de tus florerías» legge
+  `app_buyer_shop_consents()` e scrive la disiscrizione nel contesto della fioreria solo per una
+  fioreria di quella lista.
+  **Opinioni, ordina di nuovo e report online (M8-2, ADR-094):** l'opinione (`OrderReview`, una per
+  ordine) la pubblica e la elimina chi compra solo da `withBuyerOrder`
+  (`core/src/buyer-order-reviews.ts`, la tabella è nella guardia di chi compra); la fioreria la legge,
+  risponde e la segnala da `core/src/services/order-reviews.ts` (`reviews:manage` per rispondere e
+  segnalare), e Gardelia decide solo dalla CLI di piattaforma (`core/src/platform/reviews.ts`). Il
+  conto «Da rispondere» è uno solo (`reviewsToAnswerWhere`) per il filtro, «Da gestire» e il menu. La
+  vetrina legge le opinioni visibili nel contesto della fioreria senza utente
+  (`core/src/public-reviews.ts`: il nome si legge solo nel server per farne il nome pubblico,
+  `reviewAuthorLabel`; nessun DTO lo porta intero), dalla terza
+  (`orderReviewSummary`); la ricerca le prende da `app_public_store_directory()`. «¿Cómo te fue?» è
+  un passo del lavoro di ogni giorno (`core/src/jobs/review-ask.ts`) che sceglie gli ordini con
+  `app_orders_to_ask_review` e prende in carico l'avviso (`OrderNotice` `REVIEW_ASK`) prima
+  dell'invio. `Order.firstResponseAt` lo scrive `markOrderFirstResponseTx` alla prima risposta della
+  fioreria; il report online (`core/src/services/online-report.ts`) legge con SQL nel contesto della
+  fioreria e lascia le regole al dominio (`online-report.ts`). «Ripeti l'ordine»
+  (`core/src/services/order-repeat.ts`) riusa i pezzi delle righe (`catalogLineDraft`,
+  `configurationLineDraft`) e segna la bozza con `Order.repeatedFromOrderId`; «Pedir de nuevo» prende i
+  dati di consegna da `getBuyerReorderDelivery` (`withBuyerOrder`), e l'invio riusa le coordinate che
+  chi compra ha già per lo stesso luogo di Google in quella fioreria, con la loro data. Le email si
+  confrontano con `core/src/customer-email.ts` (`lower(email) = lower($1)`), mai con l'ILIKE di Prisma.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

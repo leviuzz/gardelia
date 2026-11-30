@@ -59,6 +59,7 @@ import {
   awaitingShopWhere,
   staffCanAcceptTx,
 } from './order-payment-internals';
+import { reviewsToAnswerWhere } from './order-reviews';
 import { dateToParts } from './quote-internals';
 
 export interface OrderThreadDto {
@@ -103,6 +104,11 @@ export interface OrderInboxDto {
    */
   readonly pendingProofs: number;
   readonly pendingCash: number;
+  /**
+   * M8-2, solo per chi risponde alle opinioni (`reviews:manage`; 0 per gli altri): con un commento,
+   * senza risposta, degli ultimi 30 giorni (lo stesso conto del filtro «Da rispondere»).
+   */
+  readonly reviewsToAnswer: number;
 }
 
 const orderThreadSelect = {
@@ -462,8 +468,9 @@ export async function getOrderMessagePhotoImage(
 }
 
 /**
- * «Da gestire»: ordini online da accettare (con la scadenza più vicina), messaggi da leggere e, per
- * chi gestisce i soldi, prove di pagamento e contanti da confermare (M3-3).
+ * «Da gestire»: ordini online da accettare (con la scadenza più vicina), messaggi da leggere, per
+ * chi gestisce i soldi prove di pagamento e contanti da confermare (M3-3) e, per chi risponde, le
+ * opinioni da rispondere (M8-2).
  */
 export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> {
   requirePermission(ctx, 'orders:read');
@@ -508,6 +515,9 @@ export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> 
           tx.orderCashCollection.count({ where: { tenantId: ctx.tenantId, status: 'PENDING' } }),
         ])
       : [0, 0];
+    const reviewsToAnswer = hasPermission(ctx, 'reviews:manage')
+      ? await tx.orderReview.count({ where: reviewsToAnswerWhere(ctx.tenantId, new Date()) })
+      : 0;
     if (!canReadMessages) {
       return {
         pendingOnline,
@@ -517,6 +527,7 @@ export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> 
         unreadOrders: 0,
         pendingProofs,
         pendingCash,
+        reviewsToAnswer,
       };
     }
     const rows = await tx.$queryRaw<{ unread: number; orders: number }[]>`
@@ -533,6 +544,7 @@ export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> 
       unreadOrders: rows[0]?.orders ?? 0,
       pendingProofs,
       pendingCash,
+      reviewsToAnswer,
     };
   });
 }

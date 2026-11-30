@@ -39,7 +39,7 @@
     "out_of_range": "El valor está fuera del rango permitido.",
     "invalid_option": "Elige una opción válida.",
     "invalid_postal_code": "El código postal debe tener 5 dígitos.",
-    "invalid_phone": "Escribe un teléfono de 10 dígitos.",
+    "invalid_phone": "Escribe un teléfono de 10 dígitos, o con + y la clave del país.",
     "invalid_tax_id": "El RFC no tiene un formato válido.",
     "invalid_sku": "Usa solo letras, números, puntos, guiones o guiones bajos.",
     "unit_not_allowed_for_type": "Esta unidad no aplica para el tipo de producto elegido.",
@@ -88,7 +88,9 @@
     "store_pickup_needs_address": "Para la recolección en tienda, primero escribe la dirección en Ajustes → Tienda principal.",
     "delivery_day_plan_past": "Elige una fecha de hoy en adelante.",
     "delivery_day_plan_too_far": "Elige una fecha dentro del próximo año.",
-    "delivery_window_no_days": "Elige al menos un día. Para dejar de ofrecer esta franja, quítala."
+    "delivery_window_no_days": "Elige al menos un día. Para dejar de ofrecer esta franja, quítala.",
+    "buyer_occasion_duplicate": "Ya tienes esta fecha.",
+    "buyer_occasion_limit": "Ya tienes 30 fechas: borra una para agregar otra."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -198,7 +200,17 @@
       "designer_offered_limit": "Ya ofreces 150 artículos en «Diseña tu ramo»: quita alguno antes de agregar más.",
       "delivery_closure_limit": "Ya tienes 30 cierres por venir: quita alguno para agregar otro.",
       "order_expired": "El tiempo para responder a este pedido ya pasó: se canceló y avisamos por correo.",
-      "delivery_day_plan_limit": "Ya tienes 30 días especiales programados: quita alguno para preparar otro."
+      "delivery_day_plan_limit": "Ya tienes 30 días especiales programados: quita alguno para preparar otro.",
+      "promo_in_order": "Este código está en un pedido en línea: quítalo del pedido primero.",
+      "order_has_promo_code": "El descuento de este pedido lo pone el código de la promoción: quita el código para escribir otro descuento.",
+      "review_not_delivered": "Podrás dar tu opinión cuando recibas o recojas el pedido.",
+      "review_window_closed": "Ya pasaron 30 días desde la entrega: este pedido ya no recibe opiniones.",
+      "review_exists": "Ya diste tu opinión sobre este pedido.",
+      "review_hidden": "Gardelia ocultó esta opinión: no se puede eliminar desde aquí.",
+      "review_already_reported": "Ya reportaste esta opinión a Gardelia.",
+      "repeat_customer_archived": "El cliente está archivado: restáuralo para repetir el pedido.",
+      "repeat_nothing": "Ningún producto de este pedido está disponible hoy: no hay nada que repetir.",
+      "review_hidden_reply": "Gardelia ocultó esta opinión: ya no se puede responder."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -284,7 +296,8 @@
     "clearOccasion": "Quitar la ocasión {occasion}",
     "chooseCity": "¿En qué ciudad lo entregamos?",
     "noOccasionStores": "Todavía no hay florerías con productos para esta ocasión.",
-    "pickupTitle": "{count, plural, one {# florería para recoger en la tienda, cerca de aquí} other {# florerías para recoger en la tienda, cerca de aquí}}"
+    "pickupTitle": "{count, plural, one {# florería para recoger en la tienda, cerca de aquí} other {# florerías para recoger en la tienda, cerca de aquí}}",
+    "ratingLabel": "{average} de 5 estrellas, {count, plural, one {# opinión} other {# opiniones}}"
   },
   "auth": {
     "loginTitle": "Inicia sesión",
@@ -420,7 +433,7 @@
     "name": "Nombre",
     "email": "Correo",
     "phone": "Teléfono",
-    "phoneHint": "Solo lo verá la florería a la que le hagas un pedido, para avisarte de la entrega.",
+    "phoneHint": "Solo lo verá la florería a la que le hagas un pedido, para avisarte de la entrega. Si no es de México, escríbelo con + y la clave del país.",
     "addressesSubtitle": "Guárdalas una vez y no tendrás que escribirlas de nuevo.",
     "floristTitle": "¿Tienes una florería?",
     "floristBody": "Regístrala en Gardelia para llevar pedidos, clientes y entregas desde el celular.",
@@ -614,7 +627,7 @@
       "waitingNoDate": "{shop} todavía no acepta tu pedido.",
       "reorder": "Pedir de nuevo",
       "reorderBody": "Ponemos los mismos productos en tu pedido a {shop}: antes de enviarlo puedes cambiar todo.",
-      "reorderUnavailable": "Este pedido ya no se puede repetir: la florería no recibe pedidos en línea o el pedido sigue abierto.",
+      "reorderUnavailable": "Este pedido no se puede repetir en línea: la florería no recibe pedidos en línea, el pedido sigue abierto o no tiene productos de la tienda.",
       "trackingHint": "Para que alguien más vea cómo va el pedido (sin tus mensajes), comparte su enlace de seguimiento.",
       "trackingLink": "Abrir el enlace",
       "messages": {
@@ -677,6 +690,29 @@
         "submit": "Enviar comprobante",
         "sent": "Enviamos tu comprobante a la florería",
         "networkError": "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo."
+      },
+      "review": {
+        "title": "¿Cómo te fue?",
+        "yours": "Tu opinión",
+        "body": "Cuéntale a otras personas cómo te fue con {shop}. Puedes escribirla hasta el {date}.",
+        "stars": "Tu calificación",
+        "starOption": "{count, plural, one {# estrella} other {# estrellas}}",
+        "starsLabel": "{rating} de 5 estrellas",
+        "comment": "Cuéntanos más (opcional)",
+        "commentHint": "Hasta 500 caracteres. No escribas teléfonos, direcciones ni datos de otras personas.",
+        "publicAs": "Se verá en la tienda de {shop} como «{name}».",
+        "anonymous": "Cliente",
+        "publish": "Publicar opinión",
+        "published": "Gracias: tu opinión ya está en la tienda.",
+        "writtenOn": "Escrita el {date}",
+        "replyFrom": "Respuesta de {shop}",
+        "hidden": "Gardelia ocultó tu opinión porque no cumple las reglas: no se ve en la tienda.",
+        "delete": "Eliminar mi opinión",
+        "deleteTitle": "¿Eliminar tu opinión?",
+        "deleteBody": "Se borra de la tienda, con la respuesta de la florería. Hasta el {date} puedes escribir otra.",
+        "deleteBodyLate": "Se borra de la tienda, con la respuesta de la florería, y ya no podrás escribir otra para este pedido.",
+        "deleteConfirm": "Eliminar",
+        "deleted": "Eliminamos tu opinión."
       }
     },
     "requests": {
@@ -795,6 +831,57 @@
         "assistant": "Asistente de plantas",
         "assistantSeen": "{count, plural, one {# consulta} other {# consultas}} al mes por {amount}"
       }
+    },
+    "dates": {
+      "title": "Mis fechas especiales",
+      "subtitle": "Te mandamos un correo unos días antes de cada fecha con recordatorio, para que mandes flores a tiempo.",
+      "cardEmpty": "Guarda cumpleaños y aniversarios: te avisamos unos días antes.",
+      "cardBody": "{count, plural, one {# fecha} other {# fechas}} · {reminded, plural, =0 {sin recordatorios} one {# con recordatorio} other {# con recordatorio}}",
+      "open": "Ver mis fechas",
+      "empty": "Todavía no tienes fechas. Agrega una aquí o guárdala al hacer un pedido.",
+      "type": "Fecha",
+      "types": {
+        "BIRTHDAY": "Cumpleaños",
+        "ANNIVERSARY": "Aniversario",
+        "CUSTOM": "Otra fecha"
+      },
+      "label": "¿Qué fecha?",
+      "labelPlaceholder": "Día de las madres",
+      "person": "¿De quién? (opcional)",
+      "personPlaceholder": "Mamá",
+      "day": "Día",
+      "month": "Mes",
+      "year": "Año (opcional)",
+      "remind": "Recordármela cada año",
+      "remindHint": "Te mandamos un correo unos días antes.",
+      "remindDaysBefore": "Días de anticipación",
+      "save": "Guardar",
+      "add": "Agregar fecha",
+      "addCta": "Agregar fecha",
+      "edit": "Editar",
+      "remove": "Eliminar",
+      "removeTitle": "¿Eliminar esta fecha?",
+      "removeBody": "«{date}» se borra con sus recordatorios. Si la compartiste con una florería, la florería la conserva.",
+      "of": "de {name}",
+      "dateWithYear": "{date} de {year}",
+      "remindSameDay": "Te avisamos el mismo día",
+      "remindBefore": "{count, plural, one {Te avisamos # día antes} other {Te avisamos # días antes}}",
+      "noReminder": "Sin recordatorio",
+      "fromShop": "De tu pedido en {shop}",
+      "orderAt": "Pedir en {shop}",
+      "full": "Tienes {count} fechas, el máximo: elimina una para agregar otra.",
+      "added": "Fecha guardada",
+      "updated": "Cambios guardados",
+      "removed": "Fecha eliminada"
+    },
+    "promotions": {
+      "title": "Promociones de tus florerías",
+      "subtitle": "Estas florerías te pueden escribir con promociones porque lo aceptaste.",
+      "since": "Desde el {date}",
+      "stop": "Ya no quiero promociones",
+      "stopTitle": "¿Ya no quieres promociones de {shop}?",
+      "stopBody": "{shop} ya no te mandará correos con promociones. Tus pedidos siguen igual.",
+      "stopped": "Listo: ya no recibirás promociones de esa florería."
     }
   },
   "store": {
@@ -1196,7 +1283,20 @@
     "closureRange": "del {from} al {to}",
     "closureDay": "el {date}",
     "windowOnDays": "{window} ({days})",
-    "closure": "La florería cierra {range}: esos días no hay entregas ni recolecciones."
+    "closure": "La florería cierra {range}: esos días no hay entregas ni recolecciones.",
+    "reviews": {
+      "title": "Opiniones",
+      "count": "{count, plural, one {# opinión} other {# opiniones}}",
+      "summaryLabel": "{average} de 5 estrellas, {count, plural, one {# opinión} other {# opiniones}}",
+      "starsLabel": "{rating} de 5 estrellas",
+      "anonymous": "Cliente",
+      "replyFrom": "Respuesta de {shop}",
+      "seeAll": "Ver todas las opiniones",
+      "pageTitle": "Opiniones de {shop}",
+      "pageSubtitle": "Opiniones de clientes que pidieron en línea: solo opina quien recibió o recogió su pedido.",
+      "empty": "Todavía no hay opiniones con comentario.",
+      "back": "Volver a {shop}"
+    }
   },
   "timezones": {
     "America/Mexico_City": "Tiempo del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -1293,7 +1393,9 @@
       "carePriceDeclined": "{count, plural, one {# cliente dijo que no al precio nuevo} other {# clientes dijeron que no al precio nuevo}}",
       "carePriceDeclinedLink": "Ver contratos",
       "careAssistantPacks": "{count, plural, one {# cliente pide consultas del Asistente de plantas} other {# clientes piden consultas del Asistente de plantas}}",
-      "careAssistantPacksLink": "Ver contratos"
+      "careAssistantPacksLink": "Ver contratos",
+      "reviewsToAnswer": "{count, plural, one {# opinión por responder} other {# opiniones por responder}}",
+      "reviewsToAnswerLink": "Responder"
     }
   },
   "activity": {
@@ -1354,7 +1456,8 @@
       "unsubscribed": "Un cliente se dio de baja de las promociones",
       "tags_added": "{actor} agregó una etiqueta a {count, plural, one {# cliente} other {# clientes}}",
       "tags_removed": "{actor} quitó una etiqueta a {count, plural, one {# cliente} other {# clientes}}",
-      "imported": "{actor} importó {count, plural, one {# cliente} other {# clientes}}"
+      "imported": "{actor} importó {count, plural, one {# cliente} other {# clientes}}",
+      "consent_given": "Un cliente aceptó recibir promociones desde la tienda en línea"
     },
     "quote": {
       "created": "{actor} creó la cotización {number}",
@@ -1422,7 +1525,15 @@
       "payment_proof_rejected": "{actor} no encontró un pago de {number}",
       "cash_collected": "{actor} cobró en efectivo el pedido {number}",
       "cash_confirmed": "{actor} confirmó el efectivo de {number}",
-      "cash_rejected": "{actor} rechazó el efectivo de {number}"
+      "cash_rejected": "{actor} rechazó el efectivo de {number}",
+      "promo_code_removed": "{actor} quitó el código de descuento del pedido {number}",
+      "review_published": "{actor} dejó una opinión sobre el pedido {number}",
+      "review_deleted": "{actor} eliminó su opinión sobre el pedido {number}",
+      "review_replied": "{actor} respondió la opinión del pedido {number}",
+      "review_reply_removed": "{actor} quitó la respuesta a la opinión del pedido {number}",
+      "review_reported": "{actor} reportó a Gardelia la opinión del pedido {number}",
+      "review_moderated": "Gardelia revisó la opinión reportada del pedido {number}",
+      "repeated": "{actor} creó un borrador repitiendo el pedido {number}"
     },
     "delivery_settings": {
       "updated": "{actor} cambió los ajustes de entrega"
@@ -2131,7 +2242,8 @@
       "archived": "Cliente archivado",
       "restored": "Cliente restaurado",
       "archivedNotice": "Este cliente está archivado.",
-      "readOnly": "Tu rol permite consultar los clientes, no modificarlos."
+      "readOnly": "Tu rol permite consultar los clientes, no modificarlos.",
+      "consentSinceOnline": "Lo aceptó el cliente en su pedido en línea el {date}"
     },
     "detail": {
       "contactActions": "Contactar",
@@ -2190,7 +2302,8 @@
       "of": "de {name}",
       "date": "{day} de {month}",
       "dateWithYear": "{day} de {month} de {year}",
-      "rowLabel": "Fecha {number}"
+      "rowLabel": "Fecha {number}",
+      "fromBuyer": "Del cliente en línea"
     },
     "months": [
       "enero",
@@ -2748,7 +2861,8 @@
       "list": "Lista",
       "day": "Día",
       "calendar": "Calendario",
-      "route": "Ruta"
+      "route": "Ruta",
+      "reviews": "Opiniones"
     },
     "day": {
       "title": "Pedidos del día",
@@ -3076,6 +3190,88 @@
       "card": "Tarjeta",
       "buyerNotes": "Comentarios del cliente",
       "notes": "Notas internas"
+    },
+    "promo": {
+      "title": "Código de la promoción {code}",
+      "hint": "El cliente lo usó en su pedido en línea: el descuento lo calcula el código sobre los productos.",
+      "remove": "Quitar el código",
+      "removeTitle": "¿Quitar el código {code}?",
+      "removeBody": "El pedido pierde el descuento del código y el código queda libre. Si el pedido está por aceptar, el cliente confirma el total nuevo.",
+      "removed": "Código quitado",
+      "summary": "Descuento ({code})"
+    },
+    "review": {
+      "title": "Opinión del cliente",
+      "starsLabel": "{rating} de 5 estrellas",
+      "anonymous": "Cliente",
+      "noComment": "Solo estrellas, sin comentario.",
+      "hiddenByGardelia": "Gardelia ocultó esta opinión: no se ve en la tienda y no cuenta en el promedio.",
+      "keptByGardelia": "Gardelia revisó el reporte y dejó la opinión en la tienda.",
+      "reportedOn": "Reportada a Gardelia el {date}: {reason}. Se sigue viendo hasta que Gardelia decida.",
+      "reasons": {
+        "OFFENSIVE": "Lenguaje ofensivo",
+        "PERSONAL_DATA": "Contiene datos personales",
+        "NOT_ABOUT_ORDER": "No habla de este pedido",
+        "OTHER": "Otro motivo"
+      },
+      "replyTitle": "Tu respuesta",
+      "repliedOn": "Publicada el {date}",
+      "reply": "Responder",
+      "replyChange": "Cambiar respuesta",
+      "replyRemove": "Quitar respuesta",
+      "replyRemoveTitle": "¿Quitar la respuesta?",
+      "replyRemoveBody": "Ya no se verá en la tienda. Puedes escribir otra cuando quieras.",
+      "waitingReply": "Sin respuesta",
+      "replyDialogTitle": "Responder a la opinión",
+      "replyDialogBody": "La respuesta es pública: se ve en la tienda debajo de la opinión, y el cliente la lee en su pedido.",
+      "replyLabel": "Respuesta",
+      "replyHint": "Hasta 500 caracteres. La leen tus clientes.",
+      "replySave": "Publicar respuesta",
+      "report": "Reportar a Gardelia",
+      "reportTitle": "Reportar a Gardelia",
+      "reportBody": "Gardelia lee el reporte y decide si oculta la opinión; mientras tanto se sigue viendo. Una opinión se reporta una sola vez.",
+      "reportReason": "Motivo",
+      "reportNote": "Nota para Gardelia",
+      "reportNoteHint": "Obligatoria con «Otro motivo». Solo la lee Gardelia. Hasta 300 caracteres.",
+      "reportSend": "Enviar reporte",
+      "replied": "Respuesta publicada",
+      "replyRemoved": "Respuesta quitada",
+      "reported": "Reporte enviado a Gardelia",
+      "reportedOnDecided": "Reportada a Gardelia el {date}: {reason}."
+    },
+    "repeat": {
+      "button": "Repetir pedido",
+      "title": "¿Repetir el pedido {number}?",
+      "body": "Se crea un borrador para el mismo cliente con los mismos productos a los precios de hoy (los que ya no están disponibles se saltan), con la entrega o recogida, la dirección y quien recibe. El día, el horario y la tarjeta los eliges al confirmar el borrador.",
+      "confirm": "Crear borrador",
+      "draftFrom": "Borrador de «Repetir pedido» de {number}: productos a los precios de hoy; entrega o recogida, dirección y quien recibe como entonces. El día, el horario y la tarjeta se eligen al confirmar.",
+      "draftFromLink": "Ver el pedido anterior",
+      "skipped": "{count, plural, one {# producto no se repitió: ya no está disponible.} other {# productos no se repitieron: ya no están disponibles.}}",
+      "fromOrder": "Repetido de {number}"
+    },
+    "reviews": {
+      "title": "Opiniones de los clientes",
+      "subtitle": "Las opiniones sobre los pedidos de la tienda en línea. Responde a las que tienen comentario: la respuesta se ve en la tienda.",
+      "averageLabel": "{average} de 5 estrellas",
+      "summary": "{average} de promedio · {count, plural, one {# opinión visible} other {# opiniones visibles}}",
+      "summaryFew": "El promedio aparece (también en la tienda) a partir de {from} opiniones visibles.",
+      "filtersLabel": "Filtrar las opiniones",
+      "filterCount": "{label} ({count})",
+      "filters": {
+        "all": "Todas",
+        "to_answer": "Por responder",
+        "reported": "Reportadas"
+      },
+      "empty": {
+        "all": "Aún no hay opiniones",
+        "to_answer": "Nada por responder",
+        "reported": "Ninguna opinión reportada"
+      },
+      "emptyBody": "Los clientes escriben su opinión desde su cuenta después de la entrega o la recogida de un pedido en línea; al día siguiente les llega un correo que se lo recuerda.",
+      "hiddenBadge": "Oculta por Gardelia",
+      "reportedBadge": "Reportada",
+      "repliedBadge": "Respondida",
+      "toAnswerBadge": "Por responder"
     }
   },
   "plans": {
@@ -3481,7 +3677,9 @@
       "demo": "(florería demo: no se envía)",
       "noEmail": "Sin promoción: el cliente no tiene correo",
       "noConsent": "Sin promoción: el cliente no aceptó recibir promociones",
-      "used": "Promoción usada el {date} · código {code}"
+      "used": "Promoción usada el {date} · código {code}",
+      "inOrder": "Código {code} en el pedido en línea {number}, por aceptar",
+      "usedInOrder": "Promoción usada en el pedido en línea {number} · código {code}"
     },
     "promoHint": "Envía un descuento automático por correo antes de cada fecha.",
     "goToPromotions": "Configurar la promoción"
@@ -3515,7 +3713,8 @@
       "once": "Un solo correo por fecha cada año.",
       "unsubscribe": "Cada correo trae un enlace para dejar de recibir promociones; si tu cliente lo usa, se le quita el consentimiento.",
       "sent": "{count, plural, =0 {Ningún correo enviado en los últimos 30 días.} one {# correo enviado en los últimos 30 días.} other {# correos enviados en los últimos 30 días.}}",
-      "calendar": "Ver las próximas fechas"
+      "calendar": "Ver las próximas fechas",
+      "online": "Si recibes pedidos en línea, el cliente también puede escribir el código al hacer su pedido: el descuento se aplica solo y en Descuentos ves el pedido. Solo vale con el correo al que llegó la promoción."
     },
     "noContact": "Agrega un correo o teléfono de contacto en Ajustes para que tus clientes puedan responderte.",
     "goToSettings": "Ir a Ajustes",
@@ -3549,12 +3748,14 @@
       "statuses": {
         "VALID": "Vigente",
         "USED": "Usado",
-        "EXPIRED": "Vencido"
+        "EXPIRED": "Vencido",
+        "IN_ORDER": "En un pedido"
       },
       "counts": {
         "VALID": "{count, plural, =0 {Ningún descuento vigente} one {# descuento vigente} other {# descuentos vigentes}}",
         "USED": "{count, plural, =0 {Ningún descuento usado} one {# descuento usado} other {# descuentos usados}}",
-        "EXPIRED": "{count, plural, =0 {Ningún descuento vencido} one {# descuento vencido} other {# descuentos vencidos}}"
+        "EXPIRED": "{count, plural, =0 {Ningún descuento vencido} one {# descuento vencido} other {# descuentos vencidos}}",
+        "IN_ORDER": "{count, plural, =0 {Ningún descuento en pedidos en línea} one {# descuento en un pedido en línea} other {# descuentos en pedidos en línea}}"
       },
       "results": "{count, plural, one {# descuento} other {# descuentos}}",
       "emptyTitle": "Aún no hay descuentos",
@@ -3575,7 +3776,9 @@
       "undoBody": "El descuento volverá a aparecer como vigente (o vencido, si ya pasó la fecha).",
       "confirmUndo": "Quitar el uso",
       "redeemed": "Descuento marcado como usado",
-      "undone": "Se quitó el uso del descuento"
+      "undone": "Se quitó el uso del descuento",
+      "inOrder": "En el pedido en línea {number}, por aceptar",
+      "usedInOrder": "Usado en el pedido en línea {number}"
     }
   },
   "unsubscribe": {
@@ -3644,7 +3847,8 @@
       "careUpsellTitle": "¿Tienes plantas? Te las cuidamos",
       "careUpsellBody": "{shop} cuida tus plantas en casa o en tu negocio con Floral Care, desde {price} por visita.",
       "careUpsellLink": "Conocer Floral Care"
-    }
+    },
+    "discountWithCode": "Descuento ({code})"
   },
   "shareLink": {
     "quoteTitle": "Enlace para el cliente",
@@ -4206,7 +4410,7 @@
     "feeToConfirm": "Lo confirma la florería",
     "total": "Total",
     "contactPhone": "Tu teléfono",
-    "contactPhoneHint": "Para que la florería pueda llamarte si hace falta.",
+    "contactPhoneHint": "Para que la florería pueda llamarte si hace falta. Si tu número no es de México, escríbelo con + y la clave del país.",
     "howItWorks": "¿Qué pasa después?",
     "acceptFirst": "{shop} revisa tu pedido y te escribimos en cuanto lo acepte, con el total y cómo pagar. Si no responde en {days, plural, one {# día} other {# días}}, lo cancelamos y te avisamos.",
     "payDirect": "Le pagas directo a la florería ({methods}). Todavía no pagues nada: te damos los datos para pagar cuando acepte tu pedido.",
@@ -4230,7 +4434,12 @@
       "mode_unavailable": "La florería ya no ofrece esta opción: elige la otra.",
       "day_full": "Ese día ya no hay lugar: elige otro.",
       "window_full": "Ese horario ya no tiene lugar: elige otro.",
-      "out_of_zone_delivery_only": "La florería no entrega tan lejos: elige otra dirección."
+      "out_of_zone_delivery_only": "La florería no entrega tan lejos: elige otra dirección.",
+      "promo_invalid": "Ese código no vale para tu cuenta en esta florería. Revisa que tu correo sea el mismo al que llegó la promoción.",
+      "promo_expired": "Este código ya venció.",
+      "promo_used": "Este código ya se usó.",
+      "promo_in_order": "Este código ya está en otro pedido tuyo por aceptar.",
+      "closed": "Esta florería ya no recibe pedidos en línea."
     },
     "conflict": {
       "closed": "Esta florería no está recibiendo pedidos en línea por ahora.",
@@ -4296,7 +4505,44 @@
     "onlyDelivery": "Esta florería solo entrega a domicilio.",
     "onlyPickup": "Esta florería solo entrega en la tienda: lo recoges tú.",
     "windowFull": "{window} · Sin lugar",
-    "outOfZoneDeliveryOnly": "Esta dirección está a {km} km y la florería entrega hasta {max} km. Elige otra dirección."
+    "outOfZoneDeliveryOnly": "Esta dirección está a {km} km y la florería entrega hasta {max} km. Elige otra dirección.",
+    "addressLabel": "Nombre de la dirección (opcional)",
+    "addressLabelHint": "Así la encuentras en Mi cuenta.",
+    "addressLabelPlaceholder": "Casa de mamá",
+    "occasion": {
+      "title": "¿Es para una fecha especial?",
+      "hint": "Opcional: te la recordamos el próximo año.",
+      "type": "Fecha",
+      "none": "No, ninguna",
+      "types": {
+        "BIRTHDAY": "Cumpleaños",
+        "ANNIVERSARY": "Aniversario",
+        "CUSTOM": "Otra fecha"
+      },
+      "label": "¿Qué fecha?",
+      "labelPlaceholder": "Día de las madres",
+      "person": "¿De quién? (opcional)",
+      "personPlaceholder": "Mamá",
+      "day": "Día",
+      "month": "Mes",
+      "chooseMonth": "Elige",
+      "remind": "Recordármela cada año",
+      "remindHint": "Te mandamos un correo unos días antes. La cambias o la quitas en Mi cuenta → Mis fechas especiales."
+    },
+    "promo": {
+      "label": "Código de descuento",
+      "hint": "Si {shop} te mandó un código por correo, escríbelo aquí.",
+      "apply": "Aplicar",
+      "applying": "Revisando…",
+      "applied": "Código {code}: {discount} de descuento en los productos.",
+      "summary": "Descuento ({code})"
+    },
+    "consent": {
+      "label": "Quiero recibir promociones de {shop}",
+      "hint": "{shop} te podrá escribir por correo con descuentos para tus fechas especiales. Te das de baja cuando quieras, desde el correo o desde Mi cuenta.",
+      "shareDate": "Y que {shop} me mande una promoción para esa fecha",
+      "shareHint": "Le damos solo la fecha (cuál, de quién y el día), nunca la dirección ni el teléfono de quien recibe."
+    }
   },
   "legal": {
     "linksLabel": "Documentos legales",
@@ -5974,6 +6220,66 @@
       "open": "Falta por cobrar de esos cargos",
       "overdue": "{count, plural, one {# cargo vencido} other {# cargos vencidos}}: {amount}",
       "toCharges": "Ver Cobros"
+    },
+    "tabs": {
+      "label": "Vistas de los reportes",
+      "sales": "Ventas",
+      "online": "Tienda en línea"
+    },
+    "online": {
+      "title": "Tienda en línea",
+      "subtitle": "Cómo va la tienda en línea en el periodo: ventas por canal, pedidos recibidos, respuestas, códigos y opiniones.",
+      "duration": {
+        "minutes": "{minutes} min",
+        "hours": "{hours} h",
+        "hoursMinutes": "{hours} h {minutes} min",
+        "days": "{days} d",
+        "daysHours": "{days} d {hours} h"
+      },
+      "kpi": {
+        "onlineSales": "Ventas de la tienda en línea",
+        "orders": "{count, plural, one {# pedido entregado o recogido} other {# pedidos entregados o recogidos}}",
+        "arrived": "Pedidos en línea recibidos",
+        "accepted": "{count, plural, one {# aceptado} other {# aceptados}}",
+        "response": "Primera respuesta (mediana)",
+        "withinDay": "{count} de {answered} en menos de {hours} horas",
+        "noResponse": "Aún sin respuestas en el periodo",
+        "reviews": "Opiniones (promedio)",
+        "reviewsCount": "{count, plural, =0 {Ninguna opinión en el periodo} one {# opinión en el periodo} other {# opiniones en el periodo}}"
+      },
+      "channels": {
+        "title": "Ventas por canal",
+        "subtitle": "Pedidos entregados o recogidos en el periodo (por día de entrega).",
+        "COUNTER": "De la florería (mostrador, teléfono, WhatsApp)",
+        "ONLINE": "De la tienda en línea",
+        "REQUEST": "De las solicitudes de servicios",
+        "orders": "({count, plural, one {# pedido} other {# pedidos}})",
+        "fromGardelia": "De ellas, clientes que llegaron por Gardelia",
+        "fromGardeliaHint": "Clientes que llegaron por Gardelia: los que nacieron de un pedido o una solicitud de la tienda en línea (el origen en la ficha del cliente)."
+      },
+      "outcomes": {
+        "title": "Pedidos en línea recibidos",
+        "subtitle": "{count, plural, one {# pedido recibido} other {# pedidos recibidos}} en el periodo, y cómo terminaron.",
+        "PENDING": "Por aceptar",
+        "ACCEPTED": "Aceptados",
+        "CANCELLED_AFTER": "Cancelados después de aceptarlos",
+        "DECLINED": "Rechazados",
+        "EXPIRED": "Vencidos (nadie los aceptó)",
+        "WITHDRAWN": "Cancelados por el cliente antes de la respuesta"
+      },
+      "promo": {
+        "title": "Códigos de promoción usados en línea",
+        "subtitle": "Pedidos en línea recibidos en el periodo y aceptados, con el código de una promoción.",
+        "orders": "Pedidos con código",
+        "discount": "Descuento dado"
+      },
+      "reviewsCard": {
+        "title": "Opiniones",
+        "subtitle": "Las opiniones visibles escritas en el periodo.",
+        "none": "Ninguna opinión en el periodo.",
+        "averageLabel": "{average} de 5 estrellas de promedio",
+        "stars": "{rating, plural, one {# estrella} other {# estrellas}}"
+      }
     }
   },
   "duration": {
@@ -6358,7 +6664,7 @@
     "addPhotos": "Agregar fotos",
     "removePhoto": "Quitar {name}",
     "contactPhone": "Tu teléfono",
-    "contactPhoneHint": "Por si la florería necesita llamarte.",
+    "contactPhoneHint": "Por si la florería necesita llamarte. Si tu número no es de México, escríbelo con + y la clave del país.",
     "notBinding": "Una solicitud no es un compromiso: decides cuando la florería te mande su cotización.",
     "submit": "Enviar solicitud",
     "networkError": "No pudimos enviar tu solicitud. Revisa tu conexión e inténtalo de nuevo.",
@@ -6640,5 +6946,15 @@
     "addToOrder": "Agregar al pedido",
     "goToOrder": "Ir a mi pedido",
     "keepEditing": "Seguir editando"
+  },
+  "reminderOff": {
+    "invalidTitle": "Este enlace no es válido",
+    "invalid": "Puede que la fecha ya no exista. Revisa tus fechas en Mi cuenta.",
+    "question": "¿Ya no quieres este recordatorio?",
+    "explanation": "Dejamos de avisarte de esta fecha. La fecha sigue en Mis fechas especiales y puedes volver a activar el recordatorio cuando quieras.",
+    "confirm": "Ya no quiero este recordatorio",
+    "doneTitle": "Listo, ya no te la recordamos",
+    "done": "La fecha sigue en Mis fechas especiales.",
+    "openDates": "Ver mis fechas"
   }
 }

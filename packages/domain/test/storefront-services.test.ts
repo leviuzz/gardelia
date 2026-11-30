@@ -153,7 +153,19 @@ describe('richieste di chi compra (M5)', () => {
       plantsLarge: 4,
       slotIds: ['01936f3e-0000-7000-8000-000000000001'],
       termsAccepted: true,
+      // M8-1: la casella delle promozioni, spenta se non arriva.
+      marketingConsent: false,
     });
+    expect(
+      serviceRequestSchema(preset('CARE'), 'MX', 'MXN').parse({
+        ...base,
+        plantsSmall: '1',
+        frequency: 'MONTHLY_2',
+        slotIds: '01936f3e-0000-7000-8000-000000000001',
+        startDate: '2026-12-07',
+        marketingConsent: 'on',
+      }).marketingConsent,
+    ).toBe(true);
     // Nel JSON della richiesta resta il riassunto: quante piante in tutto e la frequenza.
     expect(serviceRequestAnswers(care)).toEqual({ plants: 12, frequency: 'MONTHLY_2' });
     // Senza fascia né primo giorno non passa.

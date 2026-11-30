@@ -35,6 +35,7 @@ import {
   getPublicOrder,
   getPublicStorefront,
   listBouquetConfigurations,
+  listBuyerOrders,
   placeMarketplaceOrder,
   addDeliveryWindow,
   archiveCatalogItemPhoto,
@@ -747,17 +748,23 @@ describe('l’ordine con il ramo disegnato', () => {
       },
       skipped: 0,
     });
-    // Con «Disegna il tuo ramo» spento il ramo non torna: conta fra gli «omitidos», e un ordine con
-    // il solo ramo non si ripete.
+    // Anche la riga di «Mis pedidos» (la funzione SQL guarda il ramo disegnato nella vetrina).
+    const row = async () =>
+      (await listBuyerOrders(ana, SECRET)).find((item) => item.orderId === orderId)?.canReorder;
+    expect(await row()).toBe(true);
+    // Con «Disegna il tuo ramo» spento il ramo non torna, e un ordine con il solo ramo non si
+    // ripete: niente pulsante sulla pagina né sulla riga, e la rotta non apre un modulo vuoto
+    // (revisione di M8).
     await updateStoreDesigner(shop.owner, { enabled: false });
-    expect(await buyerReorderLines(ana, orderId)).toEqual({
-      shopSlug: shop.tenant.slug,
-      lines: [],
-      design: null,
-      skipped: 1,
-    });
-    expect((await getBuyerOrder(ana, orderId, { secret: SECRET })).canReorder).toBe(false);
-    await updateStoreDesigner(shop.owner, { enabled: true });
+    try {
+      await expect(buyerReorderLines(ana, orderId)).rejects.toMatchObject({
+        reason: 'order_not_reorderable',
+      });
+      expect((await getBuyerOrder(ana, orderId, { secret: SECRET })).canReorder).toBe(false);
+      expect(await row()).toBe(false);
+    } finally {
+      await updateStoreDesigner(shop.owner, { enabled: true });
+    }
   });
 
   it('se cambia il prezzo o un articolo si esaurisce l’invio si ferma, senza ordine né boceto', async () => {

@@ -9,8 +9,10 @@ import {
   answerBuyerOrderQuestion,
   confirmBuyerOrderChange,
   declineBuyerOrderChange,
+  deleteBuyerOrderReview,
   markBuyerOrderRead,
   postBuyerOrderMessage,
+  publishBuyerOrderReview,
   submitBuyerPaymentProof,
 } from '@floral/core';
 import type { ActionState } from '@/lib/action-state';
@@ -143,6 +145,44 @@ export async function submitPaymentProofAction(
         { request: await getRequestMeta() },
       );
       return { revalidate: buyerOrderPaths(orderId), success: 'account.orderPage.payments.sent' };
+    },
+    { next: accountRoutes.orders.detail(orderId) },
+  );
+}
+
+/**
+ * M8-2 «Publicar opinión»: le stelle e il commento facoltativo, dopo la consegna o il ritiro e fino a
+ * 30 giorni dopo. I gestori della fioreria ricevono l'avviso (senza il testo) dopo il commit.
+ */
+export async function publishBuyerReviewAction(
+  orderId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await publishBuyerOrderReview(ctx, orderId, formDataToObject(formData), orderMailDeps(), {
+        request: await getRequestMeta(),
+      });
+      return {
+        revalidate: buyerOrderPaths(orderId),
+        success: 'account.orderPage.review.published',
+      };
+    },
+    { next: accountRoutes.orders.detail(orderId) },
+  );
+}
+
+/** M8-2 «Eliminar mi opinión»: si cancella davvero (entro i 30 giorni se ne scrive un'altra). */
+export async function deleteBuyerReviewAction(
+  orderId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(
+    async ({ ctx }) => {
+      await deleteBuyerOrderReview(ctx, orderId, { request: await getRequestMeta() });
+      return { revalidate: buyerOrderPaths(orderId), success: 'account.orderPage.review.deleted' };
     },
     { next: accountRoutes.orders.detail(orderId) },
   );

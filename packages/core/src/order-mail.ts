@@ -23,6 +23,7 @@ import {
   type OrderChangeDiff,
   type OrderChangeSchedule,
   type StorePaymentMethod,
+  formatPromoCode,
 } from '@floral/domain';
 import {
   counterOrderConfirmedEmail,
@@ -41,6 +42,8 @@ import {
   orderMessageForBuyerEmail,
   orderMessageForShopEmail,
   orderPaymentRecordedEmail,
+  orderReviewAskEmail,
+  newOrderReviewShopEmail,
   paymentProofReceivedShopEmail,
   paymentProofRejectedEmail,
   pendingOrderReminderEmail,
@@ -99,6 +102,9 @@ interface OrderFactsRow {
   readonly windowEndMinutes: number | null;
   readonly totalMinor: number;
   readonly currency: string;
+  /** M8-1: lo sconto del codice della promo, detto accanto al totale. */
+  readonly discountMinor?: number;
+  readonly promoCode?: string | null;
 }
 
 function whenLabel(order: OrderFactsRow): string {
@@ -122,8 +128,17 @@ function orderFacts(shopName: string, order: OrderFactsRow): OnlineOrderEmailFac
     numberLabel: formatOrderNumber(order.number),
     mode: order.fulfillmentMode,
     when: whenLabel(order),
-    totalLabel: formatMoney(order.totalMinor, order.currency as CurrencyCode, LOCALE),
+    totalLabel: totalWithPromo(order),
   };
+}
+
+/** «$510.00 (con tu código K7M-4QH: −$90.00)»: lo sconto del codice accanto al totale (M8-1). */
+function totalWithPromo(order: OrderFactsRow): string {
+  const currency = order.currency as CurrencyCode;
+  const total = formatMoney(order.totalMinor, currency, LOCALE);
+  if (!order.promoCode || !order.discountMinor) return total;
+  const discount = formatMoney(order.discountMinor, currency, LOCALE);
+  return `${total} (con el código ${formatPromoCode(order.promoCode)}: −${discount})`;
 }
 
 /** Invia senza mai far fallire chi chiama. */
@@ -900,5 +915,87 @@ export async function orderAssignedMailTx(
     when: whenLabel(order),
     zone,
     url: deps.links.order(tenant.slug, order.id),
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Marketplace M8-2 (ADR-094): le opinioni
+// -----------------------------------------------------------------------------
+
+/**
+ * Le email per propietari e gerenti attivi: chi ha fatto l'ordine ha lasciato un'opinione (le stelle
+ * e il nome pubblico, mai il testo).
+ */
+export async function newOrderReviewMailsForShop(
+  tx: TransactionClient,
+  tenantId: string,
+  orderId: string,
+  input: { readonly authorLabel: string; readonly rating: number },
+  deps: OrderMailDeps,
+): Promise<EmailMessage[]> {
+  const [order, tenant, emails] = await Promise.all([
+    tx.order.findFirstOrThrow({
+      where: { tenantId, id: orderId },
+      select: { id: true, number: true },
+    }),
+    tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { displayName: true, slug: true },
+    }),
+    managerEmailsTx(tx, tenantId),
+  ]);
+  const url = `${deps.links.order(tenant.slug, order.id)}#opinion`;
+  return emails.map((to) =>
+    newOrderReviewShopEmail({
+      to,
+      shopName: tenant.displayName,
+      numberLabel: formatOrderNumber(order.number),
+      authorLabel: input.authorLabel,
+      rating: input.rating,
+      url,
+    }),
+  );
+}
+
+/**
+ * «¿Cómo te fue?» per chi ha fatto l'ordine (M8-2), con l'invito a Floral Care se la fioreria lo
+ * offre in vetrina. Null se non c'è più nessuno a cui scrivere (conto eliminato).
+ */
+export async function orderReviewAskMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  orderId: string,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const order = await tx.order.findFirst({
+    where: { tenantId, id: orderId },
+    select: { id: true, number: true, currency: true, placedOnline: true, buyerUserId: true },
+  });
+  if (!order?.placedOnline || !order.buyerUserId) return null;
+  const [buyer, tenant] = await Promise.all([
+    tx.user.findUnique({ where: { id: order.buyerUserId }, select: { name: true, email: true } }),
+    tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { displayName: true, contactEmail: true },
+    }),
+  ]);
+  if (!buyer) return null;
+  const upsell = deps.links.storeService
+    ? await careUpsellTx(tx, tenantId, { publishedStore: true })
+    : null;
+  return orderReviewAskEmail({
+    to: buyer.email,
+    name: buyer.name,
+    shopName: tenant.displayName,
+    numberLabel: formatOrderNumber(order.number),
+    url: deps.links.buyerOrder ? `${deps.links.buyerOrder(order.id)}#opinion` : deps.links.account,
+    replyTo: tenant.contactEmail,
+    careUpsell:
+      upsell && deps.links.storeService
+        ? {
+            priceLabel: formatMoney(upsell.priceFromMinor, order.currency as CurrencyCode, LOCALE),
+            url: deps.links.storeService(upsell.shopSlug, upsell.serviceId),
+          }
+        : null,
   });
 }

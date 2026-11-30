@@ -71,6 +71,7 @@ model User {
   /// elimina) e fin dove chi compra li ha letti.
   orderMessages              OrderMessage[]              @relation("OrderMessageAuthor")
   orderPaymentProofs         OrderPaymentProof[]         @relation("OrderPaymentProofBuyer")
+  orderReviews               OrderReview[]               @relation("OrderReviewBuyer")
   /// Marketplace M5 (ADR-089): le richieste dei servizi della vetrina fatte da questa persona.
   serviceRequests            ServiceRequest[]            @relation("ServiceRequestBuyer")
   /// M5-2: i messaggi scritti sulle richieste (restano senza autore se il conto si elimina) e fin
@@ -179,8 +180,10 @@ model BuyerProfile {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   addresses BuyerAddress[]
+  /// M8-1: «Mis fechas especiales».
+  occasions BuyerOccasion[]
 }
 
 /// Indirizzi di consegna salvati da chi compra (stessi campi della rubrica della fioreria).
@@ -213,6 +216,58 @@ model BuyerAddress {
 
   profile BuyerProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
+  @@index([userId])
+}
+
+/// Una data speciale di chi compra (M8-1, ADR-094): «Mis fechas especiales». Dato della persona
+/// (RLS per utente, come gli indirizzi): la vede e la cambia solo lei, «Eliminar» la cancella.
+model BuyerOccasion {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  userId           String       @db.Uuid
+  type             OccasionType
+  /// Obbligatoria per CUSTOM (es. "Día de las madres").
+  label            String?
+  /// «¿De quién?»: vuoto = di chi compra.
+  personName       String?
+  month            Int
+  day              Int
+  year             Int?
+  /// «Recordármela»: il promemoria di Gardelia per email, con il suo preavviso.
+  remind           Boolean      @default(true)
+  remindDaysBefore Int          @default(7)
+  /// La fioreria dell'ordine da cui è nata («Pedir en {florería}» nel promemoria); NULL se scritta
+  /// a mano o se la fioreria non c'è più.
+  shopTenantId     String?      @db.Uuid
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  profile   BuyerProfile            @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  shop      Tenant?                 @relation("BuyerOccasionShop", fields: [shopTenantId], references: [id], onDelete: SetNull)
+  reminders BuyerOccasionReminder[]
+
+  @@unique([userId, id])
+  @@index([userId])
+}
+
+/// Promemoria di una data di chi compra (M8-1): uno per data e anno, creato PRIMA dell'invio così
+/// due giri insieme non mandano due email (come `OccasionPromoEmail`, ADR-047).
+model BuyerOccasionReminder {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  userId         String           @db.Uuid
+  occasionId     String           @db.Uuid
+  /// Giorno della ricorrenza ricordata.
+  occurrenceDate DateTime         @db.Date
+  status         PromoEmailStatus @default(SENDING)
+  attempts       Int              @default(1)
+  sentAt         DateTime?
+  /// Motivo dell'ultimo fallimento (codice, es. `send_failed`), mai testo del provider.
+  lastError      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  occasion BuyerOccasion @relation(fields: [userId, occasionId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([occasionId, occurrenceDate])
   @@index([userId])
 }
 
@@ -360,6 +415,7 @@ model Tenant {
   orderNotices                OrderNotice[]
   orderChangeRequests         OrderChangeRequest[]
   orderPaymentProofs          OrderPaymentProof[]
+  orderReviews                OrderReview[]
   orderCashCollections        OrderCashCollection[]
   storefrontServices          StorefrontService[]
   storefrontServicePhotos     StorefrontServicePhoto[]
@@ -376,6 +432,8 @@ model Tenant {
   assistantCreditAllocations  AssistantCreditAllocation[]
   assistantCreditHolds        AssistantCreditHold[]
   assistantCreditRequests     AssistantCreditRequest[]
+  /// M8-1: date di chi compra nate da un ordine in questa fioreria (dati della persona, non suoi).
+  buyerOccasions              BuyerOccasion[]               @relation("BuyerOccasionShop")
 }
 
 /// Sede operativa. Indirizzo strutturato (mai concatenato in una stringa unica).
@@ -1016,28 +1074,31 @@ enum AcquisitionSource {
 }
 
 model Customer {
-  id                 String            @id @default(uuid(7)) @db.Uuid
-  tenantId           String            @db.Uuid
-  type               CustomerType      @default(PERSON)
-  displayName        String
-  legalName          String?
-  taxId              String?
-  email              String?
+  id                     String            @id @default(uuid(7)) @db.Uuid
+  tenantId               String            @db.Uuid
+  type                   CustomerType      @default(PERSON)
+  displayName            String
+  legalName              String?
+  taxId                  String?
+  email                  String?
   /// Formato E.164, es. "+524491234567".
-  phone              String?
-  notes              String?
+  phone                  String?
+  notes                  String?
   /// Preferenze floreali (testo libero del fiorista).
-  preferences        String?
+  preferences            String?
   /// Restrizioni note (allergie, fiori da evitare).
-  restrictions       String?
-  tags               String[]
-  acquisitionSource  AcquisitionSource @default(MERCHANT_DIRECT)
-  acquisitionChannel String?
-  marketingConsent   Boolean           @default(false)
-  marketingConsentAt DateTime?
-  status             RecordStatus      @default(ACTIVE)
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  restrictions           String?
+  tags                   String[]
+  acquisitionSource      AcquisitionSource @default(MERCHANT_DIRECT)
+  acquisitionChannel     String?
+  marketingConsent       Boolean           @default(false)
+  marketingConsentAt     DateTime?
+  /// Chi ha registrato il consenso (M8-1): `SHOP` (la fioreria) o `ONLINE` (il cliente nel negozio
+  /// online); NULL per i consensi di prima, registrati dalla fioreria, e senza consenso.
+  marketingConsentSource String?
+  status                 RecordStatus      @default(ACTIVE)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
 
   tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   quotes          Quote[]
@@ -1119,6 +1180,8 @@ model CustomerOccasion {
   year             Int?
   remindDaysBefore Int          @default(7)
   notes            String?
+  /// Condivisa da chi compra con il suo ordine online (M8-1): il segno «dal cliente online».
+  fromBuyerAt      DateTime?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
@@ -1208,6 +1271,8 @@ model OccasionPromoEmail {
   tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   occasion CustomerOccasion @relation(fields: [tenantId, occasionId], references: [tenantId, id], onDelete: Cascade)
   customer Customer         @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+  /// M8-1: gli ordini online con questo codice (al più uno non annullato, indice nel SQL).
+  orders   Order[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, occasionId, occurrenceDate])
@@ -1818,6 +1883,19 @@ model Order {
   /// la scadenza resta quella che ha letto, anche se poi la fioreria cambia l'impostazione. NULL per
   /// gli ordini della fioreria (e vale quella di adesso).
   acceptDays             Int?
+  /// Il codice della promo usato nel negozio online (M8-1, ADR-094): il legame al codice (lo stato
+  /// del codice si deduce dall'ordine) e la sua fotografia, che resta anche se la ricorrenza della
+  /// fioreria si elimina. Lo sconto lo ricalcola il server quando cambiano i prodotti.
+  promoEmailId           String?            @db.Uuid
+  promoCode              String?
+  promoDiscountKind      DiscountKind?
+  promoDiscountValue     Int?
+  /// La prima risposta della fioreria a un ordine online (M8-2, ADR-094): accetta, rifiuta, chiedi
+  /// conferma o proponi una data. Per i Report («tempo di risposta»); NULL senza risposta.
+  firstResponseAt        DateTime?
+  /// «Ripeti l'ordine» (M8-2, ADR-094): l'ordine da cui nasce questa bozza, della stessa fioreria.
+  /// La bozza riparte dal suo modo, indirizzo e chi riceve, e lo dice («Da PED-0042»).
+  repeatedFromOrderId    String?            @db.Uuid
   /// Registro d'inventario con cui si sono scaricati i materiali quando l'ordine è diventato
   /// "Listo" (ADR-071); NULL finché non si scarica (o se niente si controlla).
   inventoryEntryId       String?            @db.Uuid
@@ -1835,6 +1913,9 @@ model Order {
   customerAddress      CustomerAddress?      @relation(fields: [tenantId, customerAddressId], references: [tenantId, id], onDelete: Restrict)
   inventoryEntry       InventoryEntry?       @relation(fields: [tenantId, inventoryEntryId], references: [tenantId, id], onDelete: Restrict)
   inventoryReservation InventoryReservation? @relation(fields: [tenantId, inventoryReservationId], references: [tenantId, id], onDelete: Restrict)
+  promoEmail           OccasionPromoEmail?   @relation(fields: [tenantId, promoEmailId], references: [tenantId, id], onDelete: NoAction)
+  repeatedFrom         Order?                @relation("OrderRepeats", fields: [tenantId, repeatedFromOrderId], references: [tenantId, id], onDelete: NoAction)
+  repeats              Order[]               @relation("OrderRepeats")
   lines                OrderLine[]
   payments             OrderPayment[]
   events               OrderStatusEvent[]
@@ -1846,6 +1927,7 @@ model Order {
   changeRequest        OrderChangeRequest?
   paymentProofs        OrderPaymentProof[]
   cashCollections      OrderCashCollection[]
+  review               OrderReview?
 
   buyer User? @relation("BuyerOrders", fields: [buyerUserId], references: [id], onDelete: SetNull)
 
@@ -1860,6 +1942,8 @@ model Order {
   @@index([tenantId, scheduledDate])
   @@index([tenantId, customerId])
   @@index([tenantId, assignedMembershipId])
+  @@index([tenantId, promoEmailId])
+  @@index([tenantId, repeatedFromOrderId])
 }
 
 /// Righe dell'ordine: stesse regole e snapshot delle righe del preventivo (`QuoteLineKind`).
@@ -1971,6 +2055,46 @@ model OrderPaymentProof {
   @@unique([tenantId, paymentId])
   @@index([tenantId, orderId])
   @@index([tenantId, status])
+}
+
+/// Opinione di chi compra su un ordine online consegnato o ritirato (M8-2, ADR-094): le stelle, il
+/// commento facoltativo, la risposta pubblica della fioreria, la segnalazione a Gardelia e la sua
+/// decisione. Una per ordine. Chi compra la scrive e la cancella solo da `withBuyerOrder` (guardia
+/// di chi compra); la vetrina legge solo quelle visibili, senza dati di chi l'ha scritta oltre al
+/// nome con l'iniziale.
+model OrderReview {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @db.Uuid
+  orderId        String    @db.Uuid
+  /// Chi l'ha scritta; null se ha eliminato il conto (in pubblico «Cliente»).
+  buyerUserId    String?   @db.Uuid
+  /// Da 1 a 5 (CHECK).
+  rating         Int
+  comment        String?
+  /// La risposta pubblica della fioreria, con chi e quando (si cambia o si toglie).
+  reply          String?
+  repliedAt      DateTime?
+  repliedById    String?   @db.Uuid
+  /// «Segnala a Gardelia»: il motivo pronto (CHECK), la nota, chi e quando. Una volta sola.
+  reportReason   String?
+  reportNote     String?
+  reportedAt     DateTime?
+  reportedById   String?   @db.Uuid
+  /// `VISIBLE` o `HIDDEN` (nascosta da Gardelia), con la data e la nota della decisione (CHECK).
+  status         String    @default("VISIBLE")
+  moderatedAt    DateTime?
+  moderationNote String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  buyer  User?  @relation("OrderReviewBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderId])
+  @@index([tenantId, status, createdAt])
+  @@index([buyerUserId])
 }
 
 /// Contanti incassati da chi consegna (M3-3, ADR-088): li segna chi porta l'ordine, li conferma

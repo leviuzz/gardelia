@@ -351,7 +351,7 @@ describe('registro degli sconti (ADR-048)', () => {
       'Beto',
       'Gina',
     ]);
-    expect(all.counts).toEqual({ VALID: 4, USED: 0, EXPIRED: 0 });
+    expect(all.counts).toEqual({ VALID: 4, IN_ORDER: 0, USED: 0, EXPIRED: 0 });
     const ana = all.items.find((discount) => discount.customerName === 'Ana')!;
     expect(ana.code).toMatch(/^[2-9A-HJ-NP-Z]{3}-[2-9A-HJ-NP-Z]{3}$/);
     expect(ana).toMatchObject({
@@ -393,7 +393,7 @@ describe('registro degli sconti (ADR-048)', () => {
         redeemedAt: expect.any(String),
       }),
     ]);
-    expect(used.counts).toEqual({ VALID: 3, USED: 1, EXPIRED: 0 });
+    expect(used.counts).toEqual({ VALID: 3, IN_ORDER: 0, USED: 1, EXPIRED: 0 });
 
     // Scheda del cliente (anche lo staff la legge) e calendario lo dicono.
     expect((await listCustomerPromoDiscounts(live.staff, ids.ana!)).map((d) => d.status)).toEqual([

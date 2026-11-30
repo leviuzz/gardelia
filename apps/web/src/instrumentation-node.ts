@@ -21,6 +21,7 @@ import {
   onAiJobQueued,
   getMailer,
   runDailyMaintenance,
+  runBuyerReminders,
   runOccasionPromos,
   startAiWorker,
 } from '@floral/core';
@@ -108,6 +109,14 @@ function startMaintenanceLoopIfInline(): void {
       secret: env.BETTER_AUTH_SECRET,
     }).catch((error: unknown) =>
       logger.error({ err: error }, 'promo delle date speciali non riuscita'),
+    );
+    // M8-1: i promemoria delle date di chi compra (mai due volte la stessa email).
+    runBuyerReminders({
+      mailer: getMailer(),
+      appUrl: env.APP_URL,
+      secret: env.BETTER_AUTH_SECRET,
+    }).catch((error: unknown) =>
+      logger.error({ err: error }, 'promemoria delle date speciali non riusciti'),
     );
   };
   setTimeout(run, 30_000).unref();

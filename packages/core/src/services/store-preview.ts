@@ -13,6 +13,7 @@ import { NotFoundError } from '../errors';
 import {
   readStoreHeaderTx,
   readStoreItemTx,
+  readStoreLatestReviewsTx,
   readStorefrontTx,
   type PublicStoreItemDetailDto,
   type PublicStorefrontDto,
@@ -45,6 +46,7 @@ export async function getStorePreview(
       store,
       query,
       ...catalog,
+      latestReviews: await readStoreLatestReviewsTx(tx, ctx.tenantId, store),
       cart: null,
       designerAvailable,
       isPublished: row?.isPublished ?? false,

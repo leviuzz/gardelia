@@ -110,6 +110,8 @@ test('i lavori giornalieri rispondono solo con il segreto e dicono cosa hanno fa
     serviceRequestPhotosDeleted: expect.any(Number),
     // M5-2: foto dei messaggi delle richieste cancellate.
     serviceRequestMessagePhotosDeleted: expect.any(Number),
+    // M8-2: email «¿Cómo te fue?» del giorno dopo la consegna.
+    orderReviewsAsked: expect.any(Number),
     // M6-2a: prezzi nuovi di Floral Care accettati dal cliente e applicati.
     carePriceChangesApplied: expect.any(Number),
     // M6-3: domande del mese dell'assistente date, e i contratti rimasti senza per il saldo.
@@ -125,5 +127,7 @@ test('i lavori giornalieri rispondono solo con il segreto e dicono cosa hanno fa
     careMessageDigestsSent: expect.any(Number),
     tenantsPurged: expect.any(Number),
     promos: { tenants: expect.any(Number), sent: expect.any(Number), failed: expect.any(Number) },
+    // M8-1: i promemoria delle date speciali di chi compra.
+    buyerReminders: { sent: expect.any(Number), failed: expect.any(Number) },
   });
 });

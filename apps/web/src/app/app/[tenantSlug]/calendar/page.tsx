@@ -101,6 +101,21 @@ export default async function CalendarPage({
             month: 'short',
             timeZone: ctx.timezone,
           });
+        // M8-1: il codice usato (o da accettare) in un ordine online, come in «Sconti».
+        if (promo.order && !promo.redeemedAt) {
+          return promo.order.pending
+            ? {
+                tone: 'ok',
+                label: t('promo.inOrder', { number: promo.order.numberLabel, code: promo.code }),
+              }
+            : {
+                tone: 'muted',
+                label: t('promo.usedInOrder', {
+                  number: promo.order.numberLabel,
+                  code: promo.code,
+                }),
+              };
+        }
         // Con il codice: quando il cliente scrive "ho questo sconto", lo si riconosce subito.
         return promo.redeemedAt
           ? {
@@ -133,6 +148,7 @@ export default async function CalendarPage({
 
   const text: CalendarText = {
     title: (event) => titleWith(event, tOccasions),
+    fromBuyer: tOccasions('fromBuyer'),
     years: (event) =>
       event.years === null
         ? null

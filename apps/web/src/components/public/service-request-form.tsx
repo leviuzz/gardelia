@@ -15,6 +15,7 @@ import {
 } from '@floral/domain';
 import type { CareBookingFormDto, CareBookingPreviewDto } from '@floral/core';
 import { AddressFields } from '@/components/form/address-fields';
+import { CheckboxField } from '@/components/form/checkbox-field';
 import { Field, controlProps } from '@/components/form/field';
 import { FormAlert } from '@/components/form/form-alert';
 import { RadioCard } from '@/components/form/radio-card';
@@ -31,6 +32,8 @@ const PHOTO_MAX_SIDE = 1600;
 export interface ServiceRequestFormProps {
   readonly action: (formData: FormData) => Promise<ActionState>;
   readonly kind: StorefrontServiceKind;
+  /** Il nome della fioreria, per la casella delle promozioni (M8-1). */
+  readonly shopName: string;
   readonly askDate: boolean;
   readonly needsAddress: boolean;
   readonly currency: string;
@@ -58,6 +61,7 @@ export interface ServiceRequestFormProps {
  */
 export function ServiceRequestForm(props: ServiceRequestFormProps) {
   const t = useTranslations('serviceRequest');
+  const tCheckout = useTranslations('checkout');
   const tValidation = useTranslations('validation');
   const fileInput = useRef<HTMLInputElement>(null);
   const [submitKey] = useState(() => crypto.randomUUID());
@@ -447,6 +451,15 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
           required
         />
       </Field>
+
+      {/* M8-1: il consenso alle promozioni della fioreria (mai spuntato per chi compra). */}
+      <CheckboxField
+        id="request-consent-promos"
+        name="marketingConsent"
+        label={tCheckout('consent.label', { shop: props.shopName })}
+        hint={tCheckout('consent.hint', { shop: props.shopName })}
+        testId="request-consent"
+      />
 
       <p className="text-sm text-muted-foreground">{t('notBinding')}</p>
 

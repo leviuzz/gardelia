@@ -1193,6 +1193,48 @@ export function ReversePaymentButton({
 }
 
 /** Sconto sull'ordine: il servizio lo limita al subtotale e non lo lascia sotto il già pagato. */
+/**
+ * Il codice della promo usato in un ordine online (M8-1): lo sconto lo calcola il codice sui prodotti
+ * di adesso; «Togli il codice» lo toglie (il codice torna libero) e si torna allo sconto a mano.
+ */
+export function OrderPromoCodeBox({
+  action,
+  code,
+  discount,
+}: {
+  readonly action: Action;
+  /** "K7M-4QH". */
+  readonly code: string;
+  /** "15 %" o "$100.00", già nella lingua di chi guarda. */
+  readonly discount: string;
+}) {
+  const t = useTranslations('orders.promo');
+  return (
+    <div
+      className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-3 text-sm"
+      data-testid="order-promo"
+    >
+      <p className="min-w-0 flex-1">
+        <span className="block font-medium">
+          {t('title', { code })} · {discount}
+        </span>
+        <span className="text-muted-foreground">{t('hint')}</span>
+      </p>
+      <ConfirmActionDialog
+        action={action}
+        trigger={
+          <Button type="button" variant="outline" size="sm">
+            {t('remove')}
+          </Button>
+        }
+        title={t('removeTitle', { code })}
+        description={t('removeBody')}
+        confirmLabel={t('remove')}
+      />
+    </div>
+  );
+}
+
 export function OrderDiscountForm({
   action,
   currency,

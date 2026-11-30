@@ -110,8 +110,10 @@ export default async function PromoDiscountsPage({
                 discount={discount}
                 text={text}
                 customerHref={routes.customers.detail(discount.customerId)}
+                orderHref={discount.order ? routes.orders.detail(discount.order.id) : null}
                 actions={
-                  discount.status === 'USED' ? (
+                  // M8-1: il codice di un ordine online lo usa l'ordine (si toglie dall'ordine).
+                  discount.order ? null : discount.status === 'USED' ? (
                     <ConfirmActionDialog
                       action={undoPromoRedemptionAction.bind(null, slug, discount.id)}
                       trigger={

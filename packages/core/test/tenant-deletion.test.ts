@@ -1,6 +1,12 @@
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
+import {
+  disconnectDb,
+  getDb,
+  withSystemContext,
+  withTenantContext,
+  withUserContext,
+} from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
 import { todayInTimeZone } from '@floral/domain';
 import {
@@ -25,9 +31,12 @@ import {
   getTenantDeletionOverview,
   listBuyerOrders,
   listTenantsPendingDeletion,
+  listBuyerOccasions,
   listUserTenants,
+  openBuyerAccount,
   placeMarketplaceOrder,
   purgeDeletedTenants,
+  repeatOrder,
   requestTenantDeletion,
   resolveTenantContext,
   restoreTenant,
@@ -304,7 +313,25 @@ describe('cancellazione definitiva (manutenzione)', () => {
       await tx.orderChangeRequest.create({
         data: { tenantId: shop.owner.tenantId, orderId, before: {} },
       });
+      // M8-2: un'opinione con la risposta e la segnalazione va via con la fioreria.
+      await tx.orderReview.create({
+        data: {
+          tenantId: shop.owner.tenantId,
+          orderId,
+          rating: 5,
+          comment: 'Muy bonito',
+          reply: 'Gracias',
+          repliedAt: new Date(),
+          repliedById: shop.owner.userId,
+          reportReason: 'OTHER',
+          reportNote: 'Prueba de eliminación',
+          reportedAt: new Date(),
+          reportedById: shop.owner.userId,
+        },
+      });
     });
+    // M8-2: una bozza di «Ripeti l'ordine» punta all'ordine di prima: vanno via insieme.
+    await repeatOrder(shop.owner, orderId);
     // M3-3: una prova di pagamento confermata (con la foto) e dei contanti confermati vanno via con
     // la fioreria, anche se puntano a un pagamento e a un membro.
     const proofKeys = [
@@ -432,6 +459,64 @@ describe('cancellazione definitiva (manutenzione)', () => {
       });
     });
 
+    // M8-1: un ordine con il codice di una promo (FK senza CASCADE verso il codice), una data
+    // condivisa dal cliente e la data speciale di una persona nata da un ordine di questa fioreria:
+    // i primi vanno via con la fioreria, la data della persona resta senza la fioreria.
+    const person = await createTestUser(db, { name: 'Persona con fecha' });
+    const personCtx = { userId: person.id, country: 'MX' as const };
+    await openBuyerAccount(personCtx);
+    await withUserContext(db, person.id, (tx) =>
+      tx.buyerOccasion.create({
+        data: {
+          userId: person.id,
+          type: 'BIRTHDAY',
+          personName: 'Mamá',
+          month: 5,
+          day: 14,
+          shopTenantId: shop.owner.tenantId,
+        },
+      }),
+    );
+    await withTenantContext(db, shop.owner, async (tx) => {
+      const order = await tx.order.findFirstOrThrow({
+        where: { tenantId: shop.owner.tenantId, id: orderId },
+        select: { customerId: true },
+      });
+      const occasion = await tx.customerOccasion.create({
+        data: {
+          tenantId: shop.owner.tenantId,
+          customerId: order.customerId,
+          type: 'BIRTHDAY',
+          month: 5,
+          day: 14,
+          fromBuyerAt: new Date(),
+        },
+      });
+      const promo = await tx.occasionPromoEmail.create({
+        data: {
+          tenantId: shop.owner.tenantId,
+          occasionId: occasion.id,
+          customerId: order.customerId,
+          occurrenceDate: new Date(Date.UTC(2027, 4, 14)),
+          status: 'SENT',
+          sentAt: new Date(),
+          discountKind: 'PERCENT',
+          discountValue: 10,
+          currency: 'MXN',
+          code: 'QWE234',
+        },
+      });
+      await tx.order.update({
+        where: { tenantId_id: { tenantId: shop.owner.tenantId, id: orderId } },
+        data: {
+          promoEmailId: promo.id,
+          promoCode: promo.code,
+          promoDiscountKind: 'PERCENT',
+          promoDiscountValue: 10,
+        },
+      });
+    });
+
     await requestTenantDeletion(shop.owner, { confirmName: 'Florería Que Se Va' }, null);
     // Prima della data non si tocca nulla.
     await purgeDeletedTenants();
@@ -445,6 +530,10 @@ describe('cancellazione definitiva (manutenzione)', () => {
     expect(proofKeys.some((key) => storage.objects.has(key))).toBe(false);
     expect(requestKeys.some((key) => storage.objects.has(key))).toBe(false);
     expect(storage.objects.has(sketchKey)).toBe(false);
+    // M8-1: la data della persona resta, senza la fioreria.
+    expect(await listBuyerOccasions(personCtx)).toEqual([
+      expect.objectContaining({ personName: 'Mamá', month: 5, day: 14, shop: null }),
+    ]);
     const event = await withSystemContext(db, { reason: 'test: evento' }, (tx) =>
       tx.auditLog.findFirst({
         where: { tenantId: null, action: 'platform.tenant_purged', entityId: shop.owner.tenantId },

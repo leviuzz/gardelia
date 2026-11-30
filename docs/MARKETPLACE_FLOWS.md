@@ -722,7 +722,7 @@ dettaglio tecnico va in ADR-090 quando parte.
     ramo è fra gli «omitidos»), e dice quando sostituisce un ramo in corso;
   - con tutti i fiori offerti esauriti la scheda e la pagina non si vedono.
 
-## 11. M4, calendario e capienza (M4-1 e M4-2 sul ramo di lavoro il 30/11; ADR-093)
+## 11. M4, calendario e capienza (M4-1, M4-2 e la revisione su staging il 30/11; ADR-093)
 
 - **Perché:** prima del 14 febbraio la fioreria deve poter dire quando non consegna, fino a che ora
   prende gli ordini per oggi e quanti ordini regge; chi compra deve vederlo nel calendario prima di
@@ -800,7 +800,7 @@ dettaglio tecnico va in ADR-090 quando parte.
     ricerca e pagine della fioreria. Registro: `delivery_window.updated`,
     `delivery_closure.added` e `.removed` (le date, mai la nota), `store.orders_updated` con i campi
     nuovi.
-- **M4-1, fatto (30/11, sul ramo di lavoro):** dominio, migrazione `delivery_calendar`, servizi,
+- **M4-1, fatto (30/11, su staging):** dominio, migrazione `delivery_calendar`, servizi,
   pagine ed E2E `delivery-calendar.spec.ts` a 320 px (la fioreria mette la fascia del sabato, una
   chiusura e l'ora limite; chi compra vede il giorno chiuso, la fascia solo il sabato e ordina; gli
   avvisi al banco; Ordini → Giorno e Calendario; solo ritiro). Le decisioni in ADR-093.
@@ -833,7 +833,7 @@ dettaglio tecnico va in ADR-090 quando parte.
     ricerca legge già; i limiti di un giorno, il calendario con i pieni, l'avviso del banco e la zona
     nel dominio; `loadOrderDaysTx` con limiti e conti dei 60 giorni, l'invio con il lock per
     fioreria e giorno; registro `delivery_day_plan.saved` e `.removed`.
-- **M4-2, fatto (30/11, sul ramo di lavoro):** dominio, migrazione `delivery_capacity`, servizi
+- **M4-2, fatto (30/11, su staging):** dominio, migrazione `delivery_capacity`, servizi
   (`delivery-capacity.test.ts`, con due invii insieme sull'ultimo posto), pagine ed E2E
   `delivery-capacity.spec.ts` a 320 px (la fioreria mette una fascia con un ordine al massimo e
   prepara un giorno; il primo cliente prende il posto, il secondo, dal telefono, vede la fascia
@@ -862,6 +862,221 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE:** termini per chi compra (il tempo per accettare deciso dalla fioreria, da 1 a 3
   giorni; l'ora limite per gli ordini di oggi; quanti ordini la fioreria prende per giorno e per
   fascia).
+
+## 12. M8, clienti che tornano (piano di dettaglio del 30/11; M8-1 e M8-2 fatti sul ramo di lavoro; ADR-094)
+
+- **Perché:** chi ha comprato una volta deve tornare (C4, C5, C6, C9, F11, F12). Oggi chi compra
+  online entra nel CRM senza poter dire sì alle promozioni; le sue date speciali restano a lui; i
+  codici delle promozioni valgono solo al banco; nei Report l'online non si distingue dal banco.
+- **Oggi, dal codice (studio del 30/11):**
+  - il consenso alle promozioni (`Customer.marketingConsent` e la sua data) lo segna solo la
+    fioreria («Il cliente ha accettato di ricevere promozioni»); il cliente online si crea senza
+    consenso (ADR-067), anche dalle richieste e dalle prenotazioni; il link dell'email lo toglie;
+  - le date speciali stanno solo nel CRM («Ricorrenze»); in «Mi cuenta» niente date; gli indirizzi
+    salvati di chi compra hanno già nome, chi riceve e telefono, ma il modulo d'ordine li salva
+    senza nome;
+  - i codici personali delle promo (ADR-048) si leggono su WhatsApp e si segnano a mano in
+    Promozioni → «Sconti»; online lo sconto è sempre 0; quando cambiano i prodotti, lo sconto di
+    un ordine resta un importo;
+  - i telefoni passano solo se messicani (10 cifre), in tutti i moduli; il database di chi compra
+    accetta già quelli di ogni paese;
+  - «Pedir de nuevo» c'è (M3-1) solo dalla pagina dell'ordine, senza i dati di consegna; la fioreria
+    non ha «Ripeti l'ordine»;
+  - recensioni: niente;
+  - i Report contano consegnati e ritirati per giorno di consegna, senza il canale; il primo momento
+    in cui la fioreria risponde non si ricostruisce;
+  - il lavoro di ogni giorno gira una volta (alle 9 del Messico, 60 secondi al massimo).
+- **Due rilasci:**
+  1. **M8-1 «Consenso, date speciali e codici online»:** prima e durante l'ordine;
+  2. **M8-2 «Opinioni, ordina di nuovo e report online»:** dopo la consegna, e i numeri. Il suo
+     piano di dettaglio prima di partire, dopo M8-1.
+- **M8-1, chi compra (es-MX):**
+  - **modulo d'ordine, passo «Confirmar»:**
+    - «Código de descuento» con «Aplicar» e «Quitar»; nel riepilogo «Descuento (K7M-4QH) −$90»;
+      gli errori dicono perché («no es válido para tu cuenta», «venció el 14 de mayo», «ya se
+      usó», «está en otro pedido»);
+    - la casella spenta «Quiero recibir promociones de {florería} por correo», con «Puedes darte de
+      baja cuando quieras»;
+    - «¿Es una fecha especial?»: «Recordármela cada año» con il tipo (Cumpleaños, Aniversario,
+      Otra), «¿De quién?» (già scritto con chi riceve) e il giorno (quello della consegna, si
+      cambia); con le promozioni accese, in più «Y que {florería} me mande una promoción para esa
+      fecha»;
+  - **passo «Entrega»:** «Guardar esta dirección» chiede anche «¿Cómo la llamamos? (ej. Casa de
+    mamá)»;
+  - **i telefoni di altri paesi** si scrivono con «+» e la clave del país (anche nelle richieste,
+    nelle prenotazioni e nel profilo);
+  - **la stessa casella delle promozioni** nelle richieste dei servizi e nella prenotazione di
+    Floral Care;
+  - **«Mi cuenta»:**
+    - «Mis fechas especiales»: «Agregar fecha», «Editar», «Eliminar», «Recordármela» acceso o spento
+      e quanti giorni prima (7 di default); fino a 30;
+    - «Promociones de tus florerías»: le fiorerie a cui ha detto sì, da quando, e «Ya no quiero
+      promociones»;
+  - **email di Gardelia** qualche giorno prima di una data: «Se acerca el cumpleaños de Mamá (14 de
+    mayo)», con «Pedir en {florería}» (la fioreria dell'ordine, se prende ancora ordini online),
+    «Buscar florerías», «Ya no quiero este recordatorio» (con un clic) e «Ver mis fechas»;
+  - **email della promo della fioreria:** in più «Úsalo en tu pedido en línea», solo se la fioreria
+    prende ordini online.
+- **M8-1, il fiorista:**
+  - **Clienti → la scheda:** sotto la casella delle promozioni, «Consenso dato dal cliente nel
+    negozio online il 3 dic 2026» oppure «registrato da te»;
+  - **Ricorrenze** (scheda del cliente e Calendario): le date condivise da chi compra hanno il segno
+    «dal cliente online»; la promo automatica le usa come le altre;
+  - **Promozioni → «Sconti»:** un codice usato online dice «Nell'ordine PED-0042 · da accettare»
+    oppure «Usato online · PED-0042», con il link; su questi niente «Segna come usato»;
+  - **Ordini → l'ordine:** «Sconto con il codice K7M-4QH (15%)»; il campo «Sconto» non si cambia
+    mentre c'è il codice; «Togli il codice» finché l'ordine si può cambiare (su un ordine da
+    accettare è un cambio come gli altri: chi compra conferma, M3-2);
+  - **i telefoni di altri paesi** si salvano ovunque;
+  - **l'email del nuovo ordine** ha la riga dello sconto;
+  - **Promozioni → «Come funziona»:** «il cliente può usarlo anche nel tuo negozio online: lo
+    sconto si applica da solo».
+- **M8-1, tecnica:** migrazione `buyer_marketing`:
+  - `Customer.marketingConsentSource` (`SHOP` o `ONLINE`; vuoto per i consensi di prima,
+    registrati dalla fioreria);
+  - `CustomerOccasion.fromBuyerAt` (la data condivisa da chi compra);
+  - `BuyerOccasion` e `BuyerOccasionReminder`, dati della persona con la RLS per utente
+    (`app_enable_user_rls`); il promemoria si prende in carico prima dell'invio, uno per data e
+    anno, come la promo (ADR-047);
+  - **il codice sta sull'ordine:** `Order.promoEmailId` (FK composita verso il codice) con la
+    fotografia del codice e dello sconto (codice, tipo, valore) e un indice unico parziale (un
+    codice in un solo ordine non annullato). Lo stato si deduce dall'ordine: da accettare =
+    «nell'ordine», accettato = «usato», annullato = il codice torna libero. Così nessun servizio di
+    chi compra scrive sui codici e la guardia di chi compra non cambia (legarlo dal lato del codice
+    avrebbe impedito di liberarlo quando chi compra annulla);
+  - funzioni DEFINER che danno solo il necessario: le date da ricordare, per il lavoro di ogni
+    giorno, e le fiorerie dove la persona ha detto sì (l'utente solo dal contesto);
+  - **regole nel dominio:** il telefono con «+» (E.164 di ogni paese; con +52 o senza «+» le regole
+    del Messico); lo sconto del codice (percentuale arrotondata all'unità, importo al massimo pari
+    ai prodotti, mai sulla consegna); i problemi del codice; le date di chi compra (29 febbraio
+    compreso); lo schema del modulo d'ordine;
+  - **registro:** `customer.consent_given` (da dove e versione del testo), `customer.unsubscribed`
+    anche da «Mi cuenta», `order.promo_code_removed`; in `order.placed_online` il codice usato e la
+    data condivisa (sì o no). Mai email, telefoni, codici o testi.
+- **M8-1, fatto (30/11, sul ramo di lavoro):** dominio, migrazioni `buyer_marketing` e
+  `buyer_occasion_shops`, servizi (`buyer-marketing.test.ts`, `online-promo-codes.test.ts`, con due
+  invii insieme sullo stesso codice) e pagine con l'E2E `marketplace-loyalty.spec.ts` a 320 px: chi
+  compra, con il codice arrivato per email, prima ne prova uno sbagliato, poi applica il suo (lo
+  sconto nel totale), salva la data dell'ordine, accetta le promozioni e condivide la data, con un
+  telefono degli Stati Uniti; la fioreria vede il codice «En un pedido» in «Descuentos» con il link,
+  lo toglie dall'ordine (il codice torna «Vigente») e nella scheda del cliente legge da dove viene il
+  consenso e la data «Del cliente en línea»; chi compra trova la data in «Mis fechas especiales», ne
+  aggiunge una fra due giorni, riceve il promemoria dal lavoro di ogni giorno, lo spegne dal link e
+  dice «Ya no quiero promociones». Il Calendario dice anche quando un codice è in un ordine online o
+  usato lì. Le decisioni in ADR-094.
+- **M8-1, cosa è cambiato rispetto al piano** (PROPOSTO anche questi):
+  1. nel modulo d'ordine niente «Quitar» per il codice: vale il codice scritto e applicato, e
+     svuotare o cambiare il campo lo toglie;
+  2. niente limite di prove su «Aplicar»: un codice che non esiste e quello di un altro conto danno
+     la stessa risposta, prima di scadenza e uso, quindi provare non scopre niente;
+  3. un promemoria fallito si riprova al giro dopo, fino a 3 volte, come le promo;
+  4. la data dell'ordine parte già scritta con il giorno della consegna (o del ritiro) e, per la
+     consegna, con chi riceve.
+- **M8-2 «Opinioni, ordina di nuovo e report online» (piano di dettaglio del 30/11, dopo M8-1):**
+  - **chi compra (es-MX):**
+    - nell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te fue?»: stelle da 1 a 5
+      (obbligatorie), «Cuéntanos más (opcional)» fino a 500 caratteri, «Publicar opinión»; si vede
+      nella tienda con il primo nome e l'iniziale dell'ultima parola del nome («Lucía P.»; «Lucía
+      Pérez López» → «Lucía L.», mostrato prima di pubblicare); poi «Eliminar mi opinión» (si
+      cancella davvero e, entro i 30 giorni, se ne scrive un'altra); nascosta da Gardelia lo dice;
+    - l'email «¿Cómo te fue con tu pedido PED-0042?» il giorno dopo (fra 12 ore e 7 giorni dalla
+      consegna), una volta e solo senza opinione, con «Dar mi opinión», «Pedir de nuevo» (alla
+      pagina dell'ordine) e, se la fioreria offre Floral Care in vetrina, «¿Tienes plantas?»;
+    - «Pedir de nuevo» anche sulle righe di «Mis pedidos»; il modulo d'ordine riparte con modo,
+      indirizzo (quello salvato se c'è, se no già scritto da confermare), chi riceve e il suo
+      telefono; giorno e biglietto di nuovo;
+    - nella vetrina «★ 4,8 · 23 opiniones» dalla terza opinione, la sezione «Opiniones» (le ultime 6
+      con un commento, con la risposta della fioreria) e «Ver todas» (`/f/<slug>/opiniones`); nelle
+      schede della ricerca «★ 4,8 (23)»;
+  - **il fiorista (it-IT):**
+    - nell'ordine «Opinione del cliente» con «Rispondi» (pubblica, fino a 500, si cambia o si toglie)
+      e «Segnala a Gardelia» con il motivo; segnalata resta visibile finché Gardelia non decide;
+    - Ordini → «Opinioni»: la media e i filtri «Da rispondere» (con un commento, senza risposta,
+      degli ultimi 30 giorni), «Segnalate», «Tutte»; «Da gestire» con lo stesso conto; un'email ai
+      gestori per ogni opinione nuova, senza il testo;
+    - «Ripeti l'ordine» (non per le bozze): una bozza per lo stesso cliente ai prezzi di oggi, con modo,
+      indirizzo e chi riceve, senza giorno, biglietto, codice né sconto; i prodotti non più
+      disponibili si saltano, detto;
+    - Report → «Negozio online» (stesso mese o anno): vendite per canale (banco, negozio online, da
+      richieste) e quelle dei clienti arrivati da Gardelia; esiti degli ordini online arrivati;
+      tempo di risposta (mediana, quanti entro 24 ore); codici usati online; opinioni; niente
+      commissione;
+  - **Gardelia:** le operazioni di piattaforma `reported-reviews` (id, fioreria, giorno, motivo,
+    stelle: mai testi né nomi, perché i log sono pubblici) e `moderate-review` (nascondi o tieni, con
+    una nota);
+  - **tecnica:** migrazione `order_reviews` con `OrderReview` (RLS e guardia di chi compra),
+    `Order.firstResponseAt` (ricostruito per gli ordini di prima dagli eventi e dalle richieste di
+    conferma), `REVIEW_ASK` fra gli avvisi, le funzioni `app_orders_to_ask_review`,
+    `app_buyer_order_reviews` e `app_public_store_directory()` con numero e media; permesso nuovo
+    `reviews:manage` (proprietario e gerente);
+  - **PROPOSTO (M8-2):** opinioni solo sugli ordini online consegnati o ritirati, entro 30 giorni, una
+    per ordine, cancellabile e non modificabile; stelle obbligatorie e commento facoltativo; nome
+    pubblico «Lucía P.» («Cliente» se il conto non c'è più); media dalla terza; una risposta pubblica;
+    la segnalazione non nasconde, decide Gardelia; «¿Cómo te fue?» una volta, senza disiscrizione;
+    email ai gestori senza testo; «Pedir de nuevo» con gli stessi dati di consegna; «Ripeti
+    l'ordine» ai prezzi di oggi; i Report con l'origine del cliente per «da Gardelia» e il tempo di
+    risposta anche sugli ordini di prima; moderazione con le operazioni di piattaforma;
+  - **DA VALIDARE (M8-2):** opinioni pubblicate con nome e iniziale, le loro regole, la risposta
+    pubblica e la moderazione (PROFECO, LFPDPPP; termini per chi compra e per le fiorerie); l'email
+    del giorno dopo come finalità necessaria.
+  - **Fatto (30/11, sul ramo di lavoro), con le differenze dal piano:**
+    - la bozza di «Ripeti l'ordine» ricorda da quale ordine nasce (`Order.repeatedFromOrderId`,
+      migrazione `order_repeat_source`): una bozza nuova nasce «ritiro» senza dati, quindi senza la
+      colonna il modulo non avrebbe potuto ripartire dal ritiro; la bozza e poi l'ordine dicono
+      «Ripetuto da PED-…» con il link;
+    - i Report hanno due schede sullo stesso periodo, «Vendite» e «Negozio online»; Ordini ha la
+      scheda «Opinioni» (le schede vanno a capo a 320 px);
+    - nella vetrina il mese di un'opinione è quello del fuso della fioreria; la pagina
+      `/opiniones` va su Google solo alla prima pagina e con le opinioni; i dati strutturati hanno
+      `aggregateRating` quando la pagina mostra la media;
+    - nell'anteprima della fioreria «Ver todas» porta a Ordini → «Opinioni».
+  - **Revisione di tutto M8 (30/11, ADR-094):** le email si confrontano uguali (niente ILIKE di
+    Prisma: «mar_a@…» non trova più «maria@…»); il riempimento della prima risposta degli ordini di
+    prima ripetuto con la RLS aperta; «Pedir de nuevo» solo con la tienda pubblicata e qualcosa da
+    rimettere nel carrello, uguale su righe, pagina e rotta; il luogo di Google torna con
+    «Pedir de nuevo» (le coordinate di chi compra per quel luogo, con la loro data) e con «Ripeti
+    l'ordine»; «Armado en ramo» si ripete solo con i suoi fiori; «+55 1234 5678» resta un numero
+    messicano e un numero +1 ha 11 cifre; nessuna risposta a un'opinione nascosta; il dialogo di
+    «Eliminar mi opinión» senza date passate.
+- **PROPOSTO (M8-1):**
+  1. il consenso è una casella spenta, per quella fioreria, anche nelle richieste e nelle
+     prenotazioni; non toglie mai un consenso già registrato;
+  2. la prova del consenso: data, da dove (ordine, richiesta, prenotazione) e versione del testo,
+     nel registro;
+  3. le date speciali di chi compra sono sue: le vede e le cambia solo lui; «Eliminar» le cancella
+     davvero (un dato personale, come l'eliminazione del conto, ADR-068); fino a 30;
+  4. il promemoria lo manda Gardelia, 7 giorni prima se non cambiato, una volta per data e per anno,
+     anche quando la fioreria manda la sua promo per la stessa data;
+  5. con le promozioni accese si condivide con la fioreria solo la data di quell'ordine (tipo, di
+     chi, giorno), mai il telefono o l'indirizzo di chi riceve; la copia diventa della fioreria e
+     non si aggiorna da sola; condividere le altre date viene dopo;
+  6. solo i codici personali delle date; uno per ordine; sconto solo sui prodotti; vale per il conto
+     con l'email del cliente a cui è arrivato, fino al giorno della data (conta l'invio
+     dell'ordine);
+  7. il codice è «nell'ordine» finché l'ordine è da accettare, «usato» quando la fioreria lo accetta
+     (o chi compra conferma i cambi), di nuovo libero se l'ordine si annulla;
+  8. con un codice lo sconto lo decide il codice; «Togli il codice» lo libera;
+  9. telefoni: con «+» o «00» un numero di qualunque paese; senza, messicano (revisione di M8: 10
+     cifre dopo il «+», da 2 a 9, restano messicane; un numero +1 ha 11 cifre);
+  10. «Promociones de tus florerías» mostra le fiorerie dove l'email del conto ha detto sì; «Ya no
+      quiero promociones» vale come il link dell'email.
+- **DA VALIDARE:**
+  - privacy (LFPDPPP): il consenso raccolto da Gardelia per conto della fioreria (termini per le
+    fiorerie §7), il testo della casella e la revoca; l'aviso de privacidad (date, promemoria,
+    consensi, la copia della data alla fioreria, anche dopo l'eliminazione del conto); il promemoria
+    di Gardelia è una finalità necessaria o in più?
+  - promozioni (PROFECO): le condizioni del codice dette prima di ordinare;
+  - contador: sconto e IVA.
+- **Domande al founder** (il resto va avanti intanto):
+  1. le opinioni (M8-2) prima del lancio o dopo? V1_SCOPE §4 e la ROADMAP le mettono dopo la V1,
+     l'ordine dei blocchi del 25/11 in M8 (come per M9): intanto seguo l'ordine dei blocchi;
+  2. la commissione stimata nei Report (D-24): la mostriamo ora, con quale percentuale e su quale
+     base? Intanto i Report dicono quanti ordini e quanto valore ha portato Gardelia, senza la
+     commissione;
+  3. l'attribuzione (O-10): online «portato da Gardelia» vale 30 giorni dalla ricerca, al banco per
+     sempre l'origine del cliente: le allineiamo? Intanto resta com'è;
+  4. i codici generali per tutti («MAYO10», a pagamento per O-11): li vuoi, e quando? Non sono in
+     M8.
 
 ## PROPOSTO (da confermare)
 

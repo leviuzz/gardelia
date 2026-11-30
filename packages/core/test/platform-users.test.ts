@@ -65,6 +65,22 @@ describe('accesso confermato a mano dalla piattaforma', () => {
     expect(await auditOf(person.id)).toHaveLength(1);
   });
 
+  it('un’email con «_» non trova un’altra persona (niente ILIKE)', async () => {
+    const tag = Math.random().toString(36).slice(2, 10);
+    const maria = await createTestUser(db, { name: 'María', email: `mar1a-${tag}@example.com` });
+    await withSystemContext(db, { reason: 'test: email non confermata' }, (tx) =>
+      tx.user.update({ where: { id: maria.id }, data: { emailVerified: false } }),
+    );
+    await expect(
+      confirmUserAccess({ operatorEmail: operator.email, email: `mar_a-${tag}@example.com` }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      resetUserTwoFactor({ operatorEmail: operator.email, email: `mar_a-${tag}@example.com` }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect((await userRow(maria.id)).emailVerified).toBe(false);
+    expect(await auditOf(maria.id)).toEqual([]);
+  });
+
   it('la aggiunge a una fioreria come manager: entra con quel ruolo, una volta sola', async () => {
     const person = await newUnverifiedUser('Manager Prueba');
     const result = await confirmUserAccess({

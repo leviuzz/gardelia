@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MARKETPLACE_DATE_ERRORS,
   MARKETPLACE_ORDER_LIMITS,
+  checkoutOccasion,
   ORDER_LIMITS,
   earliestMarketplaceDate,
   isPendingOrderExpired,
@@ -177,6 +178,92 @@ describe('modulo', () => {
         lines: [{ itemId: valid.lines[0]!.itemId, quantity: 51 }],
       }).success,
     ).toBe(false);
+  });
+
+  it('M8-1: senza le caselle nuove nessun codice, nessun consenso, nessuna data', () => {
+    const parsed = marketplaceOrderSchema('MX').parse(valid);
+    expect(parsed.promoCode).toBeNull();
+    expect(parsed.marketingConsent).toBe(false);
+    expect(parsed.addressLabel).toBeNull();
+    expect(checkoutOccasion(parsed)).toBeNull();
+  });
+
+  it('M8-1: il codice si legge come nell’email; uno che non può essere un codice è un errore', () => {
+    expect(marketplaceOrderSchema('MX').parse({ ...valid, promoCode: ' k7m-4qh ' }).promoCode).toBe(
+      'K7M4QH',
+    );
+    const wrong = marketplaceOrderSchema('MX').safeParse({ ...valid, promoCode: 'HOLA' });
+    expect(wrong.success).toBe(false);
+    expect(wrong.error!.issues.map((issue) => [issue.path.join('.'), issue.message])).toEqual([
+      ['promoCode', 'checkout_promo_invalid'],
+    ]);
+  });
+
+  it('M8-1: il telefono di chi ordina può essere di un altro paese', () => {
+    const parsed = marketplaceOrderSchema('MX').parse({
+      ...valid,
+      contactPhone: '+1 512 555 0134',
+    });
+    expect(parsed.contactPhone).toBe('+15125550134');
+  });
+
+  it('M8-1: «Recordármela» vuole il giorno, il mese e il tipo; una personalizzata il nome', () => {
+    const missing = marketplaceOrderSchema('MX').safeParse({ ...valid, occasionRemind: 'on' });
+    expect(missing.success).toBe(false);
+    expect(missing.error!.issues.map((issue) => issue.path.join('.')).sort()).toEqual([
+      'occasionDay',
+      'occasionMonth',
+      'occasionType',
+    ]);
+    const custom = marketplaceOrderSchema('MX').safeParse({
+      ...valid,
+      occasionRemind: 'on',
+      occasionType: 'CUSTOM',
+      occasionMonth: '2',
+      occasionDay: '30',
+    });
+    expect(custom.error!.issues.map((issue) => [issue.path.join('.'), issue.message])).toEqual([
+      ['occasionDay', 'invalid_date'],
+      ['occasionLabel', 'required'],
+    ]);
+  });
+
+  it('M8-1: la data dell’ordine, solo per chi compra o anche per la fioreria con il consenso', () => {
+    const date = {
+      ...valid,
+      occasionType: 'BIRTHDAY',
+      occasionPerson: ' Mamá ',
+      occasionMonth: '5',
+      occasionDay: '10',
+      occasionLabel: 'ignorato',
+    };
+    const remindOnly = marketplaceOrderSchema('MX').parse({ ...date, occasionRemind: 'on' });
+    expect(checkoutOccasion(remindOnly)).toEqual({
+      type: 'BIRTHDAY',
+      label: null,
+      personName: 'Mamá',
+      month: 5,
+      day: 10,
+      remind: true,
+      share: false,
+    });
+    // Senza il consenso la data non va alla fioreria (e senza promemoria non c'è nessuna data).
+    const shareWithoutConsent = marketplaceOrderSchema('MX').parse({
+      ...date,
+      occasionShare: 'on',
+    });
+    expect(checkoutOccasion(shareWithoutConsent)).toBeNull();
+    const shared = marketplaceOrderSchema('MX').parse({
+      ...date,
+      occasionShare: 'on',
+      marketingConsent: 'on',
+    });
+    expect(shared.marketingConsent).toBe(true);
+    expect(checkoutOccasion(shared)).toMatchObject({ remind: false, share: true, day: 10 });
+    // Un tipo strano senza caselle non è un errore: la data non c'è.
+    expect(
+      marketplaceOrderSchema('MX').safeParse({ ...valid, occasionType: 'PARTY' }).success,
+    ).toBe(true);
   });
 });
 

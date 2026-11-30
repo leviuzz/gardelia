@@ -81,6 +81,8 @@ export type ConflictReason =
   | 'preview_retry_limit'
   | 'promo_not_sent'
   | 'promo_already_used'
+  /** M8-1: il codice è in un ordine online non annullato (lo usa l'ordine, non il banco). */
+  | 'promo_in_order'
   | 'platform_admin_exists'
   | 'quote_not_accepted'
   | 'quote_already_ordered'
@@ -100,6 +102,22 @@ export type ConflictReason =
   | 'order_not_confirmed'
   | 'order_empty'
   | 'order_lines_locked'
+  /** M8-1: lo sconto di un ordine con il codice della promo lo decide il codice. */
+  | 'order_has_promo_code'
+  /**
+   * M8-2: l'opinione di chi compra (ordine non consegnato, finestra dei 30 giorni chiusa, già
+   * scritta, nascosta da Gardelia) e la segnalazione della fioreria (una volta sola).
+   */
+  | 'review_not_delivered'
+  | 'review_window_closed'
+  | 'review_exists'
+  | 'review_hidden'
+  // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
+  | 'review_hidden_reply'
+  | 'review_already_reported'
+  /** M8-2: «Ripeti l'ordine» per un cliente archiviato, o senza niente da ripetere. */
+  | 'repeat_customer_archived'
+  | 'repeat_nothing'
   | 'order_line_limit'
   | 'order_total_below_paid'
   | 'delivery_window_exists'

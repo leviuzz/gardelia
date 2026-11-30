@@ -12,6 +12,7 @@ import {
   firstOrderableDate,
   normalizeOccasions,
   occasionFromSlug,
+  orderReviewSummary,
   rankStoresForAddress,
   readCoordinates,
   parseIsoDate,
@@ -20,6 +21,7 @@ import {
   type CatalogOccasion,
   type DeliveryFeeSummary,
   type DirectoryStore,
+  type OrderReviewSummary,
 } from '@floral/domain';
 import { logger } from './logger';
 import { PlacesUnavailableError, getPlacesProvider } from './places';
@@ -49,6 +51,9 @@ interface DirectoryRow {
   offers_pickup: boolean;
   same_day_cutoff_minutes: number | null;
   closures: { startDate: string; endDate: string }[];
+  /** M8-2: le opinioni visibili (numero e somma delle stelle). */
+  review_count: number;
+  review_rating_sum: number;
 }
 
 export interface DirectoryStoreDto {
@@ -76,6 +81,8 @@ export interface DirectoryStoreDto {
   readonly currency: string;
   /** Occasioni dei prodotti online (M1-2). */
   readonly occasions: readonly CatalogOccasion[];
+  /** «★ 4,8 (23)» (M8-2): dalla terza opinione visibile, come nella vetrina; null prima. */
+  readonly reviews: OrderReviewSummary | null;
 }
 
 export interface StoreSearchResultDto {
@@ -102,6 +109,7 @@ interface Listed extends DirectoryStore {
   readonly defaultFeeMinor: number;
   readonly feeTiers: readonly { readonly maxMeters: number; readonly feeMinor: number }[];
   readonly occasions: readonly CatalogOccasion[];
+  readonly reviews: OrderReviewSummary | null;
 }
 
 async function readDirectory(): Promise<Listed[]> {
@@ -151,6 +159,10 @@ async function readDirectory(): Promise<Listed[]> {
           defaultFeeMinor: row.default_fee_minor,
           feeTiers: row.fee_tiers,
           occasions: normalizeOccasions(row.occasions),
+          reviews: orderReviewSummary({
+            count: Number(row.review_count),
+            ratingSum: Number(row.review_rating_sum),
+          }),
         };
       })
   );
@@ -177,6 +189,7 @@ function toDto(store: Listed, distanceKm: number | null): DirectoryStoreDto {
     }),
     currency: store.currency,
     occasions: store.occasions,
+    reviews: store.reviews,
   };
 }
 

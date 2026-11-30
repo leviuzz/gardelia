@@ -3,10 +3,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { getBuyerOrder } from '@floral/core';
-import { orderMessagePages, pendingOrderDeadlineShown, resolveLocale } from '@floral/domain';
+import {
+  orderMessagePages,
+  pendingOrderDeadlineShown,
+  resolveLocale,
+  reviewAuthorLabel,
+} from '@floral/domain';
 import { BuyerOrderChangeCard } from '@/components/account/buyer-order-change-card';
 import { BuyerOrderMessagesCard } from '@/components/account/buyer-order-messages-card';
 import { BuyerOrderPaymentsCard } from '@/components/account/buyer-order-payments-card';
+import { BuyerOrderReviewCard } from '@/components/account/buyer-order-review-card';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { PrivateImage } from '@/components/common/private-image';
 import { OrderTracking } from '@/components/public/order-tracking';
@@ -20,6 +26,7 @@ import { serverEnv } from '@/lib/env';
 import { ORDER_STATUS_BADGE } from '@/lib/order-ui';
 import { calendarDate } from '@/lib/quote-ui';
 import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
+import { getSession } from '@/lib/session';
 import { cancelBuyerOrderAction } from '../../actions';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -47,6 +54,8 @@ export default async function BuyerOrderPage({
     getBuyerOrder(ctx, orderId, { secret: serverEnv().BETTER_AUTH_SECRET, pages }),
   );
   const { order, shop } = detail;
+  // M8-2: come si vedrà la sua opinione nella tienda («Lucía P.»).
+  const authorLabel = reviewAuthorLabel((await getSession())?.user.name);
   const locale = resolveLocale(await getLocale());
   const t = await getTranslations();
   const format = await getFormatter();
@@ -177,6 +186,9 @@ export default async function BuyerOrderPage({
 
       {/* M3-3: «Ya pagué», le prove con lo stato e il rimborso (le email portano a `#pagos`). */}
       <BuyerOrderPaymentsCard detail={detail} locale={locale} />
+
+      {/* M8-2: «¿Cómo te fue?» dopo la consegna o il ritiro (le email portano a `#opinion`). */}
+      <BuyerOrderReviewCard detail={detail} authorLabel={authorLabel} />
 
       <BuyerOrderMessagesCard detail={detail} pages={pages} timeZone={shop.timezone} />
 

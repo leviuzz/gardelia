@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Receipt,
   Sprout,
+  Star,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -32,7 +33,8 @@ import { tenantRoutes } from '@/lib/routes';
  * link — gli ordini online da accettare (con la prima scadenza), quelli tornati dopo un «No,
  * gracias» ai cambi (M3-2), i messaggi da leggere degli ordini e quelli di Floral Care e, per chi
  * gestisce i soldi, le prove di pagamento da controllare e i contanti da confermare (M3-3), i pacchetti
- * dell'assistente chiesti dai clienti (M6-3b). Niente
+ * dell'assistente chiesti dai clienti (M6-3b) e, per chi risponde, le opinioni dei clienti da
+ * rispondere (M8-2, lo stesso conto del filtro «Da rispondere»). Niente
  * se non c'è niente. Gli ordini che aspettano la conferma di chi compra non sono da gestire.
  */
 export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
@@ -126,6 +128,17 @@ export async function TodoCard({ ctx }: { readonly ctx: TenantContext }) {
       detail: null,
       href: routes.orders.list({ when: 'all', messages: 'unread' }),
       link: t('orderMessagesLink'),
+    });
+  }
+  // M8-2: solo per chi risponde alle opinioni (0 per gli altri).
+  if (inbox.reviewsToAnswer > 0) {
+    rows.push({
+      testId: 'todo-reviews',
+      icon: <Star />,
+      text: t('reviewsToAnswer', { count: inbox.reviewsToAnswer }),
+      detail: null,
+      href: routes.orders.reviews({ filtro: 'to_answer' }),
+      link: t('reviewsToAnswerLink'),
     });
   }
   // M3-3: i numeri arrivano solo a chi gestisce i soldi (0 per gli altri).

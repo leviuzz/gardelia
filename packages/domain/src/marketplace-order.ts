@@ -8,7 +8,13 @@ import { zonedDateTime } from './ai';
 import { arrangeField } from './arrange';
 import { addDays, compareDates, dayOfWeek, sameDate, type CalendarDate } from './calendar';
 import { colorChoicesField } from './color-choices';
-import { CUSTOMER_LIMITS, optionalPhoneField } from './customer';
+import {
+  CUSTOMER_LIMITS,
+  OCCASION_TYPES,
+  occasionProblems,
+  optionalPhoneField,
+  type OccasionType,
+} from './customer';
 import { closureOn, type DeliveryClosureRule } from './delivery';
 import type { MarketCountry } from './markets';
 import {
@@ -19,8 +25,9 @@ import {
   parseTimeInput,
   type FulfillmentMode,
 } from './order';
+import { checkoutPromoCodeField } from './promotions';
 import { designOrderField, designSeenTotalField } from './storefront-designer';
-import { checkboxField, optionalText, toTrimmedString } from './validation';
+import { checkboxField, optionalInteger, optionalText, toTrimmedString } from './validation';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -189,13 +196,104 @@ export function marketplaceOrderSchema(country: MarketCountry) {
       saveAddress: checkboxField(),
       /** Telefono di chi ordina: la fioreria deve poterlo chiamare (si salva anche nel profilo). */
       contactPhone: requiredPhone(country),
+      /** «¿Cómo la llamamos?» per l'indirizzo nuovo da salvare (M8-1, es. «Casa de mamá»). */
+      addressLabel: optionalText(CUSTOMER_LIMITS.addressLabel),
+      /** Il codice personale di una promo della fioreria (M8-1): lo sconto lo calcola il server. */
+      promoCode: checkoutPromoCodeField,
+      /** «Quiero recibir promociones de {florería} por correo» (M8-1): spenta di default. */
+      marketingConsent: checkboxField(),
+      /**
+       * «¿Es una fecha especial?» (M8-1): la data (giorno e mese, quelli della consegna se non
+       * cambiati), di che tipo e di chi; «Recordármela cada año» (il promemoria di Gardelia) e, con
+       * le promozioni, «Y que {florería} me mande una promoción» (la copia nelle sue ricorrenze).
+       */
+      occasionType: z.preprocess(toTrimmedString, z.enum(OCCASION_TYPES).nullable().catch(null)),
+      occasionLabel: optionalText(CUSTOMER_LIMITS.occasionLabel),
+      occasionPerson: optionalText(CUSTOMER_LIMITS.recipientName),
+      occasionMonth: optionalInteger({ min: 1, max: 12 }),
+      occasionDay: optionalInteger({ min: 1, max: 31 }),
+      occasionRemind: checkboxField(),
+      occasionShare: checkboxField(),
     })
     .refine((value) => value.lines.length > 0 || value.design !== null, {
       // Almeno un prodotto o il ramo disegnato (M9-1), detto insieme agli altri errori del modulo.
       path: ['lines'],
       error: 'checkout_no_items',
       when: (payload) => Array.isArray((payload.value as { lines?: unknown } | undefined)?.lines),
-    });
+    })
+    .superRefine(checkoutOccasionRules);
+}
+
+/** La data speciale scelta nel modulo d'ordine (M8-1). */
+export interface CheckoutOccasion {
+  readonly type: OccasionType;
+  readonly label: string | null;
+  readonly personName: string | null;
+  readonly month: number;
+  readonly day: number;
+  /** «Recordármela cada año»: la data va in «Mis fechas especiales» con il promemoria. */
+  readonly remind: boolean;
+  /** «Y que {florería} me mande una promoción»: vale solo con il consenso alle promozioni. */
+  readonly share: boolean;
+}
+
+interface CheckoutOccasionFields {
+  readonly occasionType: OccasionType | null;
+  readonly occasionLabel: string | null;
+  readonly occasionPerson: string | null;
+  readonly occasionMonth: number | null;
+  readonly occasionDay: number | null;
+  readonly occasionRemind: boolean;
+  readonly occasionShare: boolean;
+  readonly marketingConsent: boolean;
+}
+
+/** Con una delle due caselle della data accesa, la data deve esserci ed esistere (le regole del CRM). */
+function checkoutOccasionRules(value: CheckoutOccasionFields, ctx: z.RefinementCtx): void {
+  if (!value.occasionRemind && !(value.occasionShare && value.marketingConsent)) return;
+  if (value.occasionType === null) {
+    ctx.addIssue({ code: 'custom', path: ['occasionType'], message: 'required' });
+  }
+  if (value.occasionMonth === null) {
+    ctx.addIssue({ code: 'custom', path: ['occasionMonth'], message: 'required' });
+  }
+  if (value.occasionDay === null) {
+    ctx.addIssue({ code: 'custom', path: ['occasionDay'], message: 'required' });
+  }
+  if (value.occasionType === null || value.occasionMonth === null || value.occasionDay === null) {
+    return;
+  }
+  const problems = occasionProblems({
+    type: value.occasionType,
+    label: value.occasionLabel,
+    month: value.occasionMonth,
+    day: value.occasionDay,
+  });
+  for (const problem of problems) {
+    const field = problem.field === 'label' ? 'occasionLabel' : 'occasionDay';
+    ctx.addIssue({ code: 'custom', path: [field], message: problem.code });
+  }
+}
+
+/**
+ * La data speciale del modulo d'ordine, o null se chi compra non l'ha chiesta. «Y que {florería} me
+ * mande una promoción» vale solo con il consenso: senza, la data resta solo di chi compra.
+ */
+export function checkoutOccasion(input: CheckoutOccasionFields): CheckoutOccasion | null {
+  const share = input.occasionShare && input.marketingConsent;
+  if (!input.occasionRemind && !share) return null;
+  if (input.occasionType === null || input.occasionMonth === null || input.occasionDay === null) {
+    return null;
+  }
+  return {
+    type: input.occasionType,
+    label: input.occasionType === 'CUSTOM' ? input.occasionLabel : null,
+    personName: input.occasionPerson,
+    month: input.occasionMonth,
+    day: input.occasionDay,
+    remind: input.occasionRemind,
+    share,
+  };
 }
 export type MarketplaceOrderInput = z.infer<ReturnType<typeof marketplaceOrderSchema>>;
 

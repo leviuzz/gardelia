@@ -26,6 +26,22 @@ export {
   type OccasionPromoDeps,
   type OccasionPromoRunResult,
 } from './jobs/occasion-promos';
+export {
+  BUYER_REMINDER_TIME_ZONE,
+  runBuyerReminders,
+  type BuyerReminderDeps,
+  type BuyerReminderRunResult,
+} from './jobs/buyer-reminders';
+export { askForOrderReviews } from './jobs/review-ask';
+export {
+  buyerReminderOffUrls,
+  createBuyerReminderOffToken,
+  describeBuyerReminderOff,
+  readBuyerReminderOffToken,
+  turnOffBuyerReminder,
+  type BuyerReminderOffInfo,
+} from './buyer-reminder-off';
+export { buyerOccasionReminderEmail, type BuyerReminderEmailInput } from './buyer-reminder-email';
 export { recordPlatformSecurityEvent } from './audit';
 export {
   ConsoleMailer,
@@ -67,9 +83,11 @@ export {
   getCheckoutForm,
   listBuyerOrders,
   placeMarketplaceOrder,
+  previewCheckoutPromoCode,
   remindPendingOrders,
   type BuyerOrderDto,
   type CheckoutDesignDto,
+  type CheckoutPromoCodeDto,
   type CheckoutFormDto,
   type CheckoutItemDto,
   type PlaceOrderOptions,
@@ -83,6 +101,7 @@ export {
   getBuyerOrderMessagePhoto,
   getBuyerOrderPhoto,
   getBuyerOrderShopLogo,
+  getBuyerReorderDelivery,
   markBuyerOrderRead,
   postBuyerOrderMessage,
   type BuyerOrderDetailDto,
@@ -90,6 +109,7 @@ export {
   type BuyerOrderShop,
   type BuyerOrderThreadDto,
   type BuyerReorderDto,
+  type BuyerReorderDeliveryDto,
   type BuyerOrderChangeDto,
   type BuyerOrderMoneyDto,
   type BuyerPaymentProofDto,
@@ -106,6 +126,8 @@ export {
   type BuyerQuestionAnswerResult,
 } from './buyer-order-changes';
 export { askOrderChange, proposeOrderDate, type OrderChangeDto } from './services/order-changes';
+export { deleteBuyerOrderReview, publishBuyerOrderReview } from './buyer-order-reviews';
+export type { BuyerOrderReviewDto, BuyerOrderReviewStateDto } from './order-review-internals';
 export type { OrderMessageDto } from './order-message-internals';
 export * from './services/order-messages';
 export * from './services/order-money';
@@ -125,8 +147,10 @@ export {
   getPublicStoreImage,
   getPublicStoreItem,
   getPublicStoreItemPhoto,
+  getPublicStoreReviews,
   getPublicStoreService,
   getPublicStoreServicePhoto,
+  type PublicStoreReviewsDto,
   type PublicStoreDto,
   type PublicStorefrontDto,
   type PublicCartSummaryDto,
@@ -135,6 +159,7 @@ export {
   type PublicStoreServiceDetailDto,
   type PublicStoreServiceDto,
 } from './public-store';
+export type { PublicReviewDto } from './public-reviews';
 // M9-1 (ADR-092): «Disegna il tuo ramo» in vetrina.
 export {
   getStoreDesignReview,
@@ -335,6 +360,9 @@ export { normalizeUploadedPhoto, sniffImageType } from './media/images';
 export * from './services/billing';
 export * from './services/builder';
 export * from './services/buyer-account';
+export * from './services/buyer-occasions';
+export * from './services/buyer-promotions';
+export * from './services/order-reviews';
 export * from './services/catalog';
 export * from './services/catalog-sizes';
 export * from './services/catalog-extras';
@@ -607,5 +635,7 @@ export * from './services/account-security';
 export * from './services/letterhead';
 export * from './services/opening-hours';
 export * from './services/reports';
+export * from './services/online-report';
+export * from './services/order-repeat';
 export * from './services/tenant-export';
 export * from './services/tenants';

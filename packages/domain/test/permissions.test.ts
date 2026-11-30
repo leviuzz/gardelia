@@ -57,6 +57,15 @@ describe('matrice dei permessi', () => {
     expect(can('STAFF', 'subscriptions:write')).toBe(false);
   });
 
+  it('opinioni: le legge tutta la squadra, rispondono e segnalano proprietario e gerente (M8-2)', () => {
+    for (const role of ['OWNER', 'MANAGER', 'STAFF'] as const) {
+      expect(can(role, 'orders:read')).toBe(true);
+    }
+    expect(can('OWNER', 'reviews:manage')).toBe(true);
+    expect(can('MANAGER', 'reviews:manage')).toBe(true);
+    expect(can('STAFF', 'reviews:manage')).toBe(false);
+  });
+
   it('Asistente de plantas: i crediti ai clienti li danno proprietario e gerente (ADR-085)', () => {
     expect(can('OWNER', 'care:assistant')).toBe(true);
     expect(can('MANAGER', 'care:assistant')).toBe(true);

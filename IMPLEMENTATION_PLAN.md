@@ -1770,7 +1770,94 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M4 — chiusura: revisione minuziosa di tutto M4 (30/11, ADR-093)
+### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — sul ramo di lavoro
+
+- **Chi compra:** nella pagina dell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te
+  fue?» con le stelle e un commento facoltativo, poi «Eliminar mi opinión»; l'email «¿Cómo te fue con
+  tu pedido PED-…?» il giorno dopo (una volta, solo senza opinione); «Pedir de nuevo» anche dalle
+  righe di «Mis pedidos», con il modulo d'ordine che riparte dagli stessi dati di consegna. Nella
+  vetrina «★ 4,8 · 23 opiniones» dalla terza opinione visibile, la sezione «Opiniones» e la pagina
+  `/f/<slug>/opiniones`; nella ricerca «★ 4,8 (23)».
+- **La fioreria:** nell'ordine «Opinione del cliente» con «Rispondi» (pubblica) e «Segnala a
+  Gardelia»; Ordini → «Opinioni» con la media e i filtri «Da rispondere», «Segnalate», «Tutte»; in
+  «Da gestire» le opinioni da rispondere; un'email ai gestori per ogni opinione nuova (senza il
+  testo); «Ripeti l'ordine» in ogni ordine (una bozza ai prezzi di oggi che riparte da modo,
+  indirizzo e chi riceve, e dice da dove nasce); Report → «Negozio online» accanto a «Vendite».
+- **Gardelia:** le operazioni di piattaforma `reported-reviews`, `hide-review` e `keep-review`
+  (`docs/DEPLOY_VERCEL.md` §8.9).
+- **Tecnica:** migrazioni `order_reviews` (`OrderReview` con la RLS e la guardia di chi compra,
+  `Order.firstResponseAt` ricostruito per gli ordini di prima, `REVIEW_ASK` fra gli avvisi, le
+  funzioni per l'email del giorno dopo, «Descargar mis datos» e la ricerca), `buyer_orders_reorder`
+  (`can_reorder` in «Mis pedidos») e `order_repeat_source` (`Order.repeatedFromOrderId`); permesso
+  nuovo `reviews:manage`; il lavoro di ogni giorno ha il passo `orderReviewsAsked`. Nessuna variabile
+  nuova.
+- **Passi:** S1 `86dc446` dominio, S2 `43c85c9` migrazione, S3 `079434a`…`a87c269` servizi
+  (`order-reviews.test.ts`, `online-report.test.ts`, `repeat-order.test.ts`), S4 `c3dc45e`
+  (chi compra), `774e5a1` (la fioreria), `05625d9` (vetrina e ricerca), poi i testi degli errori
+  (`review-texts.test.ts`) e l'E2E `marketplace-reviews.spec.ts` a 320 px; S5 documenti (ADR-094,
+  CLAUDE.md §4.3, ARCHITECTURE, MARKETPLACE_FLOWS §12, V1_SCOPE, DEPLOY_VERCEL, bozze legali).
+- **Controlli:** lint, formato, tipi, 1990 test (189 file), migrazioni uguali allo schema, build. E2E
+  in locale: `marketplace-reviews.spec.ts` verde (al primo giro solo l'indirizzo atteso di «Pedir de
+  nuevo» nel test era scritto male) e 27 su 27 delle pagine toccate (vetrina, ricerca, Ordini,
+  Report, Home, telefono).
+- **PROPOSTO e DA VALIDARE:** in ADR-094 (M8-2), con quattro cambi dal piano: la colonna
+  `repeatedFromOrderId` (senza, una bozza ripetuta col ritiro non si distingueva da una nuova), le
+  schede dei Report, il mese delle opinioni nel fuso della fioreria, «Ver todas» nell'anteprima verso
+  Ordini → «Opinioni».
+- **Revisione di tutto M8 (30/11, ADR-094 «Revisione di tutto M8»):** `/code-review` xhigh e
+  l'elenco fisso, 14 punti (7 importanti), corretti ognuno con il suo test: le email confrontate
+  uguali (Prisma `insensitive` è un ILIKE: `customer-email.ts`, anche nelle operazioni di
+  piattaforma, e la regola in `conventions.test.ts`); il riempimento della prima risposta ripetuto
+  con la RLS aperta (`20261130235000_order_first_response_backfill`) e la regola per tutte le
+  migrazioni di dati (`migrations-conventions.test.ts`); «Pedir de nuevo» con `isPublished` e solo
+  con qualcosa da rimettere nel carrello (`20261130234500_buyer_orders_reorder_rule`); il luogo di
+  Google con «Pedir de nuevo» e «Ripeti l'ordine»; «Armado en ramo» solo con i suoi fiori; i telefoni
+  «+55 …» messicani e +1 di 11 cifre; nessuna risposta a un'opinione nascosta; il dialogo di
+  «Eliminar mi opinión» senza date passate; il riepilogo delle opinioni letto una volta; CLAUDE.md
+  §4.3 e §5 allineati. Due lasciati come sono, con il perché (ADR-094).
+- **Prossimo:** i controlli completi e l'E2E completo, la CI, staging, la nota e il recap; poi il piano
+  di dettaglio di M7.
+
+### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — sul ramo di lavoro
+
+- **Chi compra:** nel modulo d'ordine «Código de descuento» con «Aplicar» (il codice personale della
+  promo arrivato per email vale online, lo sconto lo calcola il server), «¿Es para una fecha
+  especial?» con «Recordármela cada año», la casella spenta «Quiero recibir promociones de
+  {florería}» e, con lei, «Y que {florería} me mande una promoción para esa fecha»; la stessa
+  casella nelle richieste dei servizi e nella prenotazione di Floral Care; il nome dell'indirizzo
+  salvato; i telefoni di altri paesi con «+». In «Mi cuenta» le pagine «Mis fechas especiales» (fino
+  a 30, con il promemoria e i giorni prima) e «Promociones de tus florerías» con «Ya no quiero
+  promociones». Il promemoria di Gardelia arriva qualche giorno prima di una data, con «Pedir en
+  {florería}» e il «no» con un clic.
+- **La fioreria:** nella scheda del cliente da dove viene il consenso e le date «Del cliente en
+  línea» (anche nel Calendario); in Promociones → «Descuentos» il codice «En un pedido» con il link
+  all'ordine; nell'ordine il riquadro del codice con «Quitar el código»; le email dell'ordine con lo
+  sconto accanto al totale; l'email della promo con «Úsalo en tu pedido en línea».
+- **Tecnica:** migrazioni `buyer_marketing` (fonte del consenso, date e promemoria di chi compra con
+  la RLS per utente, il codice sull'ordine con la fotografia e un indice unico sugli ordini non
+  annullati, due funzioni DEFINER) e `buyer_occasion_shops` (il nome della fioreria delle date e un
+  indice per i consensi per email); il lavoro di ogni giorno ha un terzo passo, `runBuyerReminders`
+  (`buyerReminders` nella risposta del cron). Nessuna variabile nuova.
+- **Passi:** S1 `defc543` dominio, S2 `812aeaa` migrazione, S3 `49eeb08` servizi
+  (`buyer-marketing.test.ts`, `online-promo-codes.test.ts`, `buyer-reminder-email.test.ts`), S4
+  `2b666ad` pagine ed E2E `marketplace-loyalty.spec.ts` a 320 px, S5 documenti (ADR-094, CLAUDE.md
+  §4.3, ARCHITECTURE, MARKETPLACE_FLOWS §12, V1_SCOPE, ORDERS_MARKETPLACE_PLAN, bozze legali).
+- **Controlli:** lint, formato, tipi, 1933 test (182 file), migrazioni uguali allo schema, build.
+  E2E completo in locale: 137 su 141 al primo giro. I 4 rossi:
+  - «Mi cuenta» cercava il vecchio testo dell'errore del telefono (`c24957e`);
+  - le due prove delle richieste dei servizi hanno trovato un errore vero: l'aiuto delle caselle nuove
+    stava dentro l'etichetta e ne allungava il nome (anche per i lettori di schermo); ora è una
+    descrizione collegata (`CheckboxField`, `34168f4`);
+  - i messaggi di Floral Care: un'attesa a tempo, passa da sola;
+  - dopo le correzioni, rifatte le 6 prove toccate (conto, richieste, messaggi, ordine online,
+    prenotazione, M8-1): 10 su 10.
+- **PROPOSTO e DA VALIDARE:** in ADR-094 (con quattro scostamenti dal piano: niente «Quitar» per il
+  codice nel modulo, niente limite di prove su «Aplicar», i promemoria falliti riprovati al giro
+  dopo, la data dell'ordine già scritta); aviso de privacidad e termini per chi compra aggiornati.
+- **Prossimo:** il piano di dettaglio di M8-2 «Opinioni, ordina di nuovo e report online», poi M8-2,
+  poi la revisione minuziosa di tutto M8, staging e il recap; poi M7.
+
+### Marketplace M4 — chiusura: revisione minuziosa di tutto M4 (30/11, ADR-093) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M4 (M4-1 e M4-2, da `07c1925`),
   più la mia rilettura con l'elenco fisso. 11 punti dalla revisione (10 corretti, 1 lasciato com'è
@@ -1794,8 +1881,15 @@ founder il 26/11, in cinque passi come M3-1.
   - di prima (ADR-081): con più di 200 fiori compatibili un fiore mancante mandava in errore la
     pagina dell'ordine; i sostituti si controllano a gruppi di 200, con il test.
 - **Controlli:** lint, formato, tipi, 1867 test (177 file), build; E2E completo in locale.
+- **CI e staging:** CI run 370 verde su `a31408f` (commit delle correzioni), E2E compreso; le run
+  368 e 369 annullate dai push dopo, la 367 su `7aea206` (documenti di M4-2) verde. Merge `189ba64`
+  su `staging` (`--no-ff`, autore il founder), CI run 371 verde su `staging`. Le migrazioni
+  `delivery_calendar`, `delivery_capacity` e `order_accept_days` le applica il deploy di Vercel;
+  nessuna variabile nuova.
+- **Prossimo:** M8 «Clienti che tornano», con il piano di dettaglio in `docs/MARKETPLACE_FLOWS.md`
+  §12; M9-2 dopo le risposte del founder sui costi.
 
-### Marketplace M4-2 «Capienza, giorni di punta e zona» (30/11, ADR-093) — sul ramo di lavoro
+### Marketplace M4-2 «Capienza, giorni di punta e zona» (30/11, ADR-093) — su staging
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §11 (piano di dettaglio del 30/11, dopo M4-1).
 - **Fatto:**
@@ -1828,7 +1922,7 @@ founder il 26/11, in cinque passi come M3-1.
   correzioni con un test ciascuna, i controlli completi con l'E2E completo, la CI, staging e il
   recap; poi il piano di dettaglio di M8.
 
-### Marketplace M4-1 «Giorni e orari» (30/11, ADR-093) — sul ramo di lavoro
+### Marketplace M4-1 «Giorni e orari» (30/11, ADR-093) — su staging
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §11. Due rilasci: M4-1 «Giorni e orari» (qui) e M4-2
   «Capienza, giorni di punta e zona», con il suo piano di dettaglio prima di partire.

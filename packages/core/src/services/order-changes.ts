@@ -42,6 +42,7 @@ import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import type { EmailMessage } from '../mailer';
 import { changeAskedMailTx, sendOrderMails, type OrderMailDeps } from '../order-mail';
+import { markOrderFirstResponseTx } from '../order-response-internals';
 import { assertCanHandlePendingOnlineTx } from './order-payment-internals';
 import { extendOrderPublicLinkTx } from './public-links';
 import { addDays, dateToParts, partsToDate } from './quote-internals';
@@ -325,6 +326,8 @@ async function askTx(
       ...(freeDelivery ? { freeDelivery: true } : {}),
     },
   });
+  // M8-2: chiedere conferma (anche «Proponi un'altra data») è la risposta della fioreria.
+  await markOrderFirstResponseTx(tx, ctx.tenantId, order.id);
   return mail ? changeAskedMailTx(tx, ctx.tenantId, order.id, diff, mail) : null;
 }
 

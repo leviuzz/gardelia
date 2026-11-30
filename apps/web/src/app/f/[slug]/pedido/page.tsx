@@ -5,7 +5,14 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
-import { getCheckoutForm, getPlacesProvider } from '@floral/core';
+import {
+  ConflictError,
+  NotFoundError,
+  getBuyerReorderDelivery,
+  getCheckoutForm,
+  getPlacesProvider,
+  type BuyerContext,
+} from '@floral/core';
 import { MARKETPLACE_ORDER_LIMITS, MX_REGIONS, isUuid, setCartLine } from '@floral/domain';
 import { PlacesConfigProvider } from '@/components/form/address-search';
 import { StoreShell } from '@/components/public/store-shell';
@@ -21,14 +28,41 @@ import {
 import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
 import { designVersion } from '@/lib/storefront-design';
 import { checkoutView, storePolicies } from '@/lib/storefront-ui';
-import { placeOrderAction } from './actions';
-import { CheckoutForm } from './checkout-form';
+import { placeOrderAction, previewPromoCodeAction } from './actions';
+import { CheckoutForm, type CheckoutPrefill } from './checkout-form';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
 const REGIONS = MX_REGIONS.map(({ code, name }) => ({ code, name }));
+
+/**
+ * «Pedir de nuevo» (M8-2): i dati di consegna dell'ordine `?desde=` di questa persona e di questa
+ * fioreria (il servizio lo cerca solo fra i suoi ordini chiusi); null altrimenti, e il modulo parte
+ * vuoto come sempre.
+ */
+async function reorderPrefill(
+  buyer: BuyerContext,
+  slug: string,
+  desde: string | string[] | undefined,
+): Promise<CheckoutPrefill | null> {
+  if (typeof desde !== 'string' || !isUuid(desde)) return null;
+  try {
+    const delivery = await getBuyerReorderDelivery(buyer, desde);
+    if (delivery.shopSlug !== slug) return null;
+    return {
+      mode: delivery.fulfillmentMode,
+      buyerAddressId: delivery.buyerAddressId,
+      address: delivery.address,
+      recipientName: delivery.recipientName,
+      recipientPhone: delivery.recipientPhone ? phoneForInput(delivery.recipientPhone) : null,
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ConflictError) return null;
+    throw error;
+  }
+}
 
 /** Un conteggio dall'indirizzo (`?omitidos=2`): solo interi piccoli, altrimenti 0. */
 function smallCount(value: string | string[] | undefined): number {
@@ -68,6 +102,7 @@ export default async function CheckoutPage({
     notFound();
   }
   const { store } = form;
+  const prefill = await reorderPrefill(buyer, slug, query.desde);
   const locale = store.locale;
   const t = await getTranslations({ locale, namespace: 'checkout' });
   const tStore = await getTranslations({ locale, namespace: 'publicStore' });
@@ -227,6 +262,9 @@ export default async function CheckoutPage({
               }
               // Una chiave per questa visita del modulo: lo stesso invio due volte fa un ordine solo.
               submitKey={randomUUID()}
+              // «Aplicar» (M8-1): il codice di una promo di questa fioreria.
+              previewPromo={previewPromoCodeAction.bind(null, store.slug)}
+              prefill={prefill}
             />
           </PlacesConfigProvider>
         </NextIntlClientProvider>

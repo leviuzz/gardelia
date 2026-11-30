@@ -1,13 +1,4 @@
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Sprout,
-  Trash2,
-} from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarClock, Info, Sprout, Trash2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -15,12 +6,12 @@ import { getSalesReport, hasPermission } from '@floral/core';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { money } from '@/lib/format';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import { cn } from '@/lib/utils';
+import { ReportPeriodNav, ReportsTabs } from '@/components/reports/report-period-nav';
 import { SalesChart } from './sales-chart';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -59,8 +50,6 @@ export default async function ReportsPage({
   const periodLabel = period.kind === 'year' ? period.param : monthName(period.param, 'long');
   const previousLabel =
     period.kind === 'year' ? period.previousParam : monthName(period.previousParam, 'long');
-  const linkTo = (param: string) =>
-    period.kind === 'year' ? routes.reports({ ano: param }) : routes.reports({ mes: param });
   const dayLabel = (iso: string) =>
     format.dateTime(new Date(`${iso}T12:00:00Z`), {
       day: 'numeric',
@@ -88,56 +77,10 @@ export default async function ReportsPage({
 
   return (
     <div className="space-y-6">
+      <ReportsTabs current="sales" period={period} routes={routes} />
       <PageHeader title={t('title')} description={t('subtitle')} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex items-center gap-1" aria-label={t('periodNav')}>
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            aria-label={t('previous', { period: previousLabel })}
-          >
-            <Link href={linkTo(period.previousParam)}>
-              <ChevronLeft />
-            </Link>
-          </Button>
-          <h2 className="min-w-40 text-center font-display text-lg font-semibold first-letter:uppercase">
-            {periodLabel}
-          </h2>
-          {period.nextParam ? (
-            <Button asChild variant="ghost" size="icon" aria-label={t('next')}>
-              <Link href={linkTo(period.nextParam)}>
-                <ChevronRight />
-              </Link>
-            </Button>
-          ) : (
-            <span className="size-10" aria-hidden="true" />
-          )}
-        </nav>
-        <div className="flex rounded-xl border p-1 text-sm" role="group" aria-label={t('viewBy')}>
-          <Link
-            href={routes.reports()}
-            aria-current={period.kind === 'month' ? 'page' : undefined}
-            className={cn(
-              'rounded-lg px-3 py-1.5',
-              period.kind === 'month' ? 'bg-secondary font-medium' : 'text-muted-foreground',
-            )}
-          >
-            {t('month')}
-          </Link>
-          <Link
-            href={routes.reports({ ano: period.from.year.toString() })}
-            aria-current={period.kind === 'year' ? 'page' : undefined}
-            className={cn(
-              'rounded-lg px-3 py-1.5',
-              period.kind === 'year' ? 'bg-secondary font-medium' : 'text-muted-foreground',
-            )}
-          >
-            {t('year')}
-          </Link>
-        </div>
-      </div>
+      <ReportPeriodNav period={period} href={routes.reports} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="report-kpis">
         <Kpi

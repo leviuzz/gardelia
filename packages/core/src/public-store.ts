@@ -48,6 +48,7 @@ import {
   type StorePaymentMethod,
   type StorefrontServiceKind,
   type SupportedLocale,
+  type OrderReviewSummary,
 } from '@floral/domain';
 import { loadOrderDaysTx, nextClosureDto, windowDto, type WindowDto } from './delivery-calendar';
 import { NotFoundError } from './errors';
@@ -62,6 +63,13 @@ import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careFeesOf, loadCareSettings } from './services/care-internals';
 import { careOfferReadyTx } from './services/storefront-services';
 import { designCartSummaryTx, storeDesignerAvailableTx } from './storefront-designer';
+import {
+  latestStoreReviewsTx,
+  readPublicReviewsPageTx,
+  type PublicReviewDto,
+  type PublicReviewsPage,
+} from './public-reviews';
+import { visibleReviewSummaryTx } from './services/order-reviews';
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
@@ -91,6 +99,8 @@ export interface PublicStoreDto {
   readonly slug: string;
   readonly name: string;
   readonly locale: SupportedLocale;
+  /** Il fuso della fioreria (M8-2: il mese di un'opinione è quello della fioreria). */
+  readonly timezone: string;
   readonly currency: string;
   /** Fioreria di prova: la pagina lo dice. */
   readonly isDemo: boolean;
@@ -156,6 +166,8 @@ export interface PublicStoreDto {
     readonly cancellations: string | null;
     readonly substitutions: string | null;
   };
+  /** «★ 4,8 · 23 opiniones» (M8-2): dalla terza opinione visibile; null prima. */
+  readonly reviews: OrderReviewSummary | null;
 }
 
 /**
@@ -197,6 +209,8 @@ export interface PublicStorefrontDto {
   readonly services: readonly PublicStoreServiceDto[];
   /** La scheda «Diseña tu ramo» (M9-1): accesa e con almeno un fiore offerto. */
   readonly designerAvailable: boolean;
+  /** Sezione «Opiniones» (M8-2): le ultime con un commento, dalla terza opinione visibile. */
+  readonly latestReviews: readonly PublicReviewDto[];
 }
 
 /** Un servizio in vetrina (M5, ADR-089): la scheda della sezione «Servicios». */
@@ -322,6 +336,11 @@ export interface StoreArrangeDto {
  * Fioreria con la tienda pubblicata, o null (slug sconosciuto, tienda non pubblicata, sospesa).
  * Interna al core (la usa anche l'ordine del cliente, `marketplace-orders.ts`).
  */
+/** L'indirizzo pubblico della vetrina, per le email (`/f/<slug>`, M8-1). */
+export function storefrontUrl(appUrl: string, slug: string): string {
+  return `${appUrl.replace(/\/+$/, '')}/f/${encodeURIComponent(slug)}`;
+}
+
 export async function publishedTenantId(slug: unknown): Promise<string | null> {
   if (typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) return null;
   const rows = await getDb().$queryRaw<{ id: string | null }[]>`
@@ -537,7 +556,7 @@ export async function readStoreHeaderTx(
   tx: TransactionClient,
   tenantId: string,
 ): Promise<PublicStoreDto> {
-  const [tenant, store, location, days, feeTiers, openingHours] = await Promise.all([
+  const [tenant, store, location, days, feeTiers, openingHours, reviews] = await Promise.all([
     tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
       select: {
@@ -571,6 +590,8 @@ export async function readStoreHeaderTx(
       select: { maxMeters: true, feeMinor: true },
     }),
     loadOpeningHours(tx, tenantId),
+    // M8-2: media e numero delle opinioni visibili, dalla terza.
+    visibleReviewSummaryTx(tx, tenantId),
   ]);
   const region = (code: string) => MX_REGIONS.find((item) => item.code === code)?.name ?? code;
   const today = days.rules.today;
@@ -580,6 +601,7 @@ export async function readStoreHeaderTx(
     slug: tenant.slug,
     name: tenant.displayName,
     locale: resolveLocale(tenant.defaultLocale),
+    timezone: tenant.timezone,
     currency: tenant.currency,
     isDemo: tenant.mode === 'DEMO',
     phone: tenant.contactPhone,
@@ -625,6 +647,7 @@ export async function readStoreHeaderTx(
       cancellations: store?.policyCancellations ?? null,
       substitutions: store?.policySubstitutions ?? null,
     },
+    reviews,
   };
 }
 
@@ -699,6 +722,18 @@ export async function readStorefrontTx(
     featured: pick(plan.featuredIds),
     services: await readStoreServicesTx(tx, tenantId),
   };
+}
+
+/**
+ * Le ultime opinioni della sezione «Opiniones», dal riepilogo già letto nella testata (una sola
+ * lettura per pagina: revisione di M8).
+ */
+export async function readStoreLatestReviewsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  store: Pick<PublicStoreDto, 'reviews'>,
+): Promise<readonly PublicReviewDto[]> {
+  return latestStoreReviewsTx(tx, tenantId, store.reviews);
 }
 
 /** Servizi che chi compra vede: pubblicati e attivi (Floral Care solo con l'offerta pronta). */
@@ -862,7 +897,24 @@ export async function getPublicStorefront(
       readCartSummaryTx(tx, tenantId, options.cart ?? [], options.design ?? null),
       storeDesignerAvailableTx(tx, tenantId),
     ]);
-    return { store, query, ...catalog, cart, designerAvailable };
+    const latestReviews = await readStoreLatestReviewsTx(tx, tenantId, store);
+    return { store, query, ...catalog, latestReviews, cart, designerAvailable };
+  });
+}
+
+/** `/f/<slug>/opiniones` (M8-2): la testata e una pagina delle opinioni con un commento. */
+export interface PublicStoreReviewsDto extends PublicReviewsPage {
+  readonly store: PublicStoreDto;
+}
+
+export async function getPublicStoreReviews(
+  slug: unknown,
+  query: { readonly pagina?: unknown } = {},
+): Promise<PublicStoreReviewsDto | null> {
+  return withPublishedStore(slug, async (tx, tenantId) => {
+    const store = await readStoreHeaderTx(tx, tenantId);
+    const page = await readPublicReviewsPageTx(tx, tenantId, store.reviews, query.pagina);
+    return { store, ...page };
   });
 }
 

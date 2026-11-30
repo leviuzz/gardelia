@@ -13,6 +13,7 @@ import {
   carePortalInviteStatus,
   formatCareChargeNumber,
   formatOrderNumber,
+  formatPromoCode,
   formatQuoteNumber,
   formatServiceRequestNumber,
   formatSubscriptionNumber,
@@ -20,6 +21,7 @@ import {
   formatTimeOfDay,
   minorToDecimalString,
   parseCarePriceSnapshot,
+  reviewAuthorLabel,
   toCsv,
   todayInTimeZone,
   type CsvColumn,
@@ -126,6 +128,7 @@ export async function exportTenantData(
       assistantCredits,
       assistantRequests,
       catalogExtras,
+      orderReviews,
     ] = await Promise.all([
       tx.customer.findMany({ where, orderBy: { createdAt: 'asc' } }),
       tx.customerAddress.findMany({ where, orderBy: { createdAt: 'asc' } }),
@@ -372,6 +375,26 @@ export async function exportTenantData(
         orderBy: [{ itemId: 'asc' }, { sortOrder: 'asc' }],
         select: { itemId: true, extraItemId: true, sortOrder: true },
       }),
+      // M8-2: le opinioni sugli ordini online (la nota interna di Gardelia no).
+      tx.orderReview.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          orderId: true,
+          rating: true,
+          comment: true,
+          createdAt: true,
+          reply: true,
+          repliedAt: true,
+          reportReason: true,
+          reportNote: true,
+          reportedAt: true,
+          status: true,
+          moderatedAt: true,
+          buyer: { select: { name: true } },
+        },
+      }),
     ]);
     return {
       customers,
@@ -409,6 +432,7 @@ export async function exportTenantData(
       assistantCredits,
       assistantRequests,
       catalogExtras,
+      orderReviews,
     };
   });
 
@@ -465,6 +489,7 @@ export async function exportTenantData(
   type OrderChangeRow = (typeof data.orderChanges)[number];
   type PaymentProofRow = (typeof data.paymentProofs)[number];
   type CashCollectionRow = (typeof data.cashCollections)[number];
+  type OrderReviewRow = (typeof data.orderReviews)[number];
   type StorefrontServiceRow = (typeof data.storefrontServices)[number];
   type ServiceRequestRow = (typeof data.serviceRequests)[number];
   type RequestMessageRow = (typeof data.requestMessages)[number];
@@ -497,6 +522,20 @@ export async function exportTenantData(
         { header: 'Origen', value: (r) => LABELS.source[r.acquisitionSource] },
         { header: 'Cómo nos conoció', value: (r) => r.acquisitionChannel },
         { header: 'Acepta promociones', value: (r) => yesNo(r.marketingConsent) },
+        // M8-1: chi l'ha registrato (la florería o el cliente en línea) e quando.
+        {
+          header: 'Promociones: registrado por',
+          value: (r) =>
+            r.marketingConsentSource
+              ? (LABELS.consentSource[
+                  r.marketingConsentSource as keyof typeof LABELS.consentSource
+                ] ?? r.marketingConsentSource)
+              : null,
+        },
+        {
+          header: 'Promociones: desde',
+          value: (r) => (r.marketingConsentAt ? dateTime(r.marketingConsentAt) : null),
+        },
         { header: 'Preferencias', value: (r) => r.preferences },
         { header: 'Restricciones', value: (r) => r.restrictions },
         { header: 'Notas', value: (r) => r.notes },
@@ -540,6 +579,8 @@ export async function exportTenantData(
         { header: 'Mes', value: (r) => r.month, numeric: true },
         { header: 'Año', value: (r) => r.year, numeric: true },
         { header: 'Notas', value: (r) => r.notes },
+        // M8-1: la fecha la compartió el cliente con un pedido en línea.
+        { header: 'Compartida por el cliente', value: (r) => yesNo(r.fromBuyerAt !== null) },
       ],
       data.occasions,
     ),
@@ -678,6 +719,11 @@ export async function exportTenantData(
         { header: 'Notas internas', value: (r) => r.notes },
         { header: 'Subtotal', value: (r) => money(r.subtotalMinor), numeric: true },
         { header: 'Descuento', value: (r) => money(r.discountMinor), numeric: true },
+        // M8-1: el código de la promoción usado en el pedido en línea.
+        {
+          header: 'Código de descuento',
+          value: (r) => (r.promoCode ? formatPromoCode(r.promoCode) : null),
+        },
         { header: 'Envío', value: (r) => money(r.deliveryFeeMinor), numeric: true },
         { header: 'Total', value: (r) => money(r.totalMinor), numeric: true },
         { header: 'Pagado', value: (r) => money(r.paidMinor), numeric: true },
@@ -1169,6 +1215,42 @@ export async function exportTenantData(
         { header: 'Revisado', value: (r) => dateTime(r.reviewedAt) },
       ],
       data.cashCollections,
+    ),
+    section<OrderReviewRow>(
+      'pedidos_opiniones.csv',
+      'opiniones de los clientes sobre sus pedidos en línea, con la respuesta de la florería',
+      [
+        { header: 'id', value: (r) => r.id },
+        { header: 'Fecha', value: (r) => dateTime(r.createdAt) },
+        { header: 'Pedido', value: (r) => orderNumber.get(r.orderId) },
+        {
+          header: 'Cliente',
+          // Il nome pubblico, come nella tienda; senza il conto «Cliente».
+          value: (r) => reviewAuthorLabel(r.buyer?.name) ?? LABELS.reviewAnonymousAuthor,
+        },
+        { header: 'Estrellas', value: (r) => r.rating, numeric: true },
+        { header: 'Comentario', value: (r) => r.comment },
+        { header: 'Respuesta de la florería', value: (r) => r.reply },
+        { header: 'Respondida', value: (r) => dateTime(r.repliedAt) },
+        { header: 'Reportada a Gardelia', value: (r) => dateTime(r.reportedAt) },
+        {
+          header: 'Motivo del reporte',
+          value: (r) =>
+            r.reportReason
+              ? (LABELS.orderReviewReportReason[
+                  r.reportReason as keyof typeof LABELS.orderReviewReportReason
+                ] ?? r.reportReason)
+              : null,
+        },
+        { header: 'Nota del reporte', value: (r) => r.reportNote },
+        {
+          header: 'Estado',
+          value: (r) =>
+            LABELS.orderReviewStatus[r.status as keyof typeof LABELS.orderReviewStatus] ?? r.status,
+        },
+        { header: 'Revisada por Gardelia', value: (r) => dateTime(r.moderatedAt) },
+      ],
+      data.orderReviews,
     ),
     section<StorefrontServiceRow>(
       'servicios_tienda.csv',

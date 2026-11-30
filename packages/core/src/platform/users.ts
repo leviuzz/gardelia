@@ -7,6 +7,7 @@
  */
 import { getDb, withSystemContext } from '@floral/db';
 import { AUDIT_ACTIONS, normalizeEmail } from '@floral/domain';
+import { userIdWithEmailTx } from '../customer-email';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { logger } from '../logger';
 
@@ -59,10 +60,14 @@ export async function confirmUserAccess(input: ConfirmUserInput): Promise<Confir
       });
       if (!operator) throw new ForbiddenError('platform_admin_required');
       // Prima si registra da sola (sceglie lei la password): qui non si crea nessun account.
-      const user = await tx.user.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
-        select: { id: true, status: true, emailVerified: true },
-      });
+      // La stessa email e solo quella (un ILIKE prenderebbe «_» e «%» per qualunque carattere).
+      const userId = await userIdWithEmailTx(tx, email);
+      const user = userId
+        ? await tx.user.findUnique({
+            where: { id: userId },
+            select: { id: true, status: true, emailVerified: true },
+          })
+        : null;
       if (!user || user.status !== 'ACTIVE') throw new NotFoundError('User');
       const tenant = tenantSlug
         ? await tx.tenant.findUnique({
@@ -168,10 +173,13 @@ export async function resetUserTwoFactor(
         select: { id: true },
       });
       if (!operator) throw new ForbiddenError('platform_admin_required');
-      const user = await tx.user.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
-        select: { id: true, twoFactorEnabled: true },
-      });
+      const userId = await userIdWithEmailTx(tx, email);
+      const user = userId
+        ? await tx.user.findUnique({
+            where: { id: userId },
+            select: { id: true, twoFactorEnabled: true },
+          })
+        : null;
       if (!user) throw new NotFoundError('User');
       await tx.twoFactor.deleteMany({ where: { userId: user.id } });
       if (user.twoFactorEnabled) {

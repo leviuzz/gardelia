@@ -9,6 +9,7 @@ import {
   addBuyerAddress,
   archiveBuyerAddress,
   cancelMarketplaceOrder,
+  stopBuyerShopPromotions,
   updateBuyerAddress,
   updateBuyerProfile,
 } from '@floral/core';
@@ -79,5 +80,21 @@ export async function cancelBuyerOrderAction(
       revalidate: [accountRoutes.home, accountRoutes.orders.detail(orderId)],
       success: 'account.orders.cancelled',
     };
+  });
+}
+
+/**
+ * «Ya no quiero promociones de {florería}» (M8-1): lo slug legato con `.bind()` viene dal browser;
+ * il servizio lo cerca solo fra le fiorerie che hanno il consenso della persona (con la sua email
+ * verificata) e spegne il consenso solo lì.
+ */
+export async function stopShopPromotionsAction(
+  slug: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runBuyerAction(async ({ ctx }) => {
+    await stopBuyerShopPromotions(ctx, slug, { request: await getRequestMeta() });
+    return { revalidate: accountRoutes.home, success: 'account.promotions.stopped' };
   });
 }

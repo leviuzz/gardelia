@@ -7,6 +7,8 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge';
 
 const STATUS_BADGE: Readonly<Record<PromoDiscountStatus, BadgeVariant>> = {
   VALID: 'success',
+  // M8-1: in un ordine online ancora da accettare.
+  IN_ORDER: 'info',
   USED: 'muted',
   EXPIRED: 'warning',
 };
@@ -20,6 +22,8 @@ export interface DiscountCardText {
   readonly dates: string;
   /** "Usado el 10 dic por Lucía", o null. */
   readonly used: string | null;
+  /** M8-1: "En el pedido en línea PED-0012, por aceptar", o null. */
+  readonly order: string | null;
 }
 
 /**
@@ -30,12 +34,15 @@ export function DiscountCard({
   discount,
   text,
   customerHref,
+  orderHref = null,
   actions,
 }: {
   discount: PromoDiscountDto;
   text: DiscountCardText;
   /** Link al cliente (registro degli sconti); null nella scheda del cliente stesso. */
   customerHref: string | null;
+  /** M8-1: l'ordine online che tiene il codice. */
+  orderHref?: string | null;
   actions: ReactNode;
 }) {
   return (
@@ -64,6 +71,13 @@ export function DiscountCard({
           <p className="text-xs break-words text-muted-foreground">
             {text.used}
             {discount.note ? ` — ${discount.note}` : null}
+          </p>
+        ) : null}
+        {text.order && orderHref ? (
+          <p className="text-xs" data-testid="discount-order">
+            <Link href={orderHref} className="font-medium text-primary hover:underline">
+              {text.order}
+            </Link>
           </p>
         ) : null}
       </div>

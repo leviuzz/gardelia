@@ -4,6 +4,7 @@
  * Questi test usano il ruolo applicativo (DATABASE_URL → TEST_DATABASE_URL).
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   checkRlsSafety,
@@ -122,7 +123,13 @@ describe('configurazione di sicurezza', () => {
     const perPerson = tables.filter((table) => !TABLES_WITHOUT_RLS.has(table.table));
     // Conto del cliente del marketplace (blocco C1).
     expect(perPerson.map((table) => table.table).sort()).toEqual(
-      expect.arrayContaining(['BuyerAddress', 'BuyerProfile']),
+      // M8-1: «Mis fechas especiales» e i loro promemoria.
+      expect.arrayContaining([
+        'BuyerAddress',
+        'BuyerOccasion',
+        'BuyerOccasionReminder',
+        'BuyerProfile',
+      ]),
     );
     for (const table of perPerson) {
       expect({ table: table.table, rls: table.rls, forced: table.forced }).toEqual({
@@ -2023,6 +2030,7 @@ const BUYER_ORDER_GUARD_TABLES = [
   'OrderPayment',
   'OrderPaymentProof',
   'OrderPhoto',
+  'OrderReview',
   'OrderStatusEvent',
   'PublicLink',
 ];
@@ -3899,5 +3907,757 @@ describe('M6-3b: i pacchetti chiesti dal cliente (ADR-085)', () => {
     expect(await ask(withMoney, contract.subscriptionId, randomUUID())).toBe(
       'assistant_contract_closed',
     );
+  });
+});
+
+describe('M8-1: consenso, date di chi compra e codici online (ADR-094)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+  const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const randomCode = () =>
+    Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * 32)]).join('');
+
+  /** Un cliente con una data e il codice della sua promo partito (come il lavoro di ADR-047). */
+  async function sentPromo(tenantId: string, email: string) {
+    return withSystemContext(db, { reason: 'test fixture: sent promo' }, async (tx) => {
+      const customer = await tx.customer.create({
+        data: { tenantId, displayName: 'Cliente con promo', email, marketingConsent: true },
+      });
+      const occasion = await tx.customerOccasion.create({
+        data: { tenantId, customerId: customer.id, type: 'BIRTHDAY', month: 5, day: 10 },
+      });
+      return tx.occasionPromoEmail.create({
+        data: {
+          tenantId,
+          occasionId: occasion.id,
+          customerId: customer.id,
+          occurrenceDate: new Date('2027-05-10T00:00:00Z'),
+          status: 'SENT',
+          sentAt: new Date(),
+          discountKind: 'PERCENT',
+          discountValue: 15,
+          currency: 'MXN',
+          code: randomCode(),
+        },
+        select: { id: true, code: true, occasionId: true },
+      });
+    });
+  }
+
+  const promoOnOrder = (
+    tenantId: string,
+    orderId: string,
+    data: {
+      promoEmailId?: string | null;
+      promoCode?: string | null;
+      promoDiscountKind?: 'PERCENT' | 'AMOUNT' | null;
+      promoDiscountValue?: number | null;
+      status?: 'CONFIRMED' | 'CANCELLED';
+      cancelReason?: string;
+    },
+  ) =>
+    withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.order.updateMany({ where: { id: orderId, tenantId }, data }),
+    );
+
+  it('il consenso: la fonte solo con il consenso acceso, della fioreria o del cliente online', async () => {
+    const customer = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.customer.create({
+        data: { tenantId: tenantA.tenantId, displayName: 'Consenso M8' },
+        select: { id: true },
+      }),
+    );
+    const set = (data: { marketingConsent: boolean; marketingConsentSource: string | null }) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.customer.updateMany({ where: { id: customer.id, tenantId: tenantA.tenantId }, data }),
+      );
+    await expect(set({ marketingConsent: false, marketingConsentSource: 'SHOP' })).rejects.toThrow(
+      /Customer_marketingConsentSource_check/,
+    );
+    await expect(set({ marketingConsent: true, marketingConsentSource: 'EMAIL' })).rejects.toThrow(
+      /Customer_marketingConsentSource_check/,
+    );
+    for (const source of ['SHOP', 'ONLINE', null]) {
+      await expect(
+        set({ marketingConsent: true, marketingConsentSource: source }),
+      ).resolves.toMatchObject({ count: 1 });
+    }
+    await expect(
+      set({ marketingConsent: false, marketingConsentSource: null }),
+    ).resolves.toMatchObject({ count: 1 });
+  });
+
+  it('le date di chi compra: le regole delle ricorrenze, e ognuno vede e tocca solo le sue', async () => {
+    const ana = await createTestUser(db);
+    const beto = await createTestUser(db);
+    for (const user of [ana, beto]) {
+      await withUserContext(db, user.id, (tx) =>
+        tx.buyerProfile.create({ data: { userId: user.id } }),
+      );
+    }
+    const create = (userId: string, data: Record<string, unknown>) =>
+      withUserContext(db, userId, (tx) =>
+        tx.buyerOccasion.create({
+          data: { userId, type: 'BIRTHDAY', month: 5, day: 14, ...data },
+          select: { id: true },
+        }),
+      );
+    for (const wrong of [
+      { month: 13 },
+      { day: 0 },
+      { remindDaysBefore: 61 },
+      { type: 'CUSTOM' },
+      { personName: '' },
+      { year: 1800 },
+    ]) {
+      await expect(create(ana.id, wrong)).rejects.toThrow(/BuyerOccasion_values_check/);
+    }
+    const mama = await create(ana.id, { personName: 'Mamá' });
+    // Beto non vede, non cambia e non cancella la data di Ana, e non ne crea a nome suo.
+    const fromBeto = await withUserContext(db, beto.id, async (tx) => ({
+      found: await tx.buyerOccasion.findMany({ where: { id: mama.id } }),
+      updated: await tx.buyerOccasion.updateMany({ where: { id: mama.id }, data: { day: 1 } }),
+      deleted: await tx.buyerOccasion.deleteMany({ where: { id: mama.id } }),
+    }));
+    expect(fromBeto).toEqual({ found: [], updated: { count: 0 }, deleted: { count: 0 } });
+    await expect(
+      withUserContext(db, beto.id, (tx) =>
+        tx.buyerOccasion.create({ data: { userId: ana.id, type: 'BIRTHDAY', month: 1, day: 1 } }),
+      ),
+    ).rejects.toThrow();
+    // Il promemoria è della stessa persona della data, anche senza la RLS; uno per data e anno.
+    const remind = (userId: string, date: string) =>
+      withSystemContext(db, { reason: 'test: buyer reminder' }, (tx) =>
+        tx.buyerOccasionReminder.create({
+          data: { userId, occasionId: mama.id, occurrenceDate: new Date(`${date}T00:00:00Z`) },
+        }),
+      );
+    await expect(remind(beto.id, '2027-05-14')).rejects.toThrow(
+      /BuyerOccasionReminder_userId_occasionId_fkey/,
+    );
+    await expect(remind(ana.id, '2027-05-14')).resolves.toBeTruthy();
+    await expect(remind(ana.id, '2027-05-14')).rejects.toThrow();
+    await expect(
+      withUserContext(db, ana.id, (tx) =>
+        tx.buyerOccasionReminder.create({
+          data: {
+            userId: ana.id,
+            occasionId: mama.id,
+            occurrenceDate: new Date('2028-05-14T00:00:00Z'),
+            status: 'SENT',
+          },
+        }),
+      ),
+    ).rejects.toThrow(/BuyerOccasionReminder_values_check/);
+    // Cancellando la data se ne vanno i suoi promemoria.
+    await withUserContext(db, ana.id, (tx) => tx.buyerOccasion.delete({ where: { id: mama.id } }));
+    const left = await withUserContext(db, ana.id, (tx) =>
+      tx.buyerOccasionReminder.count({ where: { occasionId: mama.id } }),
+    );
+    expect(left).toBe(0);
+  });
+
+  it('il codice sull’ordine: fotografia tutta o niente e i valori della promo', async () => {
+    const order = await onlineOrder(tenantA.tenantId, null);
+    const promo = await sentPromo(tenantA.tenantId, 'codigo-m8@example.test');
+    const snapshot = {
+      promoCode: promo.code,
+      promoDiscountKind: 'PERCENT' as const,
+      promoDiscountValue: 15,
+    };
+    for (const wrong of [
+      { promoCode: promo.code },
+      { ...snapshot, promoCode: 'K7M-4Q' },
+      { ...snapshot, promoDiscountValue: 0 },
+      { ...snapshot, promoDiscountValue: 95 },
+      { promoEmailId: promo.id },
+    ]) {
+      await expect(promoOnOrder(tenantA.tenantId, order.id, wrong)).rejects.toThrow(
+        /Order_promoCode_check/,
+      );
+    }
+    await expect(
+      promoOnOrder(tenantA.tenantId, order.id, { ...snapshot, promoEmailId: promo.id }),
+    ).resolves.toMatchObject({ count: 1 });
+    // Un importo fisso può superare 90.
+    await expect(
+      promoOnOrder(tenantA.tenantId, order.id, {
+        ...snapshot,
+        promoDiscountKind: 'AMOUNT',
+        promoDiscountValue: 25_000,
+      }),
+    ).resolves.toMatchObject({ count: 1 });
+  });
+
+  it('un codice in un solo ordine non annullato; mai il codice di un’altra fioreria', async () => {
+    const promo = await sentPromo(tenantA.tenantId, 'uno-solo@example.test');
+    const link = {
+      promoEmailId: promo.id,
+      promoCode: promo.code,
+      promoDiscountKind: 'PERCENT' as const,
+      promoDiscountValue: 15,
+    };
+    const first = await onlineOrder(tenantA.tenantId, null);
+    const second = await onlineOrder(tenantA.tenantId, null);
+    await promoOnOrder(tenantA.tenantId, first.id, link);
+    await expect(promoOnOrder(tenantA.tenantId, second.id, link)).rejects.toThrow();
+    // Annullato il primo, il codice torna libero (senza toccare la riga del codice).
+    await promoOnOrder(tenantA.tenantId, first.id, { status: 'CANCELLED', cancelReason: 'Prueba' });
+    await expect(promoOnOrder(tenantA.tenantId, second.id, link)).resolves.toMatchObject({
+      count: 1,
+    });
+    // Il primo, annullato, tiene la sua fotografia.
+    const kept = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.order.findFirst({
+        where: { id: first.id },
+        select: { promoEmailId: true, promoCode: true },
+      }),
+    );
+    expect(kept).toEqual({ promoEmailId: promo.id, promoCode: promo.code });
+    // Il codice di A non si lega a un ordine di B, nemmeno senza la RLS.
+    const orderB = await onlineOrder(tenantB.tenantId, null);
+    const attempt = withSystemContext(db, { reason: 'test: cross-tenant promo' }, (tx) =>
+      tx.order.update({ where: { id: orderB.id }, data: link }),
+    );
+    await expect(attempt).rejects.toThrow(/Order_tenantId_promoEmailId_fkey/);
+  });
+
+  it('le date da ricordare: con il promemoria e l’email verificata, nei mesi chiesti, a pagine', async () => {
+    const shop = await createTestTenant(db, { displayName: 'Florería del promemoria' });
+    const closed = await createTestTenant(db, { displayName: 'Florería sin pedidos' });
+    await withSystemContext(db, { reason: 'test fixture: stores' }, async (tx) => {
+      await tx.onlineStore.create({
+        data: {
+          tenantId: shop.tenantId,
+          isPublished: true,
+          publishedAt: new Date(),
+          ordersEnabled: true,
+          paymentMethods: ['CASH'],
+        },
+      });
+      await tx.onlineStore.create({
+        data: { tenantId: closed.tenantId, isPublished: true, publishedAt: new Date() },
+      });
+    });
+    const verified = await createTestUser(db);
+    const unverified = await createTestUser(db);
+    await db.user.update({ where: { id: unverified.id }, data: { emailVerified: false } });
+    const ids: Record<string, string> = {};
+    for (const user of [verified, unverified]) {
+      await withUserContext(db, user.id, (tx) =>
+        tx.buyerProfile.create({ data: { userId: user.id } }),
+      );
+    }
+    const add = async (key: string, userId: string, data: Record<string, unknown>) => {
+      const row = await withUserContext(db, userId, (tx) =>
+        tx.buyerOccasion.create({
+          data: { userId, type: 'BIRTHDAY', month: 5, day: 14, ...data },
+          select: { id: true },
+        }),
+      );
+      ids[key] = row.id;
+    };
+    await add('may', verified.id, { shopTenantId: shop.tenantId });
+    await add('mayClosedShop', verified.id, { shopTenantId: closed.tenantId });
+    await add('june', verified.id, { month: 6 });
+    await add('noRemind', verified.id, { remind: false });
+    await add('unverified', unverified.id, {});
+    const candidates = async (months: number[], after: string | null, max: number) => {
+      const rows = await withSystemContext(
+        db,
+        { reason: 'test: reminder candidates' },
+        (tx) =>
+          tx.$queryRaw<{ occasion_id: string; shop_slug: string | null }[]>`
+          SELECT occasion_id, shop_slug FROM app_buyer_occasion_candidates(${months}::int[], ${after}::uuid, ${max})`,
+      );
+      const mine = new Set(Object.values(ids));
+      return rows.filter((row) => mine.has(row.occasion_id));
+    };
+    const may = await candidates([5], null, 500);
+    expect(new Map(may.map((row) => [row.occasion_id, row.shop_slug]))).toEqual(
+      new Map([
+        [ids.may!, shop.slug],
+        // La fioreria che non prende ordini online non si propone.
+        [ids.mayClosedShop!, null],
+      ]),
+    );
+    expect((await candidates([5, 6], null, 500)).map((row) => row.occasion_id)).toContain(ids.june);
+    // A pagine: dopo l'ultimo id visto.
+    const sorted = [ids.may!, ids.mayClosedShop!].sort();
+    const afterFirst = await candidates([5], sorted[0]!, 500);
+    expect(afterFirst.map((row) => row.occasion_id)).toEqual([sorted[1]]);
+  });
+
+  it('le fiorerie del consenso: solo per l’email verificata della persona del contesto', async () => {
+    const lucia = await createTestUser(db, { email: `lucia-${randomUUID()}@example.test` });
+    const own = await createTestTenant(db, { displayName: 'Florería del consenso' });
+    const other = await createTestTenant(db, { displayName: 'Florería sin consenso' });
+    await withSystemContext(db, { reason: 'test fixture: consent customers' }, async (tx) => {
+      await tx.customer.create({
+        data: {
+          tenantId: own.tenantId,
+          displayName: 'Lucía',
+          email: lucia.email.toUpperCase(),
+          marketingConsent: true,
+          marketingConsentAt: new Date('2026-12-01T10:00:00Z'),
+          marketingConsentSource: 'ONLINE',
+        },
+      });
+      await tx.customer.create({
+        data: { tenantId: other.tenantId, displayName: 'Lucía', email: lucia.email },
+      });
+    });
+    const consents = (userId: string | null) =>
+      userId
+        ? withUserContext(
+            db,
+            userId,
+            (tx) =>
+              tx.$queryRaw<{ tenant_id: string; shop_slug: string }[]>`
+              SELECT tenant_id, shop_slug FROM app_buyer_shop_consents()`,
+          )
+        : withSystemContext(
+            db,
+            { reason: 'test: no user' },
+            (tx) =>
+              tx.$queryRaw<
+                { tenant_id: string }[]
+              >`SELECT tenant_id FROM app_buyer_shop_consents()`,
+          );
+    expect(await consents(lucia.id)).toEqual([{ tenant_id: own.tenantId, shop_slug: own.slug }]);
+    // Un'altra persona non vede le fiorerie di Lucía; senza persona, niente.
+    const someone = await createTestUser(db);
+    expect(await consents(someone.id)).toEqual([]);
+    expect(await consents(null)).toEqual([]);
+    // Con l'email non verificata, niente.
+    await db.user.update({ where: { id: lucia.id }, data: { emailVerified: false } });
+    expect(await consents(lucia.id)).toEqual([]);
+  });
+
+  it('la fioreria delle date: solo le date della persona del contesto, solo nome e vetrina', async () => {
+    const owner = await createTestUser(db);
+    const stranger = await createTestUser(db);
+    const open = await createTestTenant(db, { displayName: 'Florería de la fecha' });
+    const quiet = await createTestTenant(db, { displayName: 'Florería sin tienda' });
+    await withSystemContext(db, { reason: 'test fixture: store of the date' }, (tx) =>
+      tx.onlineStore.create({
+        data: {
+          tenantId: open.tenantId,
+          isPublished: true,
+          publishedAt: new Date(),
+          ordersEnabled: true,
+          paymentMethods: ['CASH'],
+        },
+      }),
+    );
+    for (const user of [owner, stranger]) {
+      await withUserContext(db, user.id, (tx) =>
+        tx.buyerProfile.create({ data: { userId: user.id } }),
+      );
+    }
+    const create = (shopTenantId: string | null) =>
+      withUserContext(db, owner.id, (tx) =>
+        tx.buyerOccasion.create({
+          data: { userId: owner.id, type: 'BIRTHDAY', month: 3, day: 3, shopTenantId },
+          select: { id: true },
+        }),
+      );
+    const withShop = await create(open.tenantId);
+    const withQuietShop = await create(quiet.tenantId);
+    await create(null);
+    const shops = (userId: string) =>
+      withUserContext(
+        db,
+        userId,
+        (tx) =>
+          tx.$queryRaw<
+            { occasion_id: string; shop_slug: string; shop_name: string; orders_open: boolean }[]
+          >`SELECT occasion_id, shop_slug, shop_name, orders_open FROM app_buyer_occasion_shops()`,
+      );
+    // Chi compra non legge "Tenant" (RLS): la funzione gli dà solo nome e vetrina.
+    const direct = await withUserContext(db, owner.id, (tx) =>
+      tx.tenant.findFirst({ where: { id: open.tenantId } }),
+    );
+    expect(direct).toBeNull();
+    const rows = await shops(owner.id);
+    expect(new Map(rows.map((row) => [row.occasion_id, row]))).toEqual(
+      new Map([
+        [
+          withShop.id,
+          {
+            occasion_id: withShop.id,
+            shop_slug: open.slug,
+            shop_name: 'Florería de la fecha',
+            orders_open: true,
+          },
+        ],
+        [
+          withQuietShop.id,
+          {
+            occasion_id: withQuietShop.id,
+            shop_slug: quiet.slug,
+            shop_name: 'Florería sin tienda',
+            orders_open: false,
+          },
+        ],
+      ]),
+    );
+    // Un'altra persona e il contesto senza persona non vedono niente.
+    expect(await shops(stranger.id)).toEqual([]);
+    const none = await withSystemContext(
+      db,
+      { reason: 'test: no user' },
+      (tx) =>
+        tx.$queryRaw<{ occasion_id: string }[]>`SELECT occasion_id FROM app_buyer_occasion_shops()`,
+    );
+    expect(none).toEqual([]);
+  });
+});
+
+describe('M8-2: opinioni, la prima risposta e l’email del giorno dopo (ADR-094)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+  const HOUR = 60 * 60 * 1000;
+
+  /** Un ordine online ritirato da `ago` millisecondi, di `buyer` (fixture di sistema). */
+  async function deliveredOrder(tenantId: string, buyer: TestUser | null, ago: number) {
+    orderNumber += 1;
+    const number = orderNumber;
+    return withSystemContext(db, { reason: 'test fixture: delivered order' }, async (tx) => {
+      const customer = await tx.customer.create({
+        data: { tenantId, displayName: `Cliente opinión ${number}` },
+      });
+      return tx.order.create({
+        data: {
+          tenantId,
+          number,
+          customerId: customer.id,
+          status: 'PICKED_UP',
+          statusChangedAt: new Date(Date.now() - ago),
+          currency: 'MXN',
+          fulfillmentMode: 'PICKUP',
+          scheduledDate: new Date('2026-12-01T00:00:00Z'),
+          subtotalMinor: 10000,
+          totalMinor: 10000,
+          placedOnline: buyer !== null,
+          buyerUserId: buyer?.id ?? null,
+        },
+        select: { id: true, tenantId: true },
+      });
+    });
+  }
+
+  const review = (
+    tenantId: string,
+    orderId: string,
+    data: Record<string, unknown> = {},
+    buyerUserId: string | null = null,
+  ) =>
+    withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.orderReview.create({
+        data: { tenantId, orderId, rating: 5, buyerUserId, ...data },
+        select: { id: true },
+      }),
+    );
+
+  it('i CHECK, una per ordine, mai l’ordine di un’altra fioreria', async () => {
+    const buyer = await createTestUser(db);
+    for (const wrong of [
+      { rating: 0 },
+      { rating: 6 },
+      { comment: '' },
+      { comment: 'a'.repeat(501) },
+      { reply: 'Gracias' },
+      { repliedAt: new Date() },
+      { reportReason: 'SPAM', reportedAt: new Date() },
+      { reportReason: 'OFFENSIVE' },
+      { reportReason: 'OTHER', reportedAt: new Date() },
+      { reportNote: 'Sin motivo' },
+      { status: 'HIDDEN' },
+      { status: 'GONE' },
+      { moderationNote: 'Nota' },
+    ]) {
+      const order = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+      await expect(review(tenantA.tenantId, order.id, wrong)).rejects.toThrow(
+        /OrderReview_values_check/,
+      );
+    }
+    const order = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    await expect(
+      review(
+        tenantA.tenantId,
+        order.id,
+        {
+          comment: 'Llegó perfecto.',
+          reply: '¡Gracias!',
+          repliedAt: new Date(),
+          reportReason: 'OTHER',
+          reportNote: 'No es de este pedido.',
+          reportedAt: new Date(),
+          status: 'HIDDEN',
+          moderatedAt: new Date(),
+          moderationNote: 'Revisada',
+        },
+        buyer.id,
+      ),
+    ).resolves.toMatchObject({ id: expect.any(String) });
+    // Una per ordine.
+    await expect(review(tenantA.tenantId, order.id)).rejects.toThrow();
+    // L'ordine di B non riceve un'opinione con la fioreria A, nemmeno senza la RLS.
+    const orderB = await deliveredOrder(tenantB.tenantId, buyer, HOUR);
+    const attempt = withSystemContext(db, { reason: 'test: cross-tenant review' }, (tx) =>
+      tx.orderReview.create({
+        data: { tenantId: tenantA.tenantId, orderId: orderB.id, rating: 4 },
+      }),
+    );
+    await expect(attempt).rejects.toThrow(/OrderReview_tenantId_orderId_fkey/);
+  });
+
+  it('chi compra vede e tocca solo l’opinione del suo ordine (guardia); la fioreria tutte le sue', async () => {
+    const buyer = await createTestUser(db);
+    const mine = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    const other = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    const mineReview = await review(tenantA.tenantId, mine.id, {}, buyer.id);
+    const otherReview = await review(tenantA.tenantId, other.id, {}, buyer.id);
+    const scope = { tenantId: tenantA.tenantId, userId: buyer.id, orderId: mine.id };
+    const seen = await withBuyerOrderContext(db, scope, (tx) =>
+      tx.orderReview.findMany({ select: { id: true } }),
+    );
+    expect(seen).toEqual([{ id: mineReview.id }]);
+    const touched = await withBuyerOrderContext(db, scope, (tx) =>
+      tx.orderReview.deleteMany({ where: { id: otherReview.id } }),
+    );
+    expect(touched.count).toBe(0);
+    // Una nuova sull'altro ordine no: la guardia la rifiuta.
+    const third = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    await expect(
+      withBuyerOrderContext(db, scope, (tx) =>
+        tx.orderReview.create({
+          data: { tenantId: tenantA.tenantId, orderId: third.id, rating: 3 },
+        }),
+      ),
+    ).rejects.toSatisfy(isRlsViolation);
+    // La fioreria B non vede quelle di A.
+    const fromB = await withTenantContext(db, ctx(tenantB.tenantId), (tx) =>
+      tx.orderReview.findMany({ where: { id: { in: [mineReview.id, otherReview.id] } } }),
+    );
+    expect(fromB).toEqual([]);
+  });
+
+  it('l’email del giorno dopo: fra 12 ore e 7 giorni, senza opinione e senza l’email già partita', async () => {
+    const buyer = await createTestUser(db);
+    const shop = await createTestTenant(db, { displayName: 'Florería de las opiniones' });
+    const due = await deliveredOrder(shop.tenantId, buyer, 13 * HOUR);
+    const tooSoon = await deliveredOrder(shop.tenantId, buyer, 11 * HOUR);
+    const tooLate = await deliveredOrder(shop.tenantId, buyer, 8 * 24 * HOUR);
+    const reviewed = await deliveredOrder(shop.tenantId, buyer, 13 * HOUR);
+    await review(shop.tenantId, reviewed.id, {}, buyer.id);
+    const asked = await deliveredOrder(shop.tenantId, buyer, 13 * HOUR);
+    await withTenantContext(db, ctx(shop.tenantId), (tx) =>
+      tx.orderNotice.create({
+        data: { tenantId: shop.tenantId, orderId: asked.id, kind: 'REVIEW_ASK' },
+      }),
+    );
+    // Del banco (senza chi compra) no.
+    const counter = await deliveredOrder(shop.tenantId, null, 13 * HOUR);
+    const rows = await withSystemContext(
+      db,
+      { reason: 'test: review asks' },
+      (tx) =>
+        tx.$queryRaw<{ tenant_id: string; order_id: string }[]>`
+        SELECT tenant_id, order_id FROM app_orders_to_ask_review(500)`,
+    );
+    const ours = rows.filter((row) => row.tenant_id === shop.tenantId).map((row) => row.order_id);
+    expect(ours).toEqual([due.id]);
+    expect(ours).not.toContain(tooSoon.id);
+    expect(ours).not.toContain(tooLate.id);
+    expect(ours).not.toContain(counter.id);
+    // Un tipo di avviso sconosciuto no.
+    await expect(
+      withTenantContext(db, ctx(shop.tenantId), (tx) =>
+        tx.orderNotice.create({ data: { tenantId: shop.tenantId, orderId: due.id, kind: 'NOPE' } }),
+      ),
+    ).rejects.toThrow(/OrderNotice_kind_check/);
+  });
+
+  it('«Descargar mis datos» e la ricerca: solo le opinioni della persona, solo le visibili', async () => {
+    const buyer = await createTestUser(db);
+    const stranger = await createTestUser(db);
+    const shop = await createTestTenant(db, { displayName: 'Florería con opiniones' });
+    await withSystemContext(db, { reason: 'test fixture: published store' }, (tx) =>
+      tx.onlineStore.create({
+        data: {
+          tenantId: shop.tenantId,
+          isPublished: true,
+          publishedAt: new Date(),
+          ordersEnabled: true,
+          paymentMethods: ['CASH'],
+        },
+      }),
+    );
+    const ratings = [5, 4, 3];
+    for (const rating of ratings) {
+      const order = await deliveredOrder(shop.tenantId, buyer, HOUR);
+      await review(shop.tenantId, order.id, { rating, comment: `Opinión ${rating}` }, buyer.id);
+    }
+    const hiddenOrder = await deliveredOrder(shop.tenantId, stranger, HOUR);
+    await review(
+      shop.tenantId,
+      hiddenOrder.id,
+      { rating: 1, status: 'HIDDEN', moderatedAt: new Date() },
+      stranger.id,
+    );
+    const mine = await withUserContext(
+      db,
+      buyer.id,
+      (tx) =>
+        tx.$queryRaw<{ rating: number; comment: string | null; status: string }[]>`
+        SELECT rating, comment, status FROM app_buyer_order_reviews()`,
+    );
+    expect(mine.map((row) => row.rating).sort()).toEqual([3, 4, 5]);
+    expect(
+      await withSystemContext(
+        db,
+        { reason: 'test: no user' },
+        (tx) => tx.$queryRaw<unknown[]>`SELECT rating FROM app_buyer_order_reviews()`,
+      ),
+    ).toEqual([]);
+    const directory = await withSystemContext(
+      db,
+      { reason: 'test: directory' },
+      (tx) =>
+        tx.$queryRaw<{ slug: string; review_count: number; review_rating_sum: number }[]>`
+        SELECT slug, review_count, review_rating_sum FROM app_public_store_directory()`,
+    );
+    expect(directory.find((row) => row.slug === shop.slug)).toEqual({
+      slug: shop.slug,
+      review_count: 3,
+      review_rating_sum: 12,
+    });
+  });
+
+  it('la prima risposta: una colonna dell’ordine, NULL senza risposta', async () => {
+    const order = await deliveredOrder(tenantA.tenantId, null, HOUR);
+    const at = new Date('2026-12-01T10:00:00Z');
+    await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.order.updateMany({ where: { id: order.id }, data: { firstResponseAt: at } }),
+    );
+    const row = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.order.findFirst({ where: { id: order.id }, select: { firstResponseAt: true } }),
+    );
+    expect(row?.firstResponseAt?.toISOString()).toBe(at.toISOString());
+  });
+
+  it('la prima risposta degli ordini di prima: il riempimento apre la RLS (revisione di M8)', async () => {
+    const migration = (name: string) =>
+      readFileSync(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8');
+    /** Le istruzioni di un file SQL di dati (senza corpi di funzione): una per «;» a fine riga. */
+    const statements = (sql: string) =>
+      sql
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('--'))
+        .join('\n')
+        .split(/;\s*(?:\n|$)/)
+        .map((statement) => statement.trim())
+        .filter(Boolean);
+    const reviews = migration('20261130220000_order_reviews');
+    const start = reviews.indexOf('UPDATE "Order" o\nSET "firstResponseAt"');
+    const oldBackfill = reviews.slice(start, reviews.indexOf(';', start));
+    expect(start).toBeGreaterThan(0);
+
+    // Un ordine online di prima, accettato dalla squadra due giorni fa, senza "firstResponseAt".
+    const member = await createTestUser(db, { name: 'Gerente primera respuesta' });
+    const buyer = await createTestUser(db, { name: 'Compra primera respuesta' });
+    const order = await deliveredOrder(tenantA.tenantId, buyer, 40 * HOUR);
+    const placedAt = new Date(Date.now() - 50 * HOUR);
+    const acceptedAt = new Date(Date.now() - 48 * HOUR);
+    await withSystemContext(db, { reason: 'test fixture: accepted before M8' }, (tx) =>
+      tx.orderStatusEvent.createMany({
+        data: [
+          {
+            tenantId: tenantA.tenantId,
+            orderId: order.id,
+            fromStatus: null,
+            toStatus: 'PENDING_ACCEPTANCE',
+            createdById: buyer.id,
+            createdAt: placedAt,
+          },
+          {
+            tenantId: tenantA.tenantId,
+            orderId: order.id,
+            fromStatus: 'PENDING_ACCEPTANCE',
+            toStatus: 'CONFIRMED',
+            createdById: member.id,
+            createdAt: acceptedAt,
+          },
+        ],
+      }),
+    );
+
+    const ownerUrl = process.env.DATABASE_MIGRATION_URL;
+    if (!ownerUrl) throw new Error('DATABASE_MIGRATION_URL mancante nei test di integrazione');
+    const owner = createDbClient({ connectionString: ownerUrl, poolMax: 1 });
+    const rollback = new Error('rollback');
+    try {
+      // Tutto in una transazione annullata: il database dei test è condiviso con gli altri file.
+      await owner
+        .$transaction(async (tx) => {
+          const read = async () => {
+            await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', 'on', true)`);
+            const rows = await tx.$queryRawUnsafe<{ first: Date | null }[]>(
+              `SELECT "firstResponseAt" AS first FROM "Order" WHERE id = $1::uuid`,
+              order.id,
+            );
+            await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', '', true)`);
+            return rows[0]?.first ?? null;
+          };
+          // Il riempimento di order_reviews così com'era: il proprietario è soggetto alla RLS
+          // forzata e non vede righe.
+          expect(await tx.$executeRawUnsafe(oldBackfill)).toBe(0);
+          expect(await read()).toBeNull();
+          // La migrazione nuova apre la RLS: la prima risposta è l'accettazione della squadra.
+          const fix = statements(migration('20261130235000_order_first_response_backfill'));
+          expect(fix).toHaveLength(3);
+          for (const statement of fix) await tx.$executeRawUnsafe(statement);
+          expect((await read())?.toISOString()).toBe(acceptedAt.toISOString());
+          // Si può rieseguire: niente cambia, e la RLS è di nuovo chiusa.
+          for (const statement of fix) await tx.$executeRawUnsafe(statement);
+          expect((await read())?.toISOString()).toBe(acceptedAt.toISOString());
+          const bypass = await tx.$queryRawUnsafe<{ value: string }[]>(
+            `SELECT coalesce(current_setting('app.bypass_rls', true), '') AS value`,
+          );
+          expect(bypass[0]?.value).toBe('');
+          throw rollback;
+        })
+        .catch((error: unknown) => {
+          if (error !== rollback) throw error;
+        });
+    } finally {
+      await owner.$disconnect();
+    }
+  });
+
+  it('«Ripeti l’ordine»: la bozza punta a un ordine della stessa fioreria, mai a sé stessa', async () => {
+    const source = await deliveredOrder(tenantA.tenantId, null, HOUR);
+    const draft = await deliveredOrder(tenantA.tenantId, null, HOUR);
+    await expect(
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.order.update({
+          where: { id: draft.id },
+          data: { repeatedFromOrderId: source.id },
+          select: { repeatedFromOrderId: true },
+        }),
+      ),
+    ).resolves.toEqual({ repeatedFromOrderId: source.id });
+    await expect(
+      withSystemContext(db, { reason: 'test: ordine da sé stesso' }, (tx) =>
+        tx.order.update({ where: { id: source.id }, data: { repeatedFromOrderId: source.id } }),
+      ),
+    ).rejects.toThrow(/Order_repeatedFrom_check/);
+    // Un ordine di B non nasce da uno di A, nemmeno senza la RLS.
+    const orderB = await deliveredOrder(tenantB.tenantId, null, HOUR);
+    await expect(
+      withSystemContext(db, { reason: 'test: ripetuto da un’altra fioreria' }, (tx) =>
+        tx.order.update({ where: { id: orderB.id }, data: { repeatedFromOrderId: source.id } }),
+      ),
+    ).rejects.toThrow(/Order_tenantId_repeatedFromOrderId_fkey/);
   });
 });

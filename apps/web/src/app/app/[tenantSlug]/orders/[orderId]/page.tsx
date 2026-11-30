@@ -8,6 +8,7 @@ import {
   MessageCircle,
   MessageSquare,
   Printer,
+  RotateCcw,
   TriangleExclamationPoint,
 } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -49,6 +50,7 @@ import { PrintLetterhead } from '@/components/common/print-letterhead';
 import { PrivateImage } from '@/components/common/private-image';
 import { ShareLinkPanel } from '@/components/common/share-link-card';
 import { OrderMessagesCard } from '@/components/orders/order-messages-card';
+import { OrderReviewCard } from '@/components/orders/order-review-card';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/common/status-badges';
 import { ActionButton } from '@/components/form/action-button';
 import { PageHeader } from '@/components/page-header';
@@ -101,6 +103,7 @@ import { SubstitutionPanel, type SubstitutionLineView } from './substitution-pan
 import { OrderChangeList } from '@/components/orders/order-change-list';
 import { OrderLinesEditor } from './order-lines';
 import { PrintOrderButton } from './print-button';
+import { repeatOrderAction } from './review-actions';
 
 const loadOrder = cache(async (ctx: TenantContext, orderId: string): Promise<OrderDetailDto> => {
   try {
@@ -134,12 +137,14 @@ export default async function OrderPage({
   // Borrador (anche scartato): non ha ancora data né consegna; si compone a passi.
   const scheduledDate = order.scheduledDate;
   if (scheduledDate === null) {
-    const { step } = query;
+    const { step, saltati } = query;
+    const skipped = typeof saltati === 'string' ? Number.parseInt(saltati, 10) : 0;
     return (
       <DraftOrderView
         ctx={ctx}
         order={order}
         step={step === 'delivery' ? 'delivery' : 'products'}
+        skipped={Number.isSafeInteger(skipped) && skipped > 0 ? skipped : 0}
       />
     );
   }
@@ -343,11 +348,32 @@ export default async function OrderPage({
                 {t('orders.detail.fromQuote', { number: order.quote.numberLabel })}
               </Link>
             ) : null}
+            {order.repeatedFrom ? (
+              <Link href={routes.orders.detail(order.repeatedFrom.id)} className="hover:underline">
+                {t('orders.repeat.fromOrder', { number: order.repeatedFrom.numberLabel })}
+              </Link>
+            ) : null}
           </span>
         }
         actions={
           <>
             <PrintOrderButton label={t('orders.detail.print')} icon={<Printer />} />
+            {/* M8-2: una bozza per lo stesso cliente, ai prezzi di oggi (chi scrive gli ordini). */}
+            {canShare ? (
+              <ConfirmActionDialog
+                action={repeatOrderAction.bind(null, slug, order.id)}
+                trigger={
+                  <Button variant="outline" className="print:hidden" data-testid="order-repeat">
+                    <RotateCcw />
+                    {t('orders.repeat.button')}
+                  </Button>
+                }
+                title={t('orders.repeat.title', { number: order.numberLabel })}
+                description={t('orders.repeat.body')}
+                confirmLabel={t('orders.repeat.confirm')}
+                confirmVariant="default"
+              />
+            ) : null}
             {whatsappText && order.customer.phone ? (
               <Button asChild variant="outline">
                 <a
@@ -858,6 +884,8 @@ export default async function OrderPage({
             orderId={order.id}
             pages={orderMessagePages(query.mensajes)}
           />
+          {/* M8-2: l'opinione di chi ha fatto l'ordine online (niente per gli ordini del banco). */}
+          {order.placedOnline ? <OrderReviewCard ctx={ctx} orderId={order.id} /> : null}
           {order.handover.photo ||
           order.handover.receivedBy ||
           order.handover.canAddPhoto ||
@@ -912,7 +940,12 @@ export default async function OrderPage({
                 </div>
                 {order.discountMinor > 0 ? (
                   <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">{t('orders.detail.discount')}</dt>
+                    <dt className="text-muted-foreground">
+                      {/* M8-1: lo sconto del codice di una promo dice il codice. */}
+                      {order.promo
+                        ? t('orders.promo.summary', { code: order.promo.code })
+                        : t('orders.detail.discount')}
+                    </dt>
                     <dd className="tabular-nums">−{fmt(order.discountMinor)}</dd>
                   </div>
                 ) : null}

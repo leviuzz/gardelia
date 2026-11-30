@@ -35,6 +35,11 @@ export interface PromoEmailInput {
     readonly contactEmail: string | null;
     /** E.164: diventa il pulsante WhatsApp. */
     readonly contactPhone: string | null;
+    /**
+     * M8-1: la vetrina, se la fioreria prende ordini online: il pulsante «Úsalo en tu pedido en
+     * línea» (il codice si scrive nel modulo d'ordine). Null senza ordini online.
+     */
+    readonly storeUrl?: string | null;
   };
   readonly currency: CurrencyCode;
   readonly discount: Discount;
@@ -56,6 +61,9 @@ interface PromoCopy {
   readonly code: string;
   readonly validity: (date: string) => string;
   readonly howTo: string;
+  /** M8-1: con gli ordini online il codice vale anche lì. */
+  readonly onlineHowTo: string;
+  readonly onlineButton: string;
   readonly whatsappButton: string;
   readonly whatsappText: (discount: string, code: string) => string;
   readonly reason: (shop: string) => string;
@@ -83,6 +91,9 @@ const COPY: Readonly<Record<SupportedLocale, PromoCopy>> = {
     code: 'Tu código de descuento',
     validity: (date) => `La promoción vale hasta el ${date}.`,
     howTo: 'Escríbenos por WhatsApp con tu código o muéstranos este correo en la tienda.',
+    onlineHowTo:
+      'También puedes usarlo en tu pedido en línea: escribe el código al confirmar y el descuento se aplica solo.',
+    onlineButton: 'Úsalo en tu pedido en línea',
     whatsappButton: 'Escribir por WhatsApp',
     whatsappText: (discount, code) =>
       `Hola, recibí su promoción de ${discount} de descuento (código ${code}) y quiero pedir un ramo.`,
@@ -105,6 +116,9 @@ const COPY: Readonly<Record<SupportedLocale, PromoCopy>> = {
     code: 'Il tuo codice sconto',
     validity: (date) => `La promozione vale fino al ${date}.`,
     howTo: 'Scrivici su WhatsApp con il tuo codice o mostraci questa email in negozio.',
+    onlineHowTo:
+      'Puoi usarlo anche nel tuo ordine online: scrivi il codice quando confermi e lo sconto si applica da solo.',
+    onlineButton: 'Usalo nel tuo ordine online',
     whatsappButton: 'Scrivici su WhatsApp',
     whatsappText: (discount, code) =>
       `Ciao, ho ricevuto la vostra promozione con ${discount} di sconto (codice ${code}) e vorrei ordinare un mazzo.`,
@@ -127,6 +141,9 @@ const COPY: Readonly<Record<SupportedLocale, PromoCopy>> = {
     code: 'Your discount code',
     validity: (date) => `The offer is valid until ${date}.`,
     howTo: 'Message us on WhatsApp with your code or show us this email in store.',
+    onlineHowTo:
+      'You can also use it on your online order: type the code when you confirm and the discount applies by itself.',
+    onlineButton: 'Use it on your online order',
     whatsappButton: 'Message us on WhatsApp',
     whatsappText: (discount, code) =>
       `Hi, I got your ${discount} off offer (code ${code}) and I'd like to order a bouquet.`,
@@ -167,6 +184,7 @@ export function occasionPromoEmail(input: PromoEmailInput): EmailMessage {
   const whatsapp = input.shop.contactPhone
     ? whatsappLink(input.shop.contactPhone, copy.whatsappText(discount, code))
     : null;
+  const storeUrl = input.shop.storeUrl ?? null;
   const contacts = [input.shop.contactPhone, input.shop.contactEmail].filter(
     (value): value is string => Boolean(value),
   );
@@ -180,6 +198,7 @@ export function occasionPromoEmail(input: PromoEmailInput): EmailMessage {
     `${copy.code}: ${code}`,
     '',
     `${copy.validity(date)} ${copy.howTo}`,
+    ...(storeUrl ? ['', copy.onlineHowTo, `${copy.onlineButton}: ${storeUrl}`] : []),
     ...(whatsapp ? ['', `${copy.whatsappButton}: ${whatsapp}`] : []),
     '',
     input.shop.name,
@@ -203,6 +222,11 @@ ${paragraph(escapeHtml(capitalize(copy.intro(occasion, date))))}
 ${paragraph(escapeHtml(copy.offer(input.shop.name, discount)))}
 <p style="margin:0 0 16px;padding:12px 16px;border:1px dashed #3f6b4f;border-radius:10px;color:#2f3b33">${escapeHtml(copy.code)}<br><strong style="font-size:22px;letter-spacing:.12em;color:#1f2a22">${escapeHtml(code)}</strong></p>
 ${paragraph(escapeHtml(`${copy.validity(date)} ${copy.howTo}`))}
+${
+  storeUrl
+    ? `${paragraph(escapeHtml(copy.onlineHowTo))}<p style="margin:0 0 16px"><a href="${escapeHtml(storeUrl)}" style="display:inline-block;background:#1f2a22;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(copy.onlineButton)}</a></p>`
+    : ''
+}
 ${
   whatsapp
     ? `<p style="margin:24px 0"><a href="${escapeHtml(whatsapp)}" style="display:inline-block;background:#3f6b4f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(copy.whatsappButton)}</a></p>`

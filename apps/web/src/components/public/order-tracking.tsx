@@ -212,7 +212,15 @@ export async function OrderTracking({
           rows={[
             { label: t('subtotal'), value: fmt(order.subtotalMinor) },
             ...(order.discountMinor > 0
-              ? [{ label: t('discount'), value: `−${fmt(order.discountMinor)}` }]
+              ? [
+                  {
+                    // M8-1: lo sconto del codice di una promo dice il codice.
+                    label: order.promo
+                      ? t('discountWithCode', { code: order.promo.code })
+                      : t('discount'),
+                    value: `−${fmt(order.discountMinor)}`,
+                  },
+                ]
               : []),
             ...(order.deliveryFeeMinor > 0
               ? [{ label: t('order.deliveryFee'), value: fmt(order.deliveryFeeMinor) }]

@@ -168,6 +168,8 @@ describe('ricerca per indirizzo', () => {
         'offersPickup',
         'ordersOnline',
         'today',
+        // M8-2: media e numero delle opinioni visibili (la vetrina li mostra già).
+        'reviews',
       ].sort(),
     );
   });

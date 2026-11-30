@@ -74,6 +74,16 @@ entrega, y si lo cambia después de aceptarlo. [Borrador del 26/11/2026 — vali
    florería. [Borrador del 28/11/2026 — validar con el abogado.]
 5. El aviso de un pago registrado no es un comprobante fiscal: los comprobantes fiscales los emite la
    florería. [Validar con el contador.]
+6. **Códigos de descuento.** Si una florería te mandó por correo un código de una promoción, puedes
+   usarlo en tu pedido en línea a esa florería: escríbelo al confirmar y te decimos al momento si
+   vale y cuánto te descuenta. El código vale solo con la cuenta del correo al que llegó, hasta el día
+   de la fecha de la promoción (cuenta el día en que envías el pedido), uno por pedido y una sola vez;
+   el descuento es sobre los productos, no sobre el envío. Mientras la florería no acepta tu pedido,
+   el código queda apartado en él; si el pedido se cancela, vuelve a valer. Si la florería cambia los
+   productos, un descuento en porcentaje se calcula sobre los productos nuevos; si quita el código de
+   tu pedido antes de aceptarlo, te pide confirmar el total nuevo. Las condiciones de cada promoción
+   las fija la florería. [Borrador del 30/11/2026 — validar con el abogado (PROFECO) y con el
+   contador (descuento e IVA).]
 
 ## 5. Las flores y la entrega
 
@@ -158,6 +168,39 @@ tu respuesta; el mes en curso se cobra con el precio de antes. Si dices que no, 
 con el precio de antes y la florería se pondrá en contacto contigo. Responden solo las personas
 que ven los precios en Mi Floral Care. [Borrador del 29/11/2026 — validar con el abogado:
 aceptación del precio nuevo dentro de la app, Ley Federal de Protección al Consumidor.]
+
+## 6 ter. Fechas especiales y promociones
+
+1. En «Mi cuenta → Mis fechas especiales» puedes guardar cumpleaños, aniversarios y otras fechas,
+   también desde un pedido («Recordármela cada año»). Si quieres, te mandamos un correo unos días
+   antes de cada una (tú eliges cuántos), con un enlace para pedir flores; lo quitas con un clic
+   desde el mismo correo o en «Mi cuenta». Puedes guardar hasta 30 fechas y borrarlas cuando
+   quieras.
+2. Una florería te escribe con promociones solo si se lo permites: la casilla «Quiero recibir
+   promociones de {florería}» está apagada hasta que la marcas, en un pedido, una solicitud o una
+   reserva de Floral Care. En «Mi cuenta → Promociones de tus florerías» ves a cuáles dijiste que sí
+   y te das de baja con «Ya no quiero promociones», o con el enlace de sus correos.
+3. Si al hacer un pedido marcas también «Y que {florería} me mande una promoción para esa fecha», la
+   florería recibe esa fecha (cuál, de quién y el día) para mandarte una promoción el año que viene;
+   nunca la dirección ni el teléfono de quien recibe. [Borrador del 30/11/2026 — validar con el
+   abogado.]
+
+## 6 quater. Opiniones
+
+1. Después de recibir o recoger un pedido en línea tienes 30 días para dar tu opinión desde la
+   página del pedido en «Mi cuenta»: de 1 a 5 estrellas y, si quieres, un comentario de hasta 500
+   caracteres. Al día siguiente de la entrega te mandamos un correo para recordártelo, una sola vez.
+2. Tu opinión se ve en la tienda de la florería con tu nombre y la inicial de tu apellido (por
+   ejemplo «Lucía P.»), el mes y, si la florería te contesta, su respuesta. Si eliminas tu cuenta, la
+   opinión se queda como «Cliente».
+3. Una opinión por pedido. No se edita: puedes eliminarla cuando quieras desde la página del pedido
+   (se borra con la respuesta de la florería) y, dentro de los 30 días, escribir otra.
+4. No escribas lenguaje ofensivo, datos personales (teléfonos, direcciones o datos de otras
+   personas) ni cosas que no tengan que ver con el pedido. La florería puede reportar una opinión a
+   Gardelia, que la revisa y puede ocultarla si no cumple estas reglas; mientras tanto se sigue
+   viendo. Una opinión oculta no cuenta en el promedio y tú ves en el pedido que se ocultó.
+5. La florería no puede cambiar ni borrar tu opinión.
+   [Borrador del 30/11/2026 — validar con el abogado (PROFECO: opiniones de consumidores).]
 
 ## 7. Uso permitido
 

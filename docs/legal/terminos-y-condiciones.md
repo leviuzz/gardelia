@@ -58,6 +58,21 @@ Podemos suspender una cuenta que incumpla estas reglas, avisando cuando sea posi
    [Validar con los términos vigentes de los proveedores de IA.]
 4. La florería declara que tiene los derechos sobre las fotos y los textos que carga.
 
+## 5 bis. Opiniones de tus clientes
+
+1. Quien compra en tu tienda en línea puede dar su opinión sobre un pedido entregado o recogido,
+   dentro de los 30 días siguientes: estrellas y, si quiere, un comentario. Se ve en tu tienda con
+   su nombre y la inicial de su apellido; el promedio y el número aparecen a partir de la tercera
+   opinión, también en la búsqueda de Gardelia.
+2. Puedes contestar cada opinión una vez, en público (la respuesta se cambia o se quita cuando
+   quieras), y reportarla a Gardelia si tiene lenguaje ofensivo, datos personales o no habla del
+   pedido. Gardelia la revisa y decide si la oculta; mientras tanto se sigue viendo. No puedes
+   cambiar ni borrar las opiniones de tus clientes.
+3. No escribas opiniones de tu propia florería ni ofrezcas descuentos o regalos a cambio de
+   opiniones positivas. Gardelia puede ocultar las opiniones que no cumplan estas reglas.
+4. Las opiniones de tus clientes están en la exportación de tus datos (`pedidos_opiniones.csv`).
+   [Borrador del 30/11/2026 — validar con el abogado (PROFECO: publicidad y opiniones).]
+
 ## 6. Inteligencia artificial
 
 1. Las imágenes generadas son **ilustrativas**: los detalles naturales pueden variar.

@@ -31,7 +31,9 @@
     "platform:bootstrap-admin": "pnpm --filter @floral/core run bootstrap-admin",
     "platform:test-data": "pnpm --filter @floral/core run fill-test-shop",
     "platform:confirm-user": "pnpm --filter @floral/core run confirm-user",
-    "platform:reset-two-factor": "pnpm --filter @floral/core run reset-two-factor"
+    "platform:reset-two-factor": "pnpm --filter @floral/core run reset-two-factor",
+    "platform:reported-reviews": "pnpm --filter @floral/core run reported-reviews",
+    "platform:moderate-review": "pnpm --filter @floral/core run moderate-review"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

@@ -210,7 +210,12 @@ export default async function CustomerPage({
               action={updateCustomerAction.bind(null, slug, customer.id)}
               consentNote={
                 customer.marketingConsentAt
-                  ? t('customers.form.consentSince', { date: date(customer.marketingConsentAt) })
+                  ? // M8-1: chi l'ha registrato: il cliente online (con la casella) o la fioreria.
+                    customer.marketingConsentSource === 'ONLINE'
+                    ? t('customers.form.consentSinceOnline', {
+                        date: date(customer.marketingConsentAt),
+                      })
+                    : t('customers.form.consentSince', { date: date(customer.marketingConsentAt) })
                   : undefined
               }
               defaults={{
@@ -453,8 +458,10 @@ export default async function CustomerPage({
                       discount={discount}
                       text={text}
                       customerHref={null}
+                      orderHref={discount.order ? routes.orders.detail(discount.order.id) : null}
                       actions={
-                        !canRedeem ? null : discount.status === 'USED' ? (
+                        // M8-1: il codice di un ordine online lo usa l'ordine.
+                        !canRedeem || discount.order ? null : discount.status === 'USED' ? (
                           <ConfirmActionDialog
                             action={undoPromoRedemptionAction.bind(null, slug, discount.id)}
                             trigger={

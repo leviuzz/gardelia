@@ -15,6 +15,7 @@ import {
   formatOrderNumber,
   isOrderClosed,
   isUuid,
+  matchingSavedAddressId,
   newId,
   orderMessageDayStart,
   orderMessagePages,
@@ -29,6 +30,7 @@ import {
   toFieldErrors,
   type CartArrange,
   type ColorChoice,
+  type FulfillmentMode,
   type MoneyReviewStatus,
   type OrderChangeDiff,
   type OrderChangeStatus,
@@ -60,6 +62,7 @@ import {
 import type { BuyerContext } from './services/buyer-account';
 import { dateToParts } from './services/quote-internals';
 import { readStoreDesignerStateTx } from './storefront-designer';
+import { readBuyerOrderReviewTx, type BuyerOrderReviewStateDto } from './order-review-internals';
 
 function assertBuyer(buyer: BuyerContext): void {
   if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
@@ -220,6 +223,8 @@ export interface BuyerOrderDetailDto {
   readonly trackingPath: string | null;
   /** Prove di pagamento e rimborsi (M3-3). */
   readonly money: BuyerOrderMoneyDto;
+  /** «¿Cómo te fue?» (M8-2): la sua opinione e se la può scrivere. */
+  readonly review: BuyerOrderReviewStateDto;
 }
 
 /** Quante prove mostra la pagina dell'ordine (le più recenti). */
@@ -269,10 +274,15 @@ export async function getBuyerOrder(
       tx.onlineStore.findUnique({
         where: { tenantId: shop.tenantId },
         // M4-1: i giorni per accettare, per la scadenza mostrata.
-        select: { publishedAt: true, ordersEnabled: true, acceptDays: true },
+        select: { isPublished: true, ordersEnabled: true, acceptDays: true },
       }),
       tx.orderLine.count({
-        where: { tenantId: shop.tenantId, orderId: order.id, catalogItemId: { not: null } },
+        where: {
+          tenantId: shop.tenantId,
+          orderId: order.id,
+          kind: 'CATALOG_ITEM',
+          catalogItemId: { not: null },
+        },
       }),
       tx.orderLine.findMany({
         where: { tenantId: shop.tenantId, orderId: order.id, kind: 'BUILDER' },
@@ -325,9 +335,10 @@ export async function getBuyerOrder(
         ...(readAt ? { createdAt: { gt: readAt } } : {}),
       },
     });
-    const storeOpen = Boolean(store?.publishedAt && store.ordersEnabled);
+    // La tienda pubblicata è `isPublished`: ritirarla lascia `publishedAt` com'era (revisione di M8).
+    const storeOpen = Boolean(store?.isPublished && store.ordersEnabled);
     // «Pedir de nuevo» anche per un ordine con il solo ramo disegnato (M9-1), con le stesse regole
-    // di `buyerReorderLines`.
+    // di `buyerReorderLines` e di `app_buyer_orders()` (le righe di «Mis pedidos»).
     const reorderable =
       isOrderClosed(order.status) &&
       storeOpen &&
@@ -395,6 +406,7 @@ export async function getBuyerOrder(
         // I rimborsi sono negativi; senza rimborsi 0 (mai «-0»).
         refundedMinor: Math.max(0, -(refunds._sum.amountMinor ?? 0)),
       },
+      review: await readBuyerOrderReviewTx(tx, shop.tenantId, order),
     };
   });
 }
@@ -613,9 +625,9 @@ export async function buyerReorderLines(
     if (!isOrderClosed(order.status)) throw new ConflictError('order_not_reorderable');
     const store = await tx.onlineStore.findUnique({
       where: { tenantId: shop.tenantId },
-      select: { publishedAt: true, ordersEnabled: true },
+      select: { isPublished: true, ordersEnabled: true },
     });
-    if (!store?.publishedAt || !store.ordersEnabled) {
+    if (!store?.isPublished || !store.ordersEnabled) {
       throw new ConflictError('order_not_reorderable');
     }
     const lines = await tx.orderLine.findMany({
@@ -641,6 +653,9 @@ export async function buyerReorderLines(
       arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
     }
     const design = await reorderDesignTx(tx, shop.tenantId, lines);
+    // Niente da rimettere nel carrello (sole righe libere, o il ramo disegnato con «Disegna il tuo
+    // ramo» spento): come la pagina dell'ordine, che allora non offre il pulsante.
+    if (catalog.length === 0 && !design) throw new ConflictError('order_not_reorderable');
     return {
       shopSlug: shop.slug,
       lines: catalog.map((line) => ({
@@ -653,6 +668,107 @@ export async function buyerReorderLines(
       skipped: lines.length - catalog.length - arrangementLines - (design ? 1 : 0),
     };
   });
+}
+
+/** I dati di consegna dell'ordine di prima, per il modulo d'ordine di «Pedir de nuevo» (M8-2). */
+export interface BuyerReorderDeliveryDto {
+  readonly shopSlug: string;
+  readonly fulfillmentMode: FulfillmentMode;
+  /** La dirección guardada uguale a quella dell'ordine (null: nessuna uguale, o ritiro). */
+  readonly buyerAddressId: string | null;
+  /** L'indirizzo dell'ordine, già scritto da confermare, se nessuna dirección guardada è uguale. */
+  readonly address: {
+    readonly line1: string;
+    readonly line2: string | null;
+    readonly neighborhood: string | null;
+    readonly city: string;
+    readonly region: string;
+    readonly postalCode: string;
+    /**
+     * Il luogo di Google dell'ordine (si conserva, ADR-059). Il modulo lo rimanda e l'invio riusa le
+     * coordinate di chi compra per quel luogo, se ancora valide (revisione di M8).
+     */
+    readonly placeId: string | null;
+  } | null;
+  readonly recipientName: string | null;
+  /** E.164, come lo salva l'ordine. */
+  readonly recipientPhone: string | null;
+}
+
+/**
+ * «Pedir de nuevo» con gli stessi dati di consegna (M8-2, ADR-094): il modo, l'indirizzo (quello
+ * salvato uguale, se c'è; se no quello dell'ordine, da confermare), chi riceve e il suo telefono. Il
+ * giorno e il biglietto si scelgono di nuovo. Solo per un ordine chiuso di chi l'ha fatto (dall'ingresso
+ * unico `withBuyerOrder`); il modulo d'ordine lo usa solo se il modo è ancora offerto.
+ */
+export async function getBuyerReorderDelivery(
+  buyer: BuyerContext,
+  orderId: string,
+): Promise<BuyerReorderDeliveryDto> {
+  const found = await withBuyerOrder(buyer, orderId, async (tx, { shop, order }) => {
+    if (!isOrderClosed(order.status)) throw new ConflictError('order_not_reorderable');
+    const row = await tx.order.findFirstOrThrow({
+      where: { tenantId: shop.tenantId, id: order.id },
+      select: {
+        fulfillmentMode: true,
+        deliveryAddressLine1: true,
+        deliveryAddressLine2: true,
+        deliveryNeighborhood: true,
+        deliveryCity: true,
+        deliveryRegion: true,
+        deliveryPostalCode: true,
+        deliveryPlaceId: true,
+        recipientName: true,
+        recipientPhone: true,
+      },
+    });
+    return { shopSlug: shop.slug, row };
+  });
+  const { row } = found;
+  const address =
+    row.fulfillmentMode === 'DELIVERY' &&
+    row.deliveryAddressLine1 &&
+    row.deliveryCity &&
+    row.deliveryRegion &&
+    row.deliveryPostalCode
+      ? {
+          line1: row.deliveryAddressLine1,
+          line2: row.deliveryAddressLine2,
+          neighborhood: row.deliveryNeighborhood,
+          city: row.deliveryCity,
+          region: row.deliveryRegion,
+          postalCode: row.deliveryPostalCode,
+          placeId: row.deliveryPlaceId,
+        }
+      : null;
+  // Le direcciones guardadas sono dati della persona: si leggono con il suo contesto.
+  const saved = address
+    ? await withUserContext(getDb(), buyer.userId, (tx) =>
+        tx.buyerAddress.findMany({
+          where: { userId: buyer.userId, status: 'ACTIVE' },
+          orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+          select: { id: true, addressLine1: true, addressLine2: true, postalCode: true },
+        }),
+      )
+    : [];
+  const buyerAddressId = address
+    ? matchingSavedAddressId(
+        {
+          addressLine1: address.line1,
+          addressLine2: address.line2,
+          postalCode: address.postalCode,
+        },
+        saved,
+      )
+    : null;
+  return {
+    shopSlug: found.shopSlug,
+    fulfillmentMode: row.fulfillmentMode,
+    buyerAddressId,
+    address: buyerAddressId ? null : address,
+    recipientName: row.recipientName,
+    recipientPhone: row.recipientPhone,
+  };
 }
 
 // -----------------------------------------------------------------------------

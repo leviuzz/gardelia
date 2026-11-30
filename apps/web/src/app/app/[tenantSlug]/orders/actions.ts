@@ -28,6 +28,7 @@ import {
   rejectOrderCashCollection,
   rejectPaymentProof,
   removeOrderLine,
+  removeOrderPromoCode,
   reverseOrderPayment,
   setOrderReceiver,
   revokePublicLink,
@@ -382,6 +383,26 @@ export async function updateOrderDiscountAction(
   return runTenantAction(slug, async ({ ctx, routes }) => {
     await updateOrderDiscount(ctx, orderId, formDataToObject(formData));
     return { revalidate: section(routes.orders.list()), success: 'orders.draft.discountSaved' };
+  });
+}
+
+/**
+ * «Togli il codice» (M8-1): l'ordine perde il codice della promo e il suo sconto; il codice torna
+ * libero. L'ID dell'ordine arriva dal browser: il servizio lo cerca solo nella fioreria (404 con
+ * l'evento per quello di un'altra).
+ */
+export async function removeOrderPromoCodeAction(
+  slug: string,
+  orderId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeOrderPromoCode(ctx, orderId);
+    return {
+      revalidate: [section(routes.orders.list()), routes.promotions.discounts()],
+      success: 'orders.promo.removed',
+    };
   });
 }
 

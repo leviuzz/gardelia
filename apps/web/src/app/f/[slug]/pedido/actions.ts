@@ -7,11 +7,17 @@
  * consegna e totali li decide il server.
  */
 import { cookies } from 'next/headers';
-import { placeMarketplaceOrder } from '@floral/core';
-import { STOREFRONT_CART_COOKIE, STOREFRONT_DESIGN_COOKIE } from '@floral/domain';
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+  placeMarketplaceOrder,
+  previewCheckoutPromoCode,
+} from '@floral/core';
+import { STOREFRONT_CART_COOKIE, STOREFRONT_DESIGN_COOKIE, type Discount } from '@floral/domain';
 import type { ActionState } from '@/lib/action-state';
 import { FOUND_COOKIE, foundSlugs } from '@/lib/attribution';
-import { runBuyerAction } from '@/lib/buyer';
+import { getBuyerContext, runBuyerAction } from '@/lib/buyer';
 import { formDataToObject } from '@/lib/form-data';
 import { orderMailDeps } from '@/lib/order-mail';
 import { accountRoutes, publicStoreRoutes, withQuery } from '@/lib/routes';
@@ -48,4 +54,40 @@ export async function placeOrderAction(
     },
     { next: publicStoreRoutes(slug).checkout() },
   );
+}
+
+/** I motivi di un codice che non vale (testi in `checkout.validation.*`, lingua della pagina). */
+const PROMO_PROBLEMS = ['promo_invalid', 'promo_expired', 'promo_used', 'promo_in_order'] as const;
+export type PromoProblem = (typeof PROMO_PROBLEMS)[number] | 'closed';
+
+export type PromoPreviewResult =
+  | { readonly ok: true; readonly code: string; readonly discount: Discount }
+  | { readonly ok: false; readonly problem: PromoProblem };
+
+/**
+ * «Aplicar» (M8-1): il codice vale per chi compra in questa fioreria? Non scrive e non blocca
+ * niente: lo sconto vero lo ricalcola l'invio. Chi compra arriva dalla sessione; lo slug legato con
+ * `.bind()` diventa una fioreria solo se la sua tienda prende ordini (lo verifica il servizio).
+ */
+export async function previewPromoCodeAction(
+  slug: string,
+  rawCode: string,
+): Promise<PromoPreviewResult> {
+  const ctx = await getBuyerContext(publicStoreRoutes(slug).checkout());
+  try {
+    const result = await previewCheckoutPromoCode(ctx, slug, rawCode);
+    return { ok: true, code: result.code, discount: result.discount };
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      const problem = error.fieldErrors.promoCode?.replace(/^checkout_/, '');
+      return {
+        ok: false,
+        problem: PROMO_PROBLEMS.find((entry) => entry === problem) ?? 'promo_invalid',
+      };
+    }
+    if (error instanceof ConflictError || error instanceof NotFoundError) {
+      return { ok: false, problem: 'closed' };
+    }
+    throw error;
+  }
 }

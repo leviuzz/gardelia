@@ -29,6 +29,7 @@ import {
   type StorePaymentMethod,
   type SupportedLocale,
 } from '@floral/domain';
+import { orderPromoDto, type OrderPromoDto } from './online-promo-codes';
 import type { RequestMeta } from './context';
 import { NotFoundError } from './errors';
 import { followQuoteStatusTx, lockRequestOfQuoteTx } from './service-request-thread-internals';
@@ -380,6 +381,8 @@ export interface PublicOrderDto {
   readonly lines: readonly PublicLineDto[];
   readonly subtotalMinor: number;
   readonly discountMinor: number;
+  /** M8-1: il codice della promo usato nell'ordine («Descuento (K7M-4QH)»). */
+  readonly promo: OrderPromoDto | null;
   readonly deliveryFeeMinor: number;
   readonly totalMinor: number;
   readonly paidMinor: number;
@@ -511,6 +514,7 @@ export async function readCustomerOrderTx(
     lines: lines.map(toPublicLine),
     subtotalMinor: order.subtotalMinor,
     discountMinor: order.discountMinor,
+    promo: orderPromoDto(order),
     deliveryFeeMinor: order.deliveryFeeMinor,
     totalMinor: order.totalMinor,
     paidMinor: order.paidMinor,

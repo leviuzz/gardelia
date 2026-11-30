@@ -1,8 +1,11 @@
 import {
   ArrowRight,
+  CalendarHeart,
   ChevronRight,
   Download,
   Leaf,
+  Megaphone,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -13,7 +16,9 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import {
   getBuyerAccountDeletionBlockers,
   getPlacesProvider,
+  listBuyerOccasions,
   listBuyerOrders,
+  listBuyerShopPromotions,
   listBuyerServiceRequests,
   listMyCareContracts,
   listUserTenants,
@@ -34,11 +39,18 @@ import { money, phoneForInput } from '@/lib/format';
 import { ORDER_STATUS_BADGE } from '@/lib/order-ui';
 import { calendarDate } from '@/lib/quote-ui';
 import { SERVICE_REQUEST_STATUS_BADGE } from '@/lib/service-request-ui';
-import { accountRoutes, buyerRoutes, legalRoutes, securityRoutes } from '@/lib/routes';
+import {
+  accountRoutes,
+  buyerRoutes,
+  legalRoutes,
+  publicStoreRoutes,
+  securityRoutes,
+} from '@/lib/routes';
 import {
   addBuyerAddressAction,
   archiveBuyerAddressAction,
   cancelBuyerOrderAction,
+  stopShopPromotionsAction,
   updateBuyerAddressAction,
   updateBuyerProfileAction,
 } from './actions';
@@ -59,14 +71,27 @@ const REGION_NAMES = new Map<string, string>(REGIONS.map((region) => [region.cod
  */
 export default async function AccountPage() {
   const ctx = await getBuyerContext();
-  const [account, shops, orders, deletionBlockers, careContracts, requests] = await Promise.all([
+  const [
+    account,
+    shops,
+    orders,
+    deletionBlockers,
+    careContracts,
+    requests,
+    specialDates,
+    shopPromotions,
+  ] = await Promise.all([
     openBuyerAccount(ctx),
     listUserTenants(ctx.userId),
     listBuyerOrders(ctx, serverEnv().BETTER_AUTH_SECRET),
     getBuyerAccountDeletionBlockers(ctx),
     listMyCareContracts(ctx),
     listBuyerServiceRequests(ctx),
+    // M8-1: «Mis fechas especiales» e «Promociones de tus florerías».
+    listBuyerOccasions(ctx),
+    listBuyerShopPromotions(ctx),
   ]);
+  const remindedDates = specialDates.filter((date) => date.remind).length;
   const t = await getTranslations();
   const format = await getFormatter();
   const careUnread = careContracts.reduce((total, contract) => total + contract.unreadMessages, 0);
@@ -149,6 +174,25 @@ export default async function AccountPage() {
                       aria-hidden="true"
                     />
                   </Link>
+                  {/* M8-2: chiuso e con la tienda che prende ancora ordini: «Pedir de nuevo» da
+                      qui, con gli stessi dati di consegna (una rotta della vetrina: il carrello
+                      della fioreria vale solo lì). */}
+                  {order.canReorder ? (
+                    <div className="px-4 pb-3">
+                      <form method="post" action={publicStoreRoutes(order.shopSlug).reorder}>
+                        <input type="hidden" name="orderId" value={order.orderId} />
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          size="sm"
+                          data-testid="order-row-reorder"
+                        >
+                          <RotateCcw />
+                          {t('account.orderPage.reorder')}
+                        </Button>
+                      </form>
+                    </div>
+                  ) : null}
                   {/* Ancora da accettare: chi l'ha fatto può annullarlo da qui. */}
                   {order.status === 'PENDING_ACCEPTANCE' ? (
                     <div className="px-4 pb-3">
@@ -251,6 +295,77 @@ export default async function AccountPage() {
                 <ArrowRight />
               </Link>
             </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* M8-1: le date speciali della persona, con il promemoria di Gardelia. */}
+      <Card data-testid="account-dates">
+        <CardContent className="flex flex-wrap items-center gap-3 pt-6">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-secondary text-primary">
+            <CalendarHeart className="size-5" aria-hidden="true" />
+          </span>
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium">{t('account.dates.title')}</span>
+            <span className="text-muted-foreground">
+              {specialDates.length === 0
+                ? t('account.dates.cardEmpty')
+                : t('account.dates.cardBody', {
+                    count: specialDates.length,
+                    reminded: remindedDates,
+                  })}
+            </span>
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link href={accountRoutes.dates}>
+              {t('account.dates.open')}
+              <ArrowRight />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* M8-1: le fiorerie che possono mandare promozioni, con «Ya no quiero». */}
+      {shopPromotions.length > 0 ? (
+        <Card id="promociones" className="scroll-mt-20" data-testid="account-promotions">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Megaphone className="size-4 text-primary" aria-hidden="true" />
+              {t('account.promotions.title')}
+            </CardTitle>
+            <CardDescription>{t('account.promotions.subtitle')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {shopPromotions.map((shop) => (
+                <li
+                  key={shop.shopSlug}
+                  className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <p className="min-w-0 flex-1 text-sm">
+                    <span className="block font-medium break-words">{shop.shopName}</span>
+                    {shop.since ? (
+                      <span className="text-muted-foreground">
+                        {t('account.promotions.since', {
+                          date: format.dateTime(new Date(shop.since), { dateStyle: 'medium' }),
+                        })}
+                      </span>
+                    ) : null}
+                  </p>
+                  <ConfirmActionDialog
+                    action={stopShopPromotionsAction.bind(null, shop.shopSlug)}
+                    trigger={
+                      <Button type="button" variant="outline" size="sm">
+                        {t('account.promotions.stop')}
+                      </Button>
+                    }
+                    title={t('account.promotions.stopTitle', { shop: shop.shopName })}
+                    description={t('account.promotions.stopBody', { shop: shop.shopName })}
+                    confirmLabel={t('account.promotions.stop')}
+                  />
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       ) : null}

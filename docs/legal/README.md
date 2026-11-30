@@ -143,6 +143,30 @@ che si registra con ogni ordine online.
   cambio di prezzo di un servizio continuativo (PROFECO)? Il motivo del «no» si conserva con la
   risposta e va in «Descargar mis datos».
 
+- **Clienti che tornano (M8-1, ADR-094, bozze del 30/11/2026):** chi compra accetta le promozioni
+  di una fioreria con una casella spenta (nell'ordine, nelle richieste, nella prenotazione); Gardelia
+  raccoglie il consenso per conto della fioreria e lo conserva con la data, da dove e la versione del
+  testo; si revoca dall'email o da «Mi cuenta». Domande: il consenso raccolto da Gardelia per conto
+  della fioreria (termini per le fiorerie §7) e il testo della casella bastano per la LFPDPPP? Il
+  promemoria delle date speciali lo manda Gardelia a chi compra: è una finalità necessaria o in più
+  (aviso §4)? La data condivisa con la fioreria (tipo, di chi, giorno) diventa della fioreria e resta
+  anche se chi compra la cancella o cancella il conto: va bene così, detto nell'aviso §5? I codici
+  delle promo usati online (termini §4.6): condizioni dette prima di ordinare, uno per ordine, solo
+  sui prodotti, valido fino al giorno della data; basta per PROFECO? Sconto e IVA con il contador.
+- **Opinioni (M8-2, ADR-094, bozze del 30/11/2026):** chi ha ricevuto o ritirato un ordine online
+  scrive un'opinione entro 30 giorni (stelle e un commento facoltativo); si vede nella tienda con il
+  nome e l'iniziale del cognome, con la risposta pubblica della fioreria; la fioreria la segnala e
+  Gardelia decide se nasconderla; il giorno dopo la consegna un'email la chiede (termini per chi
+  compra §6 quater, termini per le fiorerie §5 bis, aviso §3, §4.8, §5, §8). Domande: pubblicare
+  nome e iniziale basta per la LFPDPPP, o serve un consenso esplicito? Le regole delle opinioni, la
+  moderazione di Gardelia e il divieto per la fioreria di scriversi opinioni o pagarle sono a posto
+  per PROFECO (publicidad engañosa)? L'email «¿Cómo te fue?» è una finalità necessaria o in più?
+  Le opinioni restano con «Cliente» dopo l'eliminazione del conto: va bene? Un'opinione nascosta da
+  Gardelia non si cancella da sé (così non si ripubblica uguale): basta la richiesta ARCO, o chi
+  l'ha scritta deve poterla cancellare comunque? Il nome pubblico è il primo nome e l'iniziale
+  dell'ultima parola del nome (sempre un cognome, a volte il materno: «Lucía Pérez López» → «Lucía
+  L.»), mostrato prima di pubblicare: va bene così?
+
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
 - Revisione dell'avvocato e testi definitivi (senza riquadro "BORRADOR") sulle pagine già pronte.

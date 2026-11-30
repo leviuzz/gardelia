@@ -230,6 +230,8 @@ describe('esportazione dei dati della fioreria', () => {
         'pedidos_conceptos.csv',
         'pedidos_efectivo.csv',
         'pedidos_mensajes.csv',
+        // M8-2: le opinioni sugli ordini online.
+        'pedidos_opiniones.csv',
         'proveedores.csv',
         'recetas.csv',
         // M5: servizi in vetrina e richieste.

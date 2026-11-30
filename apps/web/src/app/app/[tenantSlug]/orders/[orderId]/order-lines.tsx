@@ -3,9 +3,14 @@
  * dei preventivi, con prezzi e distinta sempre dal catalogo del tenant (ADR-054). Server component:
  * prepara i testi e lega le azioni all'ordine.
  */
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { listQuotableItems, type OrderDetailDto, type TenantContext } from '@floral/core';
-import { ORDER_LIMITS, minorToDecimalString } from '@floral/domain';
+import {
+  ORDER_LIMITS,
+  formatDiscount,
+  minorToDecimalString,
+  type CurrencyCode,
+} from '@floral/domain';
 import { money } from '@/lib/format';
 import { lineFormatters, lineWarning } from '@/lib/line-ui';
 import { tenantRoutes } from '@/lib/routes';
@@ -18,10 +23,11 @@ import {
   addCatalogLineToOrderAction,
   addCustomLineToOrderAction,
   removeOrderLineAction,
+  removeOrderPromoCodeAction,
   updateOrderDiscountAction,
   updateOrderLineQuantityAction,
 } from '../actions';
-import { OrderDiscountForm } from '../order-forms';
+import { OrderDiscountForm, OrderPromoCodeBox } from '../order-forms';
 
 export async function OrderLinesEditor({
   ctx,
@@ -86,15 +92,28 @@ export async function OrderLinesEditor({
           />
           {order.lines.length > 0 ? (
             <div className="border-t pt-5">
-              <OrderDiscountForm
-                action={updateOrderDiscountAction.bind(null, slug, order.id)}
-                currency={order.currency}
-                defaultValue={
-                  order.discountMinor > 0
-                    ? minorToDecimalString(order.discountMinor, ctx.currency)
-                    : ''
-                }
-              />
+              {order.promo ? (
+                // M8-1: con il codice di una promo lo sconto lo decide il codice.
+                <OrderPromoCodeBox
+                  action={removeOrderPromoCodeAction.bind(null, slug, order.id)}
+                  code={order.promo.code}
+                  discount={formatDiscount(
+                    order.promo.discount,
+                    order.currency as CurrencyCode,
+                    await getLocale(),
+                  )}
+                />
+              ) : (
+                <OrderDiscountForm
+                  action={updateOrderDiscountAction.bind(null, slug, order.id)}
+                  currency={order.currency}
+                  defaultValue={
+                    order.discountMinor > 0
+                      ? minorToDecimalString(order.discountMinor, ctx.currency)
+                      : ''
+                  }
+                />
+              )}
             </div>
           ) : null}
         </>

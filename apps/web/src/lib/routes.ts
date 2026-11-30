@@ -88,6 +88,9 @@ export function tenantRoutes(slug: string) {
     /** Reportes (ADR-080): `mes` = AAAA-MM oppure `ano` = AAAA; senza = il mese di oggi. */
     reports: (query?: { readonly mes?: string; readonly ano?: string }) =>
       withQuery(`${home}/reports`, query),
+    /** M8-2: Report → «Negozio online», stesso mese o anno dei Report. */
+    reportsOnline: (query?: { readonly mes?: string; readonly ano?: string }) =>
+      withQuery(`${home}/reports/online`, query),
     /** Calendario delle date speciali dei clienti (`view`: month, week, day, agenda). */
     calendar: (query?: { readonly view?: string; readonly date?: string }) =>
       withQuery(`${home}/calendar`, query),
@@ -174,6 +177,11 @@ export function tenantRoutes(slug: string) {
         withQuery(`${orders}/${segment(orderId)}/proofs/${segment(proofId)}`, {
           size: options?.thumb ? 'thumb' : undefined,
         }),
+      /** M8-2: l'opinione del cliente nella pagina dell'ordine (l'email ai gestori porta qui). */
+      review: (orderId: string) => `${orders}/${segment(orderId)}#opinion`,
+      /** M8-2: Ordini → «Opinioni» (`filtro`: all, to_answer, reported; `pagina`). */
+      reviews: (query?: { readonly filtro?: string; readonly pagina?: string }) =>
+        withQuery(`${orders}/reviews`, query),
     },
     /** Inventario (ADR-060): existencias, prodotti da controllare, scheda e movimenti. */
     inventory: {
@@ -369,6 +377,19 @@ export const accountRoutes = {
   orders: orderAccountRoutes(),
   /** Le richieste dei servizi (M5, ADR-089): «Mis solicitudes», la pagina, le foto. */
   requests: requestAccountRoutes(),
+  /** M8-1: «Mis fechas especiales» (lo stesso indirizzo è nel promemoria di `@floral/core`). */
+  dates: '/cuenta/fechas',
+  /** M8-1: «Promociones de tus florerías», nella pagina del conto. */
+  promotions: '/cuenta#promociones',
+} as const;
+
+/**
+ * M8-1: il «no» al promemoria di una data, dal link firmato dell'email (pagina con la conferma e
+ * il POST con un clic). Gli stessi indirizzi li costruisce `buyerReminderOffUrls` di `@floral/core`.
+ */
+export const reminderRoutes = {
+  page: (token: string) => `/recordatorios/${segment(token)}`,
+  oneClick: (token: string) => `/api/recordatorios/${segment(token)}`,
 } as const;
 
 function requestAccountRoutes() {
@@ -554,6 +575,8 @@ export function publicStoreRoutes(slug: string) {
       withQuery(`${designer}/foto/${segment(itemId)}/${segment(photoId)}`, {
         size: options?.thumb ? 'thumb' : undefined,
       }),
+    /** M8-2: le opinioni con un commento, a pagine (`pagina`). */
+    reviews: (query?: { readonly pagina?: string }) => withQuery(`${home}/opiniones`, query),
   };
 }
 
@@ -600,6 +623,8 @@ export interface StoreLinks {
   ) => string;
   /** M9-1: la pagina «Diseña tu ramo»; null nell'anteprima della fioreria (si apre solo dal vivo). */
   readonly designer: string | null;
+  /** M8-2: «Ver todas» le opinioni (nell'anteprima, Ordini → «Opinioni» della fioreria). */
+  readonly reviews: string;
 }
 
 export function publicStoreLinks(slug: string): StoreLinks {
@@ -614,6 +639,7 @@ export function publicStoreLinks(slug: string): StoreLinks {
     service: routes.service,
     servicePhoto: routes.servicePhoto,
     designer: routes.designer,
+    reviews: routes.reviews(),
   };
 }
 
@@ -633,5 +659,6 @@ export function previewStoreLinks(tenantSlug: string): StoreLinks {
     servicePhoto: (_serviceId, photoId, options) =>
       settings.storeServicePhoto(photoId, options?.thumb ? 'thumb' : 'full'),
     designer: null,
+    reviews: tenantRoutes(tenantSlug).orders.reviews(),
   };
 }

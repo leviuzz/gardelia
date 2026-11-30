@@ -25,6 +25,8 @@ export interface OccasionView {
   readonly day: number;
   readonly year: number | null;
   readonly daysUntil: number;
+  /** M8-1: la data l'ha condivisa il cliente con un ordine online. */
+  readonly fromBuyer: boolean;
   readonly removeAction: Action;
 }
 
@@ -195,6 +197,11 @@ export function OccasionSection({
                   : t('date', { day: occasion.day, month: months[occasion.month - 1] ?? '' })}
               </p>
             </div>
+            {occasion.fromBuyer ? (
+              <Badge variant="info" data-testid="occasion-from-buyer">
+                {t('fromBuyer')}
+              </Badge>
+            ) : null}
             <Badge variant={occasion.daysUntil <= 7 ? 'accent' : 'muted'}>
               {occasion.daysUntil === 0 ? t('today') : t('inDays', { count: occasion.daysUntil })}
             </Badge>
