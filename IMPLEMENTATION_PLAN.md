@@ -1771,6 +1771,41 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M7-1 «L'abbonamento e gli ordini automatici» (30/11, ADR-095) — sul ramo di lavoro
+
+- **Chi compra:** nel modulo «Flores cada semana» «Así funciona», solo le fasce del giorno scelto e
+  la prima consegna detta subito (con l'avviso se cade in un giorno chiuso); «Tu cotización» con il
+  piano, il costo di consegna e il prezzo a consegna; accettata, «Tu suscripción» nella pagina della
+  richiesta con le prossime 8 consegne, «Saltar esta entrega» e «Quiero recibirla» fino a 3 giorni
+  prima, «Ver pedido», gli ordini dell'abbonamento e «Cancelar suscripción»; i segni in «Mis
+  solicitudes» e «Mis pedidos»; nell'ordine «Es una entrega de tu suscripción» con «Ver mi
+  suscripción»; le email (inizio, l'ordine della settimana, consegna saltata o rimessa, fine).
+- **Il fiorista:** la scheda «Ogni settimana» nel preventivo (già compilata da una richiesta;
+  «Si ripete ogni settimana» per i clienti del banco); «Crea l'abbonamento» dalla richiesta o dal
+  preventivo accettato, con le prime 8 consegne e «Conferma l'abbonamento»; Ordini → «Abbonamenti»
+  (attivi e finiti, ricerca) e la pagina dell'abbonamento con «Salta questa consegna», «Annulla il
+  salto», gli ordini nati e «Termina l'abbonamento»; il filtro «Solo abbonamenti» e il segno negli
+  ordini; Ordini → Giorno e Calendario con le consegne in programma (contate nella capienza); le
+  chiusure dicono quante consegne di abbonamenti saltano; «Da gestire» dice «crea l'ordine o
+  l'abbonamento».
+- **Sotto:** migrazioni `delivery_subscriptions` (piano nel preventivo, abbonamento `DELIVERY`, voci,
+  salti, `Order.subscriptionId`/`subscriptionDate` con l'indice unico, guardia delle richieste,
+  funzioni del lavoro e di «Descargar mis datos») e `subscription_review_rule`; apartados e inventario
+  sullo scope senza utente; il lavoro di ogni giorno `jobs/delivery-subscriptions.ts`; Report,
+  archivio, conto e fioreria eliminati, esportazioni. Commit `e2b8c17` (dominio), `df83d26`
+  (migrazione), `59ab8f6` (apartados), `34ce6ea`, `6e17334`, `2169564`, `1a0c430`, `a81c1e8`
+  (servizi), `7a70564` (pagine della fioreria), `15e65be` (pagine di chi compra), poi E2E
+  `marketplace-weekly.spec.ts` a 320 px e documenti.
+- **Trovato con l'E2E e corretto:** con un piano che parte fra qualche settimana «le prossime 8
+  consegne» erano meno di 8 (si contavano entro 8 settimane da oggi) e l'elenco poteva dire «nessuna
+  consegna»: ora si contano dalla prima. La «prossima consegna» dell'elenco e della pagina segue le
+  stesse regole: né saltata, né in un giorno chiuso, né con l'ordine annullato. Con i test (dominio e
+  servizio).
+- **PROPOSTO e DA VALIDARE:** in ADR-095; le quattro domande al founder con i default (si paga per
+  consegna, prezzo dal preventivo, solo ogni settimana, l'entitlement di Floral Care).
+- **Prossimo:** il piano di dettaglio di M7-2 «Cambi, pausa e numeri», poi la revisione minuziosa di
+  tutto M7, i controlli completi, la CI, staging e il recap.
+
 ### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — su staging
 
 - **Chi compra:** nella pagina dell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te

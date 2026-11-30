@@ -167,6 +167,17 @@ che si registra con ogni ordine online.
   dell'ultima parola del nome (sempre un cognome, a volte il materno: «Lucía Pérez López» → «Lucía
   L.»), mostrato prima di pubblicare: va bene così?
 
+- **Fiori ogni settimana (M7-1, ADR-095, bozze del 30/11/2026):** il preventivo con il piano della
+  settimana vale per una consegna e si ripete; accettato nasce l'abbonamento, l'ordine di ogni
+  settimana nasce da solo 2 giorni prima e si paga come un ordine, senza anticipi né rinnovo tacito;
+  chi compra salta o rimette una consegna fino a 3 giorni prima e annulla quando vuole, senza costi;
+  un giorno chiuso fa saltare la settimana con l'avviso (termini per chi compra §6 bis, aviso §3).
+  Domande: cosa va detto prima di «Aceptar cotización» (prezzo a consegna, durata, come si annulla)
+  per PROFECO? L'annullamento dal conto basta («cancelación tan fácil como la contratación»)? L'ordine
+  già nato che resta dopo l'annullamento va bene? Indirizzo e chi riceve tenuti per la durata
+  dell'abbonamento: detto bene nell'aviso? Con il contador: CFDI per consegna o al mese, IVA dei fiori
+  e della consegna, la fee D-24 su ogni consegna.
+
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
 - Revisione dell'avvocato e testi definitivi (senza riquadro "BORRADOR") sulle pagine già pronte.

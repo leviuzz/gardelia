@@ -75,5 +75,10 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **ADR:** una decisione scritta in `docs/DECISIONS.md`, con il perché.
 - **Entitlement:** una funzione compresa nel piano della fioreria, per esempio Floral Care. Nella
   fase di prova sono tutte accese (D-29).
+- **Lavoro di ogni giorno:** il giro automatico che Gardelia fa ogni mattina da sola: per esempio
+  crea gli ordini degli abbonamenti «Fiori ogni settimana», annulla gli ordini online scaduti e
+  manda i promemoria.
+- **Capienza:** quanti ordini al massimo la fioreria prende in una fascia o in un giorno (M4); le
+  consegne degli abbonamenti già in programma contano come ordini.
 - **Revisione e recap:** a fine blocco si ricontrolla tutto, si corregge quello che si trova e si
   scrive il riassunto per il founder.

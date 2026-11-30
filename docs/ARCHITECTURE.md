@@ -237,6 +237,20 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   dati di consegna da `getBuyerReorderDelivery` (`withBuyerOrder`), e l'invio riusa le coordinate che
   chi compra ha già per lo stesso luogo di Google in quella fioreria, con la loro data. Le email si
   confrontano con `core/src/customer-email.ts` (`lower(email) = lower($1)`), mai con l'ILIKE di Prisma.
+  **Fiori ogni settimana (M7-1, ADR-095):** il piano della settimana sta nel preventivo
+  (`QuoteWeeklyPlan`, `core/src/services/quote-weekly-plans.ts`, controllato con le regole di oggi della
+  fioreria da `weeklyPlanProblemTx`); dal preventivo accettato nasce un `CustomerSubscription` di tipo
+  `DELIVERY` (`core/src/services/delivery-subscriptions.ts`: crea, elenca, salta, annulla il salto,
+  termina; lock richiesta → preventivo → abbonamento → ordine). Gli ordini di ogni consegna li crea
+  `createSubscriptionOrdersTx` (`core/src/delivery-subscription-internals.ts`), lo stesso pezzo per la
+  fioreria e per il lavoro di ogni giorno (`core/src/jobs/delivery-subscriptions.ts`, con il `JobScope` e
+  gli ID da `app_delivery_subscriptions_due`); apartados e inventario lavorano su un `WriteScope`
+  (persona o lavoro). `Order.subscriptionId` + `subscriptionDate` con l'indice unico: un ordine per
+  consegna. Chi compra legge, salta, rimette e annulla solo da `withBuyerRequest`
+  (`core/src/buyer-delivery-subscriptions.ts`; abbonamento, voci, salti e piano nella guardia delle
+  richieste). Le consegne in programma entrano nei conti della capienza con `loadPlannedDeliveriesTx`
+  e `addPlannedLoads` (`core/src/delivery-calendar.ts`), così calendario del modulo d'ordine, invio,
+  avvisi al banco, Ordini → Giorno e Calendario le contano allo stesso modo.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

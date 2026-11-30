@@ -434,11 +434,11 @@ rilascio su staging) e lascia qualcosa di usabile.
      florería» e «Pedir más consultas» nel filo dei messaggi; prompt v2; consultas in «Descargar
      mis datos».
    - **6c (Stripe per i clienti):** non si fa.
-7. **Consegne periodiche (piano a parte).**
-   - Righe, cadenza, ordini creati 2 giorni prima e mai doppi.
-   - Etichetta e filtro negli ordini, vista d'insieme, pausa e salti.
-   - Prima vanno convertite al nuovo ambito senza utente le funzioni di apartados e inventario
-     (`reserveStockTx`, `syncOrderReservationTx`, `consumeStockTx`).
+7. **Consegne periodiche:** diventate il blocco M7 «Fiori ogni settimana» del marketplace (ADR-095,
+   `docs/MARKETPLACE_FLOWS.md` §13). M7-1 (sul ramo di lavoro, 30/11): righe, cadenza ogni
+   settimana, ordini creati 2 giorni prima e mai doppi (indice unico), salti, etichetta e filtro negli
+   ordini, la pagina dell'abbonamento; apartados e inventario portati sullo scope senza utente
+   (`WriteScope`). Pausa e cambi in M7-2.
 
 ## 8. Punti tecnici delicati
 

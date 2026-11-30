@@ -3291,8 +3291,8 @@ niente codice nuovo»):**
   «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
   e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094: M8-1
   «Consenso, date speciali e codici online», M8-2 «Opinioni, ordina di nuovo e report online» e la
-  revisione di tutto il blocco) su staging il 30/11; poi M7 «Fiori ogni settimana» (piano in
-  `docs/MARKETPLACE_FLOWS.md` §13).
+  revisione di tutto il blocco) su staging il 30/11; M7 «Fiori ogni settimana» (ADR-095): M7-1
+  «L'abbonamento e gli ordini automatici» sul ramo di lavoro, poi M7-2 «Cambi, pausa e numeri».
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4561,6 +4561,116 @@ Corretti, ognuno con il suo test:
 - **DA VALIDARE nuovo** (`docs/legal/README.md`): chi ha scritto un'opinione nascosta da Gardelia non
   può cancellarla da sé (così non la ripubblica uguale); la può chiedere con i diritti ARCO. Va bene
   per la LFPDPPP, o deve poterla cancellare comunque?
+
+### ADR-095 — Marketplace M7: fiori ogni settimana come abbonamento — M7-1 SUL RAMO DI LAVORO (30/11/2026)
+
+- **Contesto:** blocco M7 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §13):
+  «Flores cada semana» c'era in vetrina da M5, ma il preventivo accettato diventava un ordine solo e
+  le altre settimane si facevano a mano. Spec SUB-01 (P0: abbonamento anche per il banco, con pausa,
+  ripresa e chiusura; il pagamento ricorrente è P1), FLORAL_CARE_PLAN blocco 7 (DECISO: consegne
+  periodiche dopo Floral Care, ordini collegati, pagamenti registrati a mano), C7 e F9 (il preventivo
+  accettato diventa l'abbonamento), D-23 (abbonamenti dei clienti nel Profesional). Due rilasci:
+  **M7-1 «L'abbonamento e gli ordini automatici»** (sotto) e M7-2 «Cambi, pausa e numeri» (piano dopo
+  M7-1).
+- **Le quattro domande al founder** (MARKETPLACE_FLOWS §13) non bloccano; uso i default: si paga per
+  consegna come un ordine; il prezzo viene dal preventivo; solo ogni settimana (il dominio è scritto
+  per «ogni N settimane»); per crearli serve l'entitlement `floralCare` (D-29: oggi tutto acceso).
+- **Il piano della settimana sta nel preventivo:** `QuoteWeeklyPlan` (uno per preventivo, FK
+  composita `CASCADE`; giorno 0–6, fascia con i due minuti o nessuno, da quando, per quanto
+  `ONE_MONTH | THREE_MONTHS | SIX_MONTHS | OPEN`, consegna o ritiro, costo di consegna di ogni volta,
+  0 con il ritiro; RLS e la guardia di chi compra tramite il preventivo, come `QuoteLine`). Il
+  preventivo di una richiesta «Flores cada semana» nasce con il piano compilato dalle risposte
+  (`weeklyPlanFromRequest`, il costo dalla distanza); negli altri preventivi la fioreria lo accende con
+  «Si ripete ogni settimana» (clienti del banco). Si cambia solo in bozza (`saveQuoteWeeklyPlan`,
+  `removeQuoteWeeklyPlan`, `quotes:write`, Floral Care nel piano) e si ricontrolla con le regole di
+  oggi della fioreria quando si salva e quando si invia (`weeklyPlanProblem`: da oggi a 12 mesi, mai
+  in un giorno chiuso, la fascia di quel giorno, la prima consegna non in una chiusura;
+  `quote_weekly_plan_outdated`). Un preventivo con il piano non diventa mai un ordine
+  (`quote_is_weekly`); un extra di Floral Care non ha il piano (`quote_weekly_care_quote`).
+- **L'abbonamento è un `CustomerSubscription` di tipo `DELIVERY`** (il numero SUS- in comune con
+  Floral Care): `quoteId` e `serviceRequestId` (FK composite `RESTRICT`, unici parziali), giorno,
+  fascia, modo, i prezzi di ogni consegna copiati dal preventivo accettato (prodotti, sconto,
+  consegna, imposte, totale), l'indirizzo della rubrica, `endReason`
+  (`TERM | BUYER | SHOP | ACCOUNT_DELETED`) e il messaggio di fine; CHECK
+  `CustomerSubscription_delivery_check`; le voci in `CustomerSubscriptionLine`; i salti in
+  `CustomerSubscriptionSkip` (data, `BUYER | SHOP | CLOSED`, chi, nota per la fioreria, `undoneAt`;
+  un salto valido per data). La guardia delle richieste (`app_enable_buyer_request_guard`) vale
+  sull'abbonamento, sulle voci e sui salti tramite la richiesta: un contratto di Floral Care (senza
+  richiesta) resta invisibile a chi compra. Floral Care filtra `kind = 'CARE'` dappertutto.
+- **«Crea l'abbonamento»** (`createDeliverySubscription`, `subscriptions:write` e `orders:write`,
+  Floral Care nel piano) dal preventivo accettato: lock richiesta → preventivo → abbonamento →
+  ordine; l'indirizzo della richiesta entra nella rubrica del cliente (o uno della rubrica); per un
+  cliente del banco «Sì, ho avvisato il cliente»; la richiesta si chiude; se la prima consegna è entro
+  2 giorni il suo ordine nasce subito; lo stesso preventivo due volte restituisce lo stesso
+  abbonamento. Pagina «Trasforma in abbonamento» con il piano, le prime 8 consegne (quelle in un
+  giorno chiuso segnate) e la conferma.
+- **Gli ordini nascono da soli** (`createSubscriptionOrdersTx`, comune a fioreria e lavoro di ogni
+  giorno `jobs/delivery-subscriptions.ts`, 10 secondi di budget, Floral Care da 45 a 35): 2 giorni
+  prima della consegna, già confermati e con la merce da parte (apartados con `WriteScope`, S3a),
+  `placedOnline` con chi compra se c'è la richiesta, chi riceve e indirizzo dalla rubrica;
+  `Order.subscriptionId` e `subscriptionDate` con l'indice unico parziale (un ordine per consegna,
+  anche annullato: mai doppio); gli ID dal DEFINER `app_delivery_subscriptions_due` (solo fiorerie
+  attive). Un giorno chiuso diventa un salto `CLOSED` con l'avviso a chi compra (non si sposta); un
+  salto `CLOSED` annullato dalla fioreria vale come «consegna lo stesso». Finita la durata
+  l'abbonamento finisce (`TERM`) con l'email «Pídela otra vez». Il lavoro non guarda la capienza
+  (PROPOSTO).
+- **Salti, fine e annullamento:** la fioreria salta una consegna finché il suo ordine non c'è (con
+  una nota per sé) e annulla un salto fino al giorno della consegna (`skipSubscriptionDelivery`,
+  `undoSubscriptionSkip`); termina l'abbonamento con un messaggio facoltativo
+  (`endDeliverySubscription`); gli ordini già nati restano. Chi compra, solo da `withBuyerRequest`,
+  salta e rimette una propria consegna fino a 3 giorni prima e annulla quando vuole
+  (`skipBuyerSubscriptionDelivery`, `undoBuyerSubscriptionSkip`, `cancelBuyerDeliverySubscription`;
+  `subscription_delivery_too_late`, `subscription_skip_not_yours`,
+  `subscription_delivery_closed_day`); i gestori ricevono l'email «Se canceló la suscripción».
+  Conto eliminato: gli abbonamenti aperti finiscono con `ACCOUNT_DELETED` prima della cancellazione.
+- **Capienza:** le consegne in programma (non ancora ordini, non saltate, non in un giorno chiuso)
+  occupano un posto come un ordine (`loadPlannedDeliveriesTx`, `addPlannedLoads`): calendario del
+  modulo d'ordine e invio, avvisi al banco, Ordini → Giorno («In programma», contate in «N/M»),
+  Calendario; nato l'ordine conta l'ordine. Impostazioni → Consegne → «Chiusure» dice quante consegne
+  di abbonamenti cadono nei giorni chiusi (`deliveriesInClosure`).
+- **Le email:** a chi compra «Tu suscripción … empieza el …», «Tu pedido de esta semana», «Sin
+  entrega el …», la consegna rimessa e la fine; fra le email dei passi dell'ordine solo
+  «Entregado»; l'opinione una volta sola, sul primo ordine consegnato
+  (`app_buyer_review_subscription_later`, che per leggere gli altri ordini toglie per un momento
+  anche `app.buyer_order_id`: la guardia RESTRICTIVE vale pure con `app.bypass_rls`).
+- **Le pagine:** fioreria (it-IT) Ordini → «Abbonamenti» (attivi e finiti, ricerca), la pagina
+  dell'abbonamento, la scheda «Ogni settimana» del preventivo, «Crea l'abbonamento» nella richiesta,
+  il segno e il filtro «Solo abbonamenti» negli ordini, «Dall'abbonamento SUS-…» nell'ordine, «Da
+  gestire» con «crea l'ordine o l'abbonamento»; chi compra (es-MX) «Así funciona», nel modulo solo le
+  fasce del giorno scelto e la prima consegna, «Tu cotización» con il piano e il prezzo a consegna,
+  «Tu suscripción» con le prossime consegne, «Saltar esta entrega», «Quiero recibirla» e «Cancelar
+  suscripción», i segni in «Mis solicitudes» e «Mis pedidos», «Es una entrega de tu suscripción» con
+  «Ver mi suscripción». Niente «Pedir de nuevo» né «Ripeti l'ordine» per gli ordini di un abbonamento.
+- **Dati:** Report con il canale «Abbonamenti» (fuori dagli ordini online arrivati); archiviare un
+  cliente o un indirizzo usato da un abbonamento aperto è un conflitto
+  (`customer_has_subscription`, `address_has_subscription`); eliminare la fioreria è bloccato dagli
+  abbonamenti aperti (`tenant_deletion_open_subscriptions`); esportazione `suscripciones.csv` e
+  `suscripciones_saltos.csv` (mai note o indirizzi), la colonna «Suscripción» in `pedidos.csv`,
+  «Descargar mis datos» con `app_buyer_delivery_subscriptions()`. Registro: creato, saltato, salto
+  annullato, finito, con numeri, giorni e scelte; mai indirizzi, note o messaggi.
+- **Permessi:** nessuno nuovo (`subscriptions:read` a tutta la squadra, `subscriptions:write` a
+  proprietario e gerente). Un ID di un'altra fioreria risponde 404 con l'evento.
+- **PROPOSTO (da confermare in staging):**
+  1. abbonamenti come `CustomerSubscription` `DELIVERY`;
+  2. il piano nel preventivo, accettato con le voci;
+  3. il preventivo vale per una consegna; il prezzo cambia solo con M7-2 e il sì di chi compra;
+  4. l'ordine nasce 2 giorni prima, già confermato; chi compra salta fino a 3 giorni prima;
+  5. ogni consegna si paga come un ordine;
+  6. un giorno chiuso salta la settimana;
+  7. le consegne in programma contano nella capienza; il lavoro non si ferma per la capienza;
+  8. annullamento libero e senza costi, l'ordine già nato resta, niente rinnovo tacito;
+  9. la richiesta si chiude quando parte l'abbonamento;
+  10. solo «Entregado» fra le email dei passi, e un'opinione sola;
+  11. anche i clienti del banco, con «Sì, ho avvisato il cliente»;
+  12. chi riceve e indirizzo dalla rubrica a ogni ordine;
+  13. conto eliminato = abbonamento finito; cliente e indirizzo si archiviano dopo averlo terminato;
+  14. il canale «Abbonamenti» nei Report;
+  15. la scheda in Ordini e l'entitlement `floralCare` per crearli;
+  16. il modulo con le sole fasce del giorno scelto.
+- **DA VALIDARE** (`docs/legal/README.md`): PROFECO (cosa dire prima di accettare, annullamento
+  facile, niente rinnovo tacito, consegne saltate per chiusura, l'ordine già nato dopo
+  l'annullamento); contador (CFDI per consegna o al mese, IVA di fiori e consegna, fee D-24 per
+  consegna); aviso de privacidad (indirizzo e chi riceve tenuti per la durata).
 
 ## 3. Proposte da approvare
 
