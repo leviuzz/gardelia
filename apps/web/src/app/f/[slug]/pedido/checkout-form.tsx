@@ -42,6 +42,7 @@ import {
 } from '@floral/domain';
 import { StepIndicator } from '@/components/common/step-indicator';
 import { AddressFields } from '@/components/form/address-fields';
+import { CheckboxField } from '@/components/form/checkbox-field';
 import { Field, controlProps } from '@/components/form/field';
 import { FormAlert } from '@/components/form/form-alert';
 import { RadioCard } from '@/components/form/radio-card';
@@ -1419,15 +1420,13 @@ export function CheckoutForm({
                       </NativeSelect>
                     </Field>
                   </div>
-                  <label className="flex items-start gap-2 text-sm">
-                    <Checkbox name="occasionRemind" defaultChecked className="mt-0.5" />
-                    <span>
-                      {t('occasion.remind')}
-                      <span className="block text-muted-foreground">
-                        {t('occasion.remindHint')}
-                      </span>
-                    </span>
-                  </label>
+                  <CheckboxField
+                    id="checkout-occasion-remind"
+                    name="occasionRemind"
+                    defaultChecked
+                    label={t('occasion.remind')}
+                    hint={t('occasion.remindHint')}
+                  />
                 </>
               ) : null}
             </fieldset>
@@ -1680,28 +1679,21 @@ export function CheckoutForm({
               className="grid gap-3 rounded-xl border p-4 text-sm"
               data-testid="checkout-consent"
             >
-              <label className="flex items-start gap-2">
-                <Checkbox
-                  name="marketingConsent"
-                  checked={consent}
-                  onChange={(event) => setConsent(event.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>
-                  {t('consent.label', { shop: store.name })}
-                  <span className="block text-muted-foreground">
-                    {t('consent.hint', { shop: store.name })}
-                  </span>
-                </span>
-              </label>
+              <CheckboxField
+                id="checkout-consent-promos"
+                name="marketingConsent"
+                checked={consent}
+                onChange={(event) => setConsent(event.target.checked)}
+                label={t('consent.label', { shop: store.name })}
+                hint={t('consent.hint', { shop: store.name })}
+              />
               {consent && occasionType ? (
-                <label className="flex items-start gap-2">
-                  <Checkbox name="occasionShare" className="mt-0.5" />
-                  <span>
-                    {t('consent.shareDate', { shop: store.name })}
-                    <span className="block text-muted-foreground">{t('consent.shareHint')}</span>
-                  </span>
-                </label>
+                <CheckboxField
+                  id="checkout-consent-share"
+                  name="occasionShare"
+                  label={t('consent.shareDate', { shop: store.name })}
+                  hint={t('consent.shareHint')}
+                />
               ) : null}
             </div>
 

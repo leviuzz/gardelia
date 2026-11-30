@@ -11,11 +11,12 @@ import {
   type OccasionType,
 } from '@floral/domain';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
+import { CheckboxField } from '@/components/form/checkbox-field';
 import { Field, controlProps } from '@/components/form/field';
 import { SubmitButton } from '@/components/form/submit-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, NativeSelect } from '@/components/ui/input';
+import { Input, NativeSelect } from '@/components/ui/input';
 import { fieldError, type ActionState } from '@/lib/action-state';
 import { preserveOnSubmit } from '@/lib/preserve-on-submit';
 import { useToastActionState } from '@/lib/use-action-toast';
@@ -151,13 +152,14 @@ function OccasionForm({
           />
         </Field>
       </div>
-      <label className="flex items-start gap-2 text-sm sm:col-span-2">
-        <Checkbox name="remind" defaultChecked={defaults?.remind ?? true} className="mt-0.5" />
-        <span>
-          {t('remind')}
-          <span className="block text-muted-foreground">{t('remindHint')}</span>
-        </span>
-      </label>
+      <CheckboxField
+        id={id('remind')}
+        name="remind"
+        defaultChecked={defaults?.remind ?? true}
+        label={t('remind')}
+        hint={t('remindHint')}
+        className="sm:col-span-2"
+      />
       <Field
         id={id('days')}
         label={t('remindDaysBefore')}

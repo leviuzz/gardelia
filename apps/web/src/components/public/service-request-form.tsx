@@ -15,13 +15,14 @@ import {
 } from '@floral/domain';
 import type { CareBookingFormDto, CareBookingPreviewDto } from '@floral/core';
 import { AddressFields } from '@/components/form/address-fields';
+import { CheckboxField } from '@/components/form/checkbox-field';
 import { Field, controlProps } from '@/components/form/field';
 import { FormAlert } from '@/components/form/form-alert';
 import { RadioCard } from '@/components/form/radio-card';
 import { prepareImageForUpload } from '@/components/photos/use-photo-upload';
 import { CareBookingFields } from '@/components/public/care-booking-fields';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { idleState, type ActionState } from '@/lib/action-state';
 
 const NEW_ADDRESS = 'new';
@@ -452,15 +453,13 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
       </Field>
 
       {/* M8-1: il consenso alle promozioni della fioreria (mai spuntato per chi compra). */}
-      <label className="flex items-start gap-2 text-sm" data-testid="request-consent">
-        <Checkbox name="marketingConsent" className="mt-0.5" />
-        <span>
-          {tCheckout('consent.label', { shop: props.shopName })}
-          <span className="block text-muted-foreground">
-            {tCheckout('consent.hint', { shop: props.shopName })}
-          </span>
-        </span>
-      </label>
+      <CheckboxField
+        id="request-consent-promos"
+        name="marketingConsent"
+        label={tCheckout('consent.label', { shop: props.shopName })}
+        hint={tCheckout('consent.hint', { shop: props.shopName })}
+        testId="request-consent"
+      />
 
       <p className="text-sm text-muted-foreground">{t('notBinding')}</p>
 
