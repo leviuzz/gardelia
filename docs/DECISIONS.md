@@ -3291,9 +3291,9 @@ niente codice nuovo»):**
   «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
   e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094: M8-1
   «Consenso, date speciali e codici online», M8-2 «Opinioni, ordina di nuovo e report online» e la
-  revisione di tutto il blocco) su staging il 30/11; M7 «Fiori ogni settimana» (ADR-095): M7-1
-  «L'abbonamento e gli ordini automatici» e M7-2 «Cambi, pausa e numeri» sul ramo di lavoro, poi
-  la revisione di tutto il blocco.
+  revisione di tutto il blocco) su staging il 30/11; M7 «Fiori ogni settimana» (ADR-095: M7-1
+  «L'abbonamento e gli ordini automatici», M7-2 «Cambi, pausa e numeri» e la revisione di tutto il
+  blocco) su staging il 30/11.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4563,7 +4563,7 @@ Corretti, ognuno con il suo test:
   può cancellarla da sé (così non la ripubblica uguale); la può chiedere con i diritti ARCO. Va bene
   per la LFPDPPP, o deve poterla cancellare comunque?
 
-### ADR-095 — Marketplace M7: fiori ogni settimana come abbonamento — M7-1 E M7-2 SUL RAMO DI LAVORO (30/11/2026)
+### ADR-095 — Marketplace M7: fiori ogni settimana come abbonamento — SU STAGING (M7-1, M7-2 e la revisione, 30/11/2026)
 
 - **Contesto:** blocco M7 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §13):
   «Flores cada semana» c'era in vetrina da M5, ma il preventivo accettato diventava un ordine solo e
@@ -4672,8 +4672,12 @@ Corretti, ognuno con il suo test:
   facile, niente rinnovo tacito, consegne saltate per chiusura, l'ordine già nato dopo
   l'annullamento); contador (CFDI per consegna o al mese, IVA di fiori e consegna, fee D-24 per
   consegna); aviso de privacidad (indirizzo e chi riceve tenuti per la durata).
+- **Stato:** M7-1 (S1 `e2b8c17` dominio, S2 `df83d26` migrazione `delivery_subscriptions`, S3
+  `59ab8f6`…`a81c1e8` servizi con `subscription_review_rule`, S4 `7a70564` e `15e65be` pagine, E2E
+  `marketplace-weekly.spec.ts` a 320 px), M7-2 (sotto) e la revisione di tutto M7 (sotto, `a7aeac4`)
+  su staging: merge `0090e13` (CI run 421 sul ramo, 422 su `staging`).
 
-#### M7-2 «Cambi, pausa e numeri» (30/11/2026, sul ramo di lavoro)
+#### M7-2 «Cambi, pausa e numeri» (30/11/2026)
 
 - **La pausa è un periodo, non uno stato:** `CustomerSubscriptionPause` (FK composita `CASCADE`):
   `startDate` (la prima consegna in pausa), `resumeDate` (il primo giorno fuori dalla pausa; vuota =

@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — sul ramo di lavoro
+### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — su staging
 
 - **Chi compra:** in «Tu suscripción» «Pausar mis entregas» (dalla consegna che può ancora cambiare,
   fino a una consegna o finché non la riprende), lo stato della pausa (sua o della fioreria) con
@@ -1808,9 +1808,18 @@ founder il 26/11, in cinque passi come M3-1.
   non si salta, con il messaggio giusto; alla cancellazione del conto finiscono tutti gli
   abbonamenti aperti, anche oltre le ultime 100 richieste. Il quinto (il piano non chiesto per
   gestire gli abbonamenti già nati) resta per scelta, scritto in ADR-095.
-- **Prossimo:** i controlli completi ed E2E completo, la CI, staging e il recap.
+- **Controlli della chiusura:** lint, formato, tipi, 2154 test (domain, db e web 1176, core 978),
+  migrazioni uguali allo schema, build; E2E completo in locale 143 su 143. CI run 421 verde su
+  `a7aeac4`, E2E compreso.
+- **Staging:** merge `0090e13` su `staging` (autore il founder, ADR-041), CI run 422 verde. Le
+  migrazioni nuove (`delivery_subscriptions`, `subscription_review_rule`,
+  `subscription_pauses_changes`, `subscription_due_pauses`, `buyer_open_subscriptions`) le applica
+  il deploy di Vercel; nessuna variabile nuova.
+- **Prossimo:** il giro del marketplace approvato il 25/11 è finito, tranne M9-2 (aspetta le tre
+  risposte del founder sui costi). Poi il resto della V1 (`docs/V1_SCOPE.md`), con il piano di
+  dettaglio del blocco dopo prima di partire.
 
-### Marketplace M7-1 «L'abbonamento e gli ordini automatici» (30/11, ADR-095) — sul ramo di lavoro
+### Marketplace M7-1 «L'abbonamento e gli ordini automatici» (30/11, ADR-095) — su staging
 
 - **Chi compra:** nel modulo «Flores cada semana» «Así funciona», solo le fasce del giorno scelto e
   la prima consegna detta subito (con l'avviso se cade in un giorno chiuso); «Tu cotización» con il
