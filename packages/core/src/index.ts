@@ -260,12 +260,15 @@ export {
 export {
   cancelBuyerDeliverySubscription,
   endBuyerSubscriptionsForDeletion,
+  pauseBuyerSubscription,
+  resumeBuyerSubscription,
   skipBuyerSubscriptionDelivery,
   undoBuyerSubscriptionSkip,
 } from './buyer-delivery-subscriptions';
 export type {
   BuyerDeliverySubscriptionDto,
   BuyerSubscriptionDeliveryDto,
+  SubscriptionPauseDto,
 } from './delivery-subscription-internals';
 export type { ServiceRequestDetailDto, ServiceRequestPhotoDto } from './service-request-internals';
 export {

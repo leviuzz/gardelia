@@ -1611,6 +1611,125 @@ export function deliverySubscriptionEndedEmail(input: {
 }
 
 /**
+ * M7-2: la fioreria ha messo in pausa l'abbonamento: da quale consegna e, se c'è, quella del
+ * ritorno. Si paga solo quello che si riceve: la pausa non costa niente.
+ */
+export function deliverySubscriptionPausedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** «jueves 14 de enero»: la prima consegna in pausa. */
+  fromLabel: string;
+  /** La prima consegna dopo la pausa, o null: finché la fioreria non la riprende. */
+  backLabel: string | null;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} pausó tu suscripción ${facts.numberLabel}: no hay entregas desde el ${input.fromLabel}.`,
+      input.backLabel
+        ? `Las entregas vuelven el ${input.backLabel}.`
+        : `Las entregas vuelven cuando ${facts.shopName} la reanude: te avisamos.`,
+      'Solo pagas las entregas que recibes: la pausa no tiene costo.',
+    ],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Tu suscripción está en pausa',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_paused',
+    subject: `Tu suscripción con ${facts.shopName} queda en pausa desde el ${input.fromLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/** M7-2: la fioreria ha ripreso l'abbonamento (o annullato la pausa): la prossima consegna. */
+export function deliverySubscriptionResumedEmail(input: {
+  to: string;
+  name: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** «jueves 14 de enero»: la prima consegna dopo la ripresa. */
+  nextLabel: string;
+  url: string;
+  replyTo: string | null;
+}): EmailMessage {
+  const { facts } = input;
+  const body = plainAndHtml(
+    `Hola ${input.name}:`,
+    [
+      `${facts.shopName} reanudó tu suscripción ${facts.numberLabel}: la próxima entrega es el ${input.nextLabel}.`,
+    ],
+    { label: 'Ver mi suscripción', url: input.url },
+    `Recibiste este correo porque tienes una suscripción en ${BRAND.productName}.`,
+    'Tu suscripción sigue',
+  );
+  return {
+    to: input.to,
+    category: 'delivery_subscription_resumed',
+    subject: `Tu suscripción con ${facts.shopName} sigue el ${input.nextLabel}`,
+    fromName: facts.shopName,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    ...body,
+  };
+}
+
+/**
+ * M7-2, a proprietari e gerenti: chi compra ha messo in pausa (o ripreso) il suo abbonamento dal
+ * conto. Le consegne in pausa non diventano ordini; l'ordine già nato resta.
+ */
+export function deliverySubscriptionPauseShopEmail(input: {
+  to: string;
+  buyerName: string;
+  facts: DeliverySubscriptionEmailFacts;
+  /** `PAUSED`: dalla consegna del…; `RESUMED`: ripresa (o la pausa in programma annullata). */
+  kind: 'PAUSED' | 'RESUMED';
+  /** PAUSED: la prima consegna in pausa; RESUMED: la prossima consegna. */
+  dateLabel: string;
+  /** PAUSED: la prima consegna dopo la pausa, o null (finché non la riprende). */
+  backLabel: string | null;
+  url: string;
+}): EmailMessage {
+  const { facts } = input;
+  const lines =
+    input.kind === 'PAUSED'
+      ? [
+          `${input.buyerName} pausó su suscripción ${facts.numberLabel} desde la entrega del ${input.dateLabel}.`,
+          input.backLabel
+            ? `Las entregas vuelven el ${input.backLabel}.`
+            : 'Las entregas vuelven cuando la reanude.',
+          'En pausa no se crean pedidos; si ya se creó uno, sigue en pie.',
+        ]
+      : [
+          `${input.buyerName} reanudó su suscripción ${facts.numberLabel}: la próxima entrega es el ${input.dateLabel}.`,
+        ];
+  const body = plainAndHtml(
+    'Hola:',
+    lines,
+    { label: 'Ver la suscripción', url: input.url },
+    `Recibes este correo porque eres propietario/a o gerente de ${facts.shopName}.`,
+    input.kind === 'PAUSED' ? 'Suscripción en pausa' : 'Suscripción reanudada',
+  );
+  return {
+    to: input.to,
+    category:
+      input.kind === 'PAUSED'
+        ? 'delivery_subscription_paused_shop'
+        : 'delivery_subscription_resumed_shop',
+    subject:
+      input.kind === 'PAUSED'
+        ? `${input.buyerName} pausó la suscripción ${facts.numberLabel}`
+        : `${input.buyerName} reanudó la suscripción ${facts.numberLabel}`,
+    ...body,
+  };
+}
+
+/**
  * A proprietari e gerenti: chi compra ha annullato il suo abbonamento dal conto. Non nascono più
  * ordini; quello già nato della settimana resta (lo si guarda nell'app).
  */

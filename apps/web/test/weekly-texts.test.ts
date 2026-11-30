@@ -50,6 +50,21 @@ const CODES = [
   'subscription_skip_not_yours',
   'customer_has_subscription',
   'address_has_subscription',
+  // M7-2: la pausa e il cambio.
+  'pause_not_a_delivery',
+  'pause_too_late',
+  'pause_after_end',
+  'pause_resume_before_start',
+  'subscription_pause_exists',
+  'subscription_pause_none',
+  'subscription_change_nothing',
+  'subscription_change_no_lines',
+  'subscription_change_too_many_lines',
+  'subscription_change_amount_too_large',
+  'subscription_change_pending',
+  'subscription_change_outdated',
+  'subscription_change_not_pending',
+  'subscription_change_not_declined',
 ];
 
 describe('i testi di M7', () => {

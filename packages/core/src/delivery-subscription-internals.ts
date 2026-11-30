@@ -19,13 +19,17 @@ import {
   AUDIT_ACTIONS,
   DELIVERY_SUBSCRIPTION_LIMITS,
   addDays,
+  buyerCanChangeDelivery,
   buyerChangeDeadline,
+  compareDates,
+  currentOrNextPause,
   formatMoney,
   formatOrderNumber,
   formatSubscriptionNumber,
   formatTimeOfDay,
   nextWeeklyDeliveries,
   orderPaymentStatus,
+  pauseResumeDate,
   sameDate,
   subscriptionDeliveries,
   subscriptionDeliveriesDue,
@@ -42,6 +46,8 @@ import {
   type OrderStatus,
   type SubscriptionDeliveryState,
   type SubscriptionDeliveryView,
+  type SubscriptionPauseActor,
+  type SubscriptionPauseRecord,
   type SubscriptionSkipReason,
   type SubscriptionSkipRecord,
   type WeeklyScheduleRule,
@@ -49,6 +55,8 @@ import {
 import { loadWeeklyRulesTx } from './delivery-calendar';
 import {
   deliverySubscriptionEndedEmail,
+  deliverySubscriptionPausedEmail,
+  deliverySubscriptionResumedEmail,
   subscriptionDeliveryRestoredEmail,
   subscriptionDeliverySkippedEmail,
   type DeliverySubscriptionEmailFacts,
@@ -58,6 +66,7 @@ import type { EmailMessage } from './mailer';
 import { subscriptionOrderMailTx, type OrderMailDeps } from './order-mail';
 import { recordScopeAudit, scopeTenantId, scopeUserId, type WriteScope } from './scope';
 import { syncOrderReservationTx } from './services/order-reservation';
+import { loadPausesTx } from './subscription-pauses';
 import { dateToParts, nextTenantCounter, partsToDate } from './services/quote-internals';
 
 const LOCALE = 'es-MX';
@@ -206,9 +215,92 @@ export interface DeliveryState {
   readonly orderedDates: readonly CalendarDate[];
   readonly orders: readonly SubscriptionOrderRow[];
   readonly closed: DeliveryClosedRules;
+  /** M7-2: le pause che toccano il periodo. */
+  readonly pauses: readonly SubscriptionPauseRecord[];
 }
 
-/** Salti, ordini nati e giorni chiusi dell'abbonamento da `from` a `to` (compresi). */
+/** Una pausa con chi l'ha messa (per le pagine e per riprenderla). */
+export interface SubscriptionPauseRow extends SubscriptionPauseRecord {
+  readonly id: string;
+  readonly createdByKind: SubscriptionPauseActor;
+}
+
+/**
+ * La pausa in corso o quella in programma di ogni abbonamento (al massimo una: la regola dei
+ * servizi). Le pause finite prima di oggi e quelle vuote non contano.
+ */
+export async function currentPausesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionIds: readonly string[],
+  today: CalendarDate,
+): Promise<Map<string, SubscriptionPauseRow>> {
+  const result = new Map<string, SubscriptionPauseRow>();
+  if (subscriptionIds.length === 0) return result;
+  const rows = await tx.customerSubscriptionPause.findMany({
+    where: {
+      tenantId,
+      subscriptionId: { in: [...subscriptionIds] },
+      OR: [{ resumeDate: null }, { resumeDate: { gt: partsToDate(today) } }],
+    },
+    orderBy: { startDate: 'asc' },
+    select: {
+      id: true,
+      subscriptionId: true,
+      startDate: true,
+      resumeDate: true,
+      createdByKind: true,
+    },
+  });
+  for (const id of subscriptionIds) {
+    const pause = currentOrNextPause(
+      rows
+        .filter((row) => row.subscriptionId === id)
+        .map((row) => ({
+          id: row.id,
+          startDate: dateToParts(row.startDate)!,
+          resumeDate: dateToParts(row.resumeDate),
+          createdByKind: row.createdByKind as SubscriptionPauseActor,
+        })),
+      today,
+    );
+    if (pause) result.set(id, pause);
+  }
+  return result;
+}
+
+/** La pausa in corso o in programma di un abbonamento, o null. */
+export async function currentPauseTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  today: CalendarDate,
+): Promise<SubscriptionPauseRow | null> {
+  return (await currentPausesTx(tx, tenantId, [subscriptionId], today)).get(subscriptionId) ?? null;
+}
+
+/** Una pausa come la leggono le pagine (fioreria e chi compra). */
+export interface SubscriptionPauseDto {
+  /** "AAAA-MM-GG": la prima consegna in pausa. */
+  readonly startDate: string;
+  /** "AAAA-MM-GG": il primo giorno fuori dalla pausa; null = finché non si riprende. */
+  readonly resumeDate: string | null;
+  /** L'ha messa chi compra (dal suo conto). */
+  readonly byBuyer: boolean;
+  /** È già cominciata (altrimenti è in programma). */
+  readonly running: boolean;
+}
+
+export function pauseDto(pause: SubscriptionPauseRow, today: CalendarDate): SubscriptionPauseDto {
+  return {
+    startDate: toIsoDate(pause.startDate),
+    resumeDate: pause.resumeDate ? toIsoDate(pause.resumeDate) : null,
+    byBuyer: pause.createdByKind === 'BUYER',
+    running: compareDates(pause.startDate, today) <= 0,
+  };
+}
+
+/** Salti, ordini nati, giorni chiusi e pause dell'abbonamento da `from` a `to` (compresi). */
 export async function loadDeliveryStateTx(
   tx: TransactionClient,
   tenantId: string,
@@ -241,6 +333,7 @@ export async function loadDeliveryStateTx(
     },
   });
   const rules = await loadWeeklyRulesTx(tx, tenantId, from, to);
+  const pauses = await loadPausesTx(tx, tenantId, [subscriptionId], from, to);
   const orderRows = orders.map((order) => ({
     id: order.id,
     number: order.number,
@@ -258,6 +351,7 @@ export async function loadDeliveryStateTx(
     orderedDates: orderRows.map((order) => order.date),
     orders: orderRows,
     closed: { closedWeekdays: rules.closedWeekdays, closures: rules.closures },
+    pauses: pauses.get(subscriptionId) ?? [],
   };
 }
 
@@ -290,8 +384,7 @@ export async function upcomingDeliveriesTx(
     skips: state.skips,
     orderedDates: state.orderedDates,
     closed: state.closed,
-    // M7-2 S3a: le pause dal database.
-    pauses: [],
+    pauses: state.pauses,
   }).map((view) => ({
     ...view,
     order: state.orders.find((candidate) => sameDate(candidate.date, view.date)) ?? null,
@@ -313,6 +406,8 @@ export interface BuyerSubscriptionDeliveryDto {
   readonly canUndo: boolean;
   /** L'ultimo giorno per saltarla o rimetterla ("AAAA-MM-GG"). */
   readonly changeUntil: string;
+  /** M7-2: «Pausar mis entregas» può partire da qui (fino a 3 giorni prima, nessuna pausa aperta). */
+  readonly canPauseFrom: boolean;
   /** L'ordine nato per questa consegna («Ver pedido»), o null. */
   readonly order: {
     readonly id: string;
@@ -364,6 +459,13 @@ export interface BuyerDeliverySubscriptionDto {
   }[];
   /** «Cancelar suscripción». */
   readonly canCancel: boolean;
+  /** M7-2: la pausa in corso o in programma, o null. */
+  readonly pause: SubscriptionPauseDto | null;
+  /**
+   * M7-2: «Reanudar» (o «Cancelar la pausa» in programma): solo una pausa sua, e solo se cambia
+   * qualcosa (le consegne entro 3 giorni restano come sono).
+   */
+  readonly canResume: boolean;
 }
 
 /** Gli ordini dell'abbonamento mostrati a chi compra. */
@@ -397,6 +499,7 @@ export async function readBuyerDeliverySubscriptionTx(
   if (!found) return null;
   const row = toDeliverySubscriptionRow(found);
   const open = isDeliverySubscriptionOpen(row.status);
+  const pause = open ? await currentPauseTx(tx, tenantId, row.id, today) : null;
   const [lines, orders, upcoming] = [
     await tx.customerSubscriptionLine.findMany({
       where: { tenantId, subscriptionId: row.id },
@@ -446,6 +549,11 @@ export async function readBuyerDeliverySubscriptionTx(
       canSkip: row.status === 'ACTIVE' && delivery.buyerCanSkip,
       canUndo: row.status === 'ACTIVE' && delivery.buyerCanUndo,
       changeUntil: toIsoDate(buyerChangeDeadline(delivery.date)),
+      canPauseFrom:
+        row.status === 'ACTIVE' &&
+        !pause &&
+        delivery.state !== 'ORDERED' &&
+        buyerCanChangeDelivery(delivery.date, today),
       order: delivery.order
         ? {
             id: delivery.order.id,
@@ -461,7 +569,16 @@ export async function readBuyerDeliverySubscriptionTx(
       status: order.status,
     })),
     canCancel: open,
+    pause: pause ? pauseDto(pause, today) : null,
+    canResume: buyerCanResume(pause, today),
   };
+}
+
+/** Chi compra riprende solo una pausa sua, e solo se cambia qualcosa (oltre i 3 giorni). */
+export function buyerCanResume(pause: SubscriptionPauseRow | null, today: CalendarDate): boolean {
+  if (!pause || pause.createdByKind !== 'BUYER') return false;
+  const resume = pauseResumeDate(pause, 'BUYER', today);
+  return pause.resumeDate === null || compareDates(resume, pause.resumeDate) < 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -576,6 +693,60 @@ export async function restoredDeliveryMailTx(
 }
 
 /**
+ * M7-2: l'email a chi ha il conto quando la fioreria mette in pausa l'abbonamento («Tu suscripción
+ * … queda en pausa»), o null per il banco.
+ */
+export async function pausedSubscriptionMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  pause: SubscriptionPauseRecord,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const buyer = await subscriptionBuyerTx(tx, tenantId, row);
+  if (!buyer) return null;
+  const { replyTo, ...facts } = await emailFactsTx(tx, tenantId, row);
+  const back = pause.resumeDate
+    ? nextWeeklyDeliveries(deliveryScheduleOf(row), pause.resumeDate, 1)[0]
+    : undefined;
+  return deliverySubscriptionPausedEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts,
+    fromLabel: deliveryDateLabelEs(pause.startDate),
+    backLabel: back ? deliveryDateLabelEs(back) : null,
+    url: buyerSubscriptionUrl(row, deps),
+    replyTo,
+  });
+}
+
+/**
+ * M7-2: l'email a chi ha il conto quando la fioreria riprende l'abbonamento (o annulla la pausa in
+ * programma): la prima consegna da quel giorno, o null per il banco (o senza più consegne).
+ */
+export async function resumedSubscriptionMailTx(
+  tx: TransactionClient,
+  tenantId: string,
+  row: DeliverySubscriptionRow,
+  resumeDate: CalendarDate,
+  deps: OrderMailDeps,
+): Promise<EmailMessage | null> {
+  const buyer = await subscriptionBuyerTx(tx, tenantId, row);
+  if (!buyer) return null;
+  const next = nextWeeklyDeliveries(deliveryScheduleOf(row), resumeDate, 1)[0];
+  if (!next) return null;
+  const { replyTo, ...facts } = await emailFactsTx(tx, tenantId, row);
+  return deliverySubscriptionResumedEmail({
+    to: buyer.email,
+    name: buyer.name,
+    facts,
+    nextLabel: deliveryDateLabelEs(next),
+    url: buyerSubscriptionUrl(row, deps),
+    replyTo,
+  });
+}
+
+/**
  * L'email «Tu suscripción terminó» per chi ha il conto: terminata dalla fioreria (con il suo
  * messaggio) o per la sua durata (il lavoro di ogni giorno). Con «Pedirla otra vez» se il servizio è
  * ancora in vetrina. Null per un cliente del banco o un conto cancellato.
@@ -658,8 +829,7 @@ export async function createSubscriptionOrdersTx(
     skips: state.skips,
     orderedDates: state.orderedDates,
     closed: state.closed,
-    // M7-2 S3a: le pause dal database.
-    pauses: [],
+    pauses: state.pauses,
   });
   if (due.order.length === 0 && due.closed.length === 0) return NOTHING;
   const numberLabel = formatSubscriptionNumber(row.number);

@@ -95,7 +95,11 @@
     "weekly_start_too_far": "Elige una fecha dentro de los próximos 12 meses.",
     "weekly_day_closed": "Ese día de la semana no hay entregas.",
     "weekly_window_not_that_day": "Ese horario no está disponible ese día.",
-    "weekly_first_closed": "La primera entrega cae en un día cerrado: elige otra fecha de inicio."
+    "weekly_first_closed": "La primera entrega cae en un día cerrado: elige otra fecha de inicio.",
+    "pause_not_a_delivery": "Elige el día de una entrega.",
+    "pause_too_late": "Esa entrega ya no se puede pausar.",
+    "pause_after_end": "La suscripción termina antes de ese día.",
+    "pause_resume_before_start": "La vuelta tiene que ser después del inicio de la pausa."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -232,7 +236,17 @@
       "subscription_skip_not_yours": "Esa entrega la saltó la florería: escríbele si la quieres.",
       "customer_has_subscription": "Este cliente tiene una suscripción activa: termínala antes de archivarlo.",
       "address_has_subscription": "Una suscripción activa usa esta dirección: termínala antes de archivarla.",
-      "tenant_deletion_open_subscriptions": "Hay suscripciones activas: termínalas antes de eliminar la florería."
+      "tenant_deletion_open_subscriptions": "Hay suscripciones activas: termínalas antes de eliminar la florería.",
+      "subscription_pause_exists": "Ya hay una pausa: reanúdala o cancélala antes de poner otra.",
+      "subscription_pause_none": "No hay una pausa que reanudar.",
+      "subscription_change_nothing": "No cambiaste nada: la suscripción ya es así.",
+      "subscription_change_no_lines": "Cada entrega necesita al menos un producto.",
+      "subscription_change_too_many_lines": "Son demasiados productos para una entrega.",
+      "subscription_change_amount_too_large": "El total de cada entrega es demasiado alto.",
+      "subscription_change_pending": "Ya hay un cambio esperando la respuesta del cliente: retíralo antes de mandar otro.",
+      "subscription_change_outdated": "Esta propuesta ya no está vigente: la suscripción cambió.",
+      "subscription_change_not_pending": "Este cambio ya no está esperando respuesta.",
+      "subscription_change_not_declined": "No hay una respuesta «No, gracias» por atender."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",

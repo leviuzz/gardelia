@@ -546,6 +546,10 @@ export const subscriptionPauseSchema = z.object({
 });
 export type SubscriptionPauseInput = z.infer<typeof subscriptionPauseSchema>;
 
+/** «Riprendi» della fioreria: per un cliente del banco «Sì, ho avvisato il cliente». */
+export const subscriptionNoticeSchema = z.object({ customerNotified: checkboxField() });
+export type SubscriptionNoticeInput = z.infer<typeof subscriptionNoticeSchema>;
+
 function hasDate(dates: readonly CalendarDate[], date: CalendarDate): boolean {
   return dates.some((candidate) => sameDate(candidate, date));
 }

@@ -144,6 +144,22 @@ export type ConflictReason =
   /** M7-1: un cliente o un indirizzo con un abbonamento di consegne aperto non si archiviano. */
   | 'customer_has_subscription'
   | 'address_has_subscription'
+  /**
+   * M7-2: una pausa alla volta (in corso o in programma), e da riprendere ce ne vuole una; il cambio
+   * della fioreria: qualcosa da cambiare, almeno una voce, uno in attesa alla volta, la risposta e il
+   * ritiro solo su quello in attesa (con la versione di quando è partito), «Tieni com'era» solo su
+   * un «no» da gestire.
+   */
+  | 'subscription_pause_exists'
+  | 'subscription_pause_none'
+  | 'subscription_change_nothing'
+  | 'subscription_change_no_lines'
+  | 'subscription_change_too_many_lines'
+  | 'subscription_change_amount_too_large'
+  | 'subscription_change_pending'
+  | 'subscription_change_outdated'
+  | 'subscription_change_not_pending'
+  | 'subscription_change_not_declined'
   // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
   | 'review_hidden_reply'
   | 'review_already_reported'

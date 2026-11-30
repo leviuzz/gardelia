@@ -35,6 +35,7 @@ import {
   type CarePeakDayKey,
   type Coordinates,
   type DeliveryFeeTier,
+  type SubscriptionPauseRecord,
   type SubscriptionSkipRecord,
   type SubscriptionSkipReason,
   type WeeklyScheduleRule,
@@ -45,6 +46,7 @@ import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { loadCapacityRulesTx, loadOrderLoadsTx } from '../delivery-calendar';
+import { loadPausesTx } from '../subscription-pauses';
 import { dateToParts, partsToDate } from './quote-internals';
 
 export interface DeliveryWindowDto {
@@ -449,8 +451,6 @@ async function currentClosuresTx(
         sum +
         deliveriesInClosure({
           ...subscription,
-          // M7-2 S3a: le pause dal database.
-          pauses: [],
           from: compareDates(start, today) < 0 ? today : start,
           to: dateToParts(closure.endDate)!,
         }).length
@@ -474,6 +474,7 @@ async function closureSubscriptionsTx(
     readonly schedule: WeeklyScheduleRule;
     readonly skips: SubscriptionSkipRecord[];
     readonly orderedDates: CalendarDate[];
+    readonly pauses: SubscriptionPauseRecord[];
   }[]
 > {
   const start = from < partsToDate(today) ? partsToDate(today) : from;
@@ -499,6 +500,7 @@ async function closureSubscriptionsTx(
       select: { subscriptionId: true, subscriptionDate: true },
     }),
   ]);
+  const pauses = await loadPausesTx(tx, tenantId, ids, dateToParts(start)!, dateToParts(to)!);
   return rows.flatMap((row) =>
     row.weekday === null
       ? []
@@ -519,6 +521,7 @@ async function closureSubscriptionsTx(
             orderedDates: orders
               .filter((order) => order.subscriptionId === row.id && order.subscriptionDate)
               .map((order) => dateToParts(order.subscriptionDate)!),
+            pauses: pauses.get(row.id) ?? [],
           },
         ],
   );

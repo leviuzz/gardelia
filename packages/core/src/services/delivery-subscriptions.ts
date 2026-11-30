@@ -37,8 +37,12 @@ import {
   parseDeliverySubscriptionFilter,
   priceOrder,
   sameDate,
+  pauseResumeDate,
   subscriptionDeliveries,
   subscriptionDeliveryDateSchema,
+  subscriptionNoticeSchema,
+  subscriptionPauseProblem,
+  subscriptionPauseSchema,
   subscriptionShopSkipSchema,
   toFieldErrors,
   toIsoDate,
@@ -62,6 +66,8 @@ import type { TenantContext } from '../context';
 import {
   buyerSubscriptionUrl,
   createSubscriptionOrdersTx,
+  currentPauseTx,
+  currentPausesTx,
   deliveryDateLabelEs,
   deliveryScheduleOf,
   deliverySubscriptionSelect,
@@ -69,14 +75,18 @@ import {
   isDeliverySubscriptionOpen,
   loadDeliveryStateTx,
   lockDeliverySubscriptionTx,
+  pauseDto,
+  pausedSubscriptionMailTx,
   perDeliveryLabel,
   readDeliverySubscriptionTx,
   restoredDeliveryMailTx,
+  resumedSubscriptionMailTx,
   skippedDeliveryMailTx,
   subscriptionBuyerTx,
   toDeliverySubscriptionRow,
   upcomingDeliveriesTx,
   type DeliverySubscriptionRow,
+  type SubscriptionPauseDto,
 } from '../delivery-subscription-internals';
 import { loadWeeklyRulesTx } from '../delivery-calendar';
 import { deliverySubscriptionStartedEmail } from '../email-templates';
@@ -92,6 +102,7 @@ import {
   type QuoteWeeklyPlanDto,
 } from '../quote-weekly-plan-internals';
 import { memberScope } from '../scope';
+import { loadPausesTx } from '../subscription-pauses';
 import { lockRequestOfQuoteTx } from '../service-request-thread-internals';
 import { requireEntitlement } from './billing';
 import { dateToParts, lockQuote, nextTenantCounter, partsToDate } from './quote-internals';
@@ -515,6 +526,8 @@ export interface DeliverySubscriptionListItemDto {
   readonly endDate: string | null;
   /** La prossima consegna non saltata (solo per gli attivi), o null. */
   readonly nextDelivery: string | null;
+  /** M7-2: la pausa in corso o in programma, o null. */
+  readonly pause: SubscriptionPauseDto | null;
 }
 
 export interface DeliverySubscriptionListResult {
@@ -579,18 +592,22 @@ export async function listDeliverySubscriptions(
       take: PAGE_SIZE,
       select: { ...deliverySubscriptionSelect, customer: { select: { displayName: true } } },
     });
-    const next = await nextDeliveriesTx(
+    const converted = rows.map((selected) => toDeliverySubscriptionRow(selected));
+    const next = await nextDeliveriesTx(tx, ctx.tenantId, converted, today);
+    const pauses = await currentPausesTx(
       tx,
       ctx.tenantId,
-      rows.map((selected) => toDeliverySubscriptionRow(selected)),
+      converted.filter((row) => isOpen(row.status)).map((row) => row.id),
       today,
     );
-    const items = rows.map((selected) => {
-      const row = toDeliverySubscriptionRow(selected);
+    const items = rows.map((selected, index) => {
+      const row = converted[index]!;
       const date = next.get(row.id);
+      const pause = pauses.get(row.id);
       return {
         ...listItem(row, selected.customer.displayName),
         nextDelivery: date ? toIsoDate(date) : null,
+        pause: pause ? pauseDto(pause, today) : null,
       };
     });
     return {
@@ -608,7 +625,8 @@ export async function listDeliverySubscriptions(
 /**
  * La «prossima consegna» di ogni abbonamento aperto, con le regole della sua pagina: la prima delle
  * prossime consegne (contate dalla prima, anche per un piano che parte fra mesi) che non è saltata,
- * non cade in un giorno chiuso e non ha l'ordine annullato. Quattro query per tutta la pagina.
+ * non è in pausa, non cade in un giorno chiuso e non ha l'ordine annullato. Cinque query per tutta
+ * la pagina.
  */
 async function nextDeliveriesTx(
   tx: TransactionClient,
@@ -643,6 +661,7 @@ async function nextDeliveriesTx(
     select: { subscriptionId: true, subscriptionDate: true, status: true },
   });
   const rules = await loadWeeklyRulesTx(tx, tenantId, today, horizon);
+  const pauses = await loadPausesTx(tx, tenantId, ids, today, horizon);
   for (const { row } of shown) {
     const own = orders.filter((order) => order.subscriptionId === row.id);
     const cancelled = own
@@ -660,8 +679,7 @@ async function nextDeliveriesTx(
         })),
       orderedDates: own.map((order) => dateToParts(order.subscriptionDate)!),
       closed: rules,
-      // M7-2 S3a: le pause dal database.
-      pauses: [],
+      pauses: pauses.get(row.id) ?? [],
     });
     const next = views.find(
       (view) =>
@@ -676,7 +694,7 @@ async function nextDeliveriesTx(
 function listItem(
   row: DeliverySubscriptionRow,
   customerName: string,
-): Omit<DeliverySubscriptionListItemDto, 'nextDelivery'> {
+): Omit<DeliverySubscriptionListItemDto, 'nextDelivery' | 'pause'> {
   return {
     id: row.id,
     numberLabel: formatSubscriptionNumber(row.number),
@@ -704,6 +722,8 @@ export interface SubscriptionDeliveryDto {
   readonly skipReason: SubscriptionSkipReason | null;
   readonly shopCanSkip: boolean;
   readonly shopCanUndo: boolean;
+  /** M7-2: «Metti in pausa» può partire da questa consegna (senza ordine, nessuna pausa aperta). */
+  readonly canPauseFrom: boolean;
   /** L'ordine nato per questa consegna (stato ORDERED), o null. */
   readonly order: {
     readonly id: string;
@@ -760,6 +780,8 @@ export interface DeliverySubscriptionDetailDto extends DeliverySubscriptionListI
   readonly endMessage: string | null;
   /** Saltare, rimettere e terminare: chi può scrivere, su un abbonamento attivo. */
   readonly canWrite: boolean;
+  /** M7-2: «Riprendi» (o «Annulla la pausa» se è in programma). */
+  readonly canResume: boolean;
 }
 
 export async function getDeliverySubscription(
@@ -829,6 +851,7 @@ export async function getDeliverySubscription(
         totalMinor: true,
       },
     });
+    const pause = isOpen(row.status) ? await currentPauseTx(tx, ctx.tenantId, row.id, today) : null;
     const deliveries: SubscriptionDeliveryDto[] = isOpen(row.status)
       ? (await upcomingDeliveriesTx(tx, ctx.tenantId, row, today)).map((view) => ({
           date: toIsoDate(view.date),
@@ -836,6 +859,7 @@ export async function getDeliverySubscription(
           skipReason: view.skipReason,
           shopCanSkip: view.shopCanSkip,
           shopCanUndo: view.shopCanUndo,
+          canPauseFrom: !pause && view.state !== 'ORDERED',
           order: view.order
             ? {
                 id: view.order.id,
@@ -845,10 +869,10 @@ export async function getDeliverySubscription(
             : null,
         }))
       : [];
-    return { row, customer, lines, address, quote, request, orders, deliveries };
+    return { row, customer, lines, address, quote, request, orders, deliveries, pause };
   });
   if (!found) return notFound(ctx, 'CustomerSubscription', subscriptionId);
-  const { row, customer, lines, address, quote, request, orders, deliveries } = found;
+  const { row, customer, lines, address, quote, request, orders, deliveries, pause } = found;
   const canWrite = hasPermission(ctx, 'subscriptions:write') && isOpen(row.status);
   // La stessa regola dell'elenco (`nextDeliveriesTx`): né saltata, né chiusa, né annullata.
   const next = deliveries.find(
@@ -859,6 +883,7 @@ export async function getDeliverySubscription(
   return {
     ...listItem(row, customer.displayName),
     nextDelivery: next?.date ?? null,
+    pause: pause ? pauseDto(pause, today) : null,
     customer,
     lines,
     subtotalMinor: row.perDeliverySubtotalMinor,
@@ -872,7 +897,12 @@ export async function getDeliverySubscription(
     online: Boolean(request?.buyerUserId),
     deliveries: canWrite
       ? deliveries
-      : deliveries.map((delivery) => ({ ...delivery, shopCanSkip: false, shopCanUndo: false })),
+      : deliveries.map((delivery) => ({
+          ...delivery,
+          shopCanSkip: false,
+          shopCanUndo: false,
+          canPauseFrom: false,
+        })),
     orders: orders.map((order) => ({
       id: order.id,
       numberLabel: formatOrderNumber(order.number),
@@ -884,6 +914,7 @@ export async function getDeliverySubscription(
     endedAt: row.endedAt,
     endMessage: row.endMessage,
     canWrite,
+    canResume: canWrite && pause !== null,
   };
 }
 
@@ -1066,6 +1097,138 @@ export async function endDeliverySubscription(
       ? await endedSubscriptionMailTx(tx, ctx.tenantId, row, 'SHOP', input.message, mail)
       : null;
     return { mails: ended ? [ended] : [] };
+  });
+  if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
+  if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
+}
+
+// -----------------------------------------------------------------------------
+// La pausa (M7-2)
+// -----------------------------------------------------------------------------
+
+/**
+ * «Metti in pausa»: dalla consegna del… (una consegna del calendario senza il suo ordine, da oggi)
+ * fino alla consegna del… o finché non la si riprende; una pausa alla volta. In pausa non nascono
+ * ordini; l'abbonamento resta attivo e la sua fine non si sposta (PROPOSTO). Chi ha il conto riceve
+ * l'email; per un cliente del banco «Sì, ho avvisato il cliente».
+ */
+export async function pauseDeliverySubscription(
+  ctx: TenantContext,
+  subscriptionId: string,
+  rawInput: unknown,
+  mail: OrderMailDeps | null = null,
+): Promise<void> {
+  requirePermission(ctx, 'subscriptions:write');
+  if (!isUuid(subscriptionId)) throw new NotFoundError('CustomerSubscription');
+  const input = parse(subscriptionPauseSchema, rawInput);
+  const today = todayInTimeZone(ctx.timezone);
+  const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    const row = await lockOpenSubscriptionTx(tx, ctx, subscriptionId);
+    if (!row) return null;
+    if (await currentPauseTx(tx, ctx.tenantId, row.id, today)) {
+      throw new ConflictError('subscription_pause_exists');
+    }
+    const state = await loadDeliveryStateTx(
+      tx,
+      ctx.tenantId,
+      row.id,
+      input.startDate,
+      input.startDate,
+    );
+    const problem = subscriptionPauseProblem(input, {
+      schedule: deliveryScheduleOf(row),
+      today,
+      actor: 'SHOP',
+      orderedDates: state.orderedDates,
+    });
+    if (problem) throw new ValidationError({ [problem.field]: problem.code });
+    const buyer = await subscriptionBuyerTx(tx, ctx.tenantId, row);
+    if (!buyer && !input.customerNotified) {
+      throw new ValidationError({ customerNotified: 'required' });
+    }
+    await tx.customerSubscriptionPause.create({
+      data: {
+        tenantId: ctx.tenantId,
+        subscriptionId: row.id,
+        startDate: partsToDate(input.startDate),
+        resumeDate: input.resumeDate ? partsToDate(input.resumeDate) : null,
+        createdByKind: 'SHOP',
+        createdById: ctx.userId,
+      },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.deliverySubscriptionPaused,
+      entityType: 'CustomerSubscription',
+      entityId: row.id,
+      metadata: {
+        number: formatSubscriptionNumber(row.number),
+        from: toIsoDate(input.startDate),
+        until: input.resumeDate ? toIsoDate(input.resumeDate) : null,
+        by: 'SHOP',
+        ...(buyer ? {} : { customerNotified: true }),
+      },
+    });
+    const message = mail
+      ? await pausedSubscriptionMailTx(tx, ctx.tenantId, row, input, mail)
+      : null;
+    return { message };
+  });
+  if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
+  if (mail && result.message) await sendOrderMails(mail.mailer, [result.message]);
+}
+
+/**
+ * «Riprendi» (o, prima che cominci, «Annulla la pausa»): le consegne tornano da oggi; se manca poco,
+ * il loro ordine nasce subito (come «Annulla il salto»). Anche una pausa messa da chi compra (la
+ * fioreria decide; chi ha il conto riceve l'email).
+ */
+export async function resumeDeliverySubscription(
+  ctx: TenantContext,
+  subscriptionId: string,
+  rawInput: unknown,
+  mail: OrderMailDeps | null = null,
+): Promise<void> {
+  requirePermission(ctx, 'subscriptions:write');
+  if (!isUuid(subscriptionId)) throw new NotFoundError('CustomerSubscription');
+  const input = parse(subscriptionNoticeSchema, rawInput);
+  const today = todayInTimeZone(ctx.timezone);
+  const result = await withTenantContext(getDb(), ctx, async (tx) => {
+    const row = await lockOpenSubscriptionTx(tx, ctx, subscriptionId);
+    if (!row) return null;
+    const pause = await currentPauseTx(tx, ctx.tenantId, row.id, today);
+    if (!pause) throw new ConflictError('subscription_pause_none');
+    const buyer = await subscriptionBuyerTx(tx, ctx.tenantId, row);
+    if (!buyer && !input.customerNotified) {
+      throw new ValidationError({ customerNotified: 'required' });
+    }
+    const resumeDate = pauseResumeDate(pause, 'SHOP', today);
+    await tx.customerSubscriptionPause.update({
+      where: { id: pause.id, tenantId: ctx.tenantId },
+      data: {
+        resumeDate: partsToDate(resumeDate),
+        endedAt: new Date(),
+        endedByKind: 'SHOP',
+        endedById: ctx.userId,
+      },
+    });
+    await recordAudit(tx, ctx, {
+      action: AUDIT_ACTIONS.deliverySubscriptionResumed,
+      entityType: 'CustomerSubscription',
+      entityId: row.id,
+      metadata: {
+        number: formatSubscriptionNumber(row.number),
+        from: toIsoDate(resumeDate),
+        cancelled: sameDate(resumeDate, pause.startDate),
+        pausedBy: pause.createdByKind,
+        by: 'SHOP',
+        ...(buyer ? {} : { customerNotified: true }),
+      },
+    });
+    const orders = await createSubscriptionOrdersTx(tx, memberScope(ctx), row, today, mail);
+    const resumed = mail
+      ? await resumedSubscriptionMailTx(tx, ctx.tenantId, row, resumeDate, mail)
+      : null;
+    return { mails: [...(resumed ? [resumed] : []), ...orders.mails] };
   });
   if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
   if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);

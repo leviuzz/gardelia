@@ -95,7 +95,11 @@
     "weekly_start_too_far": "Scegli una data entro i prossimi 12 mesi.",
     "weekly_day_closed": "Quel giorno della settimana non ci sono consegne.",
     "weekly_window_not_that_day": "Quella fascia non c'è in quel giorno.",
-    "weekly_first_closed": "La prima consegna cade in un giorno di chiusura: scegli un'altra data di partenza."
+    "weekly_first_closed": "La prima consegna cade in un giorno di chiusura: scegli un'altra data di partenza.",
+    "pause_not_a_delivery": "Scegli il giorno di una consegna.",
+    "pause_too_late": "Quella consegna non si può più mettere in pausa.",
+    "pause_after_end": "L’abbonamento finisce prima di quel giorno.",
+    "pause_resume_before_start": "Il ritorno deve essere dopo l’inizio della pausa."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -232,7 +236,17 @@
       "subscription_skip_not_yours": "Quella consegna l'ha saltata la fioreria: scrivile se la vuoi.",
       "customer_has_subscription": "Questo cliente ha un abbonamento attivo: terminalo prima di archiviarlo.",
       "address_has_subscription": "Un abbonamento attivo usa questo indirizzo: terminalo prima di archiviarlo.",
-      "tenant_deletion_open_subscriptions": "Ci sono abbonamenti attivi: terminali prima di eliminare la fioreria."
+      "tenant_deletion_open_subscriptions": "Ci sono abbonamenti attivi: terminali prima di eliminare la fioreria.",
+      "subscription_pause_exists": "C’è già una pausa: riprendila o annullala prima di metterne un’altra.",
+      "subscription_pause_none": "Non c’è una pausa da riprendere.",
+      "subscription_change_nothing": "Non hai cambiato niente: l’abbonamento è già così.",
+      "subscription_change_no_lines": "Ogni consegna ha bisogno di almeno una voce.",
+      "subscription_change_too_many_lines": "Sono troppe voci per una consegna.",
+      "subscription_change_amount_too_large": "Il totale di ogni consegna è troppo alto.",
+      "subscription_change_pending": "C’è già un cambio che aspetta la risposta del cliente: ritiralo prima di mandarne un altro.",
+      "subscription_change_outdated": "Questa proposta non vale più: l’abbonamento è cambiato.",
+      "subscription_change_not_pending": "Questo cambio non aspetta più una risposta.",
+      "subscription_change_not_declined": "Non c’è un «no» del cliente da gestire."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",

@@ -33,6 +33,7 @@ import {
   type Weekday,
 } from '@floral/domain';
 import { dateToParts, partsToDate } from './services/quote-internals';
+import { loadPausesTx } from './subscription-pauses';
 
 /**
  * I giorni per accettare un ordine online della fioreria (1–3, `OnlineStore.acceptDays`): 3 se la
@@ -189,6 +190,7 @@ export async function loadPlannedDeliveriesTx(
     select: { subscriptionId: true, subscriptionDate: true },
   });
   const rules = await loadWeeklyRulesTx(tx, tenantId, start, to);
+  const pauses = await loadPausesTx(tx, tenantId, ids, start, to);
   const closed: DeliveryClosedRules = {
     closedWeekdays: rules.closedWeekdays,
     closures: rules.closures,
@@ -219,8 +221,7 @@ export async function loadPlannedDeliveriesTx(
         .filter((order) => order.subscriptionId === subscription.id)
         .map((order) => dateToParts(order.subscriptionDate)!),
       closed,
-      // M7-2 S3a: le pause dal database.
-      pauses: [],
+      pauses: pauses.get(subscription.id) ?? [],
       from: start,
       to,
       window,

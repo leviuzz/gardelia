@@ -95,7 +95,11 @@
     "weekly_start_too_far": "Pick a date within the next 12 months.",
     "weekly_day_closed": "There are no deliveries on that weekday.",
     "weekly_window_not_that_day": "That time slot isn't offered on that day.",
-    "weekly_first_closed": "The first delivery falls on a closed day: pick another start date."
+    "weekly_first_closed": "The first delivery falls on a closed day: pick another start date.",
+    "pause_not_a_delivery": "Choose the day of a delivery.",
+    "pause_too_late": "That delivery can no longer be paused.",
+    "pause_after_end": "The subscription ends before that day.",
+    "pause_resume_before_start": "The return must be after the pause starts."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -232,7 +236,17 @@
       "subscription_skip_not_yours": "The shop skipped that delivery: write to them if you want it.",
       "customer_has_subscription": "This customer has an active subscription: end it before archiving them.",
       "address_has_subscription": "An active subscription uses this address: end it before archiving the address.",
-      "tenant_deletion_open_subscriptions": "There are active subscriptions: end them before deleting the shop."
+      "tenant_deletion_open_subscriptions": "There are active subscriptions: end them before deleting the shop.",
+      "subscription_pause_exists": "There is already a pause: resume or cancel it before adding another.",
+      "subscription_pause_none": "There is no pause to resume.",
+      "subscription_change_nothing": "You did not change anything: the subscription is already like this.",
+      "subscription_change_no_lines": "Each delivery needs at least one item.",
+      "subscription_change_too_many_lines": "That is too many items for one delivery.",
+      "subscription_change_amount_too_large": "The total of each delivery is too high.",
+      "subscription_change_pending": "A change is already waiting for the customer’s answer: withdraw it before sending another.",
+      "subscription_change_outdated": "This proposal is no longer valid: the subscription changed.",
+      "subscription_change_not_pending": "This change is no longer waiting for an answer.",
+      "subscription_change_not_declined": "There is no «No, thanks» to handle."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",

@@ -17,8 +17,12 @@ import {
   AUDIT_ACTIONS,
   isUuid,
   formatSubscriptionNumber,
+  nextWeeklyDeliveries,
+  pauseResumeDate,
   sameDate,
   subscriptionDeliveryDateSchema,
+  subscriptionPauseProblem,
+  subscriptionPauseSchema,
   toFieldErrors,
   toIsoDate,
   todayInTimeZone,
@@ -27,13 +31,21 @@ import {
 import type { BuyerContext } from './services/buyer-account';
 import { withBuyerRequest } from './buyer-service-requests';
 import {
+  buyerCanResume,
+  currentPauseTx,
+  deliveryDateLabelEs,
+  deliveryScheduleOf,
   isDeliverySubscriptionOpen,
+  loadDeliveryStateTx,
   lockDeliverySubscriptionTx,
   upcomingDeliveriesTx,
   type DeliverySubscriptionRow,
   type UpcomingDelivery,
 } from './delivery-subscription-internals';
-import { deliverySubscriptionCancelledShopEmail } from './email-templates';
+import {
+  deliverySubscriptionCancelledShopEmail,
+  deliverySubscriptionPauseShopEmail,
+} from './email-templates';
 import { ConflictError, NotFoundError, ValidationError, type ConflictReason } from './errors';
 import { logger } from './logger';
 import type { EmailMessage } from './mailer';
@@ -312,6 +324,191 @@ async function endedByBuyerMailsTx(
       buyerName,
       facts: { shopName: shop.name, numberLabel },
       reason,
+      url,
+    }),
+  );
+}
+
+// -----------------------------------------------------------------------------
+// La pausa (M7-2)
+// -----------------------------------------------------------------------------
+
+/**
+ * «Pausar mis entregas»: dalla consegna del… (una che può ancora cambiare: fino a 3 giorni prima)
+ * fino alla consegna del… o finché non la riprende; una pausa alla volta. I gestori ricevono
+ * l'email (dopo il commit). In pausa non nascono ordini; la fine dell'abbonamento non si sposta.
+ */
+export async function pauseBuyerSubscription(
+  buyer: BuyerContext,
+  requestId: string,
+  rawInput: unknown,
+  mail: OrderMailDeps | null = null,
+): Promise<void> {
+  const parsed = subscriptionPauseSchema.safeParse(rawInput ?? {});
+  if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
+  const input = parsed.data;
+  const result = await withBuyerRequest(
+    buyer,
+    requestId,
+    async (tx, { shop, request }) => {
+      const row = await lockRequestSubscriptionTx(tx, shop.tenantId, request.id);
+      if (row.status !== 'ACTIVE') throw new ConflictError('delivery_subscription_closed');
+      const today = await shopTodayTx(tx, shop.tenantId);
+      if (await currentPauseTx(tx, shop.tenantId, row.id, today)) {
+        throw new ConflictError('subscription_pause_exists');
+      }
+      const state = await loadDeliveryStateTx(
+        tx,
+        shop.tenantId,
+        row.id,
+        input.startDate,
+        input.startDate,
+      );
+      const problem = subscriptionPauseProblem(input, {
+        schedule: deliveryScheduleOf(row),
+        today,
+        actor: 'BUYER',
+        orderedDates: state.orderedDates,
+      });
+      if (problem) throw new ValidationError({ [problem.field]: problem.code });
+      await tx.customerSubscriptionPause.create({
+        data: {
+          tenantId: shop.tenantId,
+          subscriptionId: row.id,
+          startDate: partsToDate(input.startDate),
+          resumeDate: input.resumeDate ? partsToDate(input.resumeDate) : null,
+          createdByKind: 'BUYER',
+          createdById: buyer.userId,
+        },
+      });
+      const numberLabel = formatSubscriptionNumber(row.number);
+      await tx.auditLog.create({
+        data: {
+          tenantId: shop.tenantId,
+          actorUserId: buyer.userId,
+          action: AUDIT_ACTIONS.deliverySubscriptionPaused,
+          entityType: 'CustomerSubscription',
+          entityId: row.id,
+          metadata: {
+            number: numberLabel,
+            from: toIsoDate(input.startDate),
+            until: input.resumeDate ? toIsoDate(input.resumeDate) : null,
+            by: 'BUYER',
+          },
+        },
+      });
+      const back = input.resumeDate
+        ? nextWeeklyDeliveries(deliveryScheduleOf(row), input.resumeDate, 1)[0]
+        : undefined;
+      const mails = mail
+        ? await pauseShopMailsTx(tx, shop, row, numberLabel, buyer.userId, mail, {
+            kind: 'PAUSED',
+            dateLabel: deliveryDateLabelEs(input.startDate),
+            backLabel: back ? deliveryDateLabelEs(back) : null,
+          })
+        : [];
+      return { mails };
+    },
+    { lock: true },
+  );
+  if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
+}
+
+/**
+ * «Reanudar» (o, prima che cominci, «Cancelar la pausa»): solo una pausa sua. Tornano le consegne
+ * che può ancora cambiare (da 3 giorni in poi); le più vicine restano in pausa. I gestori ricevono
+ * l'email.
+ */
+export async function resumeBuyerSubscription(
+  buyer: BuyerContext,
+  requestId: string,
+  mail: OrderMailDeps | null = null,
+): Promise<void> {
+  const result = await withBuyerRequest(
+    buyer,
+    requestId,
+    async (tx, { shop, request }) => {
+      const row = await lockRequestSubscriptionTx(tx, shop.tenantId, request.id);
+      if (row.status !== 'ACTIVE') throw new ConflictError('delivery_subscription_closed');
+      const today = await shopTodayTx(tx, shop.tenantId);
+      const pause = await currentPauseTx(tx, shop.tenantId, row.id, today);
+      if (!pause || pause.createdByKind !== 'BUYER') {
+        throw new ConflictError('subscription_pause_none');
+      }
+      // Torna già entro 3 giorni: niente da cambiare.
+      if (!buyerCanResume(pause, today)) throw new ConflictError('subscription_delivery_too_late');
+      const resumeDate = pauseResumeDate(pause, 'BUYER', today);
+      await tx.customerSubscriptionPause.update({
+        where: { id: pause.id, tenantId: shop.tenantId },
+        data: {
+          resumeDate: partsToDate(resumeDate),
+          endedAt: new Date(),
+          endedByKind: 'BUYER',
+          endedById: buyer.userId,
+        },
+      });
+      const numberLabel = formatSubscriptionNumber(row.number);
+      await tx.auditLog.create({
+        data: {
+          tenantId: shop.tenantId,
+          actorUserId: buyer.userId,
+          action: AUDIT_ACTIONS.deliverySubscriptionResumed,
+          entityType: 'CustomerSubscription',
+          entityId: row.id,
+          metadata: {
+            number: numberLabel,
+            from: toIsoDate(resumeDate),
+            cancelled: sameDate(resumeDate, pause.startDate),
+            pausedBy: 'BUYER',
+            by: 'BUYER',
+          },
+        },
+      });
+      const next = nextWeeklyDeliveries(deliveryScheduleOf(row), resumeDate, 1)[0];
+      const mails =
+        mail && next
+          ? await pauseShopMailsTx(tx, shop, row, numberLabel, buyer.userId, mail, {
+              kind: 'RESUMED',
+              dateLabel: deliveryDateLabelEs(next),
+              backLabel: null,
+            })
+          : [];
+      return { mails };
+    },
+    { lock: true },
+  );
+  if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
+}
+
+/** Le email della pausa (o della ripresa) di chi compra a proprietari e gerenti. */
+async function pauseShopMailsTx(
+  tx: TransactionClient,
+  shop: { readonly tenantId: string; readonly slug: string; readonly name: string },
+  row: DeliverySubscriptionRow,
+  numberLabel: string,
+  buyerUserId: string,
+  deps: OrderMailDeps,
+  facts: {
+    readonly kind: 'PAUSED' | 'RESUMED';
+    readonly dateLabel: string;
+    readonly backLabel: string | null;
+  },
+): Promise<EmailMessage[]> {
+  const [emails, buyerName] = [
+    await managerEmailsTx(tx, shop.tenantId),
+    await buyerNameTx(tx, buyerUserId),
+  ];
+  const url =
+    deps.links.deliverySubscription?.(shop.slug, row.id) ??
+    (row.serviceRequestId && deps.links.serviceRequest
+      ? deps.links.serviceRequest(shop.slug, row.serviceRequestId)
+      : deps.appUrl);
+  return emails.map((to) =>
+    deliverySubscriptionPauseShopEmail({
+      to,
+      buyerName,
+      facts: { shopName: shop.name, numberLabel },
+      ...facts,
       url,
     }),
   );
