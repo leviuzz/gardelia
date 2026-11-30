@@ -9,6 +9,7 @@
 import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  MARKETPLACE_ORDER_LIMITS,
   canAcceptQuoteOnline,
   effectiveQuoteStatus,
   formatOrderNumber,
@@ -77,6 +78,8 @@ export interface PublicShopDto {
   readonly timezone: string;
   /** ID del logo della fioreria (per l'URL dell'immagine del link), o null. */
   readonly logoId: string | null;
+  /** M4-1: in quanti giorni la fioreria accetta un ordine online (1–3). */
+  readonly acceptDays: number;
 }
 
 interface LinkScope {
@@ -136,7 +139,7 @@ export async function readPublicShopTx(
       marketCountry: true,
       timezone: true,
       locations: { where: { isPrimary: true }, select: { phone: true }, take: 1 },
-      onlineStore: { select: { logoId: true } },
+      onlineStore: { select: { logoId: true, acceptDays: true } },
     },
   });
   if (!tenant) return null;
@@ -146,6 +149,7 @@ export async function readPublicShopTx(
     locale: resolveLocale(getMarket(tenant.marketCountry).defaultLocale),
     timezone: tenant.timezone,
     logoId: tenant.onlineStore?.logoId ?? null,
+    acceptDays: tenant.onlineStore?.acceptDays ?? MARKETPLACE_ORDER_LIMITS.acceptDays,
   };
 }
 

@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  ArrowLeft,
-  ArrowRight,
-  Flower2,
-  Minus,
-  Plus,
-  Send,
-  TriangleExclamationPoint,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flower2, Minus, Plus, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -19,7 +11,6 @@ import {
   MARKETPLACE_ORDER_LIMITS,
   ORDER_LIMITS,
   formatColorChoices,
-  isClosedOn,
   quoteDeliveryFee,
   readCoordinates,
   serializeDesign,
@@ -39,8 +30,12 @@ import { AddressFields } from '@/components/form/address-fields';
 import { Field, controlProps } from '@/components/form/field';
 import { FormAlert } from '@/components/form/form-alert';
 import { RadioCard } from '@/components/form/radio-card';
+import {
+  DeliveryCalendar,
+  useChosenDayLabel,
+  type CalendarDayView,
+} from '@/components/public/delivery-calendar';
 import { SubmitButton } from '@/components/form/submit-button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -156,6 +151,16 @@ export function CheckoutForm({
   readonly delivery: {
     readonly windows: readonly { readonly start: string; readonly end: string }[];
     readonly closedWeekdays: readonly number[];
+    /** M4-1: i 60 giorni con lo stato e le fasce di ciascuno (il server ricontrolla all'invio). */
+    readonly calendar: readonly (CalendarDayView & {
+      readonly windows: readonly { readonly start: string; readonly end: string }[];
+    })[];
+    readonly offersDelivery: boolean;
+    readonly offersPickup: boolean;
+    /** Fino a che ora si prendono gli ordini per oggi ("HH:MM"), o null. */
+    readonly sameDayCutoff: string | null;
+    /** In quanti giorni risponde la fioreria (1–3). */
+    readonly acceptDays: number;
     readonly feeMinor: number;
     /** Costo per distanza (ADR-069) e posizione della tienda: lo stesso calcolo del server. */
     readonly feeTiers: readonly { readonly maxKm: number; readonly feeMinor: number }[];
@@ -308,9 +313,18 @@ export function CheckoutForm({
     if (designError) router.refresh();
   }, [state, designError, router]);
   const [productsError, setProductsError] = useState(false);
-  const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
+  // M4-1: solo i modi che la fioreria offre (almeno uno).
+  const modes = (['DELIVERY', 'PICKUP'] as const).filter((option) =>
+    option === 'DELIVERY' ? delivery.offersDelivery : delivery.offersPickup,
+  );
+  const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>(modes[0] ?? 'DELIVERY');
+  // Nessun giorno già scelto (M4-1, PROPOSTO): chi compra lo sceglie nel calendario.
   const [date, setDate] = useState('');
+  const [dateError, setDateError] = useState<string | null>(null);
   const [windowChoice, setWindowChoice] = useState('');
+  const chosenDayLabel = useChosenDayLabel(date);
+  // Le fasce che valgono il giorno scelto (giorni della settimana, oggi quelle non iniziate).
+  const dayWindows = delivery.calendar.find((day) => day.date === date)?.windows ?? [];
   const [addressChoice, setAddressChoice] = useState(buyer.addresses[0]?.id ?? NEW_ADDRESS);
   const [anonymous, setAnonymous] = useState(false);
   const [newAddressText, setNewAddressText] = useState('');
@@ -321,7 +335,6 @@ export function CheckoutForm({
   const confirmSection = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const dateRef = useRef<HTMLInputElement>(null);
 
   // Errori del server: si apre il primo passo che ne ha uno (aggiornando lo stato durante il
   // render quando arriva un nuovo esito, come consiglia React, senza effetti).
@@ -352,7 +365,6 @@ export function CheckoutForm({
       : 0;
   // Un costo zero è "gratis" solo se viene da una fascia; altrimenti lo conferma la fioreria.
   const feeKnown = fee > 0 || feeQuote?.kind === 'distance';
-  const closedDay = date !== '' && isClosedOn(date, delivery.closedWeekdays);
   const newAddress = addressChoice === NEW_ADDRESS;
   const savedAddress = buyer.addresses.find((address) => address.id === addressChoice);
   const windowLabel = windowChoice
@@ -380,10 +392,15 @@ export function CheckoutForm({
 
   function onDateChange(value: string) {
     setDate(value);
-    // Un giorno di chiusura blocca il passo (il server lo rifiuta comunque).
-    dateRef.current?.setCustomValidity(
-      value !== '' && isClosedOn(value, delivery.closedWeekdays) ? t('closedDay') : '',
-    );
+    setDateError(null);
+    // Una fascia che quel giorno non c'è si toglie (il server lo rifiuta comunque).
+    const windows = delivery.calendar.find((day) => day.date === value)?.windows ?? [];
+    if (
+      windowChoice &&
+      !windows.some((window) => `${window.start}-${window.end}` === windowChoice)
+    ) {
+      setWindowChoice('');
+    }
   }
 
   function goTo(next: number) {
@@ -423,6 +440,15 @@ export function CheckoutForm({
   }
 
   function checkStep(index: number): boolean {
+    // Il giorno si sceglie nel calendario (pulsanti): il controllo del browser non lo vede.
+    if (index === 1 && date === '') {
+      flushSync(() => {
+        setStep(1);
+        setDateError(t('calendar.pickDay'));
+      });
+      document.getElementById('checkout-date')?.scrollIntoView({ block: 'center' });
+      return false;
+    }
     if (index === 1 && mode === 'DELIVERY') {
       const quote = quoteDeliveryFee({
         tiers: delivery.feeTiers.map((tier) => ({
@@ -896,7 +922,7 @@ export function CheckoutForm({
             <fieldset className="space-y-2">
               <legend className="mb-2 text-sm font-medium">{t('mode')}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {(['DELIVERY', 'PICKUP'] as const).map((option) => (
+                {modes.map((option) => (
                   <RadioCard
                     key={option}
                     name="fulfillmentMode"
@@ -908,6 +934,11 @@ export function CheckoutForm({
                   </RadioCard>
                 ))}
               </div>
+              {modes.length === 1 ? (
+                <p className="text-sm text-muted-foreground">
+                  {modes[0] === 'DELIVERY' ? t('onlyDelivery') : t('onlyPickup')}
+                </p>
+              ) : null}
               {mode === 'PICKUP' && store.pickupAddress ? (
                 <p className="text-sm text-muted-foreground">
                   {t('pickupAt', { address: store.pickupAddress })}
@@ -916,41 +947,48 @@ export function CheckoutForm({
             </fieldset>
 
             <div className="grid gap-2">
-              <Field
+              <p id="checkout-date-label" className="text-sm font-medium">
+                {mode === 'DELIVERY' ? t('dateDelivery') : t('datePickup')}
+                <span className="text-destructive" aria-hidden="true">
+                  {' '}
+                  *
+                </span>
+              </p>
+              <p id="checkout-date-hint" className="text-sm text-muted-foreground">
+                {t('calendar.hint')}
+                {delivery.sameDayCutoff
+                  ? ` ${t('calendar.sameDayCutoff', { time: delivery.sameDayCutoff })}`
+                  : ''}
+              </p>
+              <DeliveryCalendar
                 id="checkout-date"
-                label={mode === 'DELIVERY' ? t('dateDelivery') : t('datePickup')}
-                error={err('scheduledDate')}
-                hint={t('dateHint')}
-                required
-                className="sm:max-w-56"
-              >
-                <Input
-                  {...controlProps('checkout-date', err('scheduledDate'), true)}
-                  ref={dateRef}
-                  name="scheduledDate"
-                  type="date"
-                  min={delivery.minDate}
-                  max={delivery.maxDate}
-                  value={date}
-                  onChange={(event) => onDateChange(event.target.value)}
-                  required
-                />
-              </Field>
-              {closedDay ? (
-                <Alert variant="warning">
-                  <TriangleExclamationPoint aria-hidden="true" />
-                  <AlertDescription>{t('closedDay')}</AlertDescription>
-                </Alert>
+                name="scheduledDate"
+                days={delivery.calendar}
+                value={date}
+                onChange={onDateChange}
+                locale={locale}
+                labelledBy="checkout-date-label"
+                describedBy="checkout-date-hint"
+              />
+              {chosenDayLabel ? (
+                <p className="text-sm font-medium" data-testid="checkout-chosen-day">
+                  {t('calendar.chosen', { date: chosenDayLabel })}
+                </p>
+              ) : null}
+              {(dateError ?? err('scheduledDate')) ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {dateError ?? err('scheduledDate')}
+                </p>
               ) : null}
             </div>
 
-            {delivery.windows.length > 0 ? (
+            {delivery.windows.length > 0 && date !== '' ? (
               <fieldset className="space-y-2">
                 <legend className="mb-2 text-sm font-medium">{t('window')}</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {[
                     { key: '', label: t('anyTime') },
-                    ...delivery.windows.map((window) => ({
+                    ...dayWindows.map((window) => ({
                       key: `${window.start}-${window.end}`,
                       label: t('windowRange', { start: window.start, end: window.end }),
                     })),
@@ -969,7 +1007,7 @@ export function CheckoutForm({
                 {err('window') ? <p className="text-sm text-destructive">{err('window')}</p> : null}
               </fieldset>
             ) : (
-              <input type="hidden" name="window" value="" />
+              <input type="hidden" name="window" value={windowChoice} />
             )}
 
             {mode === 'DELIVERY' ? (
@@ -1321,9 +1359,7 @@ export function CheckoutForm({
 
             <div className="space-y-2 rounded-xl bg-muted/50 p-4 text-sm">
               <p className="font-medium">{t('howItWorks')}</p>
-              <p>
-                {t('acceptFirst', { shop: store.name, days: MARKETPLACE_ORDER_LIMITS.acceptDays })}
-              </p>
+              <p>{t('acceptFirst', { shop: store.name, days: delivery.acceptDays })}</p>
               <p>
                 {store.paymentMethods.length > 0
                   ? t('payDirect', {

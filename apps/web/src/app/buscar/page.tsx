@@ -90,9 +90,13 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
     const fmt = (minor: number) => money(minor, store.currency, locale);
     return {
       orders: store.ordersOnline ? t('ordersOnline') : t('whatsappOnly'),
-      firstDay: store.ordersOnline ? firstDayLabel(store, tStore, format) : null,
-      fee:
-        store.fee.exact && store.fee.summary.kind === 'fixed'
+      firstDay: store.ordersOnline
+        ? firstDayLabel(store, tStore, format, store.offersDelivery ? 'delivery' : 'pickup')
+        : null,
+      // M4-1: chi offre solo il ritiro non ha un costo di consegna.
+      fee: !store.offersDelivery
+        ? tStore('factPickupOnly')
+        : store.fee.exact && store.fee.summary.kind === 'fixed'
           ? t('feeToAddress', { fee: fmt(store.fee.summary.feeMinor) })
           : feeSummaryLabel(store.fee.summary, fmt, tStore),
     };

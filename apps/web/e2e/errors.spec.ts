@@ -58,8 +58,8 @@ test.describe('errori di validazione senza un campo visibile', () => {
     // "è già visibile?" partiva comunque e lo stesso messaggio compariva anche nel toast.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
-    await page.getByLabel('Desde').fill('12:00');
-    await page.getByLabel('Hasta').fill('11:00');
+    await page.getByRole('textbox', { name: 'Desde', exact: true }).fill('12:00');
+    await page.getByRole('textbox', { name: 'Hasta', exact: true }).fill('11:00');
     await page.getByRole('button', { name: 'Agregar franja' }).click();
     const message = 'Indica la hora de inicio y la de fin, en orden.';
     await expect(page.locator('#window-end-error')).toHaveText(message);

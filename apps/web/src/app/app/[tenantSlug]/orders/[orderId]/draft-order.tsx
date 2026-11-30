@@ -167,6 +167,7 @@ export async function DraftOrderView({
                   submitLabel={t('orders.draft.confirm')}
                   windows={delivery.windows}
                   closedWeekdays={delivery.closedWeekdays}
+                  closures={delivery.closures}
                   distance={delivery.distance}
                   addresses={savedAddressOptions(customer.addresses)}
                   customerNotice={{ email: customer.email, demo: ctx.mode === 'DEMO' }}

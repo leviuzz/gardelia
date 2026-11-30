@@ -111,6 +111,7 @@ export default async function QuoteToOrderPage({
               submitLabel={t('orders.form.create')}
               windows={delivery.windows}
               closedWeekdays={delivery.closedWeekdays}
+              closures={delivery.closures}
               distance={delivery.distance}
               addresses={savedAddressOptions(customer.addresses)}
               customerNotice={

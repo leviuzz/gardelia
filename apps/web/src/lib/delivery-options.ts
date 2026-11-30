@@ -1,6 +1,6 @@
 /**
  * Opzioni di consegna per i form degli ordini (ADR-055): fasce della fioreria come scelte rapide,
- * giorni di chiusura per l'avviso, costo proposto per i nuovi ordini a domicilio e, se la fioreria
+ * giorni di chiusura e chiusure per data (M4-1) per l'avviso, costo proposto per i nuovi ordini a domicilio e, se la fioreria
  * ha le fasce di distanza e la posizione della tienda, il calcolo per distanza (ADR-069). Lato server.
  */
 import { getTranslations } from 'next-intl/server';
@@ -18,6 +18,8 @@ export async function deliveryFormOptions(ctx: TenantContext) {
       label: t('window', { start: window.start, end: window.end }),
     })),
     closedWeekdays: settings.closedWeekdays,
+    /** M4-1: le chiusure per data da oggi in poi, per l'avviso al banco (non bloccano). */
+    closures: settings.closures.map(({ startDate, endDate }) => ({ startDate, endDate })),
     /** Per i nuovi ordini; vuoto se la fioreria non ne ha uno. */
     defaultFee:
       settings.defaultFeeMinor > 0

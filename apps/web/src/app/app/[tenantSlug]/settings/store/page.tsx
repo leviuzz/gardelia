@@ -271,6 +271,9 @@ export default async function StoreSettingsPage({
               ordersEnabled: settings.ordersEnabled,
               minLeadDays: settings.minLeadDays,
               staffCanAccept: settings.staffCanAccept,
+              fulfillment: settings.fulfillment,
+              sameDayCutoff: settings.sameDayCutoff,
+              acceptDays: settings.acceptDays,
             }}
           />
           {settings.ordersEnabled && !settings.isPublished ? (

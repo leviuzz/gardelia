@@ -1,4 +1,5 @@
 import {
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -16,6 +17,7 @@ import { getOrdersDay, hasPermission } from '@floral/core';
 import { addDays, parseIsoDate, toIsoDate } from '@floral/domain';
 import { OrderStatusBadge } from '@/components/common/status-badges';
 import { EmptyState, PageHeader } from '@/components/page-header';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,6 +66,21 @@ export default async function OrdersDayPage({
     timeZone: 'UTC',
   });
   const canWrite = hasPermission(ctx, 'orders:write');
+  // M4-1: il giorno cade in una chiusura per data (le date come giorni di calendario, a mezzogiorno UTC).
+  const closureRange = view.closure
+    ? view.closure.startDate === view.closure.endDate
+      ? format.dateTime(calendarDate(view.closure.startDate), {
+          day: 'numeric',
+          month: 'long',
+          timeZone: 'UTC',
+        })
+      : format.dateTimeRange(
+          calendarDate(view.closure.startDate),
+          calendarDate(view.closure.endDate),
+          { day: 'numeric', month: 'long', timeZone: 'UTC' },
+        )
+    : null;
+  const canEditClosures = hasPermission(ctx, 'tenant:settings:update');
   type DayOrder = (typeof view.groups)[number]['orders'][number];
   // Un solo pulsante per scheda: il prossimo passo. Salti e correzioni si fanno dalla scheda.
   const nextStep = (order: DayOrder) =>
@@ -185,6 +202,29 @@ export default async function OrdersDayPage({
           </Button>
         </form>
       </div>
+
+      {view.closure && closureRange ? (
+        <Alert variant="warning" data-testid="day-closure">
+          <CalendarOff />
+          <AlertTitle>{t('orders.day.closureTitle', { range: closureRange })}</AlertTitle>
+          <AlertDescription>
+            <p>{t('orders.day.closureBody')}</p>
+            {view.closure.note ? (
+              <p>{t('orders.day.closureNote', { note: view.closure.note })}</p>
+            ) : null}
+            {canEditClosures ? (
+              <p>
+                <Link
+                  href={`${routes.settings.general}#closures`}
+                  className="font-medium underline underline-offset-4"
+                >
+                  {t('orders.day.closureManage')}
+                </Link>
+              </p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {/* M3-3: le comande e i biglietti degli ordini da preparare, tutti insieme. */}
       {view.productionOrders > 0 ? (

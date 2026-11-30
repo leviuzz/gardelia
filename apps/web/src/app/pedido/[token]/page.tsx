@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getPublicOrder } from '@floral/core';
-import { BRAND, DEFAULT_LOCALE, MARKETPLACE_ORDER_LIMITS } from '@floral/domain';
+import { BRAND, DEFAULT_LOCALE } from '@floral/domain';
 import { LegalLinks } from '@/components/legal/legal-links';
 import { OrderTracking } from '@/components/public/order-tracking';
 import { PublicInvalidLink, PublicShell } from '@/components/public/public-shell';
@@ -132,7 +132,7 @@ export default async function PublicOrderPage({
           <AlertDescription>
             {t('order.waiting', {
               shop: order.shop.name,
-              days: MARKETPLACE_ORDER_LIMITS.acceptDays,
+              days: order.shop.acceptDays,
             })}
           </AlertDescription>
         </Alert>

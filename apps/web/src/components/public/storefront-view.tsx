@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   CalendarDays,
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -54,7 +55,13 @@ import { absoluteUrl } from '@/lib/indexing';
 import { storeShellProps } from '@/lib/public-store';
 import { accountRoutes, withQuery, type StoreLinks } from '@/lib/routes';
 import { getSession } from '@/lib/session';
-import { firstDayLabel, storeFacts, storePolicies, type StoreFactKind } from '@/lib/storefront-ui';
+import {
+  closureRangeLabel,
+  firstDayLabel,
+  storeFacts,
+  storePolicies,
+  type StoreFactKind,
+} from '@/lib/storefront-ui';
 import {
   productStructuredData,
   serializeStructuredData,
@@ -82,6 +89,7 @@ const FACT_ICONS: Record<StoreFactKind, typeof Globe> = {
   firstDay: CalendarDays,
   fee: Truck,
   pickup: Store,
+  closure: CalendarOff,
 };
 
 type StoreTranslator = Awaited<ReturnType<typeof getTranslations<'publicStore'>>>;
@@ -174,6 +182,12 @@ export async function StorefrontView({
   const closedDays = WEEKDAYS_FROM_MONDAY.filter((day) =>
     store.delivery.closedWeekdays.includes(day),
   ).map(dayName);
+  const shortDayName = (weekday: number) =>
+    format.dateTime(new Date(Date.UTC(2026, 10, 22 + weekday, 12)), {
+      weekday: 'short',
+      timeZone: 'UTC',
+    });
+  const closureRange = closureRangeLabel(store.delivery.nextClosure, t, format);
   const shell = await storeShellProps(store, t('whatsappHello'), links);
   const account = await accountLink(preview, links.home, {
     orders: t('accountOrders'),
@@ -568,16 +582,30 @@ export async function StorefrontView({
                   <span>
                     {t('windows', {
                       windows: store.delivery.windows
-                        .map((window) => t('window', { start: window.start, end: window.end }))
+                        .map((window) => {
+                          const label = t('window', { start: window.start, end: window.end });
+                          // M4-1: una fascia che non vale tutti i giorni dice i suoi giorni.
+                          return window.weekdays.length === 7
+                            ? label
+                            : t('windowOnDays', {
+                                window: label,
+                                days: WEEKDAYS_FROM_MONDAY.filter((day) =>
+                                  window.weekdays.includes(day),
+                                )
+                                  .map(shortDayName)
+                                  .join(', '),
+                              });
+                        })
                         .join(', '),
                     })}
                   </span>
                 </li>
               ) : null}
+              {closureRange ? <li>{t('closure', { range: closureRange })}</li> : null}
               {closedDays.length > 0 ? (
                 <li>{t('closedDays', { days: closedDays.join(', ') })}</li>
               ) : null}
-              {store.delivery.feeTiers.length > 0 ? (
+              {!store.delivery.offersDelivery ? null : store.delivery.feeTiers.length > 0 ? (
                 <li>
                   {t('feeByDistance', {
                     tiers: store.delivery.feeTiers
@@ -591,7 +619,7 @@ export async function StorefrontView({
               {store.delivery.radiusKm ? (
                 <li>{t('radius', { km: store.delivery.radiusKm })}</li>
               ) : null}
-              {store.address ? (
+              {store.address && store.delivery.offersPickup ? (
                 <li className="flex gap-2">
                   <MapPin
                     className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -745,7 +773,14 @@ export async function ProductView({
       : null;
   const soldOut = item.availability === 'OUT_OF_STOCK';
   const canOrder = store.ordersEnabled && store.delivery.firstDate !== null && !soldOut;
-  const firstDay = canOrder ? firstDayLabel(store.delivery, t, format) : null;
+  const firstDay = canOrder
+    ? firstDayLabel(
+        store.delivery,
+        t,
+        format,
+        store.delivery.offersDelivery ? 'delivery' : 'pickup',
+      )
+    : null;
   const messages = await getMessages({ locale });
 
   return (

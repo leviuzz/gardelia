@@ -6,10 +6,14 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  DEFAULT_SAME_DAY_CUTOFF_MINUTES,
   MARKETPLACE_ORDER_LIMITS,
   PHOTO_LIMITS,
+  STORE_FULFILLMENT_OPTIONS,
   STORE_LIMITS,
   STORE_PAYMENT_METHODS,
+  formatTimeOfDay,
+  type StoreFulfillment,
   type StoreImageKind,
   type StorePaymentMethod,
 } from '@floral/domain';
@@ -297,6 +301,9 @@ export function StoreDesignerForm({
  * Accenderli richiede un modo di pagare e il telefono (il servizio lo ricontrolla). M3-3: anche se lo
  * staff può accettare e rifiutare gli ordini online (spento di default).
  */
+/** L'ora limite proposta per gli ordini di oggi (14:00), "HH:MM". */
+const DEFAULT_CUTOFF = formatTimeOfDay(DEFAULT_SAME_DAY_CUTOFF_MINUTES);
+
 export function OnlineOrdersForm({
   action,
   defaults,
@@ -307,6 +314,10 @@ export function OnlineOrdersForm({
     readonly ordersEnabled: boolean;
     readonly minLeadDays: number;
     readonly staffCanAccept: boolean;
+    /** M4-1: come consegna, l'ora limite di oggi ("HH:MM" o vuota), i giorni per accettare. */
+    readonly fulfillment: StoreFulfillment;
+    readonly sameDayCutoff: string | null;
+    readonly acceptDays: number;
   };
   /** Falso se manca qualcosa per accenderli (l'elenco lo mostra la pagina). */
   readonly canEnable: boolean;
@@ -315,6 +326,8 @@ export function OnlineOrdersForm({
   const [state, formAction] = useActionState(action, idleState);
   useActionToast(state);
   const err = (field: string) => fieldError(state, field);
+  // L'ora limite conta solo con «Anche in giornata»: il campo si vede solo lì.
+  const [leadDays, setLeadDays] = useState(String(defaults.minLeadDays));
   return (
     <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-5">
       <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4">
@@ -329,6 +342,27 @@ export function OnlineOrdersForm({
           <span className="text-sm text-muted-foreground">{t('enabledHint')}</span>
         </span>
       </label>
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-sm font-medium">{t('fulfillment')}</legend>
+        {STORE_FULFILLMENT_OPTIONS.map((option) => (
+          <label
+            key={option}
+            className="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+          >
+            <input
+              type="radio"
+              name="fulfillment"
+              value={option}
+              defaultChecked={defaults.fulfillment === option}
+              className="size-4 accent-primary"
+            />
+            {t(`fulfillmentOptions.${option}`)}
+          </label>
+        ))}
+        {err('fulfillment') ? (
+          <p className="text-sm text-destructive">{err('fulfillment')}</p>
+        ) : null}
+      </fieldset>
       <Field
         id="store-lead-days"
         label={t('leadDays')}
@@ -339,11 +373,56 @@ export function OnlineOrdersForm({
         <NativeSelect
           {...controlProps('store-lead-days', err('minLeadDays'), true)}
           name="minLeadDays"
-          defaultValue={String(defaults.minLeadDays)}
+          value={leadDays}
+          onChange={(event) => setLeadDays(event.target.value)}
         >
           {Array.from({ length: MARKETPLACE_ORDER_LIMITS.leadDaysMax + 1 }, (_, days) => (
             <option key={days} value={days}>
               {t('leadDaysOption', { count: days })}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      {leadDays === '0' ? (
+        <Field
+          id="store-same-day-cutoff"
+          label={t('sameDayCutoff')}
+          hint={t('sameDayCutoffHint')}
+          error={err('sameDayCutoff')}
+          className="sm:max-w-xs"
+          required
+        >
+          <Input
+            {...controlProps('store-same-day-cutoff', err('sameDayCutoff'), true)}
+            name="sameDayCutoff"
+            type="time"
+            step={900}
+            defaultValue={defaults.sameDayCutoff ?? DEFAULT_CUTOFF}
+            required
+          />
+        </Field>
+      ) : null}
+      <Field
+        id="store-accept-days"
+        label={t('acceptDays')}
+        hint={t('acceptDaysHint')}
+        error={err('acceptDays')}
+        className="sm:max-w-xs"
+      >
+        <NativeSelect
+          {...controlProps('store-accept-days', err('acceptDays'), true)}
+          name="acceptDays"
+          defaultValue={String(defaults.acceptDays)}
+        >
+          {Array.from(
+            {
+              length:
+                MARKETPLACE_ORDER_LIMITS.acceptDaysMax - MARKETPLACE_ORDER_LIMITS.acceptDaysMin + 1,
+            },
+            (_, index) => MARKETPLACE_ORDER_LIMITS.acceptDaysMin + index,
+          ).map((days) => (
+            <option key={days} value={days}>
+              {t('acceptDaysOption', { count: days })}
             </option>
           ))}
         </NativeSelect>

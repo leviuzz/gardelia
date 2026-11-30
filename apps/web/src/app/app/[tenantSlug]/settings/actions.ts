@@ -7,11 +7,13 @@
  */
 import {
   addDeliveryFeeTier,
+  addDeliveryClosure,
   addDeliveryWindow,
   changeMemberRole,
   getMailer,
   inviteMember,
   removeDeliveryFeeTier,
+  removeDeliveryClosure,
   removeDeliveryWindow,
   revokeInvitation,
   removeStoreImage,
@@ -20,6 +22,7 @@ import {
   setStoreImage,
   updateBuilderSettings,
   updateDeliverySettings,
+  updateDeliveryWindowDays,
   updateOnlineOrderSettings,
   updateOnlineStore,
   updateStoreArrange,
@@ -196,10 +199,59 @@ export async function addDeliveryWindowAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runTenantAction(slug, async ({ ctx, routes }) => {
-    await addDeliveryWindow(ctx, formDataToObject(formData));
+    await addDeliveryWindow(ctx, formDataToObject(formData, ['weekdays']));
     return {
       revalidate: [routes.settings.general, section(routes.orders.list())],
       success: 'settings.delivery.windowAdded',
+    };
+  });
+}
+
+/** «Cambia giorni» di una fascia (M4-1). */
+export async function updateDeliveryWindowDaysAction(
+  slug: string,
+  windowId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await updateDeliveryWindowDays(ctx, windowId, formDataToObject(formData, ['weekdays']));
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: 'settings.delivery.daysSaved',
+    };
+  });
+}
+
+/** «Aggiungi chiusura» (M4-1): il messaggio dice quanti ordini cadono in quei giorni. */
+export async function addDeliveryClosureAction(
+  slug: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const { openOrders } = await addDeliveryClosure(ctx, formDataToObject(formData));
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success:
+        openOrders > 0
+          ? (t) => t('settings.delivery.closureAddedOrders', { count: openOrders })
+          : 'settings.delivery.closureAdded',
+    };
+  });
+}
+
+export async function removeDeliveryClosureAction(
+  slug: string,
+  closureId: string,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await removeDeliveryClosure(ctx, closureId);
+    return {
+      revalidate: [routes.settings.general, section(routes.orders.list())],
+      success: 'settings.delivery.closureRemoved',
     };
   });
 }

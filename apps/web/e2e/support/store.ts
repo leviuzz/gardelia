@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { linkFrom, uniqueEmail, waitForEmail } from './mailbox';
 import { ownClientHeaders } from './network';
 
@@ -58,16 +58,58 @@ export async function closeStore(page: Page): Promise<void> {
   }
 }
 
-/** Il primo giorno che il campo propone e in cui la fioreria è aperta. */
-export async function pickOpenDay(shopper: Page, label: string): Promise<void> {
-  const input = shopper.getByLabel(label);
-  const min = (await input.getAttribute('min')) ?? '';
-  const day = new Date(`${min}T12:00:00Z`);
-  for (let attempt = 0; attempt < 7; attempt += 1) {
-    await input.fill(day.toISOString().slice(0, 10));
-    if ((await shopper.getByText('La florería no abre ese día: elige otro.').count()) === 0) return;
-    day.setUTCDate(day.getUTCDate() + 1);
+/** Il mese mostrato dal calendario (M4-1), per aspettare che cambi dopo una freccia. */
+function calendarTitle(calendar: Locator): Locator {
+  return calendar.locator('p[aria-live]');
+}
+
+/** Una freccia del calendario, aspettando che il mese cambi davvero. */
+async function moveMonth(
+  calendar: Locator,
+  arrow: 'Mes siguiente' | 'Mes anterior',
+): Promise<boolean> {
+  const button = calendar.getByRole('button', { name: arrow });
+  if (await button.isDisabled()) return false;
+  const before = (await calendarTitle(calendar).textContent()) ?? '';
+  await button.click();
+  await expect(calendarTitle(calendar)).not.toHaveText(before);
+  return true;
+}
+
+/**
+ * Il pulsante di un giorno ("AAAA-MM-GG") del calendario del modulo d'ordine, andando avanti o
+ * indietro di mese finché si vede.
+ */
+export async function showCalendarDay(calendar: Locator, date: string): Promise<Locator> {
+  await expect(calendar).toBeVisible();
+  const day = calendar.locator(`button[data-date="${date}"]`);
+  for (const arrow of ['Mes siguiente', 'Mes anterior'] as const) {
+    for (let step = 0; step < 3 && (await day.count()) === 0; step += 1) {
+      if (!(await moveMonth(calendar, arrow))) break;
+    }
   }
+  await expect(day).toBeVisible();
+  return day;
+}
+
+/**
+ * Il primo giorno aperto del calendario del modulo d'ordine (M4-1): il calendario si apre sul mese
+ * del primo giorno aperto; se in quel mese non ce n'è, si va avanti. Restituisce "AAAA-MM-GG".
+ */
+export async function pickOpenDay(shopper: Page, label: string): Promise<string> {
+  const calendar = shopper.getByRole('group', { name: label });
+  await expect(calendar).toBeVisible();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const day = calendar.locator('button[data-status="open"]').first();
+    if ((await day.count()) > 0) {
+      const date = (await day.getAttribute('data-date')) ?? '';
+      await day.click();
+      await expect(day).toHaveAttribute('aria-pressed', 'true');
+      return date;
+    }
+    if (!(await moveMonth(calendar, 'Mes siguiente'))) break;
+  }
+  throw new Error('nessun giorno aperto nel calendario');
 }
 
 /**

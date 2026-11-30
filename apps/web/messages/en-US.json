@@ -880,7 +880,7 @@
       "on": "On",
       "off": "Off",
       "enabled": "Receive orders from my online shop",
-      "enabledHint": "You get an email for every order. If nobody answers within 3 days, it cancels itself and we tell the customer.",
+      "enabledHint": "You get an email for every order. If nobody answers within the days you choose below, it cancels itself and we tell the customer.",
       "leadDays": "Minimum notice",
       "leadDaysHint": "The first day the customer can choose for delivery or pickup.",
       "leadDaysOption": "{count, plural, =0 {Same day} one {# day before} other {# days before}}",
@@ -894,7 +894,18 @@
       "notPublished": "Your shop is not published yet: orders will arrive once you publish it.",
       "save": "Save online orders",
       "staffCanAccept": "Staff can also accept and reject online orders",
-      "staffCanAcceptHint": "Accept, reject, propose another date, ask for confirmation and change an order waiting for acceptance. Staff can’t cancel accepted orders or record payments."
+      "staffCanAcceptHint": "Accept, reject, propose another date, ask for confirmation and change an order waiting for acceptance. Staff can’t cancel accepted orders or record payments.",
+      "fulfillment": "How you hand over orders",
+      "fulfillmentOptions": {
+        "both": "Delivery and in-store pickup",
+        "delivery": "Delivery only",
+        "pickup": "In-store pickup only"
+      },
+      "sameDayCutoff": "Same-day orders until",
+      "sameDayCutoffHint": "After this time the first day that can be chosen is tomorrow. It only applies with “Same day”.",
+      "acceptDays": "Time to accept",
+      "acceptDaysHint": "If nobody accepts the order in this time (or before the delivery day ends), it cancels itself and we tell the customer.",
+      "acceptDaysOption": "{count, plural, one {# day} other {# days}}"
     },
     "offMap": "Buyers searching their address can’t find your store yet, because your main store isn’t on the map. Only people searching your city find you.",
     "offMapAction": "Pick the address on the map",
@@ -1170,7 +1181,17 @@
       "title": "Design your bouquet",
       "body": "Choose your flowers, foliage and paper: see the price and the sketch before you order.",
       "cta": "Design my bouquet"
-    }
+    },
+    "factPickupFirstToday": "Pickup from today",
+    "factPickupFirstTomorrow": "Pickup from tomorrow",
+    "factPickupFirstDate": "Pickup from {date}",
+    "factPickupOnly": "In-store pickup only",
+    "factDeliveryOnly": "Delivery only",
+    "factClosure": "Closed {range}",
+    "closureRange": "from {from} to {to}",
+    "closureDay": "on {date}",
+    "windowOnDays": "{window} ({days})",
+    "closure": "The shop closes {range}: no deliveries or pickups on those days."
   },
   "timezones": {
     "America/Mexico_City": "Central Time (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -1846,12 +1867,12 @@
       "title": "Deliveries",
       "subtitle": "What’s suggested when you record an order. Each order keeps its own time and fee.",
       "closedDays": "Days the shop is closed",
-      "closedDaysHint": "If an order falls on one of these days, we’ll point it out when you record it.",
+      "closedDaysHint": "In your online store customers can’t choose these days. When you record an order in the shop, we point it out.",
       "defaultFee": "Usual delivery fee ({currency})",
       "defaultFeeHint": "Suggested on new delivery orders; you can change it on each one.",
       "saved": "Delivery settings saved.",
       "windowsTitle": "Time windows",
-      "windowsHint": "They show up as quick choices when you pick an order’s time. You can always enter another.",
+      "windowsHint": "They show up as quick choices when you pick an order’s time and, in your online store, on the days you choose.",
       "noWindows": "No time windows yet: when you record an order you type the time.",
       "windowStart": "From",
       "windowEnd": "To",
@@ -1872,7 +1893,29 @@
       "removeTier": "Remove the {tier} rate",
       "tierLimit": "You reached the maximum of {max} rates.",
       "tierAdded": "Rate added.",
-      "tierRemoved": "Rate removed."
+      "tierRemoved": "Rate removed.",
+      "windowDays": "Days",
+      "windowDaysHint": "On which days it’s offered.",
+      "everyDay": "Every day",
+      "changeDays": "Change days",
+      "changeDaysOf": "Change the days of the time window {window}",
+      "saveDays": "Save days",
+      "daysSaved": "Time window days saved.",
+      "closuresTitle": "Closures",
+      "closuresHint": "Vacations and holidays: on those days your customers can’t choose delivery or pickup in the online store. Orders you already have don’t change; in the shop we only point it out.",
+      "noClosures": "No closures planned.",
+      "closureFrom": "From",
+      "closureTo": "To",
+      "closureNote": "Note",
+      "closureNoteHint": "Only you and your team see it, for example “Christmas vacation”.",
+      "closureRangeHint": "For a single day, enter the same date twice. Up to 92 days, from today and within the next year.",
+      "addClosure": "Add closure",
+      "closureAdded": "Closure added.",
+      "closureAddedOrders": "{count, plural, one {Closure added. There is # order on those days: it doesn’t change, check it yourself.} other {Closure added. There are # orders on those days: they don’t change, check them yourself.}}",
+      "closureRemoved": "Closure removed: those days can be chosen again.",
+      "removeClosure": "Remove the closure {range}",
+      "closureOrders": "{count, plural, one {# order on those days} other {# orders on those days}}",
+      "closureLimit": "You already have {max} closures planned: remove one to add another."
     },
     "locationOnMap": "Your store is on the map: buyers who search their address find it, and distances are measured from here.",
     "locationOffMap": "Your store isn’t on the map: pick the address from the suggestions. Otherwise buyers searching by address won’t find it and distance fees can’t be calculated.",
@@ -2594,7 +2637,8 @@
       "notifyCustomerDemo": "Demo shop: the confirmation isn’t sent by email.",
       "notifyBuyer": "Email the customer",
       "notifyBuyerHint": "Only if something the customer sees changes: day, time window, address, recipient, card or delivery fee. We send them the order as it is now.",
-      "fromRequest": "The order is for request {number}: the customer follows it in their account and gets the confirmation email with how to pay."
+      "fromRequest": "The order is for request {number}: the customer follows it in their account and gets the confirmation email with how to pay.",
+      "closedDate": "You have a closure that day (Settings → Deliveries → Closures): online customers can't choose it. At the counter you can still record it."
     },
     "whatsapp": {
       "greeting": "Hi {name}, we confirm your order {number} from {shop}.",
@@ -2678,7 +2722,11 @@
       "toCollect": "To collect {amount}",
       "withCard": "with card",
       "allDone": "Everything for this day is out or handed over.",
-      "done": "{count, plural, one {# order already out} other {# orders already out}}"
+      "done": "{count, plural, one {# order already out} other {# orders already out}}",
+      "closureTitle": "Deliveries closed: {range}",
+      "closureBody": "In the online shop your customers can't choose this day, for delivery or pickup. The orders you already have stay as they are.",
+      "closureNote": "Note: {note}",
+      "closureManage": "Manage closures"
     },
     "production": {
       "title": "Production for the day",
@@ -2704,7 +2752,9 @@
       "subtitle": "Deliveries and pickups by day. Tap a day to see its orders.",
       "previous": "Previous month",
       "next": "Next month",
-      "dayLabel": "{date}: {deliveries} to deliver, {pickups} in store"
+      "dayLabel": "{date}: {deliveries} to deliver, {pickups} in store",
+      "closedDayLabel": "{label}, deliveries closed",
+      "closedLegend": "Deliveries closed: no online orders"
     },
     "route": {
       "title": "Route for the day",
@@ -2757,7 +2807,7 @@
       "accepted": "Order accepted: we emailed the customer.",
       "badge": "Online",
       "panelTitle": "Online order to accept",
-      "panelBody": "Check the products, date, delivery method and fee. If you change something, ask the customer to confirm it: they see it in their account and answer there. When you accept it, we send them the total and how to pay you. If nobody answers within {days} days, it cancels itself.",
+      "panelBody": "Check the products, date, delivery and delivery cost. If you change anything, ask the customer to confirm: they see it in their account and answer there. When you accept it we send them the total and how to pay you. If nobody answers before the deadline below, it cancels itself.",
       "accept": "Accept order",
       "reject": "Decline",
       "rejectTitle": "Decline the order",
@@ -3532,7 +3582,7 @@
       "photoCaption": "Here’s your bouquet",
       "receivedBy": "Received by {name}.",
       "sent": "Done! We sent your order to {shop}. We’ll email you when they accept it.",
-      "waiting": "Waiting for {shop} to accept your order. If they don’t answer within {days} days, we cancel it and let you know. Don’t pay anything yet.",
+      "waiting": "Waiting for {shop} to accept your order. If they don’t answer within {days, plural, one {# day} other {# days}}, we cancel it and let you know. Don’t pay anything yet.",
       "cancelReason": "Reason: {reason}",
       "howToPay": "How to pay",
       "payWith": "The shop accepts: {methods}.",
@@ -4108,7 +4158,7 @@
     "contactPhone": "Your phone",
     "contactPhoneHint": "So the shop can call you if needed.",
     "howItWorks": "What happens next?",
-    "acceptFirst": "{shop} reviews your order and we email you as soon as they accept it, with the total and how to pay. If they don’t answer within {days} days, we cancel it and let you know.",
+    "acceptFirst": "{shop} reviews your order and we email you as soon as they accept it, with the total and how to pay. If they don’t answer within {days, plural, one {# day} other {# days}}, we cancel it and let you know.",
     "payDirect": "You pay the shop directly ({methods}). Don’t pay anything yet: we’ll give you the payment details once they accept your order.",
     "payDirectNoMethods": "You pay the shop directly: they’ll tell you how when they accept. Don’t pay anything yet.",
     "dataShared": "We share your name, your email ({email}) and your phone with {shop} to handle this order.",
@@ -4122,7 +4172,12 @@
       "out_of_zone": "The shop doesn’t deliver that far: choose another address or pick up at the shop.",
       "item_unavailable": "A product you chose is no longer available: remove it and send your order again.",
       "item_gone": "No longer available: set it to 0 to remove it.",
-      "arrange_problem": "Check the bouquet arrangement on your products: the shop changed it."
+      "arrange_problem": "Check the bouquet arrangement on your products: the shop changed it.",
+      "closed_date": "The shop is closed that day: choose another.",
+      "past_cutoff": "No more orders for today: choose another day.",
+      "window_not_that_day": "That time isn’t available that day: choose another.",
+      "window_started": "That time has already started: choose a later one or another day.",
+      "mode_unavailable": "The shop no longer offers this option: choose the other one."
     },
     "conflict": {
       "closed": "This shop is not taking online orders right now.",
@@ -4167,7 +4222,25 @@
       "remove": "Remove",
       "removed": "You removed your bouquet from the order.",
       "addBack": "Add it back"
-    }
+    },
+    "calendar": {
+      "previous": "Previous month",
+      "next": "Next month",
+      "dayLabel": "{date}: {status}",
+      "status": {
+        "open": "available",
+        "too_soon": "not yet: the shop needs more notice",
+        "closed": "the shop is closed",
+        "past_cutoff": "no more orders for today",
+        "out_of_range": "can’t be chosen"
+      },
+      "hint": "Crossed-out days can’t be chosen. You can order up to 60 days ahead.",
+      "chosen": "You chose: {date}",
+      "pickDay": "Choose a day in the calendar.",
+      "sameDayCutoff": "Same-day orders until {time}."
+    },
+    "onlyDelivery": "This shop only delivers.",
+    "onlyPickup": "This shop only hands orders over in store: you pick it up."
   },
   "legal": {
     "linksLabel": "Legal documents",

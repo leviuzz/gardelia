@@ -17,24 +17,26 @@ test.describe('ajustes de entrega (propietario)', () => {
       await existing.click();
       await expect(page.getByText('Franja quitada.')).toBeVisible();
     }
-    await page.getByLabel('Desde').fill('12:00');
-    await page.getByLabel('Hasta').fill('11:00');
+    await page.getByRole('textbox', { name: 'Desde', exact: true }).fill('12:00');
+    await page.getByRole('textbox', { name: 'Hasta', exact: true }).fill('11:00');
     await page.getByRole('button', { name: 'Agregar franja' }).click();
     // L'errore sotto il campo (niente toast doppio: lo controlla errors.spec.ts con la CPU lenta).
     await expect(page.locator('#window-end-error')).toHaveText(
       'Indica la hora de inicio y la de fin, en orden.',
     );
-    await page.getByLabel('Desde').fill('09:00');
-    await page.getByLabel('Hasta').fill('12:00');
+    await page.getByRole('textbox', { name: 'Desde', exact: true }).fill('09:00');
+    await page.getByRole('textbox', { name: 'Hasta', exact: true }).fill('12:00');
     await page.getByRole('button', { name: 'Agregar franja' }).click();
     await expect(page.getByText('Franja agregada.')).toBeVisible();
     await expect(page.getByText('09:00 a 12:00')).toBeVisible();
 
-    await page.getByRole('checkbox', { name: 'Domingo' }).check();
+    // I giorni di chiusura (la fascia nuova ha anche lei le caselle dei giorni, M4-1).
+    const closedDays = page.getByRole('group', { name: 'Días en que la florería no abre' });
+    await closedDays.getByRole('checkbox', { name: 'Domingo' }).check();
     await page.getByRole('textbox', { name: 'Costo de envío habitual (MXN)' }).fill('80');
     await page
       .locator('form')
-      .filter({ has: page.getByRole('checkbox', { name: 'Domingo' }) })
+      .filter({ has: closedDays })
       .getByRole('button', { name: 'Guardar' })
       .click();
     await expect(page.getByText('Ajustes de entrega guardados.')).toBeVisible();

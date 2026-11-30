@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectFitsAt320 } from './support/floral-care';
 import { linkFrom, uniqueEmail, waitForEmail } from './support/mailbox';
 import { ownClientHeaders } from './support/network';
-import { closeStore, ensurePublishedWithOrders, setItemOnline } from './support/store';
+import { closeStore, ensurePublishedWithOrders, pickOpenDay, setItemOnline } from './support/store';
 
 /**
  * La vetrina che vende (marketplace, blocco M1-1, ADR-087). La fioreria mette in evidenza il ramo,
@@ -177,8 +177,7 @@ test.describe('vitrina que vende (cliente y florería)', () => {
 
     await shopper.getByRole('button', { name: 'Continuar' }).click();
     await shopper.getByRole('radio', { name: 'Recoger en la tienda' }).check();
-    const pickupInput = shopper.getByLabel('Día para recoger');
-    await pickupInput.fill((await pickupInput.getAttribute('min')) ?? '');
+    await pickOpenDay(shopper, 'Día para recoger');
     await shopper.getByRole('button', { name: 'Continuar' }).click();
     await shopper.getByLabel('Mensaje de la tarjeta').fill('¡Felicidades, Paty!');
     await shopper.getByLabel('Firma').fill('Renata');

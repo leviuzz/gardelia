@@ -880,7 +880,7 @@
       "on": "Activos",
       "off": "Desactivados",
       "enabled": "Recibir pedidos desde mi tienda en línea",
-      "enabledHint": "Te llega un correo con cada pedido. Si nadie responde en 3 días, se cancela solo y le avisamos al cliente.",
+      "enabledHint": "Te llega un correo con cada pedido. Si nadie responde en los días que elijas abajo, se cancela solo y le avisamos al cliente.",
       "leadDays": "Anticipación mínima",
       "leadDaysHint": "El primer día que el cliente puede elegir para la entrega o la recolección.",
       "leadDaysOption": "{count, plural, =0 {Para el mismo día} one {# día antes} other {# días antes}}",
@@ -894,7 +894,18 @@
       "notPublished": "Tu tienda todavía no está publicada: los pedidos llegarán cuando la publiques.",
       "save": "Guardar pedidos en línea",
       "staffCanAccept": "El personal también puede aceptar y rechazar pedidos en línea",
-      "staffCanAcceptHint": "Aceptar, rechazar, proponer otra fecha, pedir confirmación y cambiar un pedido por aceptar. No cancela pedidos ya aceptados ni registra pagos."
+      "staffCanAcceptHint": "Aceptar, rechazar, proponer otra fecha, pedir confirmación y cambiar un pedido por aceptar. No cancela pedidos ya aceptados ni registra pagos.",
+      "fulfillment": "Cómo entregas",
+      "fulfillmentOptions": {
+        "both": "A domicilio y recolección en tienda",
+        "delivery": "Solo a domicilio",
+        "pickup": "Solo recolección en tienda"
+      },
+      "sameDayCutoff": "Pedidos para hoy hasta las",
+      "sameDayCutoffHint": "Después de esta hora, el primer día que se puede elegir es mañana. Solo cuenta con «Para el mismo día».",
+      "acceptDays": "Tiempo para aceptar",
+      "acceptDaysHint": "Si nadie acepta el pedido en este tiempo (o antes de que acabe el día de entrega), se cancela solo y le avisamos al cliente.",
+      "acceptDaysOption": "{count, plural, one {# día} other {# días}}"
     },
     "offMap": "Quien busca su dirección todavía no encuentra tu tienda, porque tu tienda principal no está en el mapa. Solo te encuentra quien busca tu ciudad.",
     "offMapAction": "Elegir la dirección en el mapa",
@@ -1170,7 +1181,17 @@
       "title": "Diseña tu ramo",
       "body": "Elige tus flores, el follaje y el papel: ves el precio y el boceto antes de pedir.",
       "cta": "Diseñar mi ramo"
-    }
+    },
+    "factPickupFirstToday": "Recoge desde hoy",
+    "factPickupFirstTomorrow": "Recoge desde mañana",
+    "factPickupFirstDate": "Recoge desde el {date}",
+    "factPickupOnly": "Solo recoger en tienda",
+    "factDeliveryOnly": "Solo entrega a domicilio",
+    "factClosure": "Cerrado {range}",
+    "closureRange": "del {from} al {to}",
+    "closureDay": "el {date}",
+    "windowOnDays": "{window} ({days})",
+    "closure": "La florería cierra {range}: esos días no hay entregas ni recolecciones."
   },
   "timezones": {
     "America/Mexico_City": "Tiempo del Centro (CDMX, Aguascalientes, Guadalajara, Monterrey)",
@@ -1846,12 +1867,12 @@
       "title": "Entregas",
       "subtitle": "Lo que se propone al registrar un pedido. Cada pedido guarda su propio horario y costo.",
       "closedDays": "Días en que la florería no abre",
-      "closedDaysHint": "Si un pedido cae en uno de estos días, te lo avisamos al registrarlo.",
+      "closedDaysHint": "En tu tienda en línea los clientes no pueden elegir estos días. Al registrar un pedido en la florería, te lo avisamos.",
       "defaultFee": "Costo de envío habitual ({currency})",
       "defaultFeeHint": "Se propone en los pedidos nuevos a domicilio; puedes cambiarlo en cada uno.",
       "saved": "Ajustes de entrega guardados.",
       "windowsTitle": "Franjas horarias",
-      "windowsHint": "Aparecen como opciones rápidas al elegir el horario de un pedido. Siempre puedes poner otro.",
+      "windowsHint": "Aparecen como opciones rápidas al elegir el horario de un pedido y, en tu tienda en línea, en los días que elijas.",
       "noWindows": "Aún no tienes franjas: al registrar un pedido escribes la hora a mano.",
       "windowStart": "Desde",
       "windowEnd": "Hasta",
@@ -1872,7 +1893,29 @@
       "removeTier": "Quitar la tarifa {tier}",
       "tierLimit": "Llegaste al máximo de {max} tarifas.",
       "tierAdded": "Tarifa agregada.",
-      "tierRemoved": "Tarifa quitada."
+      "tierRemoved": "Tarifa quitada.",
+      "windowDays": "Días",
+      "windowDaysHint": "En qué días se ofrece.",
+      "everyDay": "Todos los días",
+      "changeDays": "Cambiar días",
+      "changeDaysOf": "Cambiar los días de la franja {window}",
+      "saveDays": "Guardar días",
+      "daysSaved": "Días de la franja guardados.",
+      "closuresTitle": "Cierres",
+      "closuresHint": "Vacaciones y días festivos: en esos días tus clientes no pueden elegir ni entrega ni recolección en la tienda en línea. Los pedidos que ya tienes no cambian; en la florería solo te lo avisamos.",
+      "noClosures": "No hay cierres programados.",
+      "closureFrom": "Desde el",
+      "closureTo": "Hasta el",
+      "closureNote": "Nota",
+      "closureNoteHint": "Solo la ven tú y tu equipo, por ejemplo «Vacaciones de Navidad».",
+      "closureRangeHint": "Para un solo día, pon la misma fecha dos veces. Hasta 92 días, desde hoy y dentro del próximo año.",
+      "addClosure": "Agregar cierre",
+      "closureAdded": "Cierre agregado.",
+      "closureAddedOrders": "{count, plural, one {Cierre agregado. Hay # pedido en esos días: no cambia, revísalo tú.} other {Cierre agregado. Hay # pedidos en esos días: no cambian, revísalos tú.}}",
+      "closureRemoved": "Cierre quitado: esos días se pueden elegir otra vez.",
+      "removeClosure": "Quitar el cierre {range}",
+      "closureOrders": "{count, plural, one {# pedido en esos días} other {# pedidos en esos días}}",
+      "closureLimit": "Ya tienes {max} cierres programados: quita alguno para agregar otro."
     },
     "locationOnMap": "Tu tienda está en el mapa: quien busca su dirección la encuentra y las distancias se miden desde aquí.",
     "locationOffMap": "Tu tienda no está en el mapa: elige la dirección en las sugerencias. Si no, quien busca por dirección no la encuentra y el costo por distancia no se calcula.",
@@ -2594,7 +2637,8 @@
       "notifyCustomerDemo": "Florería de demostración: la confirmación no se envía por correo.",
       "notifyBuyer": "Avisar al cliente por correo",
       "notifyBuyerHint": "Solo si cambia algo que el cliente ve: día, horario, dirección, quién recibe, tarjeta o costo de envío. Le mandamos el pedido como queda.",
-      "fromRequest": "El pedido es de la solicitud {number}: el cliente lo sigue en su cuenta y le llega el correo de confirmación con cómo pagar."
+      "fromRequest": "El pedido es de la solicitud {number}: el cliente lo sigue en su cuenta y le llega el correo de confirmación con cómo pagar.",
+      "closedDate": "Ese día tienes un cierre (Ajustes → Entregas → Cierres): tus clientes en línea no lo pueden elegir. En mostrador puedes registrarlo igual."
     },
     "whatsapp": {
       "greeting": "Hola {name}, te confirmamos tu pedido {number} de {shop}.",
@@ -2678,7 +2722,11 @@
       "toCollect": "Por cobrar {amount}",
       "withCard": "con tarjeta",
       "allDone": "Todo lo de este día ya salió o se entregó.",
-      "done": "{count, plural, one {Ya salió # pedido} other {Ya salieron # pedidos}}"
+      "done": "{count, plural, one {Ya salió # pedido} other {Ya salieron # pedidos}}",
+      "closureTitle": "Entregas cerradas: {range}",
+      "closureBody": "En la tienda en línea tus clientes no pueden elegir este día, ni para entrega ni para recoger. Los pedidos que ya tienes se quedan como están.",
+      "closureNote": "Nota: {note}",
+      "closureManage": "Administrar cierres"
     },
     "production": {
       "title": "Producción del día",
@@ -2704,7 +2752,9 @@
       "subtitle": "Entregas y recolecciones por día. Toca un día para ver sus pedidos.",
       "previous": "Mes anterior",
       "next": "Mes siguiente",
-      "dayLabel": "{date}: {deliveries} a domicilio, {pickups} en tienda"
+      "dayLabel": "{date}: {deliveries} a domicilio, {pickups} en tienda",
+      "closedDayLabel": "{label}, entregas cerradas",
+      "closedLegend": "Entregas cerradas: sin pedidos en línea"
     },
     "route": {
       "title": "Ruta del día",
@@ -2757,7 +2807,7 @@
       "accepted": "Pedido aceptado: le avisamos al cliente por correo.",
       "badge": "En línea",
       "panelTitle": "Pedido en línea por aceptar",
-      "panelBody": "Revisa productos, fecha, entrega y costo de envío. Si cambias algo, pídele al cliente que lo confirme: lo ve en su cuenta y responde ahí. Al aceptarlo le enviamos el total y cómo pagarte. Si nadie responde en {days} días, se cancela solo.",
+      "panelBody": "Revisa productos, fecha, entrega y costo de envío. Si cambias algo, pídele al cliente que lo confirme: lo ve en su cuenta y responde ahí. Al aceptarlo le enviamos el total y cómo pagarte. Si nadie responde antes del límite de abajo, se cancela solo.",
       "accept": "Aceptar pedido",
       "reject": "Rechazar",
       "rejectTitle": "Rechazar el pedido",
@@ -3532,7 +3582,7 @@
       "photoCaption": "Así quedó tu ramo",
       "receivedBy": "Lo recibió {name}.",
       "sent": "¡Listo! Enviamos tu pedido a {shop}. Te avisamos por correo cuando lo acepte.",
-      "waiting": "Esperando que {shop} acepte tu pedido. Si no responde en {days} días, lo cancelamos y te avisamos. Todavía no pagues nada.",
+      "waiting": "Esperando que {shop} acepte tu pedido. Si no responde en {days, plural, one {# día} other {# días}}, lo cancelamos y te avisamos. Todavía no pagues nada.",
       "cancelReason": "Motivo: {reason}",
       "howToPay": "Cómo pagar",
       "payWith": "La florería acepta: {methods}.",
@@ -4108,7 +4158,7 @@
     "contactPhone": "Tu teléfono",
     "contactPhoneHint": "Para que la florería pueda llamarte si hace falta.",
     "howItWorks": "¿Qué pasa después?",
-    "acceptFirst": "{shop} revisa tu pedido y te escribimos en cuanto lo acepte, con el total y cómo pagar. Si no responde en {days} días, lo cancelamos y te avisamos.",
+    "acceptFirst": "{shop} revisa tu pedido y te escribimos en cuanto lo acepte, con el total y cómo pagar. Si no responde en {days, plural, one {# día} other {# días}}, lo cancelamos y te avisamos.",
     "payDirect": "Le pagas directo a la florería ({methods}). Todavía no pagues nada: te damos los datos para pagar cuando acepte tu pedido.",
     "payDirectNoMethods": "Le pagas directo a la florería: te dirá cómo al aceptar. Todavía no pagues nada.",
     "dataShared": "Compartimos tu nombre, tu correo ({email}) y tu teléfono con {shop} para atender este pedido.",
@@ -4122,7 +4172,12 @@
       "out_of_zone": "La florería no entrega tan lejos: elige otra dirección o recoger en la tienda.",
       "item_unavailable": "Un producto que elegiste ya no está disponible: quítalo y vuelve a enviar el pedido.",
       "item_gone": "Ya no está disponible: pon 0 para quitarlo.",
-      "arrange_problem": "Revisa «Ármalo en ramo» en tus productos: la florería lo cambió."
+      "arrange_problem": "Revisa «Ármalo en ramo» en tus productos: la florería lo cambió.",
+      "closed_date": "La florería está cerrada ese día: elige otro.",
+      "past_cutoff": "Por hoy ya no se reciben pedidos: elige otro día.",
+      "window_not_that_day": "Ese horario no está disponible ese día: elige otro.",
+      "window_started": "Ese horario ya empezó: elige uno más tarde u otro día.",
+      "mode_unavailable": "La florería ya no ofrece esta opción: elige la otra."
     },
     "conflict": {
       "closed": "Esta florería no está recibiendo pedidos en línea por ahora.",
@@ -4167,7 +4222,25 @@
       "remove": "Quitar",
       "removed": "Quitaste tu ramo del pedido.",
       "addBack": "Volver a agregar"
-    }
+    },
+    "calendar": {
+      "previous": "Mes anterior",
+      "next": "Mes siguiente",
+      "dayLabel": "{date}: {status}",
+      "status": {
+        "open": "disponible",
+        "too_soon": "todavía no: la florería necesita más anticipación",
+        "closed": "la florería está cerrada",
+        "past_cutoff": "por hoy ya no se reciben pedidos",
+        "out_of_range": "no se puede elegir"
+      },
+      "hint": "Los días tachados no se pueden elegir. Puedes pedir hasta 60 días antes.",
+      "chosen": "Elegiste: {date}",
+      "pickDay": "Elige un día en el calendario.",
+      "sameDayCutoff": "Pedidos para hoy hasta las {time}."
+    },
+    "onlyDelivery": "Esta florería solo entrega a domicilio.",
+    "onlyPickup": "Esta florería solo entrega en la tienda: lo recoges tú."
   },
   "legal": {
     "linksLabel": "Documentos legales",

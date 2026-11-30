@@ -12,7 +12,7 @@ import { money } from './format';
 type Translator = Awaited<ReturnType<typeof getTranslations<'publicStore'>>>;
 type Formatter = Awaited<ReturnType<typeof getFormatter>>;
 
-export type StoreFactKind = 'orders' | 'firstDay' | 'fee' | 'pickup';
+export type StoreFactKind = 'orders' | 'firstDay' | 'fee' | 'pickup' | 'closure';
 
 /**
  * Le cose utili in alto nella vetrina (M1): ordini online, primo giorno di consegna, costo e
@@ -24,14 +24,44 @@ export function storeFacts(
   format: Formatter,
 ): { readonly kind: StoreFactKind; readonly label: string }[] {
   const facts: { kind: StoreFactKind; label: string }[] = [];
+  const { offersDelivery, offersPickup } = store.delivery;
   const canOrder = store.ordersEnabled && store.delivery.firstDate !== null;
   if (canOrder) facts.push({ kind: 'orders', label: t('factOrders') });
-  const firstDay = firstDayLabel(store.delivery, t, format);
+  const firstDay = firstDayLabel(store.delivery, t, format, offersDelivery ? 'delivery' : 'pickup');
   if (canOrder && firstDay) facts.push({ kind: 'firstDay', label: firstDay });
   const fmt = (minor: number) => money(minor, store.currency, store.locale);
-  facts.push({ kind: 'fee', label: feeSummaryLabel(store.delivery.feeSummary, fmt, t) });
-  if (store.address) facts.push({ kind: 'pickup', label: t('factPickup') });
+  // M4-1: solo i modi che la fioreria offre.
+  if (offersDelivery) {
+    facts.push({ kind: 'fee', label: feeSummaryLabel(store.delivery.feeSummary, fmt, t) });
+  }
+  if (offersPickup && store.address) {
+    facts.push({ kind: 'pickup', label: offersDelivery ? t('factPickup') : t('factPickupOnly') });
+  } else if (!offersPickup) {
+    facts.push({ kind: 'pickup', label: t('factDeliveryOnly') });
+  }
+  const closure = closureRangeLabel(store.delivery.nextClosure, t, format);
+  if (closure) facts.push({ kind: 'closure', label: t('factClosure', { range: closure }) });
   return facts;
+}
+
+/** «del 24 al 26 de diciembre» o «el 25 de diciembre» di una chiusura (solo le date), o null. */
+export function closureRangeLabel(
+  closure: { readonly startDate: string; readonly endDate: string } | null,
+  t: Translator,
+  format: Formatter,
+): string | null {
+  const start = parseIsoDate(closure?.startDate);
+  const end = parseIsoDate(closure?.endDate);
+  if (!start || !end) return null;
+  const label = (date: typeof start) =>
+    format.dateTime(new Date(Date.UTC(date.year, date.month - 1, date.day, 12)), {
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    });
+  return closure!.startDate === closure!.endDate
+    ? t('closureDay', { date: label(start) })
+    : t('closureRange', { from: label(start), to: label(end) });
 }
 
 /** Il costo di consegna in una riga (testata della vetrina, schede della ricerca). */
@@ -49,19 +79,23 @@ export function feeSummaryLabel(
       : t('factFeeConfirm');
 }
 
-/** «Entrega desde hoy / mañana / el jueves 27 de noviembre», o null senza un giorno. */
+/**
+ * «Entrega desde hoy / mañana / el jueves 27 de noviembre» (o «Recoge desde…» per chi offre solo il
+ * ritiro, M4-1), o null senza un giorno.
+ */
 export function firstDayLabel(
   delivery: { readonly firstDate: string | null; readonly today: string },
   t: Translator,
   format: Formatter,
+  mode: 'delivery' | 'pickup' = 'delivery',
 ) {
   const first = parseIsoDate(delivery.firstDate);
   const today = parseIsoDate(delivery.today);
   if (!first || !today) return null;
   const days = daysBetween(today, first);
-  if (days <= 0) return t('factFirstToday');
-  if (days === 1) return t('factFirstTomorrow');
-  return t('factFirstDate', {
+  if (days <= 0) return mode === 'pickup' ? t('factPickupFirstToday') : t('factFirstToday');
+  if (days === 1) return mode === 'pickup' ? t('factPickupFirstTomorrow') : t('factFirstTomorrow');
+  return t(mode === 'pickup' ? 'factPickupFirstDate' : 'factFirstDate', {
     date: format.dateTime(new Date(Date.UTC(first.year, first.month - 1, first.day, 12)), {
       weekday: 'long',
       day: 'numeric',

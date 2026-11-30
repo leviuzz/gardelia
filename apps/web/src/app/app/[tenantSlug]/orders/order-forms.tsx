@@ -122,6 +122,12 @@ export interface CustomerNotice {
   readonly demo: boolean;
 }
 
+/** Una chiusura per data della fioreria (M4-1), "AAAA-MM-GG" comprese. */
+export interface ClosureOption {
+  readonly startDate: string;
+  readonly endDate: string;
+}
+
 function windowKey(window: { readonly start: string; readonly end: string }): string {
   return `${window.start}-${window.end}`;
 }
@@ -133,6 +139,7 @@ function ScheduleFields({
   defaults,
   windows,
   closedWeekdays,
+  closures,
   error,
 }: {
   readonly idPrefix: string;
@@ -144,6 +151,7 @@ function ScheduleFields({
   };
   readonly windows: readonly WindowOption[];
   readonly closedWeekdays: readonly number[];
+  readonly closures: readonly ClosureOption[];
   readonly error: (field: string) => string | undefined;
 }) {
   const t = useTranslations('orders');
@@ -157,6 +165,10 @@ function ScheduleFields({
   });
   const chosenWindow = windows.find((window) => windowKey(window) === windowChoice);
   const closedDay = isClosedOn(date, closedWeekdays);
+  // M4-1: una chiusura per data (ferie, festivi) vale più del giorno della settimana.
+  const closedDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    closures.some((closure) => closure.startDate <= date && date <= closure.endDate);
   return (
     <div className="grid gap-4">
       <Field
@@ -176,10 +188,12 @@ function ScheduleFields({
           required
         />
       </Field>
-      {closedDay ? (
-        <Alert variant="warning">
+      {closedDate || closedDay ? (
+        <Alert variant="warning" data-testid={`${idPrefix}-closed-warning`}>
           <TriangleExclamationPoint aria-hidden="true" />
-          <AlertDescription>{t('form.closedDay')}</AlertDescription>
+          <AlertDescription>
+            {closedDate ? t('form.closedDate') : t('form.closedDay')}
+          </AlertDescription>
         </Alert>
       ) : null}
 
@@ -267,6 +281,7 @@ export function FulfillmentForm({
   formKey,
   windows,
   closedWeekdays,
+  closures,
   distance = null,
   customerNotice = null,
   notifyBuyer = false,
@@ -284,6 +299,8 @@ export function FulfillmentForm({
   readonly windows: readonly WindowOption[];
   /** Giorni di chiusura (0 = domenica): avviso, non blocco. */
   readonly closedWeekdays: readonly number[];
+  /** Chiusure per data (M4-1): avviso, non blocco. */
+  readonly closures: readonly ClosureOption[];
   /** Con le fasce di distanza: pulsante che propone il costo (si può sempre cambiare). */
   readonly distance?: DistancePricing | null;
   /** Casella "Enviar la confirmación" (non nella modifica di un ordine già confermato). */
@@ -336,6 +353,7 @@ export function FulfillmentForm({
         defaults={defaults}
         windows={windows}
         closedWeekdays={closedWeekdays}
+        closures={closures}
         error={err}
       />
 
@@ -919,6 +937,7 @@ export function ProposeOrderDateDialog({
   defaults,
   windows,
   closedWeekdays,
+  closures,
   freeDelivery,
 }: {
   readonly action: Action;
@@ -930,6 +949,7 @@ export function ProposeOrderDateDialog({
   };
   readonly windows: readonly WindowOption[];
   readonly closedWeekdays: readonly number[];
+  readonly closures: readonly ClosureOption[];
   readonly freeDelivery: boolean;
 }) {
   const t = useTranslations('orders.changes');
@@ -957,6 +977,7 @@ export function ProposeOrderDateDialog({
             defaults={defaults}
             windows={windows}
             closedWeekdays={closedWeekdays}
+            closures={closures}
             error={err}
           />
           {freeDelivery ? (
