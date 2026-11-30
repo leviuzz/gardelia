@@ -31,6 +31,24 @@ describe('mercati', () => {
     expect(normalizePhone(input, 'MX')).toBe(expected);
   });
 
+  it.each([
+    ['+55 1234 5678', '+525512345678'],
+    ['+81 8123 4567', '+528181234567'],
+    ['0033 1234 5678', '+523312345678'],
+  ])(
+    '10 cifre messicane scritte con il «+» restano messicane: %s (revisione di M8)',
+    (input, expected) => {
+      expect(normalizePhone(input, 'MX')).toBe(expected);
+    },
+  );
+
+  it('un numero degli Stati Uniti o del Canada ha 11 cifre; gli altri paesi come prima', () => {
+    expect(normalizePhone('+1 512 555 013', 'MX')).toBeNull();
+    expect(normalizePhone('+1 512 555 01345', 'MX')).toBeNull();
+    expect(normalizePhone('+44 20 7946 0958', 'MX')).toBe('+442079460958');
+    expect(normalizePhone('+39 333 123 4567', 'MX')).toBe('+393331234567');
+  });
+
   it('con il prefisso del Messico valgono sempre le regole del Messico', () => {
     expect(normalizePhone('+52 449 123 456', 'MX')).toBeNull();
     expect(normalizePhone('+52 1 449 123 4567', 'MX')).toBe('+524491234567');

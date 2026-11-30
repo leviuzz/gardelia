@@ -4,6 +4,7 @@
  * Questi test usano il ruolo applicativo (DATABASE_URL → TEST_DATABASE_URL).
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   checkRlsSafety,
@@ -4543,6 +4544,95 @@ describe('M8-2: opinioni, la prima risposta e l’email del giorno dopo (ADR-094
       tx.order.findFirst({ where: { id: order.id }, select: { firstResponseAt: true } }),
     );
     expect(row?.firstResponseAt?.toISOString()).toBe(at.toISOString());
+  });
+
+  it('la prima risposta degli ordini di prima: il riempimento apre la RLS (revisione di M8)', async () => {
+    const migration = (name: string) =>
+      readFileSync(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8');
+    /** Le istruzioni di un file SQL di dati (senza corpi di funzione): una per «;» a fine riga. */
+    const statements = (sql: string) =>
+      sql
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('--'))
+        .join('\n')
+        .split(/;\s*(?:\n|$)/)
+        .map((statement) => statement.trim())
+        .filter(Boolean);
+    const reviews = migration('20261130220000_order_reviews');
+    const start = reviews.indexOf('UPDATE "Order" o\nSET "firstResponseAt"');
+    const oldBackfill = reviews.slice(start, reviews.indexOf(';', start));
+    expect(start).toBeGreaterThan(0);
+
+    // Un ordine online di prima, accettato dalla squadra due giorni fa, senza "firstResponseAt".
+    const member = await createTestUser(db, { name: 'Gerente primera respuesta' });
+    const buyer = await createTestUser(db, { name: 'Compra primera respuesta' });
+    const order = await deliveredOrder(tenantA.tenantId, buyer, 40 * HOUR);
+    const placedAt = new Date(Date.now() - 50 * HOUR);
+    const acceptedAt = new Date(Date.now() - 48 * HOUR);
+    await withSystemContext(db, { reason: 'test fixture: accepted before M8' }, (tx) =>
+      tx.orderStatusEvent.createMany({
+        data: [
+          {
+            tenantId: tenantA.tenantId,
+            orderId: order.id,
+            fromStatus: null,
+            toStatus: 'PENDING_ACCEPTANCE',
+            createdById: buyer.id,
+            createdAt: placedAt,
+          },
+          {
+            tenantId: tenantA.tenantId,
+            orderId: order.id,
+            fromStatus: 'PENDING_ACCEPTANCE',
+            toStatus: 'CONFIRMED',
+            createdById: member.id,
+            createdAt: acceptedAt,
+          },
+        ],
+      }),
+    );
+
+    const ownerUrl = process.env.DATABASE_MIGRATION_URL;
+    if (!ownerUrl) throw new Error('DATABASE_MIGRATION_URL mancante nei test di integrazione');
+    const owner = createDbClient({ connectionString: ownerUrl, poolMax: 1 });
+    const rollback = new Error('rollback');
+    try {
+      // Tutto in una transazione annullata: il database dei test è condiviso con gli altri file.
+      await owner
+        .$transaction(async (tx) => {
+          const read = async () => {
+            await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', 'on', true)`);
+            const rows = await tx.$queryRawUnsafe<{ first: Date | null }[]>(
+              `SELECT "firstResponseAt" AS first FROM "Order" WHERE id = $1::uuid`,
+              order.id,
+            );
+            await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', '', true)`);
+            return rows[0]?.first ?? null;
+          };
+          // Il riempimento di order_reviews così com'era: il proprietario è soggetto alla RLS
+          // forzata e non vede righe.
+          expect(await tx.$executeRawUnsafe(oldBackfill)).toBe(0);
+          expect(await read()).toBeNull();
+          // La migrazione nuova apre la RLS: la prima risposta è l'accettazione della squadra.
+          const fix = statements(migration('20261130235000_order_first_response_backfill'));
+          expect(fix).toHaveLength(3);
+          for (const statement of fix) await tx.$executeRawUnsafe(statement);
+          expect((await read())?.toISOString()).toBe(acceptedAt.toISOString());
+          // Si può rieseguire: niente cambia, e la RLS è di nuovo chiusa.
+          for (const statement of fix) await tx.$executeRawUnsafe(statement);
+          expect((await read())?.toISOString()).toBe(acceptedAt.toISOString());
+          const bypass = await tx.$queryRawUnsafe<{ value: string }[]>(
+            `SELECT coalesce(current_setting('app.bypass_rls', true), '') AS value`,
+          );
+          expect(bypass[0]?.value).toBe('');
+          throw rollback;
+        })
+        .catch((error: unknown) => {
+          if (error !== rollback) throw error;
+        });
+    } finally {
+      await owner.$disconnect();
+    }
   });
 
   it('«Ripeti l’ordine»: la bozza punta a un ordine della stessa fioreria, mai a sé stessa', async () => {

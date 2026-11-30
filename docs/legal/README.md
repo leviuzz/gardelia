@@ -161,7 +161,11 @@ che si registra con ogni ordine online.
   nome e iniziale basta per la LFPDPPP, o serve un consenso esplicito? Le regole delle opinioni, la
   moderazione di Gardelia e il divieto per la fioreria di scriversi opinioni o pagarle sono a posto
   per PROFECO (publicidad engañosa)? L'email «¿Cómo te fue?» è una finalità necessaria o in più?
-  Le opinioni restano con «Cliente» dopo l'eliminazione del conto: va bene?
+  Le opinioni restano con «Cliente» dopo l'eliminazione del conto: va bene? Un'opinione nascosta da
+  Gardelia non si cancella da sé (così non si ripubblica uguale): basta la richiesta ARCO, o chi
+  l'ha scritta deve poterla cancellare comunque? Il nome pubblico è il primo nome e l'iniziale
+  dell'ultima parola del nome (sempre un cognome, a volte il materno: «Lucía Pérez López» → «Lucía
+  L.»), mostrato prima di pubblicare: va bene così?
 
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 

@@ -976,7 +976,8 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **chi compra (es-MX):**
     - nell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te fue?»: stelle da 1 a 5
       (obbligatorie), «Cuéntanos más (opcional)» fino a 500 caratteri, «Publicar opinión»; si vede
-      nella tienda con il nome e l'iniziale del cognome («Lucía P.»); poi «Eliminar mi opinión» (si
+      nella tienda con il primo nome e l'iniziale dell'ultima parola del nome («Lucía P.»; «Lucía
+      Pérez López» → «Lucía L.», mostrato prima di pubblicare); poi «Eliminar mi opinión» (si
       cancella davvero e, entro i 30 giorni, se ne scrive un'altra); nascosta da Gardelia lo dice;
     - l'email «¿Cómo te fue con tu pedido PED-0042?» il giorno dopo (fra 12 ore e 7 giorni dalla
       consegna), una volta e solo senza opinione, con «Dar mi opinión», «Pedir de nuevo» (alla
@@ -1029,6 +1030,14 @@ dettaglio tecnico va in ADR-090 quando parte.
       `/opiniones` va su Google solo alla prima pagina e con le opinioni; i dati strutturati hanno
       `aggregateRating` quando la pagina mostra la media;
     - nell'anteprima della fioreria «Ver todas» porta a Ordini → «Opinioni».
+  - **Revisione di tutto M8 (30/11, ADR-094):** le email si confrontano uguali (niente ILIKE di
+    Prisma: «mar_a@…» non trova più «maria@…»); il riempimento della prima risposta degli ordini di
+    prima ripetuto con la RLS aperta; «Pedir de nuevo» solo con la tienda pubblicata e qualcosa da
+    rimettere nel carrello, uguale su righe, pagina e rotta; il luogo di Google torna con
+    «Pedir de nuevo» (le coordinate di chi compra per quel luogo, con la loro data) e con «Ripeti
+    l'ordine»; «Armado en ramo» si ripete solo con i suoi fiori; «+55 1234 5678» resta un numero
+    messicano e un numero +1 ha 11 cifre; nessuna risposta a un'opinione nascosta; il dialogo di
+    «Eliminar mi opinión» senza date passate.
 - **PROPOSTO (M8-1):**
   1. il consenso è una casella spenta, per quella fioreria, anche nelle richieste e nelle
      prenotazioni; non toglie mai un consenso già registrato;
@@ -1047,7 +1056,8 @@ dettaglio tecnico va in ADR-090 quando parte.
   7. il codice è «nell'ordine» finché l'ordine è da accettare, «usato» quando la fioreria lo accetta
      (o chi compra conferma i cambi), di nuovo libero se l'ordine si annulla;
   8. con un codice lo sconto lo decide il codice; «Togli il codice» lo libera;
-  9. telefoni: con «+» o «00» un numero di qualunque paese; senza, messicano;
+  9. telefoni: con «+» o «00» un numero di qualunque paese; senza, messicano (revisione di M8: 10
+     cifre dopo il «+», da 2 a 9, restano messicane; un numero +1 ha 11 cifre);
   10. «Promociones de tus florerías» mostra le fiorerie dove l'email del conto ha detto sì; «Ya no
       quiero promociones» vale come il link dell'email.
 - **DA VALIDARE:**

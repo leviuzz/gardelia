@@ -209,7 +209,8 @@
       "review_hidden": "Gardelia hid this review: it can't be deleted from here.",
       "review_already_reported": "You already reported this review to Gardelia.",
       "repeat_customer_archived": "The customer is archived: restore them to repeat the order.",
-      "repeat_nothing": "None of this order's products is available today: there's nothing to repeat."
+      "repeat_nothing": "None of this order's products is available today: there's nothing to repeat.",
+      "review_hidden_reply": "Gardelia hid this review: it can no longer be answered."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -626,7 +627,7 @@
       "waitingNoDate": "{shop} hasn't accepted your order yet.",
       "reorder": "Order again",
       "reorderBody": "We put the same products in a new order to {shop}: you can change everything before sending it.",
-      "reorderUnavailable": "This order can't be repeated: the shop doesn't take online orders now, or the order is still open.",
+      "reorderUnavailable": "This order can't be repeated online: the shop doesn't take online orders now, the order is still open, or it has no products from the store.",
       "trackingHint": "So someone else can see how the order is going (without your messages), share its tracking link.",
       "trackingLink": "Open the link",
       "messages": {

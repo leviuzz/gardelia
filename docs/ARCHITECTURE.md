@@ -224,7 +224,8 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   segnalare), e Gardelia decide solo dalla CLI di piattaforma (`core/src/platform/reviews.ts`). Il
   conto «Da rispondere» è uno solo (`reviewsToAnswerWhere`) per il filtro, «Da gestire» e il menu. La
   vetrina legge le opinioni visibili nel contesto della fioreria senza utente
-  (`core/src/public-reviews.ts`: select con il solo nome pubblico, `reviewAuthorLabel`), dalla terza
+  (`core/src/public-reviews.ts`: il nome si legge solo nel server per farne il nome pubblico,
+  `reviewAuthorLabel`; nessun DTO lo porta intero), dalla terza
   (`orderReviewSummary`); la ricerca le prende da `app_public_store_directory()`. «¿Cómo te fue?» è
   un passo del lavoro di ogni giorno (`core/src/jobs/review-ask.ts`) che sceglie gli ordini con
   `app_orders_to_ask_review` e prende in carico l'avviso (`OrderNotice` `REVIEW_ASK`) prima
@@ -233,7 +234,9 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   fioreria e lascia le regole al dominio (`online-report.ts`). «Ripeti l'ordine»
   (`core/src/services/order-repeat.ts`) riusa i pezzi delle righe (`catalogLineDraft`,
   `configurationLineDraft`) e segna la bozza con `Order.repeatedFromOrderId`; «Pedir de nuevo» prende i
-  dati di consegna da `getBuyerReorderDelivery` (`withBuyerOrder`).
+  dati di consegna da `getBuyerReorderDelivery` (`withBuyerOrder`), e l'invio riusa le coordinate che
+  chi compra ha già per lo stesso luogo di Google in quella fioreria, con la loro data. Le email si
+  confrontano con `core/src/customer-email.ts` (`lower(email) = lower($1)`), mai con l'ILIKE di Prisma.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

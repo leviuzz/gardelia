@@ -25,7 +25,10 @@ export interface BuyerOrderReviewDto {
 /** La scheda «¿Cómo te fue?» della pagina dell'ordine. */
 export interface BuyerOrderReviewStateDto {
   readonly mine: BuyerOrderReviewDto | null;
-  /** Fino a quando si scrive (o si riscrive); null se l'ordine non è consegnato né ritirato. */
+  /**
+   * Fino a quando si scrive (o si riscrive); null se l'ordine non è consegnato né ritirato o se il
+   * giorno è passato (il dialogo di «Eliminar mi opinión» dice allora che non se ne scrive un'altra).
+   */
   readonly until: Date | null;
   /** «Publicar opinión» adesso. */
   readonly canWrite: boolean;
@@ -66,9 +69,10 @@ export async function readBuyerOrderReviewTx(
         hidden: (row.status as OrderReviewStatus) === 'HIDDEN',
       }
     : null;
+  const deadline = handedOver ? orderReviewDeadline(order.statusChangedAt) : null;
   return {
     mine,
-    until: handedOver ? orderReviewDeadline(order.statusChangedAt) : null,
+    until: deadline && now.getTime() <= deadline.getTime() ? deadline : null,
     canWrite:
       orderReviewProblem({
         status: order.status,

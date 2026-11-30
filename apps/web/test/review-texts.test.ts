@@ -45,6 +45,7 @@ const REVIEW_PROBLEMS: readonly OrderReviewProblem[] = [
 const CODES = [
   ...REVIEW_PROBLEMS,
   'review_hidden',
+  'review_hidden_reply',
   'review_already_reported',
   'repeat_customer_archived',
   'repeat_nothing',

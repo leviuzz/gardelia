@@ -721,12 +721,19 @@ export async function readStorefrontTx(
     items: pick(plan.itemIds),
     featured: pick(plan.featuredIds),
     services: await readStoreServicesTx(tx, tenantId),
-    latestReviews: await latestStoreReviewsTx(
-      tx,
-      tenantId,
-      await visibleReviewSummaryTx(tx, tenantId),
-    ),
   };
+}
+
+/**
+ * Le ultime opinioni della sezione «Opiniones», dal riepilogo già letto nella testata (una sola
+ * lettura per pagina: revisione di M8).
+ */
+export async function readStoreLatestReviewsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  store: Pick<PublicStoreDto, 'reviews'>,
+): Promise<readonly PublicReviewDto[]> {
+  return latestStoreReviewsTx(tx, tenantId, store.reviews);
 }
 
 /** Servizi che chi compra vede: pubblicati e attivi (Floral Care solo con l'offerta pronta). */
@@ -890,7 +897,8 @@ export async function getPublicStorefront(
       readCartSummaryTx(tx, tenantId, options.cart ?? [], options.design ?? null),
       storeDesignerAvailableTx(tx, tenantId),
     ]);
-    return { store, query, ...catalog, cart, designerAvailable };
+    const latestReviews = await readStoreLatestReviewsTx(tx, tenantId, store);
+    return { store, query, ...catalog, latestReviews, cart, designerAvailable };
   });
 }
 

@@ -1804,9 +1804,19 @@ founder il 26/11, in cinque passi come M3-1.
   `repeatedFromOrderId` (senza, una bozza ripetuta col ritiro non si distingueva da una nuova), le
   schede dei Report, il mese delle opinioni nel fuso della fioreria, «Ver todas» nell'anteprima verso
   Ordini → «Opinioni».
-- **Prossimo:** la revisione minuziosa di tutto M8 (`/code-review` xhigh e l'elenco fisso), le
-  correzioni con un test ciascuna, i controlli completi e l'E2E completo, la CI, staging, la nota e il
-  recap; poi il piano di dettaglio di M7.
+- **Revisione di tutto M8 (30/11, ADR-094 «Revisione di tutto M8»):** `/code-review` xhigh e
+  l'elenco fisso, 14 punti (7 importanti), corretti ognuno con il suo test: le email confrontate
+  uguali (Prisma `insensitive` è un ILIKE: `customer-email.ts`, anche nelle operazioni di
+  piattaforma, e la regola in `conventions.test.ts`); il riempimento della prima risposta ripetuto
+  con la RLS aperta (`20261130235000_order_first_response_backfill`) e la regola per tutte le
+  migrazioni di dati (`migrations-conventions.test.ts`); «Pedir de nuevo» con `isPublished` e solo
+  con qualcosa da rimettere nel carrello (`20261130234500_buyer_orders_reorder_rule`); il luogo di
+  Google con «Pedir de nuevo» e «Ripeti l'ordine»; «Armado en ramo» solo con i suoi fiori; i telefoni
+  «+55 …» messicani e +1 di 11 cifre; nessuna risposta a un'opinione nascosta; il dialogo di
+  «Eliminar mi opinión» senza date passate; il riepilogo delle opinioni letto una volta; CLAUDE.md
+  §4.3 e §5 allineati. Due lasciati come sono, con il perché (ADR-094).
+- **Prossimo:** i controlli completi e l'E2E completo, la CI, staging, la nota e il recap; poi il piano
+  di dettaglio di M7.
 
 ### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — sul ramo di lavoro
 

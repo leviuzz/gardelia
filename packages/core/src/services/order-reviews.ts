@@ -232,7 +232,13 @@ async function lockReviewTx(tx: TransactionClient, ctx: TenantContext, orderId: 
   if (!id) return null;
   return tx.orderReview.findFirstOrThrow({
     where: { tenantId: ctx.tenantId, id },
-    select: { id: true, reply: true, reportedAt: true, order: { select: { number: true } } },
+    select: {
+      id: true,
+      reply: true,
+      reportedAt: true,
+      status: true,
+      order: { select: { number: true } },
+    },
   });
 }
 
@@ -263,6 +269,10 @@ export async function replyToOrderReview(
     const review = await lockReviewTx(tx, ctx, orderId);
     if (!review) return null;
     if (reply === null && review.reply === null) return { removed: true };
+    // Una nascosta da Gardelia non si vede nella tienda: non si risponde (togliere la risposta sì).
+    if (reply !== null && (review.status as OrderReviewStatus) === 'HIDDEN') {
+      throw new ConflictError('review_hidden_reply');
+    }
     await tx.orderReview.update({
       where: { tenantId_id: { tenantId: ctx.tenantId, id: review.id } },
       data:

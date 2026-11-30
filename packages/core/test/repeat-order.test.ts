@@ -11,14 +11,17 @@ import {
   addBuyerAddress,
   addCustomLineToOrder,
   addDeliveryWindow,
+  buyerReorderLines,
   changeOrderStatus,
   createCatalogItem,
   createDraftOrder,
+  getBuyerOrder,
   getBuyerReorderDelivery,
   getOrder,
   listBuyerOrders,
   openBuyerAccount,
   placeMarketplaceOrder,
+  removeOrderLine,
   repeatOrder,
   setCatalogItemArchived,
   setCustomerArchived,
@@ -81,7 +84,18 @@ async function buyer(name: string): Promise<BuyerContext & { email: string }> {
 }
 
 /** Un ordine online a domicilio (2 ramos e un florero), accettato, con una riga libera, consegnato. */
-async function deliveredOrder(who: BuyerContext): Promise<string> {
+async function deliveredOrder(
+  who: BuyerContext,
+  options: {
+    readonly place?: {
+      readonly placeId: string;
+      readonly latitude: number;
+      readonly longitude: number;
+    };
+    /** Prima della consegna (righe libere in più, per esempio). */
+    readonly beforeDelivery?: (orderId: string) => Promise<void>;
+  } = {},
+): Promise<string> {
   const placed = await placeMarketplaceOrder(
     who,
     shop.tenant.slug,
@@ -104,6 +118,13 @@ async function deliveredOrder(who: BuyerContext): Promise<string> {
       cardMessage: '¡Feliz cumpleaños!',
       cardSignature: 'Ana',
       contactPhone: '449 555 0101',
+      ...(options.place
+        ? {
+            placeId: options.place.placeId,
+            latitude: String(options.place.latitude),
+            longitude: String(options.place.longitude),
+          }
+        : {}),
     },
     { fromSearch: false },
     deps,
@@ -114,6 +135,7 @@ async function deliveredOrder(who: BuyerContext): Promise<string> {
     quantity: '1',
     unitPrice: '45',
   });
+  await options.beforeDelivery?.(placed.orderId);
   for (const status of ['IN_PREPARATION', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const) {
     await changeOrderStatus(shop.staff, placed.orderId, status, {
       mail: deps,
@@ -275,6 +297,76 @@ describe('«Ripeti l’ordine» della fioreria', () => {
     }
   });
 
+  it('«Armado en ramo» solo con i suoi fiori; il luogo di Google con le coordinate', async () => {
+    const eva = await buyer('Eva Repite');
+    const place = { placeId: 'ChIJrepiteLugar0001', latitude: 21.8818, longitude: -102.2916 };
+    const source = await deliveredOrder(eva, {
+      place,
+      beforeDelivery: async (orderId) => {
+        // Una confezione per i ramos e una per i floreros (righe libere legate ai fiori, M2-2).
+        for (const forItemId of [bouquet.id, vase.id]) {
+          await addCustomLineToOrder(shop.owner, orderId, {
+            description: 'Armado en ramo',
+            quantity: '1',
+            unitPrice: '80',
+          });
+          await withTenantContext(db, shop.owner, async (tx) => {
+            const line = await tx.orderLine.findFirstOrThrow({
+              where: { tenantId: shop.owner.tenantId, orderId, description: 'Armado en ramo' },
+              orderBy: { createdAt: 'desc' },
+              select: { id: true },
+            });
+            await tx.orderLine.updateMany({
+              where: { tenantId: shop.owner.tenantId, id: line.id },
+              data: {
+                snapshot: { arrangement: { forItemId, paperItemId: null, paperColor: null } },
+              },
+            });
+          });
+        }
+      },
+    });
+    const stored = await withTenantContext(db, shop.owner, (tx) =>
+      tx.order.findFirstOrThrow({
+        where: { tenantId: shop.owner.tenantId, id: source },
+        select: { deliveryPlaceId: true, deliveryCoordinatesAt: true },
+      }),
+    );
+    expect(stored.deliveryPlaceId).toBe(place.placeId);
+    // Il florero non c'è più: si salta, e la sua confezione con lui.
+    await setCatalogItemArchived(shop.owner, vase.id, true);
+    try {
+      const repeated = await repeatOrder(shop.owner, source);
+      expect(repeated.skipped).toBe(2);
+      const draft = await getOrder(shop.owner, repeated.orderId);
+      expect(draft.lines.map((line) => [line.description, line.quantity])).toEqual([
+        ['Ramo Repite', 2],
+        ['Globo metálico', 1],
+        ['Armado en ramo', 1],
+      ]);
+      const row = await withTenantContext(db, shop.owner, (tx) =>
+        tx.order.findFirstOrThrow({
+          where: { tenantId: shop.owner.tenantId, id: repeated.orderId },
+          select: {
+            deliveryPlaceId: true,
+            deliveryLatitude: true,
+            deliveryLongitude: true,
+            deliveryCoordinatesAt: true,
+          },
+        }),
+      );
+      // Le coordinate con la loro data: la cache di Google non si allunga.
+      expect(row).toEqual({
+        deliveryPlaceId: place.placeId,
+        deliveryLatitude: place.latitude,
+        deliveryLongitude: place.longitude,
+        deliveryCoordinatesAt: stored.deliveryCoordinatesAt,
+      });
+    } finally {
+      await setCatalogItemArchived(shop.owner, vase.id, false);
+    }
+  });
+
   it('l’ordine di un’altra fioreria è 404 con l’evento, e niente nasce', async () => {
     const nora = await buyer('Nora Repite');
     const source = await deliveredOrder(nora);
@@ -303,6 +395,7 @@ describe('«Pedir de nuevo» con gli stessi dati di consegna', () => {
         city: 'Aguascalientes',
         region: 'AGU',
         postalCode: '20000',
+        placeId: null,
       },
       recipientName: 'Lucía',
       recipientPhone: '+524495550199',
@@ -336,6 +429,78 @@ describe('«Pedir de nuevo» con gli stessi dati di consegna', () => {
     expect(await getBuyerReorderDelivery(ines, source)).toMatchObject({
       buyerAddressId: saved.id,
       address: null,
+    });
+  });
+
+  it('il luogo di Google torna nel modulo e l’invio riusa le coordinate di chi compra', async () => {
+    const uma = await buyer('Uma Repite');
+    const place = { placeId: 'ChIJrepiteLugar0002', latitude: 21.9, longitude: -102.3 };
+    const source = await deliveredOrder(uma, { place });
+    const delivery = await getBuyerReorderDelivery(uma, source);
+    expect(delivery.address).toMatchObject({ line1: 'Av. Madero 120', placeId: place.placeId });
+    const first = await withTenantContext(db, shop.owner, (tx) =>
+      tx.order.findFirstOrThrow({
+        where: { tenantId: shop.owner.tenantId, id: source },
+        select: { deliveryCoordinatesAt: true },
+      }),
+    );
+    // Il modulo rimanda solo il luogo (come fa `AddressFields` con il place ID già scelto).
+    const again = (who: BuyerContext) =>
+      placeMarketplaceOrder(
+        who,
+        shop.tenant.slug,
+        {
+          [`qty.${bouquet.id}`]: '1',
+          fulfillmentMode: 'DELIVERY',
+          scheduledDate: toIsoDate(openDay()),
+          window: '09:00-12:00',
+          buyerAddressId: '',
+          addressLine1: 'Av. Madero 120',
+          addressLine2: '',
+          neighborhood: 'Centro',
+          city: 'Aguascalientes',
+          region: 'AGU',
+          postalCode: '20000',
+          placeId: place.placeId,
+          latitude: '',
+          longitude: '',
+          recipientName: 'Lucía',
+          recipientPhone: '449 555 0199',
+          deliveryNotes: '',
+          cardMessage: '',
+          cardSignature: '',
+          contactPhone: '449 555 0101',
+        },
+        { fromSearch: false },
+        deps,
+      );
+    const placeOf = (orderId: string) =>
+      withTenantContext(db, shop.owner, (tx) =>
+        tx.order.findFirstOrThrow({
+          where: { tenantId: shop.owner.tenantId, id: orderId },
+          select: {
+            deliveryPlaceId: true,
+            deliveryLatitude: true,
+            deliveryLongitude: true,
+            deliveryCoordinatesAt: true,
+          },
+        }),
+      );
+    const repeated = await again(uma);
+    expect(await placeOf(repeated.orderId)).toEqual({
+      deliveryPlaceId: place.placeId,
+      deliveryLatitude: place.latitude,
+      deliveryLongitude: place.longitude,
+      deliveryCoordinatesAt: first.deliveryCoordinatesAt,
+    });
+    // Un'altra persona con lo stesso luogo non usa le coordinate di Uma.
+    const vera = await buyer('Vera Repite');
+    const stranger = await again(vera);
+    expect(await placeOf(stranger.orderId)).toEqual({
+      deliveryPlaceId: place.placeId,
+      deliveryLatitude: null,
+      deliveryLongitude: null,
+      deliveryCoordinatesAt: null,
     });
   });
 
@@ -379,5 +544,73 @@ describe('«Pedir de nuevo» con gli stessi dati di consegna', () => {
     } finally {
       await updateOnlineOrderSettings(shop.owner, { ordersEnabled: 'on', minLeadDays: '1' });
     }
+  });
+
+  it('righe, pagina e rotta dicono lo stesso: tienda ritirata o niente da rimettere, niente', async () => {
+    const pia = await buyer('Pía Repite');
+    const delivered = await deliveredOrder(pia);
+    // Un ordine che alla fine ha solo una riga libera: il ramo tolto dalla fioreria.
+    const placed = await placeMarketplaceOrder(
+      pia,
+      shop.tenant.slug,
+      {
+        [`qty.${bouquet.id}`]: '1',
+        fulfillmentMode: 'PICKUP',
+        scheduledDate: toIsoDate(openDay()),
+        window: '09:00-12:00',
+        cardMessage: '',
+        cardSignature: '',
+        contactPhone: '449 555 0101',
+      },
+      { fromSearch: false },
+      deps,
+    );
+    await acceptOnlineOrder(shop.owner, placed.orderId, deps);
+    await addCustomLineToOrder(shop.owner, placed.orderId, {
+      description: 'Arreglo especial',
+      quantity: '1',
+      unitPrice: '500',
+    });
+    const catalogLine = (await getOrder(shop.owner, placed.orderId)).lines.find(
+      (line) => line.kind === 'CATALOG_ITEM',
+    );
+    await removeOrderLine(shop.owner, placed.orderId, catalogLine!.id);
+    for (const status of ['IN_PREPARATION', 'READY', 'PICKED_UP'] as const) {
+      await changeOrderStatus(shop.staff, placed.orderId, status, {
+        mail: deps,
+        confirmShortage: true,
+      });
+    }
+    const customOnly = placed.orderId;
+    const rows = async () =>
+      new Map((await listBuyerOrders(pia, SECRET)).map((row) => [row.orderId, row.canReorder]));
+    const page = async (orderId: string) =>
+      (await getBuyerOrder(pia, orderId, { secret: SECRET })).canReorder;
+
+    expect(await rows()).toEqual(
+      new Map([
+        [customOnly, false],
+        [delivered, true],
+      ]),
+    );
+    expect(await page(customOnly)).toBe(false);
+    expect(await page(delivered)).toBe(true);
+    await expect(buyerReorderLines(pia, customOnly)).rejects.toMatchObject({
+      reason: 'order_not_reorderable',
+    });
+    expect((await buyerReorderLines(pia, delivered)).lines).toHaveLength(2);
+
+    // La tienda ritirata: `publishedAt` resta, ma nessuna riga, pagina o rotta lo offre.
+    await setOnlineStorePublished(shop.owner, false);
+    try {
+      expect([...(await rows()).values()]).toEqual([false, false]);
+      expect(await page(delivered)).toBe(false);
+      await expect(buyerReorderLines(pia, delivered)).rejects.toMatchObject({
+        reason: 'order_not_reorderable',
+      });
+    } finally {
+      await setOnlineStorePublished(shop.owner, true);
+    }
+    expect(await page(delivered)).toBe(true);
   });
 });

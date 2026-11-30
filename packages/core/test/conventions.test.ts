@@ -40,4 +40,23 @@ describe('convenzioni dei servizi', () => {
     }
     expect(problems).toEqual([]);
   });
+
+  it("nessun «equals» con `mode: 'insensitive'`: è un ILIKE (revisione di M8)", () => {
+    // «_» e «%» valgono qualunque carattere: un'email «mar_a@…» troverebbe «maria@…». Le email si
+    // confrontano con `lower(email) = lower($1)` (`customer-email.ts`); `contains` per le ricerche
+    // resta, e l'import dei clienti ricontrolla le email esatte nel dominio.
+    const problems: string[] = [];
+    for (const root of roots) {
+      for (const file of sourceFiles(root)) {
+        const code = readFileSync(file, 'utf8')
+          .split('\n')
+          .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+          .join('\n');
+        if (/equals:\s*[^,}]+,\s*mode:\s*'insensitive'/.test(code)) {
+          problems.push(relative(join(roots[0]!, '..', '..', '..'), file));
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
 });

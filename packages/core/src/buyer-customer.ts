@@ -17,6 +17,7 @@ import {
   type OccasionIdentity,
   type OnlineConsentVia,
 } from '@floral/domain';
+import { activeCustomerIdsWithEmailTx } from './customer-email';
 
 export interface BuyerCustomerLink {
   readonly customerId: string;
@@ -43,11 +44,14 @@ export async function linkBuyerCustomerTx(
   },
 ): Promise<BuyerCustomerLink> {
   const { tenantId, user } = input;
-  const existing = await tx.customer.findFirst({
-    where: { tenantId, status: 'ACTIVE', email: { equals: user.email, mode: 'insensitive' } },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, acquisitionSource: true, phone: true, marketingConsent: true },
-  });
+  // La stessa email e solo quella: niente ILIKE, dove «_» e «%» troverebbero altri clienti.
+  const [existingId] = await activeCustomerIdsWithEmailTx(tx, tenantId, user.email);
+  const existing = existingId
+    ? await tx.customer.findFirst({
+        where: { tenantId, id: existingId },
+        select: { id: true, acquisitionSource: true, phone: true, marketingConsent: true },
+      })
+    : null;
   const acquisitionSource =
     input.fromSearch && (!existing || existing.acquisitionSource === 'MARKETPLACE_B2C')
       ? 'MARKETPLACE_B2C'

@@ -274,10 +274,15 @@ export async function getBuyerOrder(
       tx.onlineStore.findUnique({
         where: { tenantId: shop.tenantId },
         // M4-1: i giorni per accettare, per la scadenza mostrata.
-        select: { publishedAt: true, ordersEnabled: true, acceptDays: true },
+        select: { isPublished: true, ordersEnabled: true, acceptDays: true },
       }),
       tx.orderLine.count({
-        where: { tenantId: shop.tenantId, orderId: order.id, catalogItemId: { not: null } },
+        where: {
+          tenantId: shop.tenantId,
+          orderId: order.id,
+          kind: 'CATALOG_ITEM',
+          catalogItemId: { not: null },
+        },
       }),
       tx.orderLine.findMany({
         where: { tenantId: shop.tenantId, orderId: order.id, kind: 'BUILDER' },
@@ -330,9 +335,10 @@ export async function getBuyerOrder(
         ...(readAt ? { createdAt: { gt: readAt } } : {}),
       },
     });
-    const storeOpen = Boolean(store?.publishedAt && store.ordersEnabled);
+    // La tienda pubblicata è `isPublished`: ritirarla lascia `publishedAt` com'era (revisione di M8).
+    const storeOpen = Boolean(store?.isPublished && store.ordersEnabled);
     // «Pedir de nuevo» anche per un ordine con il solo ramo disegnato (M9-1), con le stesse regole
-    // di `buyerReorderLines`.
+    // di `buyerReorderLines` e di `app_buyer_orders()` (le righe di «Mis pedidos»).
     const reorderable =
       isOrderClosed(order.status) &&
       storeOpen &&
@@ -619,9 +625,9 @@ export async function buyerReorderLines(
     if (!isOrderClosed(order.status)) throw new ConflictError('order_not_reorderable');
     const store = await tx.onlineStore.findUnique({
       where: { tenantId: shop.tenantId },
-      select: { publishedAt: true, ordersEnabled: true },
+      select: { isPublished: true, ordersEnabled: true },
     });
-    if (!store?.publishedAt || !store.ordersEnabled) {
+    if (!store?.isPublished || !store.ordersEnabled) {
       throw new ConflictError('order_not_reorderable');
     }
     const lines = await tx.orderLine.findMany({
@@ -647,6 +653,9 @@ export async function buyerReorderLines(
       arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
     }
     const design = await reorderDesignTx(tx, shop.tenantId, lines);
+    // Niente da rimettere nel carrello (sole righe libere, o il ramo disegnato con «Disegna il tuo
+    // ramo» spento): come la pagina dell'ordine, che allora non offre il pulsante.
+    if (catalog.length === 0 && !design) throw new ConflictError('order_not_reorderable');
     return {
       shopSlug: shop.slug,
       lines: catalog.map((line) => ({
@@ -675,6 +684,11 @@ export interface BuyerReorderDeliveryDto {
     readonly city: string;
     readonly region: string;
     readonly postalCode: string;
+    /**
+     * Il luogo di Google dell'ordine (si conserva, ADR-059). Il modulo lo rimanda e l'invio riusa le
+     * coordinate di chi compra per quel luogo, se ancora valide (revisione di M8).
+     */
+    readonly placeId: string | null;
   } | null;
   readonly recipientName: string | null;
   /** E.164, come lo salva l'ordine. */
@@ -703,6 +717,7 @@ export async function getBuyerReorderDelivery(
         deliveryCity: true,
         deliveryRegion: true,
         deliveryPostalCode: true,
+        deliveryPlaceId: true,
         recipientName: true,
         recipientPhone: true,
       },
@@ -723,6 +738,7 @@ export async function getBuyerReorderDelivery(
           city: row.deliveryCity,
           region: row.deliveryRegion,
           postalCode: row.deliveryPostalCode,
+          placeId: row.deliveryPlaceId,
         }
       : null;
   // Le direcciones guardadas sono dati della persona: si leggono con il suo contesto.

@@ -112,6 +112,8 @@ export type ConflictReason =
   | 'review_window_closed'
   | 'review_exists'
   | 'review_hidden'
+  // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
+  | 'review_hidden_reply'
   | 'review_already_reported'
   /** M8-2: «Ripeti l'ordine» per un cliente archiviato, o senza niente da ripetere. */
   | 'repeat_customer_archived'

@@ -290,6 +290,16 @@ describe('chi compra scrive la sua opinione', () => {
     ]);
     // Senza opinione non c'è niente da cancellare.
     await expect(deleteBuyerOrderReview(mara, late)).rejects.toBeInstanceOf(NotFoundError);
+
+    // Passati i 30 giorni la sua resta cancellabile, ma la data non si promette più (revisione di
+    // M8: il dialogo dice che non se ne scrive un'altra).
+    await handedOverAgo(shop, orderId, 31 * DAY);
+    expect((await getBuyerOrder(mara, orderId, { secret: SECRET })).review).toMatchObject({
+      mine: { rating: 5 },
+      until: null,
+      canWrite: false,
+      canDelete: true,
+    });
   });
 
   it('una nascosta da Gardelia non si cancella (e quindi non si ripubblica)', async () => {
@@ -311,6 +321,14 @@ describe('chi compra scrive la sua opinione', () => {
     await expect(deleteBuyerOrderReview(tere, orderId)).rejects.toMatchObject({
       reason: 'review_hidden',
     });
+    // La fioreria non risponde a una nascosta (revisione di M8); togliere una risposta sì.
+    await expect(
+      replyToOrderReview(shop.owner, orderId, { reply: 'Lo sentimos.' }),
+    ).rejects.toMatchObject({ reason: 'review_hidden_reply' });
+    await expect(replyToOrderReview(shop.owner, orderId, { reply: '' })).resolves.toEqual({
+      removed: true,
+    });
+    expect(await getOrderReview(shop.owner, orderId)).toMatchObject({ reply: null });
   });
 });
 

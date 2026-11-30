@@ -625,6 +625,68 @@ describe('promemoria di Gardelia', () => {
   });
 });
 
+describe('la stessa email, senza badare alle maiuscole e solo quella', () => {
+  it('un’email con «_» non trova il cliente che le somiglia (ordine, consenso e «Ya no quiero»)', async () => {
+    const tag = Math.random().toString(36).slice(2, 10);
+    // María del banco, con il consenso della fioreria: «mar1a-…».
+    const maria = await createCustomer(shop.owner, {
+      type: 'PERSON',
+      displayName: 'María del mostrador',
+      legalName: null,
+      taxId: null,
+      email: `mar1a-${tag}@example.com`,
+      phone: null,
+      notes: null,
+      preferences: null,
+      restrictions: null,
+      tags: [],
+      acquisitionChannel: null,
+      marketingConsent: true,
+    });
+    // Chi compra con «mar_a-…»: in un ILIKE «_» vale qualunque carattere.
+    const user = await createTestUser(db, {
+      name: 'Mar Comodín',
+      email: `mar_a-${tag}@example.com`,
+    });
+    buyers.push(user.email);
+    const lookalike: BuyerContext = { userId: user.id, country: 'MX' };
+    const placed = await place(lookalike, { marketingConsent: 'on' });
+    const exact = await withTenantContext(db, shop.owner, (tx) =>
+      tx.customer.findMany({
+        where: { tenantId: shop.owner.tenantId, email: user.email },
+        select: { id: true, marketingConsent: true },
+      }),
+    );
+    // Un cliente nuovo, suo: l'ordine non va a María.
+    expect(exact).toHaveLength(1);
+    expect(exact[0]!.id).not.toBe(maria.id);
+    const order = await withTenantContext(db, shop.owner, (tx) =>
+      tx.order.findFirstOrThrow({
+        where: { tenantId: shop.owner.tenantId, id: placed.orderId },
+        select: { customerId: true },
+      }),
+    );
+    expect(order.customerId).toBe(exact[0]!.id);
+
+    // «Ya no quiero» spegne il suo consenso, non quello di María.
+    expect(await stopBuyerShopPromotions(lookalike, shop.tenant.slug)).toBe(true);
+    const after = await withTenantContext(db, shop.owner, (tx) =>
+      tx.customer.findMany({
+        where: { tenantId: shop.owner.tenantId, id: { in: [maria.id, exact[0]!.id] } },
+        select: { id: true, marketingConsent: true, marketingConsentSource: true },
+      }),
+    );
+    expect(after.find((row) => row.id === maria.id)).toMatchObject({
+      marketingConsent: true,
+      marketingConsentSource: 'SHOP',
+    });
+    expect(after.find((row) => row.id === exact[0]!.id)).toMatchObject({
+      marketingConsent: false,
+    });
+    expect(await auditOf(maria.id, 'customer.unsubscribed')).toHaveLength(0);
+  });
+});
+
 describe('«Promociones de tus florerías»', () => {
   it('le fiorerie con il consenso; «Ya no quiero» lo spegne solo lì, con il registro', async () => {
     const mara = await buyer('Mara Regreso');

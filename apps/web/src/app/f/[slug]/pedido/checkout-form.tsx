@@ -170,6 +170,8 @@ export interface CheckoutPrefill {
     readonly city: string;
     readonly region: string;
     readonly postalCode: string;
+    /** Il luogo di Google: l'invio riusa le coordinate di quel luogo (revisione di M8). */
+    readonly placeId: string | null;
   } | null;
   readonly recipientName: string | null;
   /** Già nel formato del campo («449 555 0199»). */
@@ -1217,6 +1219,7 @@ export function CheckoutForm({
                                 city: prefill.address.city,
                                 region: prefill.address.region,
                                 postalCode: prefill.address.postalCode,
+                                placeId: prefill.address.placeId,
                               }
                             : { region: 'AGU' }
                         }

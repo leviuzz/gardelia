@@ -209,7 +209,8 @@
       "review_hidden": "Gardelia ha nascosto questa opinione: non si può eliminare da qui.",
       "review_already_reported": "Hai già segnalato questa opinione a Gardelia.",
       "repeat_customer_archived": "Il cliente è archiviato: ripristinalo per ripetere l'ordine.",
-      "repeat_nothing": "Nessun prodotto di questo ordine è disponibile oggi: non c'è niente da ripetere."
+      "repeat_nothing": "Nessun prodotto di questo ordine è disponibile oggi: non c'è niente da ripetere.",
+      "review_hidden_reply": "Gardelia ha nascosto questa opinione: non si può più rispondere."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -626,7 +627,7 @@
       "waitingNoDate": "{shop} non ha ancora accettato il tuo ordine.",
       "reorder": "Ordina di nuovo",
       "reorderBody": "Mettiamo gli stessi prodotti in un nuovo ordine a {shop}: prima di inviarlo puoi cambiare tutto.",
-      "reorderUnavailable": "Questo ordine non si può più ripetere: la fioreria non prende ordini online o l'ordine è ancora aperto.",
+      "reorderUnavailable": "Questo ordine non si può ripetere online: la fioreria non prende ordini online, l'ordine è ancora aperto o non ha prodotti del negozio.",
       "trackingHint": "Perché qualcun altro veda a che punto è l'ordine (senza i tuoi messaggi), condividi il suo link di stato.",
       "trackingLink": "Apri il link",
       "messages": {

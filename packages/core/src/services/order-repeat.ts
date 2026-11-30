@@ -4,7 +4,7 @@
  *
  *  - i prodotti del catalogo ai prezzi di oggi, con i colori scelti allora dove la ricetta di oggi li
  *    permette ancora; quelli non più attivi o esauriti si saltano (e lo si dice);
- *  - le righe libere come erano (descrizione, prezzo, costo; anche «Armado en ramo»);
+ *  - le righe libere come erano (descrizione, prezzo, costo); «Armado en ramo» solo con i suoi fiori;
  *  - i rami del Designer ricalcolati dal catalogo di oggi; un disegno archiviato, non più valido o
  *    disegnato da un cliente nella vetrina (M9-1, vive solo nel suo ordine) si salta;
  *  - il modo, l'indirizzo e chi riceve; mai il giorno, la fascia, il biglietto, il codice di una
@@ -18,6 +18,7 @@ import {
   formatOrderNumber,
   isUuid,
   orderPaymentStatus,
+  readArrangementSnapshot,
   resolveLocale,
 } from '@floral/domain';
 import { notFound, recordAudit } from '../audit';
@@ -79,6 +80,10 @@ export async function repeatOrder(ctx: TenantContext, orderId: string): Promise<
         deliveryRegion: true,
         deliveryPostalCode: true,
         deliveryCountryCode: true,
+        deliveryPlaceId: true,
+        deliveryLatitude: true,
+        deliveryLongitude: true,
+        deliveryCoordinatesAt: true,
         deliveryNotes: true,
         recipientName: true,
         recipientPhone: true,
@@ -152,10 +157,30 @@ export async function repeatOrder(ctx: TenantContext, orderId: string): Promise<
       }
     };
 
+    // Una confezione («Armado en ramo», M2-2) è una riga libera legata ai suoi fiori: si ripete
+    // solo con i fiori, se no conta fra le saltate (revisione di M8: niente armado senza i fiori).
+    const arrangementOf = (line: SourceLine) =>
+      line.kind === 'CUSTOM' ? readArrangementSnapshot(line.snapshot) : null;
+    const drafts: (LineDraft | null)[] = [];
+    for (const line of source.lines) {
+      drafts.push(arrangementOf(line) ? null : await repeatLineDraft(line));
+    }
+    const repeatedItems = new Set(
+      source.lines.flatMap((line, index) =>
+        line.kind === 'CATALOG_ITEM' && line.catalogItemId && drafts[index]
+          ? [line.catalogItemId]
+          : [],
+      ),
+    );
     const lines: { draft: LineDraft; quantity: number }[] = [];
     let skipped = 0;
-    for (const line of source.lines) {
-      const draft = await repeatLineDraft(line);
+    for (const [index, line] of source.lines.entries()) {
+      const arrangement = arrangementOf(line);
+      const draft = arrangement
+        ? repeatedItems.has(arrangement.forItemId)
+          ? await repeatLineDraft(line)
+          : null
+        : drafts[index];
       if (draft) lines.push({ draft, quantity: line.quantity });
       else skipped += 1;
     }
@@ -196,6 +221,12 @@ export async function repeatOrder(ctx: TenantContext, orderId: string): Promise<
         deliveryRegion: delivery ? source.deliveryRegion : null,
         deliveryPostalCode: delivery ? source.deliveryPostalCode : null,
         deliveryCountryCode: delivery ? source.deliveryCountryCode : null,
+        // Il luogo di Google con le coordinate e la loro data (la cache resta di 30 giorni): il
+        // costo per distanza della bozza parte da lì (revisione di M8).
+        deliveryPlaceId: delivery ? source.deliveryPlaceId : null,
+        deliveryLatitude: delivery ? source.deliveryLatitude : null,
+        deliveryLongitude: delivery ? source.deliveryLongitude : null,
+        deliveryCoordinatesAt: delivery ? source.deliveryCoordinatesAt : null,
         deliveryNotes: delivery ? source.deliveryNotes : null,
         recipientName: source.recipientName,
         recipientPhone: source.recipientPhone,

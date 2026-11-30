@@ -954,6 +954,37 @@ export async function placeMarketplaceOrder(
         } else if (newAddress) {
           address = newAddress;
           place = nextStoredPlace(raw, null, new Date());
+          // «Pedir de nuevo» (M8-2) riporta il luogo dell'ordine di prima senza le coordinate: si
+          // riusano quelle che chi compra ha già per lo stesso luogo in questa fioreria, ancora
+          // valide, con la loro data (la cache di Google resta di 30 giorni). Così costo per
+          // distanza e zona valgono come la prima volta (revisione di M8).
+          if (place.placeId && !freshCoordinates(place, new Date())) {
+            const known = await tx.order.findFirst({
+              where: {
+                tenantId,
+                buyerUserId: buyer.userId,
+                deliveryPlaceId: place.placeId,
+                deliveryLatitude: { not: null },
+                deliveryLongitude: { not: null },
+                deliveryCoordinatesAt: { not: null },
+              },
+              orderBy: { deliveryCoordinatesAt: 'desc' },
+              select: {
+                deliveryLatitude: true,
+                deliveryLongitude: true,
+                deliveryCoordinatesAt: true,
+              },
+            });
+            const reused = known
+              ? {
+                  placeId: place.placeId,
+                  latitude: known.deliveryLatitude,
+                  longitude: known.deliveryLongitude,
+                  coordinatesAt: known.deliveryCoordinatesAt,
+                }
+              : null;
+            if (reused && freshCoordinates(reused, new Date())) place = reused;
+          }
         }
       }
 

@@ -125,6 +125,12 @@ const E164_DIGITS = /^[1-9]\d{7,14}$/;
  * Con «+» o «00» davanti vale anche il numero di un altro paese (M8-1: chi ordina dagli Stati
  * Uniti o dalla Spagna per la mamma in Messico); il prefisso del mercato segue sempre le regole del
  * mercato. Restituisce null se il numero non è riconoscibile.
+ *
+ * Revisione di M8: in Messico 10 cifre dopo il «+» che iniziano da 2 a 9 sono un numero messicano
+ * scritto con il «+» per abitudine («+55 1234 5678», Città del Messico; «+81 …», Monterrey), come
+ * prima di M8-1: i paesi da cui si ordina di solito non hanno numeri di 10 cifre in tutto (Stati
+ * Uniti e Canada 11, Spagna 11, Italia 11–12). Un numero di Stati Uniti e Canada (+1) ha sempre 11
+ * cifre.
  */
 export function normalizePhone(input: string, country: MarketCountry): string | null {
   const market = MARKETS[country];
@@ -138,6 +144,14 @@ export function normalizePhone(input: string, country: MarketCountry): string | 
       ? digits.slice(2)
       : null;
   if (international !== null && !international.startsWith(market.phoneCountryCode)) {
+    if (
+      country === 'MX' &&
+      international.length === market.nationalPhoneDigits &&
+      /^[2-9]/.test(international)
+    ) {
+      return `+${market.phoneCountryCode}${international}`;
+    }
+    if (international.startsWith('1') && international.length !== 11) return null;
     return E164_DIGITS.test(international) ? `+${international}` : null;
   }
 

@@ -4426,8 +4426,9 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   - chi ha fatto un ordine online consegnato o ritirato la scrive dalla pagina dell'ordine nel suo
     conto, fino a 30 giorni dopo (`orderReviewProblem`: `review_not_delivered`,
     `review_window_closed`, `review_exists`): le stelle (obbligatorie) e un commento facoltativo
-    (500 caratteri); si vede nella tienda con il nome e l'iniziale del cognome («Lucía P.»,
-    `reviewAuthorLabel`; «Cliente» se il conto non c'è più: `buyerUserId` con `SET NULL`);
+    (500 caratteri); si vede nella tienda con il primo nome e l'iniziale dell'ultima parola del nome
+    («Lucía P.», «Lucía Pérez López» → «Lucía L.», `reviewAuthorLabel`; «Cliente» se il conto non c'è
+    più: `buyerUserId` con `SET NULL`);
     «Eliminar mi opinión» la cancella davvero (anche la risposta), ed entro i 30 giorni se ne scrive
     un'altra; non si cambia;
   - chi compra la pubblica e la elimina solo da `withBuyerOrder` (`buyer-order-reviews.ts`): la
@@ -4461,7 +4462,8 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   disiscrizione (PROPOSTO: è un'email del servizio).
 - **Il tempo della prima risposta:** `Order.firstResponseAt`, scritto da accetta, rifiuta, chiedi
   conferma e proponi una data (`markOrderFirstResponseTx`, la prima volta sola); la migrazione lo
-  ricostruisce per gli ordini di prima dagli eventi e dalle richieste di conferma.
+  ricostruisce per gli ordini di prima dagli eventi e dalle richieste di conferma (con la RLS aperta
+  da `20261130235000_order_first_response_backfill`: vedi la revisione sotto).
 - **«Pedir de nuevo» con gli stessi dati di consegna** (cambia M3-1, che rimetteva solo i prodotti):
   anche dalle righe di «Mis pedidos» (ordini chiusi, `can_reorder` di `app_buyer_orders()`); il
   modulo d'ordine (`?desde=`, `getBuyerReorderDelivery`) riparte con il modo (se la fioreria lo
@@ -4506,7 +4508,57 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   l'email del giorno dopo è una finalità necessaria o in più (aviso de privacidad).
 - **Stato:** M8-1 sul ramo di lavoro (S1 `defc543` dominio, S2 `812aeaa` migrazione `buyer_marketing`,
   S3 `49eeb08` servizi con `20261130200000_buyer_occasion_shops`, S4 `2b666ad` pagine ed E2E
-  `marketplace-loyalty.spec.ts` a 320 px); poi M8-2 e la revisione di tutto M8 prima di staging.
+  `marketplace-loyalty.spec.ts` a 320 px); M8-2 dopo (sotto), poi la revisione di tutto M8.
+
+#### Revisione di tutto M8 (30/11/2026)
+
+`/code-review` a livello `xhigh` su tutto il diff di M8 più l'elenco fisso: 14 punti, 7 importanti.
+Corretti, ognuno con il suo test:
+
+- **Le email si confrontano uguali** (`core/src/customer-email.ts`): Prisma con `equals` e
+  `mode: 'insensitive'` scrive un ILIKE, dove «_» e «%» valgono qualunque carattere. Chi compra con
+  «mar_a@…» finiva sulla scheda del cliente «maria@…» (ordine e consenso alle promozioni accesi al
+  suo posto), e «Ya no quiero promociones» spegneva il consenso di María; lo stesso nelle operazioni
+  di piattaforma `confirm-user` e `disable-2fa`. Ora `lower(email) = lower($1)` come le funzioni SQL,
+  e `packages/core/test/conventions.test.ts` vieta `equals` con `mode: 'insensitive'` (CLAUDE.md §5).
+- **Migrazioni di dati con la RLS aperta:** il riempimento di `firstResponseAt` in `order_reviews`
+  girava senza `app.bypass_rls`; con FORCE ROW LEVEL SECURITY il ruolo delle migrazioni (proprietario,
+  non BYPASSRLS) non vede righe, quindi non faceva niente. Lo ripete
+  `20261130235000_order_first_response_backfill` dentro l'apertura (solo dove manca, si può
+  rieseguire; il test lo prova con il ruolo delle migrazioni), e
+  `packages/db/test/migrations-conventions.test.ts` controlla ogni migrazione (le quattro di prima
+  sono elencate con il perché; CLAUDE.md §5).
+- **«Pedir de nuevo» con la stessa regola dappertutto** (`20261130234500_buyer_orders_reorder_rule`,
+  `getBuyerOrder`, `buyerReorderLines`): la tienda pubblicata è `isPublished` (ritirarla lascia
+  `publishedAt`, e il pulsante restava acceso); e serve qualcosa da rimettere nel carrello, una riga
+  del catalogo o il ramo disegnato nella vetrina con «Disegna il tuo ramo» acceso. Un ordine con sole
+  righe libere (un preventivo di M5) non lo offre più; la rotta risponde «Este pedido no se puede
+  repetir en línea» invece di aprire un modulo vuoto.
+- **Il luogo di Google torna** (completa la nota di M8-2 sopra): «Pedir de nuevo» rimanda il place ID
+  dell'ordine e l'invio riusa le coordinate che chi compra ha già per quel luogo in quella fioreria,
+  ancora valide e con la loro data (la cache resta di 30 giorni, ADR-059): costo per distanza e zona
+  valgono come la prima volta. «Ripeti l'ordine» copia luogo e coordinate con la loro data.
+- **«Ripeti l'ordine» non copia un «Armado en ramo» senza i suoi fiori:** la confezione si ripete solo
+  con i fiori, se no conta fra le saltate (come «Pedir de nuevo» da M2-2).
+- **Telefoni:** in Messico 10 cifre dopo il «+» che iniziano da 2 a 9 sono un numero messicano
+  scritto con il «+» per abitudine («+55 1234 5678» → +52 55 1234 5678, come prima di M8-1); un
+  numero di Stati Uniti e Canada (+1) ha sempre 11 cifre.
+- **Opinioni:** la fioreria non risponde a un'opinione nascosta da Gardelia (`review_hidden_reply`;
+  togliere la risposta sì); passati i 30 giorni il dialogo di «Eliminar mi opinión» non promette più
+  una data; la media delle opinioni si legge una volta per pagina della vetrina.
+- **Allineati i documenti:** il nome pubblico è il primo nome e l'iniziale dell'ultima parola del nome
+  («Lucía Pérez López» → «Lucía L.»: sempre un cognome, mai un secondo nome; chi compra lo vede prima
+  di pubblicare); CLAUDE.md §4.3 dice la garanzia vera (il nome si legge solo nel server per farne
+  `reviewAuthorLabel`) e §5 mette «Eliminar mi opinión» fra le cancellazioni vere (PROPOSTO).
+- **Lasciati come sono (motivato):** «Se acerca un cumpleaños» per una data senza «¿De quién?» (le
+  date di «Mis fechas especiales» sono quasi sempre di altri: la forma neutra è voluta); il codice
+  scritto senza «Aplicar» vale all'invio (il server lo ricontrolla, e pagina ed email dell'ordine
+  dicono il totale giusto).
+- **PROPOSTO nuovo:** il «+» con 10 cifre (da 2 a 9) letto come numero messicano: un numero di un
+  altro paese con 10 cifre in tutto, raro (Panamá fisso), verrebbe letto come messicano.
+- **DA VALIDARE nuovo** (`docs/legal/README.md`): chi ha scritto un'opinione nascosta da Gardelia non
+  può cancellarla da sé (così non la ripubblica uguale); la può chiedere con i diritti ARCO. Va bene
+  per la LFPDPPP, o deve poterla cancellare comunque?
 
 ## 3. Proposte da approvare
 

@@ -12,6 +12,7 @@
 import { getDb, withTenantContext, withUserContext } from '@floral/db';
 import { AUDIT_ACTIONS, isUuid } from '@floral/domain';
 import type { RequestMeta } from '../context';
+import { activeCustomerIdsWithEmailTx } from '../customer-email';
 import { logger } from '../logger';
 import type { BuyerContext } from './buyer-account';
 
@@ -79,15 +80,10 @@ export async function stopBuyerShopPromotions(
       select: { email: true, emailVerified: true },
     });
     if (!user?.emailVerified) return 0;
-    const customers = await tx.customer.findMany({
-      where: {
-        tenantId,
-        status: 'ACTIVE',
-        marketingConsent: true,
-        email: { equals: user.email, mode: 'insensitive' },
-      },
-      select: { id: true },
-    });
+    // La stessa email e solo quella (niente ILIKE: «_» e «%» spegnerebbero il consenso di altri).
+    const customers = (
+      await activeCustomerIdsWithEmailTx(tx, tenantId, user.email, { withMarketingConsent: true })
+    ).map((id) => ({ id }));
     for (const customer of customers) {
       await tx.customer.update({
         where: { tenantId_id: { tenantId, id: customer.id } },
