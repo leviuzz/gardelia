@@ -1570,7 +1570,8 @@
       "added_by_platform": "{actor} added someone to the team as {role} (platform support)",
       "role_changed": "{actor} changed a member’s role to {role}",
       "deactivated": "{actor} deactivated a team member",
-      "reactivated": "{actor} reactivated a team member"
+      "reactivated": "{actor} reactivated a team member",
+      "daily_summary_changed": "{actor} changed their daily summary email"
     },
     "invitation": {
       "revoked": "{actor} canceled an invitation",
@@ -1622,7 +1623,8 @@
       "status_changed": "{actor} marked {number} as “{status}”",
       "accepted_online": "The customer accepted quote {number} from the link",
       "weekly_plan_saved": "{actor} saved the weekly plan of {number}",
-      "weekly_plan_removed": "{actor} removed the weekly plan from {number}"
+      "weekly_plan_removed": "{actor} removed the weekly plan from {number}",
+      "emailed": "{actor} emailed quote {number}"
     },
     "subscription": {
       "assigned": "The {plan} plan was assigned to the shop"

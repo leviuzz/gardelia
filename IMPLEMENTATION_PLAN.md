@@ -1771,6 +1771,25 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — piano di dettaglio, sul ramo di lavoro
+
+- **Perché:** il passo 7 di `docs/V1_SCOPE.md` §5 («Impostazioni della fioreria ed email ai clienti
+  e al team»); restano le due voci della riga 13: il preventivo per email al cliente (oggi WhatsApp
+  e link pubblico) e i promemoria interni (consegne del giorno, ricorrenze, manutenzioni; spec
+  ORD-01 P0).
+- **Parte 1, il preventivo per email:** «Segna come inviato» con la casella «Mandalo anche per
+  email» (solo se un'email può partire: fioreria LIVE, cliente con l'email, preventivo del banco),
+  «Manda per email» di nuovo (non prima di 10 minuti, al massimo 5 volte), l'email al cliente con
+  il link per vedere e accettare, l'email a proprietari e gerenti quando accetta dal link; la pagina
+  pubblica mostra il piano «Ogni settimana» (mancava, M7-1).
+- **Parte 2, il riassunto del giorno:** ogni mattina con il lavoro di ogni giorno, per persona e per
+  fioreria LIVE: gli ordini e le visite di oggi («(tú)» su quelli assegnati), i numeri di domani, le
+  date speciali dei clienti dei prossimi 7 giorni; niente se il giorno è vuoto; acceso di default per
+  proprietario e gerente, spento per lo staff; si cambia in «Le mie notifiche» o con un clic
+  dall'email.
+- **Passi:** S1 dominio, S2 migrazione `quote_email_daily_summary`, S3 servizi e lavoro, S4 pagine,
+  testi ed E2E `email-reminders.spec.ts`, S5 documenti; poi la revisione, staging e il recap.
+
 ### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — su staging
 
 - **Chi compra:** in «Tu suscripción» «Pausar mis entregas» (dalla consegna che può ancora cambiare,

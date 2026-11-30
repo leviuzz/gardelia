@@ -14,6 +14,7 @@ export * from './customer';
 export * from './csv-export';
 export * from './customer-import';
 export * from './customer-timeline';
+export * from './daily-summary';
 export * from './delivery';
 export * from './delivery-calendar';
 export * from './delivery-capacity';

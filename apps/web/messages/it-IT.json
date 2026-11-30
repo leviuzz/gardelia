@@ -1570,7 +1570,8 @@
       "added_by_platform": "{actor} ha aggiunto una persona al team come {role} (supporto della piattaforma)",
       "role_changed": "{actor} ha cambiato il ruolo di un membro in {role}",
       "deactivated": "{actor} ha disattivato un membro del team",
-      "reactivated": "{actor} ha riattivato un membro del team"
+      "reactivated": "{actor} ha riattivato un membro del team",
+      "daily_summary_changed": "{actor} ha cambiato il suo riassunto del giorno per email"
     },
     "invitation": {
       "revoked": "{actor} ha annullato un invito",
@@ -1622,7 +1623,8 @@
       "status_changed": "{actor} ha segnato {number} come «{status}»",
       "accepted_online": "Il cliente ha accettato il preventivo {number} dal link",
       "weekly_plan_saved": "{actor} ha salvato il piano «Ogni settimana» di {number}",
-      "weekly_plan_removed": "{actor} ha tolto il piano «Ogni settimana» da {number}"
+      "weekly_plan_removed": "{actor} ha tolto il piano «Ogni settimana» da {number}",
+      "emailed": "{actor} ha mandato per email il preventivo {number}"
     },
     "subscription": {
       "assigned": "Alla fioreria è stato assegnato il piano {plan}"

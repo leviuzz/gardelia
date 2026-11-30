@@ -5,8 +5,13 @@ import {
   formatQuoteNumber,
   isQuoteEditable,
   parseDateInput,
+  nextQuoteEmailAt,
   priceQuote,
+  QUOTE_EMAIL_LIMITS,
   quoteDetailsSchema,
+  quoteEmailNoticeSchema,
+  quoteEmailProblem,
+  quoteEmailRecipient,
   quoteSettingsSchema,
 } from '../src/quote';
 import { toFieldErrors } from '../src/validation';
@@ -114,5 +119,75 @@ describe('vigencia delle cotizaciones nuove', () => {
     expect(errorOf('0')).toBe('out_of_range');
     expect(errorOf('91')).toBe('out_of_range');
     expect(errorOf('siete')).toBe('invalid_number');
+  });
+});
+
+describe('il preventivo per email (ADR-096)', () => {
+  const recipient = (overrides: Partial<Parameters<typeof quoteEmailRecipient>[0]> = {}) =>
+    quoteEmailRecipient({
+      requested: true,
+      tenantMode: 'LIVE',
+      fromServiceRequest: false,
+      customerEmail: 'lucia@example.com',
+      ...overrides,
+    });
+
+  it("parte solo se chiesta, dalla fioreria LIVE, per un preventivo del banco con l'email", () => {
+    expect(recipient()).toBe('lucia@example.com');
+    expect(recipient({ customerEmail: '  lucia@example.com ' })).toBe('lucia@example.com');
+    expect(recipient({ requested: false })).toBeNull();
+    expect(recipient({ tenantMode: 'DEMO' })).toBeNull();
+    expect(recipient({ fromServiceRequest: true })).toBeNull();
+    expect(recipient({ customerEmail: null })).toBeNull();
+    expect(recipient({ customerEmail: '   ' })).toBeNull();
+  });
+
+  const now = new Date('2026-12-01T16:00:00Z');
+  const problem = (overrides: Partial<Parameters<typeof quoteEmailProblem>[0]> = {}) =>
+    quoteEmailProblem({
+      kind: 'resend',
+      effectiveStatus: 'SENT',
+      fromServiceRequest: false,
+      tenantMode: 'LIVE',
+      customerEmail: 'lucia@example.com',
+      emailCount: 1,
+      lastEmailedAt: new Date(now.getTime() - 10 * 60_000),
+      now,
+      ...overrides,
+    });
+
+  it('solo un preventivo inviato, del banco e di una fioreria LIVE', () => {
+    expect(problem()).toBeNull();
+    for (const status of ['DRAFT', 'ACCEPTED', 'EXPIRED', 'REJECTED', 'CANCELLED'] as const) {
+      expect(problem({ effectiveStatus: status })).toBe('quote_email_unavailable');
+    }
+    expect(problem({ fromServiceRequest: true })).toBe('quote_email_unavailable');
+    expect(problem({ tenantMode: 'DEMO' })).toBe('quote_email_unavailable');
+    expect(problem({ customerEmail: null })).toBe('quote_email_no_address');
+    expect(problem({ customerEmail: '' })).toBe('quote_email_no_address');
+  });
+
+  it('di nuovo non prima di 10 minuti; passando a «Inviato» conta solo il tetto', () => {
+    const justBefore = new Date(now.getTime() - 10 * 60_000 + 1000);
+    expect(problem({ lastEmailedAt: justBefore })).toBe('quote_email_too_soon');
+    expect(problem({ lastEmailedAt: justBefore, kind: 'send' })).toBeNull();
+    expect(problem({ lastEmailedAt: null, emailCount: 0 })).toBeNull();
+  });
+
+  it('al massimo 5 email per preventivo, anche passando a «Inviato»', () => {
+    expect(QUOTE_EMAIL_LIMITS.perQuote).toBe(5);
+    expect(problem({ emailCount: 4 })).toBeNull();
+    expect(problem({ emailCount: 5 })).toBe('quote_email_limit');
+    expect(problem({ emailCount: 5, kind: 'send' })).toBe('quote_email_limit');
+  });
+
+  it('da quando si può mandare di nuovo', () => {
+    expect(nextQuoteEmailAt(null)).toBeNull();
+    expect(nextQuoteEmailAt(now)?.toISOString()).toBe('2026-12-01T16:10:00.000Z');
+  });
+
+  it('la casella del passaggio a «Inviato»', () => {
+    expect(quoteEmailNoticeSchema.parse({ notifyCustomer: 'on' }).notifyCustomer).toBe(true);
+    expect(quoteEmailNoticeSchema.parse({}).notifyCustomer).toBe(false);
   });
 });
