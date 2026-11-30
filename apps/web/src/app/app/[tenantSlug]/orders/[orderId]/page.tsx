@@ -912,7 +912,12 @@ export default async function OrderPage({
                 </div>
                 {order.discountMinor > 0 ? (
                   <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">{t('orders.detail.discount')}</dt>
+                    <dt className="text-muted-foreground">
+                      {/* M8-1: lo sconto del codice di una promo dice il codice. */}
+                      {order.promo
+                        ? t('orders.promo.summary', { code: order.promo.code })
+                        : t('orders.detail.discount')}
+                    </dt>
                     <dd className="tabular-nums">−{fmt(order.discountMinor)}</dd>
                   </div>
                 ) : null}

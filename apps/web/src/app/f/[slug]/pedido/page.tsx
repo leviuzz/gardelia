@@ -21,7 +21,7 @@ import {
 import { accountRoutes, publicStoreRoutes } from '@/lib/routes';
 import { designVersion } from '@/lib/storefront-design';
 import { checkoutView, storePolicies } from '@/lib/storefront-ui';
-import { placeOrderAction } from './actions';
+import { placeOrderAction, previewPromoCodeAction } from './actions';
 import { CheckoutForm } from './checkout-form';
 
 export const metadata: Metadata = {
@@ -227,6 +227,8 @@ export default async function CheckoutPage({
               }
               // Una chiave per questa visita del modulo: lo stesso invio due volte fa un ordine solo.
               submitKey={randomUUID()}
+              // «Aplicar» (M8-1): il codice di una promo di questa fioreria.
+              previewPromo={previewPromoCodeAction.bind(null, store.slug)}
             />
           </PlacesConfigProvider>
         </NextIntlClientProvider>

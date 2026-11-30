@@ -4,13 +4,25 @@ import { ArrowLeft, ArrowRight, Flower2, Minus, Plus, Send } from 'lucide-react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 import {
+  CUSTOMER_LIMITS,
   DESIGNER_LIMITS,
   MARKETPLACE_ORDER_LIMITS,
+  OCCASION_TYPES,
   ORDER_LIMITS,
   formatColorChoices,
+  formatDiscount,
+  promoCodeDiscountMinor,
   quoteDeliveryFee,
   readCoordinates,
   serializeDesign,
@@ -20,8 +32,11 @@ import {
   type CatalogColor,
   type ColorChoice,
   type Coordinates,
+  type CurrencyCode,
   type DeliveryFeeQuote,
   type DesignLine,
+  type Discount,
+  type OccasionType,
   type SaleUnit,
   type StorePaymentMethod,
 } from '@floral/domain';
@@ -48,6 +63,7 @@ import { calendarDate } from '@/lib/quote-ui';
 import { legalRoutes } from '@/lib/routes';
 import { writeCartInBrowser } from '@/lib/storefront-cart';
 import { writeDesignInBrowser } from '@/lib/storefront-design';
+import type { PromoPreviewResult } from './actions';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -105,13 +121,33 @@ export interface CheckoutDesign {
 
 const STEPS = ['products', 'delivery', 'card', 'confirm'] as const;
 const NEW_ADDRESS = 'new';
-const CARD_FIELDS = new Set(['cardMessage', 'cardSignature', 'cardAnonymous', 'buyerNotes']);
+const CARD_FIELDS = new Set([
+  'cardMessage',
+  'cardSignature',
+  'cardAnonymous',
+  'buyerNotes',
+  // M8-1: la data speciale dell'ordine.
+  'occasionType',
+  'occasionLabel',
+  'occasionPerson',
+  'occasionMonth',
+  'occasionDay',
+  'occasionRemind',
+]);
+/** Nel riepilogo: telefono, codice della promo e consenso (M8-1). */
+const CONFIRM_FIELDS = new Set([
+  'contactPhone',
+  '_form',
+  'promoCode',
+  'marketingConsent',
+  'occasionShare',
+]);
 
 /** Passo di un campo con un errore del server. */
 function stepOfField(name: string): number {
   if (name === 'lines' || name === 'design' || name.startsWith('qty')) return 0;
   if (CARD_FIELDS.has(name)) return 2;
-  if (name === 'contactPhone' || name === '_form') return 3;
+  if (CONFIRM_FIELDS.has(name)) return 3;
   return 1;
 }
 
@@ -134,6 +170,7 @@ export function CheckoutForm({
   suggestedIds = [],
   design = null,
   submitKey,
+  previewPromo,
 }: {
   readonly action: Action;
   /** Per tenere allineato il carrello (cookie della fioreria) mentre si cambiano le quantità. */
@@ -198,6 +235,8 @@ export function CheckoutForm({
   readonly design?: CheckoutDesign | null;
   /** La chiave di questo invio (M9-1): lo stesso invio due volte fa un ordine solo. */
   readonly submitKey: string;
+  /** «Aplicar» (M8-1): il codice della promo vale? Il server ricontrolla all'invio. */
+  readonly previewPromo: (code: string) => Promise<PromoPreviewResult>;
 }) {
   const t = useTranslations('checkout');
   const ts = useTranslations('steps');
@@ -335,6 +374,24 @@ export function CheckoutForm({
   const [addressChoice, setAddressChoice] = useState(buyer.addresses[0]?.id ?? NEW_ADDRESS);
   const [anonymous, setAnonymous] = useState(false);
   const [newAddressText, setNewAddressText] = useState('');
+  // M8-1: la data speciale dell'ordine, il consenso alle promozioni della fioreria e il codice.
+  const [occasionType, setOccasionType] = useState<OccasionType | ''>('');
+  // La data parte dal giorno della consegna e «¿De quién?» da chi riceve (si cambiano).
+  const [occasionDefaults, setOccasionDefaults] = useState({ person: '', day: '', month: '' });
+  const [consent, setConsent] = useState(false);
+  const [promoInput, setPromoInput] = useState('');
+  const [promo, setPromo] = useState<{
+    readonly typed: string;
+    readonly code: string;
+    readonly discount: Discount;
+  } | null>(null);
+  const [promoProblem, setPromoProblem] = useState<string | null>(null);
+  const [promoPending, startPromo] = useTransition();
+  const monthNames = Array.from({ length: 12 }, (_, index) =>
+    new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
+      new Date(Date.UTC(2024, index, 1)),
+    ),
+  );
 
   const productsSection = useRef<HTMLDivElement>(null);
   const deliverySection = useRef<HTMLDivElement>(null);
@@ -372,6 +429,10 @@ export function CheckoutForm({
       : 0;
   // Un costo zero è "gratis" solo se viene da una fascia; altrimenti lo conferma la fioreria.
   const feeKnown = fee > 0 || feeQuote?.kind === 'distance';
+  // M8-1: il codice vale finché il campo dice quello applicato; lo sconto sui prodotti, come il
+  // server (che lo ricalcola all'invio).
+  const promoActive = promo !== null && promo.typed === promoInput.trim();
+  const promoDiscount = promoActive ? promoCodeDiscountMinor(promo.discount, subtotal) : 0;
   const newAddress = addressChoice === NEW_ADDRESS;
   const savedAddress = buyer.addresses.find((address) => address.id === addressChoice);
   const windowLabel = windowChoice
@@ -430,6 +491,29 @@ export function CheckoutForm({
     flushSync(() => setStep(next));
     top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     focusFirstControl(sectionOf(next));
+  }
+
+  /** «Aplicar»: il server dice se il codice vale per chi compra in questa fioreria. */
+  function applyPromo() {
+    const typed = promoInput.trim();
+    if (!typed) return;
+    startPromo(async () => {
+      const result = await previewPromo(typed);
+      if (result.ok) {
+        setPromo({ typed, code: result.code, discount: result.discount });
+        setPromoProblem(null);
+      } else {
+        setPromo(null);
+        setPromoProblem(result.problem);
+      }
+    });
+  }
+
+  /** Invio nel campo del codice: «Aplicar», mai l'invio dell'ordine. */
+  function onPromoKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    applyPromo();
   }
 
   /** Controlli del browser e regole del passo; false se il passo non è a posto. */
@@ -1100,6 +1184,22 @@ export function CheckoutForm({
                       <Checkbox name="saveAddress" defaultChecked />
                       {t('saveAddress')}
                     </label>
+                    {/* M8-1: il nome con cui ritrovarla in «Mi cuenta» («Casa de mamá»). */}
+                    <Field
+                      id="checkout-address-label"
+                      label={t('addressLabel')}
+                      hint={t('addressLabelHint')}
+                      error={err('addressLabel')}
+                      className="sm:max-w-sm"
+                    >
+                      <Input
+                        {...controlProps('checkout-address-label', err('addressLabel'), true)}
+                        name="addressLabel"
+                        placeholder={t('addressLabelPlaceholder')}
+                        maxLength={CUSTOMER_LIMITS.addressLabel}
+                        autoComplete="off"
+                      />
+                    </Field>
                   </>
                 ) : null}
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -1204,6 +1304,133 @@ export function CheckoutForm({
                 rows={2}
               />
             </Field>
+            {/* M8-1: la data dell'ordine, da ricordare ogni anno (e da condividere nel riepilogo). */}
+            <fieldset className="grid gap-4 rounded-xl border p-4" data-testid="checkout-occasion">
+              <legend className="px-1 text-sm font-medium">{t('occasion.title')}</legend>
+              <p className="-mt-2 text-sm text-muted-foreground">{t('occasion.hint')}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  id="checkout-occasion-type"
+                  label={t('occasion.type')}
+                  error={err('occasionType')}
+                >
+                  <NativeSelect
+                    {...controlProps('checkout-occasion-type', err('occasionType'))}
+                    name="occasionType"
+                    value={occasionType}
+                    onChange={(event) => {
+                      const next = event.target.value as OccasionType | '';
+                      if (next && !occasionType) {
+                        const recipient =
+                          (
+                            formRef.current?.elements.namedItem(
+                              'recipientName',
+                            ) as HTMLInputElement | null
+                          )?.value.trim() ?? '';
+                        const [, month, day] = date ? date.split('-') : [];
+                        setOccasionDefaults({
+                          person: mode === 'DELIVERY' ? recipient : '',
+                          day: day ? String(Number(day)) : '',
+                          month: month ? String(Number(month)) : '',
+                        });
+                      }
+                      setOccasionType(next);
+                    }}
+                  >
+                    <option value="">{t('occasion.none')}</option>
+                    {OCCASION_TYPES.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`occasion.types.${value}`)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                {occasionType === 'CUSTOM' ? (
+                  <Field
+                    id="checkout-occasion-label"
+                    label={t('occasion.label')}
+                    error={err('occasionLabel')}
+                    required
+                  >
+                    <Input
+                      {...controlProps('checkout-occasion-label', err('occasionLabel'))}
+                      name="occasionLabel"
+                      placeholder={t('occasion.labelPlaceholder')}
+                      maxLength={CUSTOMER_LIMITS.occasionLabel}
+                      required
+                    />
+                  </Field>
+                ) : null}
+              </div>
+              {occasionType ? (
+                <>
+                  <Field
+                    id="checkout-occasion-person"
+                    label={t('occasion.person')}
+                    error={err('occasionPerson')}
+                  >
+                    <Input
+                      {...controlProps('checkout-occasion-person', err('occasionPerson'), true)}
+                      name="occasionPerson"
+                      defaultValue={occasionDefaults.person}
+                      placeholder={t('occasion.personPlaceholder')}
+                      maxLength={CUSTOMER_LIMITS.recipientName}
+                      autoComplete="off"
+                    />
+                  </Field>
+                  <div className="grid grid-cols-2 gap-4 sm:max-w-sm">
+                    <Field
+                      id="checkout-occasion-day"
+                      label={t('occasion.day')}
+                      error={err('occasionDay')}
+                      required
+                    >
+                      <Input
+                        {...controlProps('checkout-occasion-day', err('occasionDay'))}
+                        name="occasionDay"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={31}
+                        defaultValue={occasionDefaults.day}
+                        required
+                      />
+                    </Field>
+                    <Field
+                      id="checkout-occasion-month"
+                      label={t('occasion.month')}
+                      error={err('occasionMonth')}
+                      required
+                    >
+                      <NativeSelect
+                        {...controlProps('checkout-occasion-month', err('occasionMonth'))}
+                        name="occasionMonth"
+                        defaultValue={occasionDefaults.month}
+                        required
+                      >
+                        <option value="" disabled>
+                          {t('occasion.chooseMonth')}
+                        </option>
+                        {monthNames.map((name, index) => (
+                          <option key={name} value={index + 1}>
+                            {name}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </Field>
+                  </div>
+                  <label className="flex items-start gap-2 text-sm">
+                    <Checkbox name="occasionRemind" defaultChecked className="mt-0.5" />
+                    <span>
+                      {t('occasion.remind')}
+                      <span className="block text-muted-foreground">
+                        {t('occasion.remindHint')}
+                      </span>
+                    </span>
+                  </label>
+                </>
+              ) : null}
+            </fieldset>
           </CardContent>
         </Card>
         {nav(2)}
@@ -1259,11 +1486,77 @@ export function CheckoutForm({
                 </li>
               ))}
             </ul>
+            {/* M8-1: il codice personale di una promo della fioreria. */}
+            <div className="grid gap-2" data-testid="checkout-promo">
+              <Field
+                id="checkout-promo"
+                label={t('promo.label')}
+                hint={t('promo.hint', { shop: store.name })}
+                error={
+                  err('promoCode') ?? (promoProblem ? t(`validation.${promoProblem}`) : undefined)
+                }
+                className="sm:max-w-sm"
+              >
+                <div className="flex gap-2">
+                  <Input
+                    {...controlProps(
+                      'checkout-promo',
+                      err('promoCode') ?? (promoProblem ? 'invalid' : undefined),
+                      true,
+                    )}
+                    name="promoCode"
+                    value={promoInput}
+                    onChange={(event) => {
+                      setPromoInput(event.target.value);
+                      setPromoProblem(null);
+                    }}
+                    onKeyDown={onPromoKey}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={12}
+                    placeholder="K7M-4QH"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={applyPromo}
+                    disabled={promoPending || promoInput.trim() === ''}
+                  >
+                    {promoPending ? t('promo.applying') : t('promo.apply')}
+                  </Button>
+                </div>
+              </Field>
+              {promoActive ? (
+                <p
+                  className="text-sm text-success"
+                  data-testid="checkout-promo-applied"
+                  role="status"
+                >
+                  {t('promo.applied', {
+                    code: promo.code,
+                    discount: formatDiscount(
+                      promo.discount,
+                      store.currency as CurrencyCode,
+                      locale,
+                    ),
+                  })}
+                </p>
+              ) : null}
+            </div>
             <dl className="grid gap-2 border-t pt-3 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{t('subtotal')}</dt>
                 <dd className="tabular-nums">{fmt(subtotal)}</dd>
               </div>
+              {promoActive && promoDiscount > 0 ? (
+                <div className="flex justify-between gap-4" data-testid="checkout-promo-discount">
+                  <dt className="text-muted-foreground">
+                    {t('promo.summary', { code: promo.code })}
+                  </dt>
+                  <dd className="tabular-nums">−{fmt(promoDiscount)}</dd>
+                </div>
+              ) : null}
               {mode === 'DELIVERY' ? (
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">{t('deliveryFee')}</dt>
@@ -1280,7 +1573,7 @@ export function CheckoutForm({
               <div className="flex justify-between gap-4 text-base font-semibold">
                 <dt>{mode === 'DELIVERY' && !feeKnown ? t('totalWithoutDelivery') : t('total')}</dt>
                 <dd className="tabular-nums" data-testid="checkout-total">
-                  {fmt(subtotal + fee)}
+                  {fmt(subtotal - promoDiscount + fee)}
                 </dd>
               </div>
             </dl>
@@ -1381,6 +1674,36 @@ export function CheckoutForm({
                 required
               />
             </Field>
+
+            {/* M8-1: il consenso alle promozioni di questa fioreria (mai spuntato per chi compra). */}
+            <div
+              className="grid gap-3 rounded-xl border p-4 text-sm"
+              data-testid="checkout-consent"
+            >
+              <label className="flex items-start gap-2">
+                <Checkbox
+                  name="marketingConsent"
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  {t('consent.label', { shop: store.name })}
+                  <span className="block text-muted-foreground">
+                    {t('consent.hint', { shop: store.name })}
+                  </span>
+                </span>
+              </label>
+              {consent && occasionType ? (
+                <label className="flex items-start gap-2">
+                  <Checkbox name="occasionShare" className="mt-0.5" />
+                  <span>
+                    {t('consent.shareDate', { shop: store.name })}
+                    <span className="block text-muted-foreground">{t('consent.shareHint')}</span>
+                  </span>
+                </label>
+              ) : null}
+            </div>
 
             <div className="space-y-2 rounded-xl bg-muted/50 p-4 text-sm">
               <p className="font-medium">{t('howItWorks')}</p>

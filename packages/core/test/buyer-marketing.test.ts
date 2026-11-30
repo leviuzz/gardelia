@@ -478,7 +478,7 @@ describe('«Mis fechas especiales»', () => {
     await addBuyerOccasion(irene, { type: 'BIRTHDAY', personName: 'Última', month: '3', day: '3' });
     expect(
       await addBuyerOccasion(irene, { type: 'BIRTHDAY', month: '3', day: '4' }).catch(rejection),
-    ).toEqual({ _form: 'too_many_items' });
+    ).toEqual({ _form: 'buyer_occasion_limit' });
     // «Recordármela» dall'ordine con la lista piena: l'ordine parte, la data no.
     const placed = await place(irene, {
       occasionType: 'BIRTHDAY',

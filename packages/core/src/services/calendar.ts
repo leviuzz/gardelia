@@ -10,6 +10,7 @@ import { getDb, withTenantContext } from '@floral/db';
 import {
   compareDates,
   daysBetween,
+  formatOrderNumber,
   formatPromoCode,
   monthsInRange,
   promoSendDate,
@@ -22,6 +23,7 @@ import {
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ValidationError } from '../errors';
+import { LIVE_PROMO_ORDER } from '../online-promo-codes';
 
 /**
  * Email della promo per una data (ADR-047): com'è andata, o se e quando partirà. Le date senza
@@ -35,6 +37,11 @@ export type CalendarPromo =
       readonly code: string;
       /** Quando la fioreria l'ha segnato come usato (ADR-048), o null. */
       readonly redeemedAt: string | null;
+      /**
+       * M8-1: l'ordine online che tiene il codice (da accettare = nell'ordine, accettato = usato),
+       * come in Promozioni → «Sconti»; null se il codice non è in un ordine.
+       */
+      readonly order: { readonly numberLabel: string; readonly pending: boolean } | null;
     }
   | { readonly status: 'SENDING' | 'FAILED' }
   /** `sendOn` è oggi se il momento è già arrivato: parte col prossimo invio giornaliero. */
@@ -57,6 +64,8 @@ export interface CalendarOccasionDto {
   /** Anni compiuti o di anniversario quel giorno, se l'anno è noto. */
   readonly years: number | null;
   readonly promo: CalendarPromo | null;
+  /** M8-1: la data l'ha condivisa il cliente con un ordine online. */
+  readonly fromBuyer: boolean;
 }
 
 function dbDate(date: CalendarDate): Date {
@@ -94,6 +103,7 @@ export async function listCalendarOccasions(
         day: true,
         year: true,
         remindDaysBefore: true,
+        fromBuyerAt: true,
         customer: {
           select: { displayName: true, phone: true, email: true, marketingConsent: true },
         },
@@ -111,6 +121,7 @@ export async function listCalendarOccasions(
         sentAt: true,
         code: true,
         redeemedAt: true,
+        orders: { where: LIVE_PROMO_ORDER, select: { number: true, status: true }, take: 1 },
       },
     });
     return {
@@ -134,12 +145,19 @@ export async function listCalendarOccasions(
   ): CalendarPromo | null => {
     const email = emailsByKey.get(`${occasion.id}:${iso}`);
     if (email) {
+      const liveOrder = email.orders[0];
       return email.status === 'SENT' && email.sentAt
         ? {
             status: 'SENT',
             sentAt: email.sentAt.toISOString(),
             code: formatPromoCode(email.code),
             redeemedAt: email.redeemedAt?.toISOString() ?? null,
+            order: liveOrder
+              ? {
+                  numberLabel: formatOrderNumber(liveOrder.number),
+                  pending: liveOrder.status === 'PENDING_ACCEPTANCE',
+                }
+              : null,
           }
         : { status: email.status === 'SENDING' ? 'SENDING' : 'FAILED' };
     }
@@ -170,6 +188,7 @@ export async function listCalendarOccasions(
         years:
           occasion.year !== null && date.year > occasion.year ? date.year - occasion.year : null,
         promo: promoFor(occasion, date, iso),
+        fromBuyer: occasion.fromBuyerAt !== null,
       });
     }
   }

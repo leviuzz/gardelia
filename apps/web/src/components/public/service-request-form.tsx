@@ -21,7 +21,7 @@ import { RadioCard } from '@/components/form/radio-card';
 import { prepareImageForUpload } from '@/components/photos/use-photo-upload';
 import { CareBookingFields } from '@/components/public/care-booking-fields';
 import { Button } from '@/components/ui/button';
-import { Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Checkbox, Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { idleState, type ActionState } from '@/lib/action-state';
 
 const NEW_ADDRESS = 'new';
@@ -31,6 +31,8 @@ const PHOTO_MAX_SIDE = 1600;
 export interface ServiceRequestFormProps {
   readonly action: (formData: FormData) => Promise<ActionState>;
   readonly kind: StorefrontServiceKind;
+  /** Il nome della fioreria, per la casella delle promozioni (M8-1). */
+  readonly shopName: string;
   readonly askDate: boolean;
   readonly needsAddress: boolean;
   readonly currency: string;
@@ -58,6 +60,7 @@ export interface ServiceRequestFormProps {
  */
 export function ServiceRequestForm(props: ServiceRequestFormProps) {
   const t = useTranslations('serviceRequest');
+  const tCheckout = useTranslations('checkout');
   const tValidation = useTranslations('validation');
   const fileInput = useRef<HTMLInputElement>(null);
   const [submitKey] = useState(() => crypto.randomUUID());
@@ -447,6 +450,17 @@ export function ServiceRequestForm(props: ServiceRequestFormProps) {
           required
         />
       </Field>
+
+      {/* M8-1: il consenso alle promozioni della fioreria (mai spuntato per chi compra). */}
+      <label className="flex items-start gap-2 text-sm" data-testid="request-consent">
+        <Checkbox name="marketingConsent" className="mt-0.5" />
+        <span>
+          {tCheckout('consent.label', { shop: props.shopName })}
+          <span className="block text-muted-foreground">
+            {tCheckout('consent.hint', { shop: props.shopName })}
+          </span>
+        </span>
+      </label>
 
       <p className="text-sm text-muted-foreground">{t('notBinding')}</p>
 

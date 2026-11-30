@@ -145,6 +145,8 @@ export default async function PromotionsPage({
               </li>
               <li>{t('how.when')}</li>
               <li>{t('how.validity')}</li>
+              {/* M8-1: con gli ordini online il codice vale anche nel modulo d'ordine. */}
+              <li>{t('how.online')}</li>
               <li>{t('how.once')}</li>
               <li>{t('how.unsubscribe')}</li>
             </ul>

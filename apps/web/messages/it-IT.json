@@ -39,7 +39,7 @@
     "out_of_range": "Il valore è fuori dall’intervallo consentito.",
     "invalid_option": "Scegli un’opzione valida.",
     "invalid_postal_code": "Il CAP deve avere 5 cifre.",
-    "invalid_phone": "Inserisci un numero di telefono di 10 cifre.",
+    "invalid_phone": "Inserisci un numero di 10 cifre, oppure con + e il prefisso del paese.",
     "invalid_tax_id": "L’RFC non ha un formato valido.",
     "invalid_sku": "Usa solo lettere, numeri, punti, trattini o trattini bassi.",
     "unit_not_allowed_for_type": "Questa unità non si applica al tipo di prodotto scelto.",
@@ -88,7 +88,9 @@
     "store_pickup_needs_address": "Per il ritiro in negozio, prima scrivi l'indirizzo in Impostazioni → Negozio principale.",
     "delivery_day_plan_past": "Scegli una data da oggi in poi.",
     "delivery_day_plan_too_far": "Scegli una data entro il prossimo anno.",
-    "delivery_window_no_days": "Scegli almeno un giorno. Per non offrire più questa fascia, toglila."
+    "delivery_window_no_days": "Scegli almeno un giorno. Per non offrire più questa fascia, toglila.",
+    "buyer_occasion_duplicate": "Hai già questa data.",
+    "buyer_occasion_limit": "Hai già 30 date: togline una per aggiungerne un'altra."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -422,7 +424,7 @@
     "name": "Nome",
     "email": "Email",
     "phone": "Telefono",
-    "phoneHint": "Lo vedrà solo la fioreria a cui fai un ordine, per avvisarti della consegna.",
+    "phoneHint": "Lo vedrà solo la fioreria a cui fai un ordine, per avvisarti della consegna. Se non è messicano, scrivilo con + e il prefisso del paese.",
     "addressesSubtitle": "Salvali una volta e non dovrai riscriverli.",
     "floristTitle": "Hai una fioreria?",
     "floristBody": "Registrala su Gardelia per gestire ordini, clienti e consegne dal telefono.",
@@ -797,6 +799,57 @@
         "assistant": "Assistente delle piante",
         "assistantSeen": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}"
       }
+    },
+    "dates": {
+      "title": "Le mie date speciali",
+      "subtitle": "Ti mandiamo un'email qualche giorno prima di ogni data con il promemoria, per mandare fiori in tempo.",
+      "cardEmpty": "Salva compleanni e anniversari: ti avvisiamo qualche giorno prima.",
+      "cardBody": "{count, plural, one {# data} other {# date}} · {reminded, plural, =0 {nessun promemoria} one {# con promemoria} other {# con promemoria}}",
+      "open": "Vedi le mie date",
+      "empty": "Non hai ancora date. Aggiungine una qui o salvala quando fai un ordine.",
+      "type": "Data",
+      "types": {
+        "BIRTHDAY": "Compleanno",
+        "ANNIVERSARY": "Anniversario",
+        "CUSTOM": "Un'altra data"
+      },
+      "label": "Quale data?",
+      "labelPlaceholder": "Festa della mamma",
+      "person": "Di chi? (facoltativo)",
+      "personPlaceholder": "Mamma",
+      "day": "Giorno",
+      "month": "Mese",
+      "year": "Anno (facoltativo)",
+      "remind": "Ricordamela ogni anno",
+      "remindHint": "Ti mandiamo un'email qualche giorno prima.",
+      "remindDaysBefore": "Giorni di preavviso",
+      "save": "Salva",
+      "add": "Aggiungi data",
+      "addCta": "Aggiungi data",
+      "edit": "Modifica",
+      "remove": "Elimina",
+      "removeTitle": "Eliminare questa data?",
+      "removeBody": "«{date}» si cancella con i suoi promemoria. Se l'hai condivisa con una fioreria, la fioreria la conserva.",
+      "of": "di {name}",
+      "dateWithYear": "{date} {year}",
+      "remindSameDay": "Ti avvisiamo il giorno stesso",
+      "remindBefore": "{count, plural, one {Ti avvisiamo # giorno prima} other {Ti avvisiamo # giorni prima}}",
+      "noReminder": "Senza promemoria",
+      "fromShop": "Dal tuo ordine da {shop}",
+      "orderAt": "Ordina da {shop}",
+      "full": "Hai {count} date, il massimo: eliminane una per aggiungerne un'altra.",
+      "added": "Data salvata",
+      "updated": "Modifiche salvate",
+      "removed": "Data eliminata"
+    },
+    "promotions": {
+      "title": "Promozioni delle tue fiorerie",
+      "subtitle": "Queste fiorerie possono scriverti con promozioni perché l'hai accettato.",
+      "since": "Dal {date}",
+      "stop": "Non voglio più promozioni",
+      "stopTitle": "Non vuoi più promozioni da {shop}?",
+      "stopBody": "{shop} non ti manderà più email con promozioni. I tuoi ordini restano come sono.",
+      "stopped": "Fatto: non riceverai più promozioni da quella fioreria."
     }
   },
   "store": {
@@ -2135,7 +2188,8 @@
       "archived": "Cliente archiviato",
       "restored": "Cliente ripristinato",
       "archivedNotice": "Questo cliente è archiviato.",
-      "readOnly": "Il tuo ruolo ti permette di consultare i clienti, non di modificarli."
+      "readOnly": "Il tuo ruolo ti permette di consultare i clienti, non di modificarli.",
+      "consentSinceOnline": "L'ha accettato il cliente nel suo ordine online il {date}"
     },
     "detail": {
       "contactActions": "Contatta",
@@ -2194,7 +2248,8 @@
       "of": "di {name}",
       "date": "{day} {month}",
       "dateWithYear": "{day} {month} {year}",
-      "rowLabel": "Data {number}"
+      "rowLabel": "Data {number}",
+      "fromBuyer": "Dal cliente online"
     },
     "months": [
       "gennaio",
@@ -3080,6 +3135,15 @@
       "card": "Biglietto",
       "buyerNotes": "Commenti del cliente",
       "notes": "Note interne"
+    },
+    "promo": {
+      "title": "Codice della promo {code}",
+      "hint": "Il cliente l'ha usato nel suo ordine online: lo sconto lo calcola il codice sui prodotti.",
+      "remove": "Togli il codice",
+      "removeTitle": "Togliere il codice {code}?",
+      "removeBody": "L'ordine perde lo sconto del codice e il codice torna libero. Se l'ordine è da accettare, il cliente conferma il totale nuovo.",
+      "removed": "Codice tolto",
+      "summary": "Sconto ({code})"
     }
   },
   "plans": {
@@ -3485,7 +3549,9 @@
       "demo": "(fioreria demo: non parte)",
       "noEmail": "Niente promozione: il cliente non ha l'email",
       "noConsent": "Niente promozione: il cliente non ha accettato di ricevere promozioni",
-      "used": "Promozione usata il {date} · codice {code}"
+      "used": "Promozione usata il {date} · codice {code}",
+      "inOrder": "Codice {code} nell'ordine online {number}, da accettare",
+      "usedInOrder": "Promozione usata nell'ordine online {number} · codice {code}"
     },
     "promoHint": "Invia uno sconto automatico per email prima di ogni data.",
     "goToPromotions": "Configura la promozione"
@@ -3519,7 +3585,8 @@
       "once": "Una sola email per data ogni anno.",
       "unsubscribe": "Ogni email ha un link per non ricevere più promozioni; se il cliente lo usa, il suo consenso viene tolto.",
       "sent": "{count, plural, =0 {Nessuna email inviata negli ultimi 30 giorni.} one {# email inviata negli ultimi 30 giorni.} other {# email inviate negli ultimi 30 giorni.}}",
-      "calendar": "Vedi le prossime date"
+      "calendar": "Vedi le prossime date",
+      "online": "Se prendi ordini online, il cliente può scrivere il codice anche nel suo ordine: lo sconto si applica da solo e in Sconti vedi l'ordine. Vale solo con l'email a cui è arrivata la promo."
     },
     "noContact": "Aggiungi un'email o un telefono di contatto nelle Impostazioni, così i clienti possono risponderti.",
     "goToSettings": "Vai alle Impostazioni",
@@ -3581,7 +3648,9 @@
       "undoBody": "Lo sconto tornerà valido (o scaduto, se la data è passata).",
       "confirmUndo": "Togli l'uso",
       "redeemed": "Sconto segnato come usato",
-      "undone": "Uso dello sconto tolto"
+      "undone": "Uso dello sconto tolto",
+      "inOrder": "Nell'ordine online {number}, da accettare",
+      "usedInOrder": "Usato nell'ordine online {number}"
     }
   },
   "unsubscribe": {
@@ -3650,7 +3719,8 @@
       "careUpsellTitle": "Hai delle piante? Te le curiamo noi",
       "careUpsellBody": "{shop} cura le tue piante a casa o nella tua attività con Floral Care, da {price} a visita.",
       "careUpsellLink": "Scopri Floral Care"
-    }
+    },
+    "discountWithCode": "Sconto ({code})"
   },
   "shareLink": {
     "quoteTitle": "Link per il cliente",
@@ -4212,7 +4282,7 @@
     "feeToConfirm": "Lo conferma la fioreria",
     "total": "Totale",
     "contactPhone": "Il tuo telefono",
-    "contactPhoneHint": "Così la fioreria può chiamarti se serve.",
+    "contactPhoneHint": "Così la fioreria può chiamarti se serve. Se il tuo numero non è messicano, scrivilo con + e il prefisso del paese.",
     "howItWorks": "Cosa succede dopo?",
     "acceptFirst": "{shop} controlla il tuo ordine e ti scriviamo appena lo accetta, con il totale e come pagare. Se non risponde entro {days, plural, one {# giorno} other {# giorni}}, lo annulliamo e ti avvisiamo.",
     "payDirect": "Paghi direttamente la fioreria ({methods}). Per ora non pagare nulla: ti diamo i dati per pagare quando accetta il tuo ordine.",
@@ -4236,7 +4306,12 @@
       "mode_unavailable": "La fioreria non offre più questa opzione: scegli l’altra.",
       "day_full": "Quel giorno non c'è più posto: scegline un altro.",
       "window_full": "Quella fascia non ha più posto: scegline un'altra.",
-      "out_of_zone_delivery_only": "La fioreria non consegna così lontano: scegli un altro indirizzo."
+      "out_of_zone_delivery_only": "La fioreria non consegna così lontano: scegli un altro indirizzo.",
+      "promo_invalid": "Questo codice non vale per il tuo account in questa fioreria. Controlla che la tua email sia quella a cui è arrivata la promo.",
+      "promo_expired": "Questo codice è scaduto.",
+      "promo_used": "Questo codice è già stato usato.",
+      "promo_in_order": "Questo codice è già in un altro tuo ordine da accettare.",
+      "closed": "Questa fioreria non prende più ordini online."
     },
     "conflict": {
       "closed": "Questa fioreria per ora non riceve ordini online.",
@@ -4302,7 +4377,44 @@
     "onlyDelivery": "Questa fioreria consegna solo a domicilio.",
     "onlyPickup": "Questa fioreria consegna solo in negozio: lo ritiri tu.",
     "windowFull": "{window} · Senza posto",
-    "outOfZoneDeliveryOnly": "Questo indirizzo è a {km} km e la fioreria consegna fino a {max} km. Scegli un altro indirizzo."
+    "outOfZoneDeliveryOnly": "Questo indirizzo è a {km} km e la fioreria consegna fino a {max} km. Scegli un altro indirizzo.",
+    "addressLabel": "Nome dell'indirizzo (facoltativo)",
+    "addressLabelHint": "Così lo ritrovi in Il mio account.",
+    "addressLabelPlaceholder": "Casa della mamma",
+    "occasion": {
+      "title": "È per una data speciale?",
+      "hint": "Facoltativo: te la ricordiamo l'anno prossimo.",
+      "type": "Data",
+      "none": "No, nessuna",
+      "types": {
+        "BIRTHDAY": "Compleanno",
+        "ANNIVERSARY": "Anniversario",
+        "CUSTOM": "Un'altra data"
+      },
+      "label": "Quale data?",
+      "labelPlaceholder": "Festa della mamma",
+      "person": "Di chi? (facoltativo)",
+      "personPlaceholder": "Mamma",
+      "day": "Giorno",
+      "month": "Mese",
+      "chooseMonth": "Scegli",
+      "remind": "Ricordamela ogni anno",
+      "remindHint": "Ti mandiamo un'email qualche giorno prima. La cambi o la togli in Il mio account → Le mie date speciali."
+    },
+    "promo": {
+      "label": "Codice sconto",
+      "hint": "Se {shop} ti ha mandato un codice per email, scrivilo qui.",
+      "apply": "Applica",
+      "applying": "Controllo…",
+      "applied": "Codice {code}: {discount} di sconto sui prodotti.",
+      "summary": "Sconto ({code})"
+    },
+    "consent": {
+      "label": "Voglio ricevere promozioni da {shop}",
+      "hint": "{shop} potrà scriverti per email con sconti per le tue date speciali. Puoi toglierti quando vuoi, dall'email o da Il mio account.",
+      "shareDate": "E che {shop} mi mandi una promozione per quella data",
+      "shareHint": "Le diamo solo la data (quale, di chi e il giorno), mai l'indirizzo né il telefono di chi riceve."
+    }
   },
   "legal": {
     "linksLabel": "Documenti legali",
@@ -6364,7 +6476,7 @@
     "addPhotos": "Aggiungi foto",
     "removePhoto": "Togli {name}",
     "contactPhone": "Il tuo telefono",
-    "contactPhoneHint": "Nel caso la fioreria debba chiamarti.",
+    "contactPhoneHint": "Nel caso la fioreria debba chiamarti. Se il tuo numero non è messicano, scrivilo con + e il prefisso del paese.",
     "notBinding": "Una richiesta non è un impegno: decidi quando la fioreria ti manda il preventivo.",
     "submit": "Invia la richiesta",
     "networkError": "Non siamo riusciti a inviare la richiesta. Controlla la connessione e riprova.",
@@ -6646,5 +6758,15 @@
     "addToOrder": "Aggiungi all'ordine",
     "goToOrder": "Vai al mio ordine",
     "keepEditing": "Continua a modificare"
+  },
+  "reminderOff": {
+    "invalidTitle": "Questo link non è valido",
+    "invalid": "Forse la data non c'è più. Controlla le tue date in Il mio account.",
+    "question": "Non vuoi più questo promemoria?",
+    "explanation": "Smettiamo di avvisarti per questa data. La data resta in Le mie date speciali e puoi riattivare il promemoria quando vuoi.",
+    "confirm": "Non voglio più questo promemoria",
+    "doneTitle": "Fatto, non te la ricordiamo più",
+    "done": "La data resta in Le mie date speciali.",
+    "openDates": "Vedi le mie date"
   }
 }

@@ -26,6 +26,7 @@ import {
   createCustomer,
   getBuyerOrder,
   getOrder,
+  listCalendarOccasions,
   listCustomerPromoDiscounts,
   listPromoDiscounts,
   placeMarketplaceOrder,
@@ -251,6 +252,12 @@ async function statusOf(code: SentCode) {
   return items[0]!;
 }
 
+/** La riga della promo nel Calendario delle date, per la data del codice. */
+async function calendarPromoOf(code: SentCode) {
+  const events = await listCalendarOccasions(shop.owner, { from: TODAY, to: addDays(TODAY, 30) });
+  return events.find((event) => event.occasionId === code.occasionId)?.promo ?? null;
+}
+
 async function auditOf(entityId: string, action: string) {
   return withSystemContext(db, { reason: 'test: registro dei codici' }, (tx) =>
     tx.auditLog.findMany({ where: { entityId, action }, orderBy: { createdAt: 'asc' } }),
@@ -458,10 +465,20 @@ describe('lo stato del codice segue l’ordine', () => {
     await expect(redeemPromoDiscount(shop.owner, code.id, {})).rejects.toMatchObject({
       reason: 'promo_in_order',
     });
+    // Il Calendario delle date lo dice come «Sconti»: nell'ordine, poi usato.
+    const number = (await getOrder(shop.owner, orderId)).numberLabel;
+    expect(await calendarPromoOf(code)).toMatchObject({
+      status: 'SENT',
+      redeemedAt: null,
+      order: { numberLabel: number, pending: true },
+    });
     await acceptOnlineOrder(shop.owner, orderId, deps);
     expect(await statusOf(code)).toMatchObject({
       status: 'USED',
       order: { id: orderId, pending: false },
+    });
+    expect(await calendarPromoOf(code)).toMatchObject({
+      order: { numberLabel: number, pending: false },
     });
     expect((await listPromoDiscounts(shop.owner, { status: 'USED' })).items).toContainEqual(
       expect.objectContaining({ id: code.id }),

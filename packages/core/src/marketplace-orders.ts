@@ -723,7 +723,8 @@ export interface CheckoutPromoCodeDto {
 /**
  * «Aplicar» nel modulo d'ordine (M8-1): il codice vale per chi compra in questa fioreria? Non scrive
  * niente e non blocca il codice: l'invio lo ricontrolla sotto lock. Un codice che non esiste e
- * quello di un'altra persona rispondono uguale. Il limite delle prove lo mette il web.
+ * quello di un'altra persona rispondono uguale («non valido», prima di guardare scadenza e uso):
+ * provare codici a caso non dice niente e non serve a niente, quindi nessun limite di prove.
  */
 export async function previewCheckoutPromoCode(
   buyer: BuyerContext,

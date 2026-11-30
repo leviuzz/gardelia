@@ -369,6 +369,19 @@ export const accountRoutes = {
   orders: orderAccountRoutes(),
   /** Le richieste dei servizi (M5, ADR-089): «Mis solicitudes», la pagina, le foto. */
   requests: requestAccountRoutes(),
+  /** M8-1: «Mis fechas especiales» (lo stesso indirizzo è nel promemoria di `@floral/core`). */
+  dates: '/cuenta/fechas',
+  /** M8-1: «Promociones de tus florerías», nella pagina del conto. */
+  promotions: '/cuenta#promociones',
+} as const;
+
+/**
+ * M8-1: il «no» al promemoria di una data, dal link firmato dell'email (pagina con la conferma e
+ * il POST con un clic). Gli stessi indirizzi li costruisce `buyerReminderOffUrls` di `@floral/core`.
+ */
+export const reminderRoutes = {
+  page: (token: string) => `/recordatorios/${segment(token)}`,
+  oneClick: (token: string) => `/api/recordatorios/${segment(token)}`,
 } as const;
 
 function requestAccountRoutes() {

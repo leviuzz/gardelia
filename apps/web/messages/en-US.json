@@ -39,7 +39,7 @@
     "out_of_range": "The value is outside the allowed range.",
     "invalid_option": "Choose a valid option.",
     "invalid_postal_code": "The postal code must have 5 digits.",
-    "invalid_phone": "Enter a 10-digit phone number.",
+    "invalid_phone": "Enter a 10-digit phone number, or one with + and the country code.",
     "invalid_tax_id": "The RFC isn’t in a valid format.",
     "invalid_sku": "Use only letters, numbers, periods, hyphens, or underscores.",
     "unit_not_allowed_for_type": "This unit doesn’t apply to the chosen product type.",
@@ -88,7 +88,9 @@
     "store_pickup_needs_address": "For in-store pickup, first enter the address in Settings → Main store.",
     "delivery_day_plan_past": "Choose a date from today on.",
     "delivery_day_plan_too_far": "Choose a date within the next year.",
-    "delivery_window_no_days": "Choose at least one day. To stop offering this window, remove it."
+    "delivery_window_no_days": "Choose at least one day. To stop offering this window, remove it.",
+    "buyer_occasion_duplicate": "You already have this date.",
+    "buyer_occasion_limit": "You already have 30 dates: remove one to add another."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -422,7 +424,7 @@
     "name": "Name",
     "email": "Email",
     "phone": "Phone",
-    "phoneHint": "Only the flower shop you order from will see it, to update you about the delivery.",
+    "phoneHint": "Only the flower shop you order from will see it, to update you about the delivery. If it isn't Mexican, write it with + and the country code.",
     "addressesSubtitle": "Save them once and you won't have to type them again.",
     "floristTitle": "Do you own a flower shop?",
     "floristBody": "Register it on Gardelia to manage orders, customers and deliveries from your phone.",
@@ -797,6 +799,57 @@
         "assistant": "Plant assistant",
         "assistantSeen": "{count, plural, one {# question} other {# questions}} a month for {amount}"
       }
+    },
+    "dates": {
+      "title": "My special dates",
+      "subtitle": "We'll email you a few days before each date with a reminder, so you can send flowers on time.",
+      "cardEmpty": "Save birthdays and anniversaries: we'll let you know a few days before.",
+      "cardBody": "{count, plural, one {# date} other {# dates}} · {reminded, plural, =0 {no reminders} one {# with a reminder} other {# with a reminder}}",
+      "open": "See my dates",
+      "empty": "You don't have any dates yet. Add one here or save it when you place an order.",
+      "type": "Date",
+      "types": {
+        "BIRTHDAY": "Birthday",
+        "ANNIVERSARY": "Anniversary",
+        "CUSTOM": "Another date"
+      },
+      "label": "Which date?",
+      "labelPlaceholder": "Mother's Day",
+      "person": "Whose? (optional)",
+      "personPlaceholder": "Mom",
+      "day": "Day",
+      "month": "Month",
+      "year": "Year (optional)",
+      "remind": "Remind me every year",
+      "remindHint": "We'll email you a few days before.",
+      "remindDaysBefore": "Days in advance",
+      "save": "Save",
+      "add": "Add date",
+      "addCta": "Add date",
+      "edit": "Edit",
+      "remove": "Delete",
+      "removeTitle": "Delete this date?",
+      "removeBody": "“{date}” is deleted with its reminders. If you shared it with a shop, the shop keeps it.",
+      "of": "{name}'s",
+      "dateWithYear": "{date}, {year}",
+      "remindSameDay": "We'll remind you on the day",
+      "remindBefore": "{count, plural, one {We'll remind you # day before} other {We'll remind you # days before}}",
+      "noReminder": "No reminder",
+      "fromShop": "From your order at {shop}",
+      "orderAt": "Order at {shop}",
+      "full": "You have {count} dates, the maximum: delete one to add another.",
+      "added": "Date saved",
+      "updated": "Changes saved",
+      "removed": "Date deleted"
+    },
+    "promotions": {
+      "title": "Promotions from your shops",
+      "subtitle": "These shops can email you promotions because you agreed to it.",
+      "since": "Since {date}",
+      "stop": "No more promotions",
+      "stopTitle": "No more promotions from {shop}?",
+      "stopBody": "{shop} won't email you promotions anymore. Your orders stay as they are.",
+      "stopped": "Done: you won't receive promotions from that shop anymore."
     }
   },
   "store": {
@@ -2135,7 +2188,8 @@
       "archived": "Customer archived",
       "restored": "Customer restored",
       "archivedNotice": "This customer is archived.",
-      "readOnly": "Your role lets you view customers, not change them."
+      "readOnly": "Your role lets you view customers, not change them.",
+      "consentSinceOnline": "The customer agreed in their online order on {date}"
     },
     "detail": {
       "contactActions": "Contact",
@@ -2194,7 +2248,8 @@
       "of": "{name}’s",
       "date": "{month} {day}",
       "dateWithYear": "{month} {day}, {year}",
-      "rowLabel": "Date {number}"
+      "rowLabel": "Date {number}",
+      "fromBuyer": "From the online customer"
     },
     "months": [
       "January",
@@ -3080,6 +3135,15 @@
       "card": "Card",
       "buyerNotes": "Customer comments",
       "notes": "Internal notes"
+    },
+    "promo": {
+      "title": "Promo code {code}",
+      "hint": "The customer used it in their online order: the code sets the discount on the products.",
+      "remove": "Remove the code",
+      "removeTitle": "Remove code {code}?",
+      "removeBody": "The order loses the code's discount and the code becomes free again. If the order is waiting for you, the customer confirms the new total.",
+      "removed": "Code removed",
+      "summary": "Discount ({code})"
     }
   },
   "plans": {
@@ -3485,7 +3549,9 @@
       "demo": "(demo shop: not sent)",
       "noEmail": "No promotion: the customer has no email",
       "noConsent": "No promotion: the customer didn't agree to receive promotions",
-      "used": "Promotion used on {date} · code {code}"
+      "used": "Promotion used on {date} · code {code}",
+      "inOrder": "Code {code} in online order {number}, awaiting acceptance",
+      "usedInOrder": "Promotion used in online order {number} · code {code}"
     },
     "promoHint": "Send an automatic discount by email before each date.",
     "goToPromotions": "Set up the promotion"
@@ -3519,7 +3585,8 @@
       "once": "Only one email per date each year.",
       "unsubscribe": "Each email has a link to stop receiving promotions; if your customer uses it, their consent is removed.",
       "sent": "{count, plural, =0 {No emails sent in the last 30 days.} one {# email sent in the last 30 days.} other {# emails sent in the last 30 days.}}",
-      "calendar": "See the upcoming dates"
+      "calendar": "See the upcoming dates",
+      "online": "If you take online orders, the customer can also enter the code when ordering: the discount applies by itself and you see the order in Discounts. It only works with the email the promotion was sent to."
     },
     "noContact": "Add a contact email or phone in Settings so your customers can reply to you.",
     "goToSettings": "Go to Settings",
@@ -3581,7 +3648,9 @@
       "undoBody": "The discount will show as valid again (or expired, if the date has passed).",
       "confirmUndo": "Remove use",
       "redeemed": "Discount marked as used",
-      "undone": "Discount use removed"
+      "undone": "Discount use removed",
+      "inOrder": "In online order {number}, waiting for you",
+      "usedInOrder": "Used in online order {number}"
     }
   },
   "unsubscribe": {
@@ -3650,7 +3719,8 @@
       "careUpsellTitle": "Got plants? We'll look after them",
       "careUpsellBody": "{shop} looks after your plants at home or at work with Floral Care, from {price} per visit.",
       "careUpsellLink": "About Floral Care"
-    }
+    },
+    "discountWithCode": "Discount ({code})"
   },
   "shareLink": {
     "quoteTitle": "Link for the customer",
@@ -4212,7 +4282,7 @@
     "feeToConfirm": "Confirmed by the shop",
     "total": "Total",
     "contactPhone": "Your phone",
-    "contactPhoneHint": "So the shop can call you if needed.",
+    "contactPhoneHint": "So the shop can call you if needed. If your number isn't Mexican, write it with + and the country code.",
     "howItWorks": "What happens next?",
     "acceptFirst": "{shop} reviews your order and we email you as soon as they accept it, with the total and how to pay. If they don’t answer within {days, plural, one {# day} other {# days}}, we cancel it and let you know.",
     "payDirect": "You pay the shop directly ({methods}). Don’t pay anything yet: we’ll give you the payment details once they accept your order.",
@@ -4236,7 +4306,12 @@
       "mode_unavailable": "The shop no longer offers this option: choose the other one.",
       "day_full": "That day is full: please choose another.",
       "window_full": "That time window is full: please choose another.",
-      "out_of_zone_delivery_only": "The shop doesn’t deliver that far: choose another address."
+      "out_of_zone_delivery_only": "The shop doesn’t deliver that far: choose another address.",
+      "promo_invalid": "This code isn't valid for your account at this shop. Check that your email is the one the promotion was sent to.",
+      "promo_expired": "This code has expired.",
+      "promo_used": "This code has already been used.",
+      "promo_in_order": "This code is already in another of your orders waiting for the shop.",
+      "closed": "This shop no longer takes online orders."
     },
     "conflict": {
       "closed": "This shop is not taking online orders right now.",
@@ -4302,7 +4377,44 @@
     "onlyDelivery": "This shop only delivers.",
     "onlyPickup": "This shop only hands orders over in store: you pick it up.",
     "windowFull": "{window} · Full",
-    "outOfZoneDeliveryOnly": "This address is {km} km away and the shop delivers up to {max} km. Choose another address."
+    "outOfZoneDeliveryOnly": "This address is {km} km away and the shop delivers up to {max} km. Choose another address.",
+    "addressLabel": "Address name (optional)",
+    "addressLabelHint": "So you can find it in My account.",
+    "addressLabelPlaceholder": "Mom's house",
+    "occasion": {
+      "title": "Is it for a special date?",
+      "hint": "Optional: we'll remind you next year.",
+      "type": "Date",
+      "none": "No, none",
+      "types": {
+        "BIRTHDAY": "Birthday",
+        "ANNIVERSARY": "Anniversary",
+        "CUSTOM": "Another date"
+      },
+      "label": "Which date?",
+      "labelPlaceholder": "Mother's Day",
+      "person": "Whose? (optional)",
+      "personPlaceholder": "Mom",
+      "day": "Day",
+      "month": "Month",
+      "chooseMonth": "Choose",
+      "remind": "Remind me every year",
+      "remindHint": "We'll email you a few days before. Change or remove it in My account → My special dates."
+    },
+    "promo": {
+      "label": "Discount code",
+      "hint": "If {shop} emailed you a code, enter it here.",
+      "apply": "Apply",
+      "applying": "Checking…",
+      "applied": "Code {code}: {discount} off the products.",
+      "summary": "Discount ({code})"
+    },
+    "consent": {
+      "label": "I want to receive promotions from {shop}",
+      "hint": "{shop} may email you discounts for your special dates. Unsubscribe any time, from the email or from My account.",
+      "shareDate": "And have {shop} send me a promotion for that date",
+      "shareHint": "We only share the date (which one, whose and the day), never the recipient's address or phone."
+    }
   },
   "legal": {
     "linksLabel": "Legal documents",
@@ -6364,7 +6476,7 @@
     "addPhotos": "Add photos",
     "removePhoto": "Remove {name}",
     "contactPhone": "Your phone",
-    "contactPhoneHint": "In case the florist needs to call you.",
+    "contactPhoneHint": "In case the shop needs to call you. If your number isn't Mexican, write it with + and the country code.",
     "notBinding": "A request isn't a commitment: you decide when the florist sends you a quote.",
     "submit": "Send request",
     "networkError": "We couldn't send your request. Check your connection and try again.",
@@ -6646,5 +6758,15 @@
     "addToOrder": "Add to order",
     "goToOrder": "Go to my order",
     "keepEditing": "Keep editing"
+  },
+  "reminderOff": {
+    "invalidTitle": "This link isn't valid",
+    "invalid": "The date may no longer exist. Check your dates in My account.",
+    "question": "Don't want this reminder anymore?",
+    "explanation": "We'll stop reminding you about this date. The date stays in My special dates and you can turn the reminder back on any time.",
+    "confirm": "I don't want this reminder",
+    "doneTitle": "Done, we won't remind you",
+    "done": "The date stays in My special dates.",
+    "openDates": "See my dates"
   }
 }

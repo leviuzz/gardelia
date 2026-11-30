@@ -24,6 +24,8 @@ export interface CalendarText {
   readonly relative: (days: number) => string;
   readonly more: (count: number) => string;
   readonly dayCount: (count: number) => string;
+  /** M8-1: «Del cliente en línea» (la data condivisa con un ordine online). */
+  readonly fromBuyer?: string;
   readonly emptyDay: string;
   /** Email della promo per la data (viste giorno e agenda), o null. */
   readonly promo: (
@@ -100,6 +102,10 @@ export function EventCard({
           >
             {event.customerName}
           </Link>
+          {/* M8-1: la data condivisa dal cliente con un ordine online. */}
+          {event.fromBuyer && text.fromBuyer ? (
+            <span className="ml-2 text-xs text-muted-foreground">· {text.fromBuyer}</span>
+          ) : null}
           {promo ? (
             <p
               className={cn(

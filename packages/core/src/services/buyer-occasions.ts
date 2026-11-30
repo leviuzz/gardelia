@@ -124,7 +124,7 @@ async function addOccasionTx(
   return tx.buyerOccasion.create({ data: { userId, ...data }, select: { id: true } });
 }
 
-/** «Agregar fecha»: la stessa data due volte o la trentunesima sono un errore del modulo. */
+/** «Agregar fecha»: la stessa data due volte o la trentunesima sono un errore del modulo (testi in `validation.buyer_occasion_*`). */
 export async function addBuyerOccasion(
   ctx: BuyerContext,
   rawInput: unknown,
@@ -135,7 +135,7 @@ export async function addBuyerOccasion(
     addOccasionTx(tx, ctx.userId, { ...input, shopTenantId: null }),
   );
   if (result === 'duplicate') throw new ValidationError({ _form: 'buyer_occasion_duplicate' });
-  if (result === 'full') throw new ValidationError({ _form: 'too_many_items' });
+  if (result === 'full') throw new ValidationError({ _form: 'buyer_occasion_limit' });
   return result;
 }
 

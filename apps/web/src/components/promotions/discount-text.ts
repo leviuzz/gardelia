@@ -38,6 +38,12 @@ export async function discountTextBuilder(timeZone: string) {
           ? t('usedBy', { date: usedOn, name: discount.redeemedByName })
           : t('usedOn', { date: usedOn })
         : null,
+      // M8-1: il codice in un ordine online (da accettare o accettato).
+      order: discount.order
+        ? discount.order.pending
+          ? t('inOrder', { number: discount.order.numberLabel })
+          : t('usedInOrder', { number: discount.order.numberLabel })
+        : null,
     };
   };
 }

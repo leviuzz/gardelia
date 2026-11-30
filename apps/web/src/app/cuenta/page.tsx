@@ -1,8 +1,10 @@
 import {
   ArrowRight,
+  CalendarHeart,
   ChevronRight,
   Download,
   Leaf,
+  Megaphone,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -13,7 +15,9 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import {
   getBuyerAccountDeletionBlockers,
   getPlacesProvider,
+  listBuyerOccasions,
   listBuyerOrders,
+  listBuyerShopPromotions,
   listBuyerServiceRequests,
   listMyCareContracts,
   listUserTenants,
@@ -39,6 +43,7 @@ import {
   addBuyerAddressAction,
   archiveBuyerAddressAction,
   cancelBuyerOrderAction,
+  stopShopPromotionsAction,
   updateBuyerAddressAction,
   updateBuyerProfileAction,
 } from './actions';
@@ -59,14 +64,27 @@ const REGION_NAMES = new Map<string, string>(REGIONS.map((region) => [region.cod
  */
 export default async function AccountPage() {
   const ctx = await getBuyerContext();
-  const [account, shops, orders, deletionBlockers, careContracts, requests] = await Promise.all([
+  const [
+    account,
+    shops,
+    orders,
+    deletionBlockers,
+    careContracts,
+    requests,
+    specialDates,
+    shopPromotions,
+  ] = await Promise.all([
     openBuyerAccount(ctx),
     listUserTenants(ctx.userId),
     listBuyerOrders(ctx, serverEnv().BETTER_AUTH_SECRET),
     getBuyerAccountDeletionBlockers(ctx),
     listMyCareContracts(ctx),
     listBuyerServiceRequests(ctx),
+    // M8-1: «Mis fechas especiales» e «Promociones de tus florerías».
+    listBuyerOccasions(ctx),
+    listBuyerShopPromotions(ctx),
   ]);
+  const remindedDates = specialDates.filter((date) => date.remind).length;
   const t = await getTranslations();
   const format = await getFormatter();
   const careUnread = careContracts.reduce((total, contract) => total + contract.unreadMessages, 0);
@@ -251,6 +269,77 @@ export default async function AccountPage() {
                 <ArrowRight />
               </Link>
             </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* M8-1: le date speciali della persona, con il promemoria di Gardelia. */}
+      <Card data-testid="account-dates">
+        <CardContent className="flex flex-wrap items-center gap-3 pt-6">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-secondary text-primary">
+            <CalendarHeart className="size-5" aria-hidden="true" />
+          </span>
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium">{t('account.dates.title')}</span>
+            <span className="text-muted-foreground">
+              {specialDates.length === 0
+                ? t('account.dates.cardEmpty')
+                : t('account.dates.cardBody', {
+                    count: specialDates.length,
+                    reminded: remindedDates,
+                  })}
+            </span>
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link href={accountRoutes.dates}>
+              {t('account.dates.open')}
+              <ArrowRight />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* M8-1: le fiorerie che possono mandare promozioni, con «Ya no quiero». */}
+      {shopPromotions.length > 0 ? (
+        <Card id="promociones" className="scroll-mt-20" data-testid="account-promotions">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Megaphone className="size-4 text-primary" aria-hidden="true" />
+              {t('account.promotions.title')}
+            </CardTitle>
+            <CardDescription>{t('account.promotions.subtitle')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {shopPromotions.map((shop) => (
+                <li
+                  key={shop.shopSlug}
+                  className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <p className="min-w-0 flex-1 text-sm">
+                    <span className="block font-medium break-words">{shop.shopName}</span>
+                    {shop.since ? (
+                      <span className="text-muted-foreground">
+                        {t('account.promotions.since', {
+                          date: format.dateTime(new Date(shop.since), { dateStyle: 'medium' }),
+                        })}
+                      </span>
+                    ) : null}
+                  </p>
+                  <ConfirmActionDialog
+                    action={stopShopPromotionsAction.bind(null, shop.shopSlug)}
+                    trigger={
+                      <Button type="button" variant="outline" size="sm">
+                        {t('account.promotions.stop')}
+                      </Button>
+                    }
+                    title={t('account.promotions.stopTitle', { shop: shop.shopName })}
+                    description={t('account.promotions.stopBody', { shop: shop.shopName })}
+                    confirmLabel={t('account.promotions.stop')}
+                  />
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       ) : null}
