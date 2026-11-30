@@ -88,6 +88,9 @@ model User {
   carePriceChangesSent       CarePriceChange[]           @relation("CarePriceChangeSentBy")
   carePriceChangesAnswered   CarePriceChange[]           @relation("CarePriceChangeAnsweredBy")
   carePriceChangesHandled    CarePriceChange[]           @relation("CarePriceChangeHandledBy")
+  /// M7-1: le consegne degli abbonamenti saltate o rimesse (chi compra o la squadra).
+  subscriptionSkipsCreated   CustomerSubscriptionSkip[]  @relation("SubscriptionSkipCreatedBy")
+  subscriptionSkipsUndone    CustomerSubscriptionSkip[]  @relation("SubscriptionSkipUndoneBy")
 }
 
 model Session {
@@ -434,6 +437,11 @@ model Tenant {
   assistantCreditRequests     AssistantCreditRequest[]
   /// M8-1: date di chi compra nate da un ordine in questa fioreria (dati della persona, non suoi).
   buyerOccasions              BuyerOccasion[]               @relation("BuyerOccasionShop")
+  /// M7-1 «Fiori ogni settimana»: il piano della settimana dei preventivi, le voci e i salti degli
+  /// abbonamenti di consegne.
+  quoteWeeklyPlans            QuoteWeeklyPlan[]
+  customerSubscriptionLines   CustomerSubscriptionLine[]
+  customerSubscriptionSkips   CustomerSubscriptionSkip[]
 }
 
 /// Sede operativa. Indirizzo strutturato (mai concatenato in una stringa unica).
@@ -755,23 +763,24 @@ model CatalogItem {
   createdAt              DateTime        @default(now())
   updatedAt              DateTime        @updatedAt
 
-  tenant          Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  canonicalFlower CanonicalFlower?           @relation(fields: [canonicalFlowerId], references: [id], onDelete: SetNull)
-  supplier        Supplier?                  @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
-  sizeOf          CatalogItem?               @relation("CatalogItemSizes", fields: [tenantId, sizeOfItemId], references: [tenantId, id], onDelete: Restrict)
-  sizes           CatalogItem[]              @relation("CatalogItemSizes")
-  recipe          BouquetRecipe?
-  usedInRecipes   BouquetRecipeLine[]        @relation("RecipeIngredient")
-  quoteLines      QuoteLine[]
-  orderLines      OrderLine[]
-  builderLines    BouquetConfigurationLine[]
-  photos          CatalogItemPhoto[]
-  inventoryItem   InventoryItem?
-  careMaterials   CareVisitMaterial[]
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  canonicalFlower   CanonicalFlower?           @relation(fields: [canonicalFlowerId], references: [id], onDelete: SetNull)
+  supplier          Supplier?                  @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  sizeOf            CatalogItem?               @relation("CatalogItemSizes", fields: [tenantId, sizeOfItemId], references: [tenantId, id], onDelete: Restrict)
+  sizes             CatalogItem[]              @relation("CatalogItemSizes")
+  recipe            BouquetRecipe?
+  usedInRecipes     BouquetRecipeLine[]        @relation("RecipeIngredient")
+  quoteLines        QuoteLine[]
+  orderLines        OrderLine[]
+  subscriptionLines CustomerSubscriptionLine[]
+  builderLines      BouquetConfigurationLine[]
+  photos            CatalogItemPhoto[]
+  inventoryItem     InventoryItem?
+  careMaterials     CareVisitMaterial[]
   /// Complementi (M2-2): quelli proposti con questo prodotto, e i prodotti di cui è complemento.
-  extras          CatalogItemExtra[]         @relation("CatalogItemExtras")
-  extraOf         CatalogItemExtra[]         @relation("CatalogItemExtraOf")
-  arrangeStores   OnlineStore[]              @relation("OnlineStoreArrangePaper")
+  extras            CatalogItemExtra[]         @relation("CatalogItemExtras")
+  extraOf           CatalogItemExtra[]         @relation("CatalogItemExtraOf")
+  arrangeStores     OnlineStore[]              @relation("OnlineStoreArrangePaper")
 
   @@unique([tenantId, id])
   @@unique([tenantId, sku])
@@ -1351,15 +1360,18 @@ model Quote {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
-  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  customer       Customer              @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  subscription   CustomerSubscription? @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
-  serviceRequest ServiceRequest?       @relation(fields: [tenantId, serviceRequestId], references: [tenantId, id], onDelete: Restrict)
-  lines          QuoteLine[]
-  order          Order?
-  publicLinks    PublicLink[]
-  careVisits     CareVisit[]
-  careFollowUps  CareFollowUp[]
+  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer             Customer              @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  subscription         CustomerSubscription? @relation("SubscriptionQuotes", fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  serviceRequest       ServiceRequest?       @relation(fields: [tenantId, serviceRequestId], references: [tenantId, id], onDelete: Restrict)
+  /// M7-1: il piano della settimana («Fiori ogni settimana») e l'abbonamento nato dal preventivo.
+  weeklyPlan           QuoteWeeklyPlan?
+  deliverySubscription CustomerSubscription? @relation("DeliverySubscriptionQuote")
+  lines                QuoteLine[]
+  order                Order?
+  publicLinks          PublicLink[]
+  careVisits           CareVisit[]
+  careFollowUps        CareFollowUp[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -1468,10 +1480,11 @@ model AiJob {
   createdAt              DateTime       @default(now())
   updatedAt              DateTime       @updatedAt
 
-  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  bouquetConfiguration BouquetConfiguration? @relation(fields: [tenantId, bouquetConfigurationId], references: [tenantId, id], onDelete: Restrict)
+  tenant               Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bouquetConfiguration BouquetConfiguration?      @relation(fields: [tenantId, bouquetConfigurationId], references: [tenantId, id], onDelete: Restrict)
   quoteLines           QuoteLine[]
   orderLines           OrderLine[]
+  subscriptionLines    CustomerSubscriptionLine[]
 
   @@unique([tenantId, id])
   @@index([tenantId, feature, createdAt])
@@ -1616,12 +1629,13 @@ model BouquetConfiguration {
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
-  tenant     Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  lines      BouquetConfigurationLine[]
-  quoteLines QuoteLine[]
-  orderLines OrderLine[]
-  aiJobs     AiJob[]
-  photos     BouquetPhoto[]
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lines             BouquetConfigurationLine[]
+  quoteLines        QuoteLine[]
+  orderLines        OrderLine[]
+  subscriptionLines CustomerSubscriptionLine[]
+  aiJobs            AiJob[]
+  photos            BouquetPhoto[]
 
   @@unique([tenantId, id])
   @@index([tenantId, origin, status, updatedAt])
@@ -1646,10 +1660,11 @@ model BouquetPhoto {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  configuration BouquetConfiguration @relation(fields: [tenantId, configurationId], references: [tenantId, id], onDelete: Cascade)
-  quoteLines    QuoteLine[]
-  orderLines    OrderLine[]
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  configuration     BouquetConfiguration       @relation(fields: [tenantId, configurationId], references: [tenantId, id], onDelete: Cascade)
+  quoteLines        QuoteLine[]
+  orderLines        OrderLine[]
+  subscriptionLines CustomerSubscriptionLine[]
 
   @@unique([tenantId, id])
   @@index([tenantId, configurationId, status])
@@ -1896,6 +1911,10 @@ model Order {
   /// «Ripeti l'ordine» (M8-2, ADR-094): l'ordine da cui nasce questa bozza, della stessa fioreria.
   /// La bozza riparte dal suo modo, indirizzo e chi riceve, e lo dice («Da PED-0042»).
   repeatedFromOrderId    String?            @db.Uuid
+  /// M7-1 «Fiori ogni settimana»: l'abbonamento da cui nasce e il giorno della sua consegna (tutti
+  /// e due o nessuno, mai con un preventivo). Un ordine per consegna, anche annullato: mai doppio.
+  subscriptionId         String?            @db.Uuid
+  subscriptionDate       DateTime?          @db.Date
   /// Registro d'inventario con cui si sono scaricati i materiali quando l'ordine è diventato
   /// "Listo" (ADR-071); NULL finché non si scarica (o se niente si controlla).
   inventoryEntryId       String?            @db.Uuid
@@ -1915,6 +1934,7 @@ model Order {
   inventoryReservation InventoryReservation? @relation(fields: [tenantId, inventoryReservationId], references: [tenantId, id], onDelete: Restrict)
   promoEmail           OccasionPromoEmail?   @relation(fields: [tenantId, promoEmailId], references: [tenantId, id], onDelete: NoAction)
   repeatedFrom         Order?                @relation("OrderRepeats", fields: [tenantId, repeatedFromOrderId], references: [tenantId, id], onDelete: NoAction)
+  subscription         CustomerSubscription? @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: NoAction)
   repeats              Order[]               @relation("OrderRepeats")
   lines                OrderLine[]
   payments             OrderPayment[]
@@ -1937,6 +1957,7 @@ model Order {
   @@unique([tenantId, inventoryEntryId])
   @@unique([tenantId, inventoryReservationId])
   @@unique([tenantId, submitKey])
+  @@unique([tenantId, subscriptionId, subscriptionDate])
   @@index([buyerUserId])
   @@index([tenantId, status])
   @@index([tenantId, scheduledDate])
@@ -2233,16 +2254,18 @@ model ServiceRequest {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  service     StorefrontService         @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
-  buyer       User?                     @relation("ServiceRequestBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
-  customer    Customer?                 @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  photos      ServiceRequestPhoto[]
-  quotes      Quote[]
-  messages    ServiceRequestMessage[]
-  buyerReads  ServiceRequestBuyerRead[]
-  notices     ServiceRequestNotice[]
-  careBooking CareBookingRequest?
+  tenant               Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  service              StorefrontService         @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
+  buyer                User?                     @relation("ServiceRequestBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
+  customer             Customer?                 @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  photos               ServiceRequestPhoto[]
+  quotes               Quote[]
+  messages             ServiceRequestMessage[]
+  buyerReads           ServiceRequestBuyerRead[]
+  notices              ServiceRequestNotice[]
+  careBooking          CareBookingRequest?
+  /// M7-1: l'abbonamento «Flores cada semana» nato dalla richiesta.
+  deliverySubscription CustomerSubscription?
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -3089,6 +3112,26 @@ model CustomerSubscription {
   assistantPackCredits     Int?
   assistantPackPriceMinor  Int?
   acquisitionSource        AcquisitionSource          @default(MERCHANT_DIRECT)
+  /// M7-1 «Fiori ogni settimana» (tipo DELIVERY, ADR-095): il preventivo accettato da cui nasce e
+  /// la richiesta della vetrina (senza richiesta è un cliente del banco). Uno per preventivo e uno
+  /// per richiesta.
+  quoteId                  String?                    @db.Uuid
+  serviceRequestId         String?                    @db.Uuid
+  /// Il giorno della settimana (0 = domenica … 6 = sabato) e la fascia (nessuna: a qualsiasi ora).
+  weekday                  Int?
+  windowStartMinutes       Int?
+  windowEndMinutes         Int?
+  fulfillmentMode          FulfillmentMode?
+  /// Il prezzo di ogni consegna, dal preventivo accettato e dal costo di consegna del piano.
+  perDeliverySubtotalMinor Int?
+  perDeliveryDiscountMinor Int?
+  perDeliveryFeeMinor      Int?
+  perDeliveryTaxMinor      Int?
+  perDeliveryTotalMinor    Int?
+  /// Perché è finito: TERM | BUYER | SHOP | ACCOUNT_DELETED (CHECK nel SQL); il messaggio della
+  /// fioreria per chi compra quando lo termina lei.
+  endReason                String?
+  endMessage               String?
   /// Chi ha confermato il contratto: da lui viene il permesso dei lavori automatici.
   confirmedById            String?                    @db.Uuid
   confirmedAt              DateTime?
@@ -3100,6 +3143,13 @@ model CustomerSubscription {
   tenant          Tenant                        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer        Customer                      @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
   customerAddress CustomerAddress?              @relation(fields: [tenantId, customerAddressId], references: [tenantId, id], onDelete: Restrict)
+  /// M7-1: il preventivo e la richiesta da cui nasce un abbonamento di consegne (NO ACTION: la
+  /// cancellazione della fioreria non si blocca).
+  quote           Quote?                        @relation("DeliverySubscriptionQuote", fields: [tenantId, quoteId], references: [tenantId, id], onDelete: NoAction)
+  serviceRequest  ServiceRequest?               @relation(fields: [tenantId, serviceRequestId], references: [tenantId, id], onDelete: NoAction)
+  deliveryLines   CustomerSubscriptionLine[]
+  deliverySkips   CustomerSubscriptionSkip[]
+  deliveryOrders  Order[]
   slots           CustomerSubscriptionSlot[]
   /// M6-2b: le date scelte a mano della bozza.
   customDates     CareContractDate[]
@@ -3111,7 +3161,7 @@ model CustomerSubscription {
   photos          CarePhoto[]
   followUps       CareFollowUp[]
   emails          CareEmail[]
-  quotes          Quote[]
+  quotes          Quote[]                       @relation("SubscriptionQuotes")
   charges         CareCharge[]
   adjustments     CareChargeAdjustment[]
   blockChanges    CareBlockVisit[]
@@ -3129,8 +3179,99 @@ model CustomerSubscription {
   /// Per le FK dei cargos: il cargo è dello stesso cliente del contratto.
   @@unique([tenantId, id, customerId])
   @@unique([tenantId, number])
+  @@unique([tenantId, quoteId])
+  @@unique([tenantId, serviceRequestId])
   @@index([tenantId, status])
   @@index([tenantId, customerId])
+}
+
+/// M7-1 «Fiori ogni settimana» (ADR-095): il piano della settimana di un preventivo. Chi compra
+/// accetta voci e piano insieme; il preventivo vale per una consegna e si ripete uguale.
+model QuoteWeeklyPlan {
+  tenantId           String          @db.Uuid
+  quoteId            String          @db.Uuid
+  /// 0 = domenica … 6 = sabato.
+  weekday            Int
+  /// La fascia: tutti e due i minuti o nessuno (a qualsiasi ora).
+  windowStartMinutes Int?
+  windowEndMinutes   Int?
+  /// Da quando: la prima consegna è il primo `weekday` da questo giorno (compreso).
+  startDate          DateTime        @db.Date
+  /// Per quanto: ONE_MONTH | THREE_MONTHS | SIX_MONTHS | OPEN (CHECK nel SQL).
+  duration           String
+  fulfillmentMode    FulfillmentMode
+  /// Il costo di consegna di ogni volta (0 con il ritiro).
+  deliveryFeeMinor   Int             @default(0)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  quote  Quote  @relation(fields: [tenantId, quoteId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, quoteId])
+}
+
+/// M7-1: le voci di una consegna dell'abbonamento, copiate dal preventivo accettato (le stesse
+/// colonne di `QuoteLine`): ogni ordine della settimana nasce da qui.
+model CustomerSubscriptionLine {
+  id                     String        @id @default(uuid(7)) @db.Uuid
+  tenantId               String        @db.Uuid
+  subscriptionId         String        @db.Uuid
+  kind                   QuoteLineKind @default(CATALOG_ITEM)
+  catalogItemId          String?       @db.Uuid
+  bouquetConfigurationId String?       @db.Uuid
+  description            String
+  quantity               Int
+  unitPriceMinor         Int
+  unitCostMinor          Int?
+  lineTotalMinor         Int
+  snapshot               Json?
+  previewJobId           String?       @db.Uuid
+  bouquetPhotoId         String?       @db.Uuid
+  sortOrder              Int           @default(0)
+  createdAt              DateTime      @default(now())
+
+  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription         CustomerSubscription  @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
+  catalogItem          CatalogItem?          @relation(fields: [tenantId, catalogItemId], references: [tenantId, id], onDelete: NoAction)
+  bouquetConfiguration BouquetConfiguration? @relation(fields: [tenantId, bouquetConfigurationId], references: [tenantId, id], onDelete: NoAction)
+  previewJob           AiJob?                @relation(fields: [tenantId, previewJobId], references: [tenantId, id], onDelete: NoAction)
+  bouquetPhoto         BouquetPhoto?         @relation(fields: [tenantId, bouquetPhotoId], references: [tenantId, id], onDelete: NoAction)
+
+  @@index([tenantId, subscriptionId])
+  @@index([tenantId, catalogItemId])
+  @@index([tenantId, bouquetConfigurationId])
+  @@index([tenantId, previewJobId])
+  @@index([tenantId, bouquetPhotoId])
+}
+
+/// M7-1: una consegna saltata, da chi compra, dalla fioreria o per il giorno chiuso (il lavoro di
+/// ogni giorno). Annullata resta per la storia; al massimo una valida per giorno (indice unico
+/// parziale nel SQL).
+model CustomerSubscriptionSkip {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @db.Uuid
+  subscriptionId String    @db.Uuid
+  date           DateTime  @db.Date
+  /// BUYER | SHOP | CLOSED (CHECK nel SQL).
+  reason         String
+  /// Solo un salto della fioreria: la sua nota, che chi compra non legge.
+  note           String?
+  /// Chi l'ha saltata (chi compra o della squadra); null per il lavoro di ogni giorno o se il conto
+  /// non c'è più.
+  createdById    String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+  undoneAt       DateTime?
+  undoneById     String?   @db.Uuid
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
+  createdBy    User?                @relation("SubscriptionSkipCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  undoneBy     User?                @relation("SubscriptionSkipUndoneBy", fields: [undoneById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, subscriptionId, date])
+  @@index([createdById])
+  @@index([undoneById])
 }
 
 /// Le fasce scelte per il calendario del contratto (una per le mensili, una per giorno per quella
