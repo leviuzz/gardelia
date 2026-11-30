@@ -2638,7 +2638,8 @@
       "notifyBuyer": "Avvisa il cliente per email",
       "notifyBuyerHint": "Solo se cambia qualcosa che il cliente vede: giorno, fascia, indirizzo, chi riceve, biglietto o costo di consegna. Gli mandiamo l'ordine com'è adesso.",
       "fromRequest": "L'ordine è della richiesta {number}: il cliente lo segue nel suo conto e riceve l'email di conferma con come pagare.",
-      "closedDate": "Quel giorno hai una chiusura (Impostazioni → Consegne → Chiusure): i clienti online non lo possono scegliere. Al banco puoi registrarlo lo stesso."
+      "closedDate": "Quel giorno hai una chiusura (Impostazioni → Consegne → Chiusure): i clienti online non lo possono scegliere. Al banco puoi registrarlo lo stesso.",
+      "windowNotThatDay": "Questa fascia di solito non la offri in quel giorno della settimana (Impostazioni → Consegne). Puoi registrarlo lo stesso."
     },
     "whatsapp": {
       "greeting": "Ciao {name}, ti confermiamo l’ordine {number} di {shop}.",

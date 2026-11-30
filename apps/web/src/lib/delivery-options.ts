@@ -16,6 +16,8 @@ export async function deliveryFormOptions(ctx: TenantContext) {
       start: window.start,
       end: window.end,
       label: t('window', { start: window.start, end: window.end }),
+      // M4-1: i giorni in cui la fioreria offre la fascia, per l'avviso al banco.
+      weekdays: window.weekdays,
     })),
     closedWeekdays: settings.closedWeekdays,
     /** M4-1: le chiusure per data da oggi in poi, per l'avviso al banco (non bloccano). */

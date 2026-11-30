@@ -2638,7 +2638,8 @@
       "notifyBuyer": "Email the customer",
       "notifyBuyerHint": "Only if something the customer sees changes: day, time window, address, recipient, card or delivery fee. We send them the order as it is now.",
       "fromRequest": "The order is for request {number}: the customer follows it in their account and gets the confirmation email with how to pay.",
-      "closedDate": "You have a closure that day (Settings → Deliveries → Closures): online customers can't choose it. At the counter you can still record it."
+      "closedDate": "You have a closure that day (Settings → Deliveries → Closures): online customers can't choose it. At the counter you can still record it.",
+      "windowNotThatDay": "You don't usually offer this window on that day of the week (Settings → Deliveries). You can still record it."
     },
     "whatsapp": {
       "greeting": "Hi {name}, we confirm your order {number} from {shop}.",

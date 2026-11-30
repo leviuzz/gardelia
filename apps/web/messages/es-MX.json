@@ -2638,7 +2638,8 @@
       "notifyBuyer": "Avisar al cliente por correo",
       "notifyBuyerHint": "Solo si cambia algo que el cliente ve: día, horario, dirección, quién recibe, tarjeta o costo de envío. Le mandamos el pedido como queda.",
       "fromRequest": "El pedido es de la solicitud {number}: el cliente lo sigue en su cuenta y le llega el correo de confirmación con cómo pagar.",
-      "closedDate": "Ese día tienes un cierre (Ajustes → Entregas → Cierres): tus clientes en línea no lo pueden elegir. En mostrador puedes registrarlo igual."
+      "closedDate": "Ese día tienes un cierre (Ajustes → Entregas → Cierres): tus clientes en línea no lo pueden elegir. En mostrador puedes registrarlo igual.",
+      "windowNotThatDay": "Normalmente no ofreces esta franja ese día de la semana (Ajustes → Entregas). Puedes registrarlo igual."
     },
     "whatsapp": {
       "greeting": "Hola {name}, te confirmamos tu pedido {number} de {shop}.",

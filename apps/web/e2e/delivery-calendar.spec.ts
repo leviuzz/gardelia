@@ -191,6 +191,24 @@ test.describe('días y horarios de los pedidos en línea', () => {
       });
       await expect(group.getByText(number!)).toBeVisible();
 
+      // Al banco solo un avviso: «Proponer otra fecha» su un giorno chiuso e la fascia fuori giorno.
+      await group.getByRole('link', { name: new RegExp(number!) }).click();
+      await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+      await page.getByTestId('propose-order-date').click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Fecha').fill(closed);
+      await expect(dialog.getByTestId('propose-closed-warning')).toContainText(
+        'Ese día tienes un cierre',
+      );
+      await dialog.getByLabel('Fecha').fill(weekdayOpen);
+      await expect(dialog.getByTestId('propose-closed-warning')).toHaveCount(0);
+      await expect(dialog.getByRole('radio', { name: WINDOW })).toBeChecked();
+      await expect(dialog.getByTestId('propose-window-warning')).toBeVisible();
+      await dialog.getByLabel('Fecha').fill(saturday);
+      await expect(dialog.getByTestId('propose-window-warning')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+
       // Ordini → Giorno e Calendario: la chiusura, con la nota.
       await page.goto(`/app/las-camelias/orders/day?date=${closed}`);
       const banner = page.getByTestId('day-closure');

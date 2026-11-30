@@ -25,6 +25,7 @@ import {
   minorToDecimalString,
   quoteDeliveryFee,
   readCoordinates,
+  weekdayOf,
   type Coordinates,
   type DeliveryFeeTier,
   type FulfillmentMode,
@@ -112,6 +113,8 @@ export interface WindowOption {
   readonly end: string;
   /** Già formattata ("09:00 a 12:00"). */
   readonly label: string;
+  /** M4-1: i giorni in cui la fioreria la offre (0 = domenica); al banco solo un avviso. */
+  readonly weekdays: readonly number[];
 }
 
 /** Conferma per email al cliente, solo creando o confermando un ordine del banco (ADR-072). */
@@ -165,6 +168,10 @@ function ScheduleFields({
   });
   const chosenWindow = windows.find((window) => windowKey(window) === windowChoice);
   const closedDay = isClosedOn(date, closedWeekdays);
+  const weekday = weekdayOf(date);
+  // M4-1: la fascia scelta quel giorno della settimana di solito non c'è (avviso, non blocco).
+  const windowOffDay =
+    chosenWindow !== undefined && weekday !== null && !chosenWindow.weekdays.includes(weekday);
   // M4-1: una chiusura per data (ferie, festivi) vale più del giorno della settimana.
   const closedDate =
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
@@ -224,6 +231,13 @@ function ScheduleFields({
             </>
           )}
         </fieldset>
+      ) : null}
+
+      {windowOffDay ? (
+        <Alert variant="warning" data-testid={`${idPrefix}-window-warning`}>
+          <TriangleExclamationPoint aria-hidden="true" />
+          <AlertDescription>{t('form.windowNotThatDay')}</AlertDescription>
+        </Alert>
       ) : null}
 
       {windows.length === 0 || windowChoice === CUSTOM_WINDOW ? (

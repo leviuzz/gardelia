@@ -56,8 +56,10 @@ export function DeliveryCalendar({
   const byDate = new Map(days.map((day) => [day.date, day]));
   // I mesi toccati dai 60 giorni, in ordine ("AAAA-MM").
   const months = [...new Set(days.map((day) => day.date.slice(0, 7)))];
-  const firstOpen = days.find((day) => day.status === 'open')?.date ?? days[0]?.date ?? '';
-  const [month, setMonth] = useState(() => (value || firstOpen).slice(0, 7) || months[0] || '');
+  const firstOpen = days.find((day) => day.status === 'open')?.date ?? '';
+  const [month, setMonth] = useState(
+    () => (value || firstOpen || days[0]?.date || '').slice(0, 7) || months[0] || '',
+  );
   const index = Math.max(0, months.indexOf(month));
   const shown = months[index] ?? month;
   const [year, monthNumber] = shown.split('-').map(Number) as [number, number];
@@ -149,6 +151,8 @@ export function DeliveryCalendar({
                 open
                   ? 'border hover:border-primary hover:bg-primary/5'
                   : 'cursor-not-allowed text-muted-foreground/60 line-through decoration-muted-foreground/40',
+                // Il primo giorno che si può scegliere, finché non se ne sceglie uno.
+                open && !value && date === firstOpen && 'border-primary font-semibold text-primary',
                 selected && 'border-primary bg-primary text-primary-foreground hover:bg-primary',
               )}
             >
