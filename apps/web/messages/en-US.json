@@ -3235,7 +3235,8 @@
       "reportSend": "Send report",
       "replied": "Reply published",
       "replyRemoved": "Reply removed",
-      "reported": "Report sent to Gardelia"
+      "reported": "Report sent to Gardelia",
+      "reportedOnDecided": "Reported to Gardelia on {date}: {reason}."
     },
     "repeat": {
       "button": "Repeat order",

@@ -238,6 +238,15 @@ variabili da sistemare.
      sua. La verifica si toglie e tutte le sue sessioni si chiudono.
    - La persona entra con la sua password. Se è titolare oltre i 14 giorni, l'app le chiede subito
      di riattivarla con il telefono nuovo.
+9. **Una fioreria ha segnalato un'opinione (M8-2, ADR-094):** la segnalazione non nasconde niente;
+   decidi tu.
+   - Lo stesso workflow, operazione `reported-reviews`, la tua email: il log elenca le segnalazioni
+     da decidere (id, fioreria, giorno, motivo, stelle). Mai testi né nomi: i log sono pubblici.
+   - Leggi l'opinione nella vetrina della fioreria, su `/f/<fioreria>/opiniones`.
+   - Lo stesso workflow, operazione `hide-review` (la nasconde: non si vede e non conta nella media)
+     o `keep-review` (la lascia), la tua email e l'id dell'opinione nel campo «Email della
+     persona». Nella «Nota per il registro» il perché, senza dati personali: resta sull'opinione, mai
+     nel registro.
 
 ## 9. Ricerca degli indirizzi (Google Places, facoltativa)
 

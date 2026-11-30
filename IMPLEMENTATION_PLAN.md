@@ -1770,6 +1770,44 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M8-2 «Opinioni, ordina di nuovo e report online» (30/11, ADR-094) — sul ramo di lavoro
+
+- **Chi compra:** nella pagina dell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te
+  fue?» con le stelle e un commento facoltativo, poi «Eliminar mi opinión»; l'email «¿Cómo te fue con
+  tu pedido PED-…?» il giorno dopo (una volta, solo senza opinione); «Pedir de nuevo» anche dalle
+  righe di «Mis pedidos», con il modulo d'ordine che riparte dagli stessi dati di consegna. Nella
+  vetrina «★ 4,8 · 23 opiniones» dalla terza opinione visibile, la sezione «Opiniones» e la pagina
+  `/f/<slug>/opiniones`; nella ricerca «★ 4,8 (23)».
+- **La fioreria:** nell'ordine «Opinione del cliente» con «Rispondi» (pubblica) e «Segnala a
+  Gardelia»; Ordini → «Opinioni» con la media e i filtri «Da rispondere», «Segnalate», «Tutte»; in
+  «Da gestire» le opinioni da rispondere; un'email ai gestori per ogni opinione nuova (senza il
+  testo); «Ripeti l'ordine» in ogni ordine (una bozza ai prezzi di oggi che riparte da modo,
+  indirizzo e chi riceve, e dice da dove nasce); Report → «Negozio online» accanto a «Vendite».
+- **Gardelia:** le operazioni di piattaforma `reported-reviews`, `hide-review` e `keep-review`
+  (`docs/DEPLOY_VERCEL.md` §8.9).
+- **Tecnica:** migrazioni `order_reviews` (`OrderReview` con la RLS e la guardia di chi compra,
+  `Order.firstResponseAt` ricostruito per gli ordini di prima, `REVIEW_ASK` fra gli avvisi, le
+  funzioni per l'email del giorno dopo, «Descargar mis datos» e la ricerca), `buyer_orders_reorder`
+  (`can_reorder` in «Mis pedidos») e `order_repeat_source` (`Order.repeatedFromOrderId`); permesso
+  nuovo `reviews:manage`; il lavoro di ogni giorno ha il passo `orderReviewsAsked`. Nessuna variabile
+  nuova.
+- **Passi:** S1 `86dc446` dominio, S2 `43c85c9` migrazione, S3 `079434a`…`a87c269` servizi
+  (`order-reviews.test.ts`, `online-report.test.ts`, `repeat-order.test.ts`), S4 `c3dc45e`
+  (chi compra), `774e5a1` (la fioreria), `05625d9` (vetrina e ricerca), poi i testi degli errori
+  (`review-texts.test.ts`) e l'E2E `marketplace-reviews.spec.ts` a 320 px; S5 documenti (ADR-094,
+  CLAUDE.md §4.3, ARCHITECTURE, MARKETPLACE_FLOWS §12, V1_SCOPE, DEPLOY_VERCEL, bozze legali).
+- **Controlli:** lint, formato, tipi, 1990 test (189 file), migrazioni uguali allo schema, build. E2E
+  in locale: `marketplace-reviews.spec.ts` verde (al primo giro solo l'indirizzo atteso di «Pedir de
+  nuevo» nel test era scritto male) e 27 su 27 delle pagine toccate (vetrina, ricerca, Ordini,
+  Report, Home, telefono).
+- **PROPOSTO e DA VALIDARE:** in ADR-094 (M8-2), con quattro cambi dal piano: la colonna
+  `repeatedFromOrderId` (senza, una bozza ripetuta col ritiro non si distingueva da una nuova), le
+  schede dei Report, il mese delle opinioni nel fuso della fioreria, «Ver todas» nell'anteprima verso
+  Ordini → «Opinioni».
+- **Prossimo:** la revisione minuziosa di tutto M8 (`/code-review` xhigh e l'elenco fisso), le
+  correzioni con un test ciascuna, i controlli completi e l'E2E completo, la CI, staging, la nota e il
+  recap; poi il piano di dettaglio di M7.
+
 ### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — sul ramo di lavoro
 
 - **Chi compra:** nel modulo d'ordine «Código de descuento» con «Aplicar» (il codice personale della

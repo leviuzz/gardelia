@@ -3235,7 +3235,8 @@
       "reportSend": "Invia segnalazione",
       "replied": "Risposta pubblicata",
       "replyRemoved": "Risposta tolta",
-      "reported": "Segnalazione inviata a Gardelia"
+      "reported": "Segnalazione inviata a Gardelia",
+      "reportedOnDecided": "Segnalata a Gardelia il {date}: {reason}."
     },
     "repeat": {
       "button": "Ripeti l'ordine",

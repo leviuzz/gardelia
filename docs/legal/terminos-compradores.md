@@ -185,6 +185,23 @@ aceptación del precio nuevo dentro de la app, Ley Federal de Protección al Con
    nunca la dirección ni el teléfono de quien recibe. [Borrador del 30/11/2026 — validar con el
    abogado.]
 
+## 6 quater. Opiniones
+
+1. Después de recibir o recoger un pedido en línea tienes 30 días para dar tu opinión desde la
+   página del pedido en «Mi cuenta»: de 1 a 5 estrellas y, si quieres, un comentario de hasta 500
+   caracteres. Al día siguiente de la entrega te mandamos un correo para recordártelo, una sola vez.
+2. Tu opinión se ve en la tienda de la florería con tu nombre y la inicial de tu apellido (por
+   ejemplo «Lucía P.»), el mes y, si la florería te contesta, su respuesta. Si eliminas tu cuenta, la
+   opinión se queda como «Cliente».
+3. Una opinión por pedido. No se edita: puedes eliminarla cuando quieras desde la página del pedido
+   (se borra con la respuesta de la florería) y, dentro de los 30 días, escribir otra.
+4. No escribas lenguaje ofensivo, datos personales (teléfonos, direcciones o datos de otras
+   personas) ni cosas que no tengan que ver con el pedido. La florería puede reportar una opinión a
+   Gardelia, que la revisa y puede ocultarla si no cumple estas reglas; mientras tanto se sigue
+   viendo. Una opinión oculta no cuenta en el promedio y tú ves en el pedido que se ocultó.
+5. La florería no puede cambiar ni borrar tu opinión.
+   [Borrador del 30/11/2026 — validar con el abogado (PROFECO: opiniones de consumidores).]
+
 ## 7. Uso permitido
 
 No está permitido hacer pedidos o solicitudes falsos, usar datos de otras personas sin su permiso ni intentar

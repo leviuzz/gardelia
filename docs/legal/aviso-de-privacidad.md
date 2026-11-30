@@ -8,7 +8,8 @@
 
 **Última actualización:** [fecha de publicación] · Borrador del 23/11/2026 (compradores), del
 25/11/2026 (Mi Floral Care), del 29/11/2026 (tamaños, colores y «Ármalo en ramo» en el carrito) y
-del 30/11/2026 (fechas especiales, recordatorios, promociones de las florerías y códigos en línea)
+del 30/11/2026 (fechas especiales, recordatorios, promociones de las florerías, códigos en línea y
+opiniones)
 
 ## 1. Quién es el responsable de tus datos
 
@@ -84,6 +85,9 @@ archiva al cliente y 30 días después del fin del contrato.
    año, si quieres el recordatorio y cuántos días antes) y los recordatorios que te enviamos; las
    florerías de las que aceptaste recibir promociones y desde cuándo; el código de una promoción
    que usas en un pedido. [Borrador del 30/11/2026 — validar con el abogado.]
+   Tus **opiniones** sobre los pedidos (las estrellas, el comentario y cuándo la escribiste), la
+   respuesta de la florería y, si la florería la reporta, el motivo y la decisión de Gardelia.
+   [Borrador del 30/11/2026 — validar con el abogado.]
 7. **Datos de la persona que recibe las flores** (nombre, teléfono y dirección): nos los das tú para
    la entrega. Compártelos solo si esa persona está de acuerdo.
 8. **Si una florería te invita a "Mi Floral Care":** el correo de la invitación, a qué florería y
@@ -142,11 +146,17 @@ archiva al cliente y 30 días después del fin del contrato.
    de una promoción que te mandó una florería solo vale con la cuenta del correo al que llegó.
    [Borrador del 30/11/2026 — validar con el abogado si el recordatorio de Gardelia es una finalidad
    necesaria o adicional, y el texto de la casilla de promociones de la florería.]
-8. Mantener la seguridad de la plataforma, prevenir fraudes y accesos indebidos y conservar
+8. Si das tu opinión sobre un pedido: publicarla en la tienda de la florería con tu nombre y la
+   inicial de tu apellido (nunca tu nombre completo ni tu correo), con la respuesta de la florería, y
+   mostrar el promedio de la florería en su tienda y en la búsqueda. Al día siguiente de la entrega
+   te mandamos un correo para pedirte tu opinión, una sola vez por pedido. Si la florería reporta tu
+   opinión, Gardelia la revisa y puede ocultarla. [Borrador del 30/11/2026 — validar con el abogado
+   si el correo «¿Cómo te fue?» es una finalidad necesaria o adicional.]
+9. Mantener la seguridad de la plataforma, prevenir fraudes y accesos indebidos y conservar
    registros de auditoría.
-9. Darte soporte cuando lo pidas.
-10. Cobrar el servicio a las florerías y emitir comprobantes, cuando corresponda.
-11. Cumplir obligaciones legales y atender requerimientos de autoridades competentes.
+10. Darte soporte cuando lo pidas.
+11. Cobrar el servicio a las florerías y emitir comprobantes, cuando corresponda.
+12. Cumplir obligaciones legales y atender requerimientos de autoridades competentes.
 
 ### Finalidades adicionales (puedes negarte)
 
@@ -173,6 +183,9 @@ la fecha especial de ese pedido (cuál, de quién y el día), nunca la direcció
 quien recibe: esa copia queda en la florería, también si después borras la fecha o tu cuenta. Si
 usas un código de una promoción, la florería ve en el pedido qué código usaste y el descuento.
 [Borrador del 30/11/2026 — validar con el abogado.]
+Si das tu opinión sobre un pedido, la florería la ve en el pedido con tu nombre y la inicial de tu
+apellido, y cualquier persona la ve en su tienda en línea. [Borrador del 30/11/2026 — validar con
+el abogado.]
 
 Para prestar el servicio usamos proveedores que tratan los datos por nuestra cuenta, con las medidas
 de seguridad y confidencialidad necesarias:
@@ -211,7 +224,7 @@ costos de reproducción o envío previstos por la ley.
 Muchas acciones las puedes hacer tú mismo desde la app: editar tu perfil, eliminar fotos y
 desactivar usuarios de tu equipo. **Si compras o tienes "Mi Floral Care",** desde "Mi cuenta"
 puedes **descargar tus datos** (también tus mensajes sobre tus pedidos, tus comprobantes de pago,
-tus solicitudes de servicios, tus accesos y tus mensajes de Mi Floral Care) y **eliminar
+tus opiniones, tus solicitudes de servicios, tus accesos y tus mensajes de Mi Floral Care) y **eliminar
 tu cuenta** (te pedimos confirmarlo por correo). Los pedidos que ya hiciste siguen en las florerías
 que los atendieron: para esos datos, contacta a la florería. [Pendiente: exportar y cancelar desde
 la app las cuentas de las florerías.]
@@ -253,7 +266,8 @@ direcciones guardadas y tus fechas especiales con sus recordatorios (las fechas 
 una florería se quedan en esa florería). Una fecha que borras en «Mis fechas especiales» se borra en
 ese momento. Los pedidos quedan en las florerías que los atendieron (son responsables de
 esos datos) sin el vínculo con tu cuenta, y los mensajes que les escribiste sobre esos pedidos se
-quedan ahí sin tu nombre. Tus accesos a "Mi Floral Care" se borran con la cuenta;
+quedan ahí sin tu nombre. Tus opiniones se quedan en la tienda como «Cliente», sin tu nombre; una
+opinión que eliminas desde el pedido se borra en ese momento, con la respuesta de la florería. Tus accesos a "Mi Floral Care" se borran con la cuenta;
 el servicio de cuidado sigue en la florería, y los mensajes que le escribiste se quedan ahí sin tu
 nombre. Las fotos de los mensajes se borran con las del servicio: 30 días después del fin del
 contrato, o antes si la florería las quita. En nuestros registros de seguridad solo queda un

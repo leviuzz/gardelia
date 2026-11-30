@@ -863,7 +863,7 @@ dettaglio tecnico va in ADR-090 quando parte.
   giorni; l'ora limite per gli ordini di oggi; quanti ordini la fioreria prende per giorno e per
   fascia).
 
-## 12. M8, clienti che tornano (piano di dettaglio del 30/11; M8-1 fatto sul ramo di lavoro; ADR-094)
+## 12. M8, clienti che tornano (piano di dettaglio del 30/11; M8-1 e M8-2 fatti sul ramo di lavoro; ADR-094)
 
 - **Perché:** chi ha comprato una volta deve tornare (C4, C5, C6, C9, F11, F12). Oggi chi compra
   online entra nel CRM senza poter dire sì alle promozioni; le sue date speciali restano a lui; i
@@ -1018,6 +1018,17 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **DA VALIDARE (M8-2):** opinioni pubblicate con nome e iniziale, le loro regole, la risposta
     pubblica e la moderazione (PROFECO, LFPDPPP; termini per chi compra e per le fiorerie); l'email
     del giorno dopo come finalità necessaria.
+  - **Fatto (30/11, sul ramo di lavoro), con le differenze dal piano:**
+    - la bozza di «Ripeti l'ordine» ricorda da quale ordine nasce (`Order.repeatedFromOrderId`,
+      migrazione `order_repeat_source`): una bozza nuova nasce «ritiro» senza dati, quindi senza la
+      colonna il modulo non avrebbe potuto ripartire dal ritiro; la bozza e poi l'ordine dicono
+      «Ripetuto da PED-…» con il link;
+    - i Report hanno due schede sullo stesso periodo, «Vendite» e «Negozio online»; Ordini ha la
+      scheda «Opinioni» (le schede vanno a capo a 320 px);
+    - nella vetrina il mese di un'opinione è quello del fuso della fioreria; la pagina
+      `/opiniones` va su Google solo alla prima pagina e con le opinioni; i dati strutturati hanno
+      `aggregateRating` quando la pagina mostra la media;
+    - nell'anteprima della fioreria «Ver todas» porta a Ordini → «Opinioni».
 - **PROPOSTO (M8-1):**
   1. il consenso è una casella spenta, per quella fioreria, anche nelle richieste e nelle
      prenotazioni; non toglie mai un consenso già registrato;

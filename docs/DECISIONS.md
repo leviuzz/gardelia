@@ -3290,7 +3290,8 @@ niente codice nuovo»):**
   il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; M4
   «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
   e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094): M8-1
-  «Consenso, date speciali e codici online» sul ramo di lavoro, poi M8-2; poi M7.
+  «Consenso, date speciali e codici online» e M8-2 «Opinioni, ordina di nuovo e report online» sul
+  ramo di lavoro, poi la revisione di tutto il blocco e staging; poi M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4281,7 +4282,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   tutto M4 (`df3892b`, `118f367`, `a31408f`) su staging: merge `189ba64`, CI run 370 sul ramo e
   371 su `staging`.
 
-### ADR-094 — Marketplace M8: clienti che tornano — M8-1 SUL RAMO DI LAVORO (30/11/2026)
+### ADR-094 — Marketplace M8: clienti che tornano — M8-1 E M8-2 SUL RAMO DI LAVORO (30/11/2026)
 
 - **Contesto:** blocco M8 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §12): chi
   ha comprato una volta deve tornare. Prima di M8 chi compra online entrava nel CRM senza poter dire
@@ -4418,6 +4419,91 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     o in più;
   - promozioni (PROFECO): le condizioni del codice dette prima di ordinare;
   - contador: sconto e IVA.
+
+#### M8-2 «Opinioni, ordina di nuovo e report online» (30/11/2026)
+
+- **Le opinioni** (`OrderReview`, una per ordine, migrazione `order_reviews`):
+  - chi ha fatto un ordine online consegnato o ritirato la scrive dalla pagina dell'ordine nel suo
+    conto, fino a 30 giorni dopo (`orderReviewProblem`: `review_not_delivered`,
+    `review_window_closed`, `review_exists`): le stelle (obbligatorie) e un commento facoltativo
+    (500 caratteri); si vede nella tienda con il nome e l'iniziale del cognome («Lucía P.»,
+    `reviewAuthorLabel`; «Cliente» se il conto non c'è più: `buyerUserId` con `SET NULL`);
+    «Eliminar mi opinión» la cancella davvero (anche la risposta), ed entro i 30 giorni se ne scrive
+    un'altra; non si cambia;
+  - chi compra la pubblica e la elimina solo da `withBuyerOrder` (`buyer-order-reviews.ts`): la
+    tabella è nella guardia di chi compra (`app_enable_buyer_order_guard`, `BUYER_ORDER_GUARD_TABLES`);
+  - la fioreria (tutta la squadra legge; proprietario e gerente con il permesso nuovo
+    `reviews:manage`) risponde in pubblico (500 caratteri; si cambia e si toglie) e la segnala a
+    Gardelia una volta sola con un motivo pronto (`OFFENSIVE`, `PERSONAL_DATA`, `NOT_ABOUT_ORDER`,
+    `OTHER` con la nota obbligatoria); la segnalazione non nasconde niente;
+  - Gardelia decide con le operazioni di piattaforma `reported-reviews` (id, fioreria, giorno,
+    motivo, stelle: mai testi né nomi, i log del workflow sono pubblici) e `moderate-review`
+    (`hide-review` / `keep-review` nel workflow «Operazioni di piattaforma», con la nota interna sulla
+    riga, mai nel registro): nascosta (`HIDDEN`) non si vede e non conta nella media;
+  - registro: `order.review_published` e `.review_deleted` (autore chi compra), `.review_replied`,
+    `.review_reply_removed`, `.review_reported` (il motivo, mai la nota), `.review_moderated` (la
+    decisione, `via: 'platform-cli'`); mai testi.
+- **Dove si vedono:**
+  - la fioreria: «Opinione del cliente» nella pagina dell'ordine (`#opinion`); Ordini → «Opinioni»
+    (`/orders/reviews`) con la media e i filtri «Da rispondere» (con un commento, senza risposta,
+    degli ultimi 30 giorni: `reviewsToAnswerWhere`, lo stesso conto di «Da gestire»), «Segnalate» e
+    «Tutte»; l'email ai gestori per ogni opinione nuova, senza il testo;
+  - chi compra: la vetrina dalla terza opinione visibile («★ 4,8 · 23 opiniones»,
+    `orderReviewSummary`), la sezione «Opiniones» con le ultime 6 con un commento e la risposta, la
+    pagina `/f/<slug>/opiniones` a pagine da 20 (su Google solo la prima e con le opinioni), le schede
+    della ricerca («★ 4,8 (23)», `app_public_store_directory()` con numero e media) e i dati
+    strutturati (`aggregateRating`, solo quando la pagina la mostra); il mese di un'opinione è
+    quello del fuso della fioreria. La vetrina legge con le select di sempre, senza policy nuove.
+- **«¿Cómo te fue?»:** il lavoro di ogni giorno (`askForOrderReviews`, contatore `orderReviewsAsked`)
+  manda a chi compra, una volta per ordine e solo senza opinione, l'email fra 12 ore e 7 giorni dopo
+  la consegna o il ritiro (`app_orders_to_ask_review`, `OrderNotice` `REVIEW_ASK`): «Dar mi opinión»,
+  «Pedir de nuevo» e, se la fioreria offre Floral Care in vetrina, «¿Tienes plantas?». Senza
+  disiscrizione (PROPOSTO: è un'email del servizio).
+- **Il tempo della prima risposta:** `Order.firstResponseAt`, scritto da accetta, rifiuta, chiedi
+  conferma e proponi una data (`markOrderFirstResponseTx`, la prima volta sola); la migrazione lo
+  ricostruisce per gli ordini di prima dagli eventi e dalle richieste di conferma.
+- **«Pedir de nuevo» con gli stessi dati di consegna** (cambia M3-1, che rimetteva solo i prodotti):
+  anche dalle righe di «Mis pedidos» (ordini chiusi, `can_reorder` di `app_buyer_orders()`); il
+  modulo d'ordine (`?desde=`, `getBuyerReorderDelivery`) riparte con il modo (se la fioreria lo
+  offre ancora), l'indirizzo salvato uguale (`sameDeliveryAddress`) o quello dell'ordine da
+  confermare, chi riceve e il suo telefono; giorno, fascia e biglietto si scelgono di nuovo.
+- **«Ripeti l'ordine»** (`repeatOrder`, `orders:write`) nella pagina di ogni ordine che non è una
+  bozza: una bozza per lo stesso cliente con i prodotti ai prezzi di oggi (quelli non più attivi o
+  esauriti si saltano e la pagina lo dice), le righe libere com'erano, i rami del Designer ricalcolati
+  (con il Designer nel piano), il modo, l'indirizzo (quello salvato se c'è ancora) e chi riceve; mai
+  giorno, fascia, biglietto, codice o sconto. La bozza ricorda da dove nasce
+  (`Order.repeatedFromOrderId`, FK composita, mai sé stessa: migrazione `order_repeat_source`) per
+  ripartire da quei dati anche con il ritiro e dire «Ripetuto da PED-…»; errori `order_not_confirmed`,
+  `repeat_customer_archived`, `repeat_nothing`; registro `order.repeated`.
+- **Report → «Negozio online»** (`getOnlineReport`, `reports:read`, stesso mese o anno dei Report,
+  scheda accanto a «Vendite»): le vendite consegnate o ritirate per canale (banco, negozio online, dalle
+  richieste dei servizi: `salesChannel`) e quelle dei clienti arrivati da Gardelia (origine
+  `MARKETPLACE_B2C`); gli ordini online arrivati e com'è andata (`onlineOrderOutcome`: accettati,
+  rifiutati, scaduti, annullati da chi compra, ancora da accettare, annullati dopo); la prima risposta
+  (mediana e quanti entro 24 ore); i codici delle promo usati online (solo gli ordini accettati); le
+  opinioni del periodo per stelle. Niente commissione (domanda al founder).
+- **Dati:** `pedidos_opiniones.csv` nello ZIP della fioreria (mai il nome di chi compra: il nome
+  pubblico), le opinioni in «Descargar mis datos» (`app_buyer_order_reviews()`); la cancellazione
+  della fioreria le porta via; quella del conto le lascia con «Cliente».
+- **PROPOSTO di M8-2 (da confermare in staging):**
+  1. opinioni solo sugli ordini online consegnati o ritirati, entro 30 giorni, una per ordine; non si
+     cambia, si cancella e si riscrive entro i 30 giorni;
+  2. stelle obbligatorie, commento facoltativo; nome pubblico «Lucía P.», «Cliente» se il conto non
+     c'è più;
+  3. media e numero dalla terza opinione visibile; l'elenco mostra quelle con un commento;
+  4. una risposta pubblica della fioreria; «Segnala a Gardelia» non nasconde: decide Gardelia; una
+     nascosta non conta;
+  5. «¿Cómo te fue?» una volta per ordine, il giorno dopo, senza disiscrizione;
+  6. email ai gestori per ogni opinione nuova, senza il testo;
+  7. «Pedir de nuevo» con gli stessi dati di consegna; giorno, fascia e biglietto di nuovo;
+  8. «Ripeti l'ordine»: bozza ai prezzi di oggi, senza giorno, biglietto, codice né sconto, che
+     ricorda l'ordine di prima;
+  9. Report: canali, clienti da Gardelia (l'origine del cliente), esiti, tempo di risposta (anche sugli
+     ordini di prima), codici, opinioni; niente commissione;
+  10. moderazione con le operazioni di piattaforma, nessuna pagina di amministrazione.
+- **DA VALIDARE** (`docs/legal/README.md`): opinioni pubblicate con nome e iniziale, le regole, la
+  risposta pubblica e la moderazione (PROFECO, LFPDPPP; termini per chi compra e per le fiorerie);
+  l'email del giorno dopo è una finalità necessaria o in più (aviso de privacidad).
 - **Stato:** M8-1 sul ramo di lavoro (S1 `defc543` dominio, S2 `812aeaa` migrazione `buyer_marketing`,
   S3 `49eeb08` servizi con `20261130200000_buyer_occasion_shops`, S4 `2b666ad` pagine ed E2E
   `marketplace-loyalty.spec.ts` a 320 px); poi M8-2 e la revisione di tutto M8 prima di staging.

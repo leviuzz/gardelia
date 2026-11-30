@@ -217,6 +217,23 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   ricorrenza bloccano la riga del codice (`FOR UPDATE`). «Promociones de tus florerías» legge
   `app_buyer_shop_consents()` e scrive la disiscrizione nel contesto della fioreria solo per una
   fioreria di quella lista.
+  **Opinioni, ordina di nuovo e report online (M8-2, ADR-094):** l'opinione (`OrderReview`, una per
+  ordine) la pubblica e la elimina chi compra solo da `withBuyerOrder`
+  (`core/src/buyer-order-reviews.ts`, la tabella è nella guardia di chi compra); la fioreria la legge,
+  risponde e la segnala da `core/src/services/order-reviews.ts` (`reviews:manage` per rispondere e
+  segnalare), e Gardelia decide solo dalla CLI di piattaforma (`core/src/platform/reviews.ts`). Il
+  conto «Da rispondere» è uno solo (`reviewsToAnswerWhere`) per il filtro, «Da gestire» e il menu. La
+  vetrina legge le opinioni visibili nel contesto della fioreria senza utente
+  (`core/src/public-reviews.ts`: select con il solo nome pubblico, `reviewAuthorLabel`), dalla terza
+  (`orderReviewSummary`); la ricerca le prende da `app_public_store_directory()`. «¿Cómo te fue?» è
+  un passo del lavoro di ogni giorno (`core/src/jobs/review-ask.ts`) che sceglie gli ordini con
+  `app_orders_to_ask_review` e prende in carico l'avviso (`OrderNotice` `REVIEW_ASK`) prima
+  dell'invio. `Order.firstResponseAt` lo scrive `markOrderFirstResponseTx` alla prima risposta della
+  fioreria; il report online (`core/src/services/online-report.ts`) legge con SQL nel contesto della
+  fioreria e lascia le regole al dominio (`online-report.ts`). «Ripeti l'ordine»
+  (`core/src/services/order-repeat.ts`) riusa i pezzi delle righe (`catalogLineDraft`,
+  `configurationLineDraft`) e segna la bozza con `Order.repeatedFromOrderId`; «Pedir de nuevo» prende i
+  dati di consegna da `getBuyerReorderDelivery` (`withBuyerOrder`).
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

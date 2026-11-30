@@ -90,7 +90,7 @@ export async function OrderReviewCard({
             data-testid="order-review-reported"
           >
             <Flag className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {t('reportedOn', {
+            {t(review.moderatedAt ? 'reportedOnDecided' : 'reportedOn', {
               date: day(review.report.reportedAt),
               reason: t(`reasons.${review.report.reason}`),
             })}

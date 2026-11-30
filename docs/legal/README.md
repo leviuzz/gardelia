@@ -153,6 +153,15 @@ che si registra con ogni ordine online.
   anche se chi compra la cancella o cancella il conto: va bene così, detto nell'aviso §5? I codici
   delle promo usati online (termini §4.6): condizioni dette prima di ordinare, uno per ordine, solo
   sui prodotti, valido fino al giorno della data; basta per PROFECO? Sconto e IVA con il contador.
+- **Opinioni (M8-2, ADR-094, bozze del 30/11/2026):** chi ha ricevuto o ritirato un ordine online
+  scrive un'opinione entro 30 giorni (stelle e un commento facoltativo); si vede nella tienda con il
+  nome e l'iniziale del cognome, con la risposta pubblica della fioreria; la fioreria la segnala e
+  Gardelia decide se nasconderla; il giorno dopo la consegna un'email la chiede (termini per chi
+  compra §6 quater, termini per le fiorerie §5 bis, aviso §3, §4.8, §5, §8). Domande: pubblicare
+  nome e iniziale basta per la LFPDPPP, o serve un consenso esplicito? Le regole delle opinioni, la
+  moderazione di Gardelia e il divieto per la fioreria di scriversi opinioni o pagarle sono a posto
+  per PROFECO (publicidad engañosa)? L'email «¿Cómo te fue?» è una finalità necessaria o in più?
+  Le opinioni restano con «Cliente» dopo l'eliminazione del conto: va bene?
 
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
