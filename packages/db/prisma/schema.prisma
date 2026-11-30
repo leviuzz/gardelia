@@ -71,6 +71,7 @@ model User {
   /// elimina) e fin dove chi compra li ha letti.
   orderMessages              OrderMessage[]              @relation("OrderMessageAuthor")
   orderPaymentProofs         OrderPaymentProof[]         @relation("OrderPaymentProofBuyer")
+  orderReviews               OrderReview[]               @relation("OrderReviewBuyer")
   /// Marketplace M5 (ADR-089): le richieste dei servizi della vetrina fatte da questa persona.
   serviceRequests            ServiceRequest[]            @relation("ServiceRequestBuyer")
   /// M5-2: i messaggi scritti sulle richieste (restano senza autore se il conto si elimina) e fin
@@ -414,6 +415,7 @@ model Tenant {
   orderNotices                OrderNotice[]
   orderChangeRequests         OrderChangeRequest[]
   orderPaymentProofs          OrderPaymentProof[]
+  orderReviews                OrderReview[]
   orderCashCollections        OrderCashCollection[]
   storefrontServices          StorefrontService[]
   storefrontServicePhotos     StorefrontServicePhoto[]
@@ -1888,6 +1890,9 @@ model Order {
   promoCode              String?
   promoDiscountKind      DiscountKind?
   promoDiscountValue     Int?
+  /// La prima risposta della fioreria a un ordine online (M8-2, ADR-094): accetta, rifiuta, chiedi
+  /// conferma o proponi una data. Per i Report («tempo di risposta»); NULL senza risposta.
+  firstResponseAt        DateTime?
   /// Registro d'inventario con cui si sono scaricati i materiali quando l'ordine è diventato
   /// "Listo" (ADR-071); NULL finché non si scarica (o se niente si controlla).
   inventoryEntryId       String?            @db.Uuid
@@ -1917,6 +1922,7 @@ model Order {
   changeRequest        OrderChangeRequest?
   paymentProofs        OrderPaymentProof[]
   cashCollections      OrderCashCollection[]
+  review               OrderReview?
 
   buyer User? @relation("BuyerOrders", fields: [buyerUserId], references: [id], onDelete: SetNull)
 
@@ -2043,6 +2049,46 @@ model OrderPaymentProof {
   @@unique([tenantId, paymentId])
   @@index([tenantId, orderId])
   @@index([tenantId, status])
+}
+
+/// Opinione di chi compra su un ordine online consegnato o ritirato (M8-2, ADR-094): le stelle, il
+/// commento facoltativo, la risposta pubblica della fioreria, la segnalazione a Gardelia e la sua
+/// decisione. Una per ordine. Chi compra la scrive e la cancella solo da `withBuyerOrder` (guardia
+/// di chi compra); la vetrina legge solo quelle visibili, senza dati di chi l'ha scritta oltre al
+/// nome con l'iniziale.
+model OrderReview {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @db.Uuid
+  orderId        String    @db.Uuid
+  /// Chi l'ha scritta; null se ha eliminato il conto (in pubblico «Cliente»).
+  buyerUserId    String?   @db.Uuid
+  /// Da 1 a 5 (CHECK).
+  rating         Int
+  comment        String?
+  /// La risposta pubblica della fioreria, con chi e quando (si cambia o si toglie).
+  reply          String?
+  repliedAt      DateTime?
+  repliedById    String?   @db.Uuid
+  /// «Segnala a Gardelia»: il motivo pronto (CHECK), la nota, chi e quando. Una volta sola.
+  reportReason   String?
+  reportNote     String?
+  reportedAt     DateTime?
+  reportedById   String?   @db.Uuid
+  /// `VISIBLE` o `HIDDEN` (nascosta da Gardelia), con la data e la nota della decisione (CHECK).
+  status         String    @default("VISIBLE")
+  moderatedAt    DateTime?
+  moderationNote String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  buyer  User?  @relation("OrderReviewBuyer", fields: [buyerUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderId])
+  @@index([tenantId, status, createdAt])
+  @@index([buyerUserId])
 }
 
 /// Contanti incassati da chi consegna (M3-3, ADR-088): li segna chi porta l'ordine, li conferma

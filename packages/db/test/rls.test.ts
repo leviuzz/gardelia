@@ -2029,6 +2029,7 @@ const BUYER_ORDER_GUARD_TABLES = [
   'OrderPayment',
   'OrderPaymentProof',
   'OrderPhoto',
+  'OrderReview',
   'OrderStatusEvent',
   'PublicLink',
 ];
@@ -4308,5 +4309,239 @@ describe('M8-1: consenso, date di chi compra e codici online (ADR-094)', () => {
         tx.$queryRaw<{ occasion_id: string }[]>`SELECT occasion_id FROM app_buyer_occasion_shops()`,
     );
     expect(none).toEqual([]);
+  });
+});
+
+describe('M8-2: opinioni, la prima risposta e l’email del giorno dopo (ADR-094)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+  const HOUR = 60 * 60 * 1000;
+
+  /** Un ordine online ritirato da `ago` millisecondi, di `buyer` (fixture di sistema). */
+  async function deliveredOrder(tenantId: string, buyer: TestUser | null, ago: number) {
+    orderNumber += 1;
+    const number = orderNumber;
+    return withSystemContext(db, { reason: 'test fixture: delivered order' }, async (tx) => {
+      const customer = await tx.customer.create({
+        data: { tenantId, displayName: `Cliente opinión ${number}` },
+      });
+      return tx.order.create({
+        data: {
+          tenantId,
+          number,
+          customerId: customer.id,
+          status: 'PICKED_UP',
+          statusChangedAt: new Date(Date.now() - ago),
+          currency: 'MXN',
+          fulfillmentMode: 'PICKUP',
+          scheduledDate: new Date('2026-12-01T00:00:00Z'),
+          subtotalMinor: 10000,
+          totalMinor: 10000,
+          placedOnline: buyer !== null,
+          buyerUserId: buyer?.id ?? null,
+        },
+        select: { id: true, tenantId: true },
+      });
+    });
+  }
+
+  const review = (
+    tenantId: string,
+    orderId: string,
+    data: Record<string, unknown> = {},
+    buyerUserId: string | null = null,
+  ) =>
+    withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.orderReview.create({
+        data: { tenantId, orderId, rating: 5, buyerUserId, ...data },
+        select: { id: true },
+      }),
+    );
+
+  it('i CHECK, una per ordine, mai l’ordine di un’altra fioreria', async () => {
+    const buyer = await createTestUser(db);
+    for (const wrong of [
+      { rating: 0 },
+      { rating: 6 },
+      { comment: '' },
+      { comment: 'a'.repeat(501) },
+      { reply: 'Gracias' },
+      { repliedAt: new Date() },
+      { reportReason: 'SPAM', reportedAt: new Date() },
+      { reportReason: 'OFFENSIVE' },
+      { reportReason: 'OTHER', reportedAt: new Date() },
+      { reportNote: 'Sin motivo' },
+      { status: 'HIDDEN' },
+      { status: 'GONE' },
+      { moderationNote: 'Nota' },
+    ]) {
+      const order = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+      await expect(review(tenantA.tenantId, order.id, wrong)).rejects.toThrow(
+        /OrderReview_values_check/,
+      );
+    }
+    const order = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    await expect(
+      review(
+        tenantA.tenantId,
+        order.id,
+        {
+          comment: 'Llegó perfecto.',
+          reply: '¡Gracias!',
+          repliedAt: new Date(),
+          reportReason: 'OTHER',
+          reportNote: 'No es de este pedido.',
+          reportedAt: new Date(),
+          status: 'HIDDEN',
+          moderatedAt: new Date(),
+          moderationNote: 'Revisada',
+        },
+        buyer.id,
+      ),
+    ).resolves.toMatchObject({ id: expect.any(String) });
+    // Una per ordine.
+    await expect(review(tenantA.tenantId, order.id)).rejects.toThrow();
+    // L'ordine di B non riceve un'opinione con la fioreria A, nemmeno senza la RLS.
+    const orderB = await deliveredOrder(tenantB.tenantId, buyer, HOUR);
+    const attempt = withSystemContext(db, { reason: 'test: cross-tenant review' }, (tx) =>
+      tx.orderReview.create({
+        data: { tenantId: tenantA.tenantId, orderId: orderB.id, rating: 4 },
+      }),
+    );
+    await expect(attempt).rejects.toThrow(/OrderReview_tenantId_orderId_fkey/);
+  });
+
+  it('chi compra vede e tocca solo l’opinione del suo ordine (guardia); la fioreria tutte le sue', async () => {
+    const buyer = await createTestUser(db);
+    const mine = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    const other = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    const mineReview = await review(tenantA.tenantId, mine.id, {}, buyer.id);
+    const otherReview = await review(tenantA.tenantId, other.id, {}, buyer.id);
+    const scope = { tenantId: tenantA.tenantId, userId: buyer.id, orderId: mine.id };
+    const seen = await withBuyerOrderContext(db, scope, (tx) =>
+      tx.orderReview.findMany({ select: { id: true } }),
+    );
+    expect(seen).toEqual([{ id: mineReview.id }]);
+    const touched = await withBuyerOrderContext(db, scope, (tx) =>
+      tx.orderReview.deleteMany({ where: { id: otherReview.id } }),
+    );
+    expect(touched.count).toBe(0);
+    // Una nuova sull'altro ordine no: la guardia la rifiuta.
+    const third = await deliveredOrder(tenantA.tenantId, buyer, HOUR);
+    await expect(
+      withBuyerOrderContext(db, scope, (tx) =>
+        tx.orderReview.create({
+          data: { tenantId: tenantA.tenantId, orderId: third.id, rating: 3 },
+        }),
+      ),
+    ).rejects.toSatisfy(isRlsViolation);
+    // La fioreria B non vede quelle di A.
+    const fromB = await withTenantContext(db, ctx(tenantB.tenantId), (tx) =>
+      tx.orderReview.findMany({ where: { id: { in: [mineReview.id, otherReview.id] } } }),
+    );
+    expect(fromB).toEqual([]);
+  });
+
+  it('l’email del giorno dopo: fra 12 ore e 7 giorni, senza opinione e senza l’email già partita', async () => {
+    const buyer = await createTestUser(db);
+    const shop = await createTestTenant(db, { displayName: 'Florería de las opiniones' });
+    const due = await deliveredOrder(shop.tenantId, buyer, 13 * HOUR);
+    const tooSoon = await deliveredOrder(shop.tenantId, buyer, 11 * HOUR);
+    const tooLate = await deliveredOrder(shop.tenantId, buyer, 8 * 24 * HOUR);
+    const reviewed = await deliveredOrder(shop.tenantId, buyer, 13 * HOUR);
+    await review(shop.tenantId, reviewed.id, {}, buyer.id);
+    const asked = await deliveredOrder(shop.tenantId, buyer, 13 * HOUR);
+    await withTenantContext(db, ctx(shop.tenantId), (tx) =>
+      tx.orderNotice.create({
+        data: { tenantId: shop.tenantId, orderId: asked.id, kind: 'REVIEW_ASK' },
+      }),
+    );
+    // Del banco (senza chi compra) no.
+    const counter = await deliveredOrder(shop.tenantId, null, 13 * HOUR);
+    const rows = await withSystemContext(
+      db,
+      { reason: 'test: review asks' },
+      (tx) =>
+        tx.$queryRaw<{ tenant_id: string; order_id: string }[]>`
+        SELECT tenant_id, order_id FROM app_orders_to_ask_review(500)`,
+    );
+    const ours = rows.filter((row) => row.tenant_id === shop.tenantId).map((row) => row.order_id);
+    expect(ours).toEqual([due.id]);
+    expect(ours).not.toContain(tooSoon.id);
+    expect(ours).not.toContain(tooLate.id);
+    expect(ours).not.toContain(counter.id);
+    // Un tipo di avviso sconosciuto no.
+    await expect(
+      withTenantContext(db, ctx(shop.tenantId), (tx) =>
+        tx.orderNotice.create({ data: { tenantId: shop.tenantId, orderId: due.id, kind: 'NOPE' } }),
+      ),
+    ).rejects.toThrow(/OrderNotice_kind_check/);
+  });
+
+  it('«Descargar mis datos» e la ricerca: solo le opinioni della persona, solo le visibili', async () => {
+    const buyer = await createTestUser(db);
+    const stranger = await createTestUser(db);
+    const shop = await createTestTenant(db, { displayName: 'Florería con opiniones' });
+    await withSystemContext(db, { reason: 'test fixture: published store' }, (tx) =>
+      tx.onlineStore.create({
+        data: {
+          tenantId: shop.tenantId,
+          isPublished: true,
+          publishedAt: new Date(),
+          ordersEnabled: true,
+          paymentMethods: ['CASH'],
+        },
+      }),
+    );
+    const ratings = [5, 4, 3];
+    for (const rating of ratings) {
+      const order = await deliveredOrder(shop.tenantId, buyer, HOUR);
+      await review(shop.tenantId, order.id, { rating, comment: `Opinión ${rating}` }, buyer.id);
+    }
+    const hiddenOrder = await deliveredOrder(shop.tenantId, stranger, HOUR);
+    await review(
+      shop.tenantId,
+      hiddenOrder.id,
+      { rating: 1, status: 'HIDDEN', moderatedAt: new Date() },
+      stranger.id,
+    );
+    const mine = await withUserContext(
+      db,
+      buyer.id,
+      (tx) =>
+        tx.$queryRaw<{ rating: number; comment: string | null; status: string }[]>`
+        SELECT rating, comment, status FROM app_buyer_order_reviews()`,
+    );
+    expect(mine.map((row) => row.rating).sort()).toEqual([3, 4, 5]);
+    expect(
+      await withSystemContext(
+        db,
+        { reason: 'test: no user' },
+        (tx) => tx.$queryRaw<unknown[]>`SELECT rating FROM app_buyer_order_reviews()`,
+      ),
+    ).toEqual([]);
+    const directory = await withSystemContext(
+      db,
+      { reason: 'test: directory' },
+      (tx) =>
+        tx.$queryRaw<{ slug: string; review_count: number; review_rating_sum: number }[]>`
+        SELECT slug, review_count, review_rating_sum FROM app_public_store_directory()`,
+    );
+    expect(directory.find((row) => row.slug === shop.slug)).toEqual({
+      slug: shop.slug,
+      review_count: 3,
+      review_rating_sum: 12,
+    });
+  });
+
+  it('la prima risposta: una colonna dell’ordine, NULL senza risposta', async () => {
+    const order = await deliveredOrder(tenantA.tenantId, null, HOUR);
+    const at = new Date('2026-12-01T10:00:00Z');
+    await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.order.updateMany({ where: { id: order.id }, data: { firstResponseAt: at } }),
+    );
+    const row = await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.order.findFirst({ where: { id: order.id }, select: { firstResponseAt: true } }),
+    );
+    expect(row?.firstResponseAt?.toISOString()).toBe(at.toISOString());
   });
 });
