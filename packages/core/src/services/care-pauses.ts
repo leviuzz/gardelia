@@ -288,7 +288,9 @@ export async function resumeCareContract(
     requireCustomerNotified(parsed.data.customerNotified);
 
     const resume = carePauseResumeDate(pause, today);
-    const cancelledBeforeStart = compareDates(resume, pause.startDate) === 0;
+    // Non ancora cominciata (comincia domani o dopo): «Annulla la pausa». Una pausa di oggi
+    // ripresa oggi resta vuota, ma per chi la toglie è «Riprendi».
+    const cancelledBeforeStart = compareDates(pause.startDate, today) > 0;
     await tx.customerSubscriptionPause.updateMany({
       where: { tenantId: ctx.tenantId, id: pause.id, endedAt: null },
       data: {

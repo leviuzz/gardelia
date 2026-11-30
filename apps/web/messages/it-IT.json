@@ -661,6 +661,13 @@
         "declined": "Hai detto no al prezzo nuovo. {shop} ti contatterà.",
         "answeredAccepted": "Fatto! Il prezzo nuovo vale dal mese dopo",
         "answeredDeclined": "Abbiamo mandato la tua risposta alla fioreria"
+      },
+      "pause": {
+        "running": "Le tue visite sono in pausa dal {from} al {until}.",
+        "runningOpen": "Le tue visite sono in pausa dal {from}, finché {shop} non le riprende.",
+        "scheduled": "Le tue visite saranno in pausa dal {from} al {until}.",
+        "scheduledOpen": "Le tue visite saranno in pausa dal {from}, finché {shop} non le riprende.",
+        "hint": "In quei giorni non ci sono visite e non si pagano. Per cambiare qualcosa, scrivi a {shop}."
       }
     },
     "orderPage": {
@@ -2545,7 +2552,7 @@
         "STARTED": "Contratto di Floral Care {number} confermato",
         "PAUSED": "Contratto di Floral Care {number} in pausa dal {date}",
         "RESUMED": "Contratto di Floral Care {number} ripreso: le visite tornano dal {date}",
-        "PAUSE_CANCELLED": "Pausa del contratto di Floral Care {number} annullata prima di cominciare",
+        "PAUSE_CANCELLED": "Pausa del contratto di Floral Care {number} annullata",
         "ENDED": "Contratto di Floral Care {number} terminato"
       }
     },
@@ -5414,7 +5421,9 @@
       "priceDeclinedFilter": "Contratti il cui cliente ha detto no al prezzo nuovo.",
       "priceDeclinedClear": "Vedi tutti",
       "packRequested": "Chiede domande",
-      "packRequestedFilter": "Contratti il cui cliente ha chiesto domande dell'Assistente delle piante: approvale o rifiutale in ogni contratto."
+      "packRequestedFilter": "Contratti il cui cliente ha chiesto domande dell'Assistente delle piante: approvale o rifiutale in ogni contratto.",
+      "pauseRunning": "In pausa",
+      "pauseScheduled": "Pausa in programma"
     },
     "contractStatus": {
       "DRAFT": "Bozza",
@@ -6521,7 +6530,41 @@
       "addDatesBody": "Le visite si creano al salvataggio, ognuna nella sua fascia. Un giorno con la fascia piena o bloccato non si può aggiungere.",
       "addDatesNotice": "Cambia quanto paga il cliente: avvisalo prima.",
       "addDatesSubmit": "Aggiungi date",
-      "added": "{count, plural, one {# visita aggiunta.} other {# visite aggiunte.}}"
+      "added": "{count, plural, one {# visita aggiunta.} other {# visite aggiunte.}}",
+      "paused": "Quel giorno il contratto è in pausa: scegli un altro giorno."
+    },
+    "pause": {
+      "open": "Metti in pausa",
+      "title": "Metti in pausa il contratto",
+      "body": "Nei giorni di pausa non ci sono visite e non si pagano. Il contratto resta attivo e la sua fine non si sposta.",
+      "from": "Dal",
+      "until": "Fino al (compreso)",
+      "untilHint": "Lascia vuoto per metterlo in pausa finché non lo riprendi.",
+      "skipped": "{count, plural, one {Salta # visita in programma} other {Saltano # visite in programma}}: non si pagano.",
+      "noneSkipped": "Nessuna visita in programma in quei giorni.",
+      "submit": "Metti in pausa",
+      "paused": "{count, plural, =0 {Contratto in pausa.} one {Contratto in pausa: # visita annullata.} other {Contratto in pausa: # visite annullate.}}",
+      "resumed": "{count, plural, =0 {Contratto ripreso.} one {Contratto ripreso: # visita di nuovo in programma.} other {Contratto ripreso: # visite di nuovo in programma.}}",
+      "cancelled": "{count, plural, =0 {Pausa annullata.} one {Pausa annullata: # visita di nuovo in programma.} other {Pausa annullata: # visite di nuovo in programma.}}",
+      "resume": {
+        "open": "Riprendi",
+        "title": "Riprendere il contratto?",
+        "body": "La pausa finisce oggi: le visite tornano da oggi con le regole del contratto.",
+        "submit": "Riprendi"
+      },
+      "cancel": {
+        "open": "Annulla la pausa",
+        "title": "Annullare la pausa?",
+        "body": "La pausa non comincia: le visite di quei giorni tornano con le regole del contratto.",
+        "submit": "Annulla la pausa"
+      },
+      "banner": {
+        "running": "In pausa dal {from} al {until}.",
+        "runningOpen": "In pausa dal {from}, finché non lo riprendi.",
+        "scheduled": "Pausa in programma dal {from} al {until}.",
+        "scheduledOpen": "Pausa in programma dal {from}, finché non lo riprendi.",
+        "hint": "Nei giorni di pausa nessuna visita: non si pagano."
+      }
     }
   },
   "letterhead": {

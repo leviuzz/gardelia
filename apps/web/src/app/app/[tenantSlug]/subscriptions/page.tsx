@@ -231,6 +231,15 @@ export default async function CareContractsPage({
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
                   <ContractStatusBadge status={contract.status} />
+                  {contract.pause ? (
+                    <Badge variant="info" data-testid="care-contract-paused">
+                      {t(
+                        contract.pause === 'RUNNING'
+                          ? 'care.contracts.pauseRunning'
+                          : 'care.contracts.pauseScheduled',
+                      )}
+                    </Badge>
+                  ) : null}
                   {contract.overdue ? (
                     <Badge variant="danger">{t('care.contracts.overdue')}</Badge>
                   ) : null}

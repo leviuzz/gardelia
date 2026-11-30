@@ -661,6 +661,13 @@
         "declined": "You said no to the new price. {shop} will get in touch with you.",
         "answeredAccepted": "Done! The new price applies from next month",
         "answeredDeclined": "We sent your answer to the florist"
+      },
+      "pause": {
+        "running": "Your visits are paused from {from} to {until}.",
+        "runningOpen": "Your visits are paused since {from}, until {shop} resumes them.",
+        "scheduled": "Your visits will be paused from {from} to {until}.",
+        "scheduledOpen": "Your visits will be paused from {from}, until {shop} resumes them.",
+        "hint": "There are no visits on those days and they aren't charged. To change anything, write to {shop}."
       }
     },
     "orderPage": {
@@ -2545,7 +2552,7 @@
         "STARTED": "Floral Care contract {number} confirmed",
         "PAUSED": "Floral Care contract {number} paused from {date}",
         "RESUMED": "Floral Care contract {number} resumed: visits are back from {date}",
-        "PAUSE_CANCELLED": "Pause of Floral Care contract {number} cancelled before it started",
+        "PAUSE_CANCELLED": "Pause of Floral Care contract {number} cancelled",
         "ENDED": "Floral Care contract {number} ended"
       }
     },
@@ -5414,7 +5421,9 @@
       "priceDeclinedFilter": "Contracts whose customer said no to the new price.",
       "priceDeclinedClear": "See all",
       "packRequested": "Requests questions",
-      "packRequestedFilter": "Contracts whose customer requested plant assistant questions: approve or decline them in each contract."
+      "packRequestedFilter": "Contracts whose customer requested plant assistant questions: approve or decline them in each contract.",
+      "pauseRunning": "Paused",
+      "pauseScheduled": "Pause scheduled"
     },
     "contractStatus": {
       "DRAFT": "Draft",
@@ -6521,7 +6530,41 @@
       "addDatesBody": "The visits are created when you save, each in its time slot. A day with a full or blocked slot can't be added.",
       "addDatesNotice": "This changes what the customer pays: tell them first.",
       "addDatesSubmit": "Add dates",
-      "added": "{count, plural, one {# visit added.} other {# visits added.}}"
+      "added": "{count, plural, one {# visit added.} other {# visits added.}}",
+      "paused": "The contract is paused on that day: choose another day."
+    },
+    "pause": {
+      "open": "Pause contract",
+      "title": "Pause the contract",
+      "body": "There are no visits on pause days and they are not charged. The contract stays active and its end date doesn't change.",
+      "from": "From",
+      "until": "Until (included)",
+      "untilHint": "Leave it empty to pause it until you resume it.",
+      "skipped": "{count, plural, one {# scheduled visit is cancelled} other {# scheduled visits are cancelled}}: they are not charged.",
+      "noneSkipped": "No scheduled visits on those days.",
+      "submit": "Pause",
+      "paused": "{count, plural, =0 {Contract paused.} one {Contract paused: # visit cancelled.} other {Contract paused: # visits cancelled.}}",
+      "resumed": "{count, plural, =0 {Contract resumed.} one {Contract resumed: # visit scheduled again.} other {Contract resumed: # visits scheduled again.}}",
+      "cancelled": "{count, plural, =0 {Pause cancelled.} one {Pause cancelled: # visit scheduled again.} other {Pause cancelled: # visits scheduled again.}}",
+      "resume": {
+        "open": "Resume",
+        "title": "Resume the contract?",
+        "body": "The pause ends today: visits come back from today under the contract's rules.",
+        "submit": "Resume"
+      },
+      "cancel": {
+        "open": "Cancel the pause",
+        "title": "Cancel the pause?",
+        "body": "The pause won't start: the visits on those days come back under the contract's rules.",
+        "submit": "Cancel the pause"
+      },
+      "banner": {
+        "running": "Paused from {from} to {until}.",
+        "runningOpen": "Paused since {from}, until you resume it.",
+        "scheduled": "Pause scheduled from {from} to {until}.",
+        "scheduledOpen": "Pause scheduled from {from}, until you resume it.",
+        "hint": "No visits on pause days: they are not charged."
+      }
     }
   },
   "letterhead": {

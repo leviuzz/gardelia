@@ -16,7 +16,9 @@ import {
   discardCareContract,
   endCareContract,
   keepCarePriceAfterDecline,
+  pauseCareContract,
   removeCarePlant,
+  resumeCareContract,
   repriceCareContract,
   sendCarePriceChange,
   updateCareContractDetails,
@@ -268,6 +270,41 @@ export async function endCareContractAction(
         t(result.ended ? 'care.contracts.endedNow' : 'care.contracts.endScheduled', {
           count: result.cancelled,
         }),
+    };
+  });
+}
+
+/** ADR-097 «Metti in pausa»: il servizio annulla le visite dei giorni di pausa. */
+export async function pauseCareContractAction(
+  slug: string,
+  subscriptionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const result = await pauseCareContract(ctx, subscriptionId, formDataToObject(formData));
+    return {
+      revalidate: careSections(routes),
+      success: (t) => t('care.pause.paused', { count: result.cancelled }),
+    };
+  });
+}
+
+/** ADR-097 «Riprendi» o «Annulla la pausa»: le visite tornano con le regole del contratto. */
+export async function resumeCareContractAction(
+  slug: string,
+  subscriptionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const result = await resumeCareContract(ctx, subscriptionId, formDataToObject(formData));
+    return {
+      revalidate: careSections(routes),
+      success: generatedMessage(
+        result.cancelledBeforeStart ? 'care.pause.cancelled' : 'care.pause.resumed',
+        result,
+      ),
     };
   });
 }
