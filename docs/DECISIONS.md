@@ -4269,7 +4269,10 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
     l'errore di una fascia va accanto a lei (`capacity.<fascia>`);
   - le stesse date di una chiusura due volte (un doppio clic) danno una chiusura sola;
   - `tenantId` esplicito nelle scritture nuove (giorno preparato, ordine scaduto); tolta
-    `listDeliveryClosures`, che nessuno usava.
+    `listDeliveryClosures`, che nessuno usava;
+  - trovato dall'E2E completo, di prima (ADR-081): con più di 200 fiori compatibili un fiore
+    mancante mandava in errore la pagina dell'ordine (il controllo della merce dei sostituti
+    supera il suo limite di righe); ora si controllano a gruppi di 200.
   - Resta com'è (PROPOSTO 7): le schede della ricerca non guardano i giorni pieni.
 - **Stato:** M4-1 sul ramo di lavoro (S1 `07c1925`, S2 `fb49939`, S3 `b463bf9`, `06d640a` e
   `db81510`, S4 `72fa958` e `901ab53`); E2E `delivery-calendar.spec.ts` a 320 px. M4-2 sul ramo di

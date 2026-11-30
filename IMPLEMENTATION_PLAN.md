@@ -1770,6 +1770,31 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M4 — chiusura: revisione minuziosa di tutto M4 (30/11, ADR-093)
+
+- **Revisione:** `/code-review` a livello xhigh su tutto il diff di M4 (M4-1 e M4-2, da `07c1925`),
+  più la mia rilettura con l'elenco fisso. 11 punti dalla revisione (10 corretti, 1 lasciato com'è
+  perché è il PROPOSTO 7) e 2 trovati da me, ognuno con il suo test (`df3892b`):
+  - i giorni per accettare copiati sull'ordine all'invio (`Order.acceptDays`, migrazione
+    `order_accept_days`): cambiarli vale per gli ordini che arrivano dopo, come prometteva il
+    servizio (prima un ordine a cui avevamo scritto «3 giorni» si annullava dopo 1);
+  - «Accetta» dopo la scadenza risponde `order_expired` anche senza email da mandare;
+  - i testi del giorno e della fascia pieni all'invio (le chiavi non tornavano: chi compra vedeva
+    «dato non valido»), con un test su tutti i codici d'errore di consegne e modulo d'ordine;
+  - una fascia con tutti i giorni tolti è un errore, non «tutti i giorni»;
+  - nella ricerca per indirizzo chi fa solo il ritiro ha un gruppo suo («para recoger en la
+    tienda»);
+  - fuori zona, a chi consegna soltanto non si propone il ritiro;
+  - gli errori accanto al modo di consegna e alle fasce di «Prepara il giorno»;
+  - le stesse date di una chiusura due volte sono una chiusura sola (mio);
+  - `tenantId` esplicito nelle scritture nuove; tolta una funzione che nessuno usava.
+- **Trovati dall'E2E completo:**
+  - l'E2E della capienza non reggeva gli ordini lasciati dai giri di prima nel database locale:
+    ora sceglie due giorni senza ordini (`118f367`);
+  - di prima (ADR-081): con più di 200 fiori compatibili un fiore mancante mandava in errore la
+    pagina dell'ordine; i sostituti si controllano a gruppi di 200, con il test.
+- **Controlli:** lint, formato, tipi, 1867 test (177 file), build; E2E completo in locale.
+
 ### Marketplace M4-2 «Capienza, giorni di punta e zona» (30/11, ADR-093) — sul ramo di lavoro
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §11 (piano di dettaglio del 30/11, dopo M4-1).
