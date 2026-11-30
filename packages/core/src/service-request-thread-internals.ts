@@ -28,6 +28,7 @@ import {
 import { normalizeUploadedPhoto } from './media/images';
 import type { FileToStore } from './media/stored-files';
 import type { OrderMessageDto } from './order-message-internals';
+import { readQuoteWeeklyPlanTx, type QuoteWeeklyPlanDto } from './quote-weekly-plan-internals';
 import { dateToParts, formatDateParts } from './services/quote-internals';
 
 export interface LockedServiceRequest {
@@ -342,6 +343,11 @@ export interface BuyerServiceQuoteDto {
   readonly totalMinor: number;
   /** Si può accettare o dire di no adesso. */
   readonly canAnswer: boolean;
+  /**
+   * M7-1 «Flores cada semana»: il piano della settimana, accettato insieme alle voci (la cotización
+   * vale per una consegna e si ripete); null se vale per un ordine solo.
+   */
+  readonly weeklyPlan: QuoteWeeklyPlanDto | null;
 }
 
 /**
@@ -406,6 +412,7 @@ export async function readBuyerServiceQuoteTx(
     dateToParts(quote.validUntil),
     todayInTimeZone(timeZone),
   );
+  const weeklyPlan = await readQuoteWeeklyPlanTx(tx, tenantId, quote);
   return {
     id: quote.id,
     numberLabel: formatQuoteNumber(quote.number),
@@ -420,6 +427,7 @@ export async function readBuyerServiceQuoteTx(
     discountMinor: quote.discountMinor,
     totalMinor: quote.totalMinor,
     canAnswer: request.status === 'QUOTED' && status === 'SENT',
+    weeklyPlan,
   };
 }
 

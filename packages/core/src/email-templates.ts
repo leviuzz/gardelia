@@ -1175,13 +1175,25 @@ export function serviceQuoteSentEmail(input: {
   validUntilLabel: string | null;
   url: string;
   replyTo: string | null;
+  /**
+   * M7-1 «Flores cada semana»: la cotización vale per una consegna e si ripete. Il prezzo di ogni
+   * consegna (con l'envío) e il piano in una frase («Cada jueves, de 10:00 a 14:00, …»).
+   */
+  weekly?: { readonly perDeliveryLabel: string; readonly planSentence: string } | null;
 }): EmailMessage {
   const { facts } = input;
+  const price = input.weekly
+    ? [
+        `Por entrega: ${input.weekly.perDeliveryLabel}.`,
+        `${input.weekly.planSentence}.`,
+        `Pagas cada entrega directo a ${facts.shopName}: no se cobra nada por adelantado.`,
+      ]
+    : [`Total: ${input.totalLabel}.`];
   const body = plainAndHtml(
     `Hola ${input.name}:`,
     [
       `${facts.shopName} te envió la cotización ${input.quoteNumber} para tu solicitud ${facts.numberLabel} de «${facts.serviceName}».`,
-      `Total: ${input.totalLabel}.`,
+      ...price,
       ...(input.validUntilLabel ? [`Es válida hasta el ${input.validUntilLabel}.`] : []),
       'Revísala en tu cuenta: ahí la aceptas o le dices a la florería que no.',
     ],

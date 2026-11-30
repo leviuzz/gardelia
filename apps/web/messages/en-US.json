@@ -90,7 +90,12 @@
     "delivery_day_plan_too_far": "Choose a date within the next year.",
     "delivery_window_no_days": "Choose at least one day. To stop offering this window, remove it.",
     "buyer_occasion_duplicate": "You already have this date.",
-    "buyer_occasion_limit": "You already have 30 dates: remove one to add another."
+    "buyer_occasion_limit": "You already have 30 dates: remove one to add another.",
+    "weekly_start_past": "That date has passed: pick today or later.",
+    "weekly_start_too_far": "Pick a date within the next 12 months.",
+    "weekly_day_closed": "There are no deliveries on that weekday.",
+    "weekly_window_not_that_day": "That time slot isn't offered on that day.",
+    "weekly_first_closed": "The first delivery falls on a closed day: pick another start date."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -211,7 +216,10 @@
       "repeat_customer_archived": "The customer is archived: restore them to repeat the order.",
       "repeat_nothing": "None of this order's products is available today: there's nothing to repeat.",
       "review_hidden_reply": "Gardelia hid this review: it can no longer be answered.",
-      "review_subscription_later": "A subscription gets one review, on its first delivery."
+      "review_subscription_later": "A subscription gets one review, on its first delivery.",
+      "quote_is_weekly": "This quote repeats every week: create the subscription instead of an order.",
+      "quote_weekly_plan_outdated": "The weekly plan is no longer valid (past date, closed day or changed time slot): fix it before sending.",
+      "quote_weekly_care_quote": "A Floral Care quote doesn't repeat every week."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -1467,7 +1475,9 @@
       "line_updated": "{actor} changed a quantity in {number}",
       "line_removed": "{actor} removed a line item from {number}",
       "status_changed": "{actor} marked {number} as “{status}”",
-      "accepted_online": "The customer accepted quote {number} from the link"
+      "accepted_online": "The customer accepted quote {number} from the link",
+      "weekly_plan_saved": "{actor} saved the weekly plan of {number}",
+      "weekly_plan_removed": "{actor} removed the weekly plan from {number}"
     },
     "subscription": {
       "assigned": "The {plan} plan was assigned to the shop"

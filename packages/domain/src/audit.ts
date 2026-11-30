@@ -113,6 +113,9 @@ export const AUDIT_ACTIONS = {
   quoteLineUpdated: 'quote.line_updated',
   quoteLineRemoved: 'quote.line_removed',
   quoteStatusChanged: 'quote.status_changed',
+  /** M7-1 «Fiori ogni settimana»: la scheda «Ogni settimana» del preventivo, salvata o tolta. */
+  quoteWeeklyPlanSaved: 'quote.weekly_plan_saved',
+  quoteWeeklyPlanRemoved: 'quote.weekly_plan_removed',
   /** Accettato dal cliente con il link pubblico (ADR-056), senza utente. */
   quoteAcceptedOnline: 'quote.accepted_online',
   publicLinkCreated: 'public_link.created',

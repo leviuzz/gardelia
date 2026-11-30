@@ -195,6 +195,19 @@ export function weeklyPlanSummary(plan: {
   };
 }
 
+/**
+ * Le date dell'abbonamento che nasce da un piano accettato: parte dal giorno del piano o, se è già
+ * passato (il preventivo accettato o l'abbonamento creato tardi), da oggi. La durata conta dalla
+ * partenza vera, così le consegne promesse («por 3 meses») restano quelle (PROPOSTO).
+ */
+export function weeklySubscriptionDates(
+  plan: { readonly startDate: CalendarDate; readonly duration: WeeklyDuration },
+  today: CalendarDate,
+): { readonly startDate: CalendarDate; readonly endDate: CalendarDate | null } {
+  const startDate = compareDates(plan.startDate, today) < 0 ? today : plan.startDate;
+  return { startDate, endDate: weeklyPlanEndDate(startDate, plan.duration) };
+}
+
 /** L'abbonamento è finito per la sua durata: l'ultimo giorno è passato. */
 export function weeklyScheduleOver(endDate: CalendarDate | null, today: CalendarDate): boolean {
   return endDate !== null && compareDates(today, endDate) > 0;

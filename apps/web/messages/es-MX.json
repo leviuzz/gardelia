@@ -90,7 +90,12 @@
     "delivery_day_plan_too_far": "Elige una fecha dentro del próximo año.",
     "delivery_window_no_days": "Elige al menos un día. Para dejar de ofrecer esta franja, quítala.",
     "buyer_occasion_duplicate": "Ya tienes esta fecha.",
-    "buyer_occasion_limit": "Ya tienes 30 fechas: borra una para agregar otra."
+    "buyer_occasion_limit": "Ya tienes 30 fechas: borra una para agregar otra.",
+    "weekly_start_past": "Esa fecha ya pasó: elige desde hoy.",
+    "weekly_start_too_far": "Elige una fecha dentro de los próximos 12 meses.",
+    "weekly_day_closed": "Ese día de la semana no hay entregas.",
+    "weekly_window_not_that_day": "Ese horario no está disponible ese día.",
+    "weekly_first_closed": "La primera entrega cae en un día cerrado: elige otra fecha de inicio."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -211,7 +216,10 @@
       "repeat_customer_archived": "El cliente está archivado: restáuralo para repetir el pedido.",
       "repeat_nothing": "Ningún producto de este pedido está disponible hoy: no hay nada que repetir.",
       "review_hidden_reply": "Gardelia ocultó esta opinión: ya no se puede responder.",
-      "review_subscription_later": "De una suscripción se da una sola opinión, en la primera entrega."
+      "review_subscription_later": "De una suscripción se da una sola opinión, en la primera entrega.",
+      "quote_is_weekly": "Esta cotización se repite cada semana: crea la suscripción en lugar del pedido.",
+      "quote_weekly_plan_outdated": "El plan semanal ya no es válido (fecha pasada, día cerrado u horario cambiado): corrígelo antes de enviar.",
+      "quote_weekly_care_quote": "Una cotización de Floral Care no se repite cada semana."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -1467,7 +1475,9 @@
       "line_updated": "{actor} cambió una cantidad en {number}",
       "line_removed": "{actor} quitó un concepto de {number}",
       "status_changed": "{actor} marcó {number} como «{status}»",
-      "accepted_online": "El cliente aceptó la cotización {number} desde el enlace"
+      "accepted_online": "El cliente aceptó la cotización {number} desde el enlace",
+      "weekly_plan_saved": "{actor} guardó el plan semanal de {number}",
+      "weekly_plan_removed": "{actor} quitó el plan semanal de {number}"
     },
     "subscription": {
       "assigned": "Se asignó el plan {plan} a la florería"

@@ -29,6 +29,7 @@ import {
   weeklyPlanSchema,
   weeklyPlanSummary,
   weeklyScheduleOver,
+  weeklySubscriptionDates,
   type CalendarDate,
   type DeliveryClosedRules,
   type SubscriptionSkipRecord,
@@ -141,6 +142,35 @@ describe('le date di ogni settimana', () => {
       '2027-01-07',
       '2027-01-14',
     ]);
+  });
+
+  it('l’abbonamento parte dal giorno del piano, o da oggi se è passato, con la durata intera', () => {
+    // Creato prima della partenza: le date del piano.
+    expect(
+      weeklySubscriptionDates({ startDate: JAN_7, duration: 'THREE_MONTHS' }, d('2027-01-02')),
+    ).toEqual({
+      startDate: JAN_7,
+      endDate: d('2027-04-06'),
+    });
+    // Creato lo stesso giorno: uguale.
+    expect(weeklySubscriptionDates({ startDate: JAN_7, duration: 'ONE_MONTH' }, JAN_7)).toEqual({
+      startDate: JAN_7,
+      endDate: d('2027-02-06'),
+    });
+    // Accettato tardi: parte da oggi e la durata conta da oggi (13 consegne come promesso).
+    const late = weeklySubscriptionDates(
+      { startDate: JAN_7, duration: 'THREE_MONTHS' },
+      d('2027-01-10'),
+    );
+    expect(late).toEqual({ startDate: d('2027-01-10'), endDate: d('2027-04-09') });
+    expect(weeklyDeliveryCount({ weekday: THURSDAY, ...late })).toBe(13);
+    // Senza fine: nessun ultimo giorno.
+    expect(
+      weeklySubscriptionDates({ startDate: JAN_7, duration: 'OPEN' }, d('2027-02-01')),
+    ).toEqual({
+      startDate: d('2027-02-01'),
+      endDate: null,
+    });
   });
 
   it('finito per la durata solo dopo l’ultimo giorno', () => {

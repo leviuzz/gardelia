@@ -1146,6 +1146,12 @@ export async function createOrderFromQuote(
       todayInTimeZone(ctx.timezone),
     );
     if (status !== 'ACCEPTED') throw new ConflictError('quote_not_accepted');
+    // M7-1: un preventivo che si ripete ogni settimana diventa un abbonamento, non un ordine.
+    const weekly = await tx.quoteWeeklyPlan.findUnique({
+      where: { tenantId_quoteId: { tenantId: ctx.tenantId, quoteId } },
+      select: { quoteId: true },
+    });
+    if (weekly) throw new ConflictError('quote_is_weekly');
     // L'ordine di una richiesta segue chi l'ha fatta nel suo conto, come un ordine online già
     // accettato (pagina, messaggi, prova di pagamento, avvisi). Senza conto, un ordine del banco.
     const buyerUserId = request?.buyerUserId ?? null;

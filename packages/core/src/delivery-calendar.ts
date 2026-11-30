@@ -18,6 +18,7 @@ import {
   type CalendarDate,
   type CapacityState,
   type DayLoad,
+  type DeliveryClosedRules,
   type DeliveryClosureRule,
   type DeliveryWindowRule,
   type MarketplaceDayRules,
@@ -201,6 +202,47 @@ export async function loadOrderDaysTx(
     offersDelivery: store?.offersDelivery ?? true,
     offersPickup: store?.offersPickup ?? true,
     capacity: { rules: capacityRules, loads },
+  };
+}
+
+/**
+ * M7-1 «Fiori ogni settimana»: i giorni chiusi, le chiusure che toccano i giorni da `from` a `to` e
+ * le fasce con i loro giorni. Le usano il piano della settimana (preventivo e modulo di chi compra)
+ * e le consegne degli abbonamenti.
+ */
+export interface ShopWeeklyRules extends DeliveryClosedRules {
+  readonly timezone: string;
+  readonly windows: readonly DeliveryWindowRule[];
+}
+
+export async function loadWeeklyRulesTx(
+  tx: TransactionClient,
+  tenantId: string,
+  from: CalendarDate,
+  to: CalendarDate,
+): Promise<ShopWeeklyRules> {
+  const tenant = await tx.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { timezone: true, deliveryClosedWeekdays: true },
+  });
+  const windows = await tx.deliveryWindow.findMany({
+    where: { tenantId },
+    orderBy: [{ startMinutes: 'asc' }, { endMinutes: 'asc' }],
+    select: { startMinutes: true, endMinutes: true, weekdays: true },
+  });
+  const closures = await tx.deliveryClosure.findMany({
+    where: { tenantId, endDate: { gte: partsToDate(from) }, startDate: { lte: partsToDate(to) } },
+    orderBy: [{ startDate: 'asc' }, { endDate: 'asc' }],
+    select: { startDate: true, endDate: true },
+  });
+  return {
+    timezone: tenant.timezone,
+    closedWeekdays: tenant.deliveryClosedWeekdays,
+    closures: closures.map((closure) => ({
+      startDate: dateToParts(closure.startDate)!,
+      endDate: dateToParts(closure.endDate)!,
+    })),
+    windows,
   };
 }
 

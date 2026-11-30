@@ -90,7 +90,12 @@
     "delivery_day_plan_too_far": "Scegli una data entro il prossimo anno.",
     "delivery_window_no_days": "Scegli almeno un giorno. Per non offrire più questa fascia, toglila.",
     "buyer_occasion_duplicate": "Hai già questa data.",
-    "buyer_occasion_limit": "Hai già 30 date: togline una per aggiungerne un'altra."
+    "buyer_occasion_limit": "Hai già 30 date: togline una per aggiungerne un'altra.",
+    "weekly_start_past": "Quella data è già passata: scegli da oggi in poi.",
+    "weekly_start_too_far": "Scegli una data entro i prossimi 12 mesi.",
+    "weekly_day_closed": "Quel giorno della settimana non ci sono consegne.",
+    "weekly_window_not_that_day": "Quella fascia non c'è in quel giorno.",
+    "weekly_first_closed": "La prima consegna cade in un giorno di chiusura: scegli un'altra data di partenza."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -211,7 +216,10 @@
       "repeat_customer_archived": "Il cliente è archiviato: ripristinalo per ripetere l'ordine.",
       "repeat_nothing": "Nessun prodotto di questo ordine è disponibile oggi: non c'è niente da ripetere.",
       "review_hidden_reply": "Gardelia ha nascosto questa opinione: non si può più rispondere.",
-      "review_subscription_later": "Di un abbonamento si dà un'opinione sola, sulla prima consegna."
+      "review_subscription_later": "Di un abbonamento si dà un'opinione sola, sulla prima consegna.",
+      "quote_is_weekly": "Questo preventivo si ripete ogni settimana: crea l'abbonamento invece dell'ordine.",
+      "quote_weekly_plan_outdated": "Il piano «Ogni settimana» non vale più (data passata, giorno chiuso o fascia cambiata): correggilo prima di inviare.",
+      "quote_weekly_care_quote": "Un preventivo di Floral Care non si ripete ogni settimana."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -1467,7 +1475,9 @@
       "line_updated": "{actor} ha cambiato una quantità in {number}",
       "line_removed": "{actor} ha rimosso una voce da {number}",
       "status_changed": "{actor} ha segnato {number} come «{status}»",
-      "accepted_online": "Il cliente ha accettato il preventivo {number} dal link"
+      "accepted_online": "Il cliente ha accettato il preventivo {number} dal link",
+      "weekly_plan_saved": "{actor} ha salvato il piano «Ogni settimana» di {number}",
+      "weekly_plan_removed": "{actor} ha tolto il piano «Ogni settimana» da {number}"
     },
     "subscription": {
       "assigned": "Alla fioreria è stato assegnato il piano {plan}"

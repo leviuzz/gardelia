@@ -8,15 +8,21 @@
  * di `service-request-thread-internals.ts`.
  */
 import { getDb, withTenantContext } from '@floral/db';
+import type { TransactionClient } from '@floral/db';
 import {
   AUDIT_ACTIONS,
   CUSTOMER_LIMITS,
   canPrepareServiceQuote,
   canShopCloseServiceRequest,
+  formatQuoteNumber,
   formatServiceRequestNumber,
+  freshCoordinates,
   isUuid,
   parseServiceRequestAnswers,
+  quoteDeliveryFee,
   storefrontServiceDisplayName,
+  todayInTimeZone,
+  weeklyPlanFromRequest,
   type CareFrequency,
   type StorefrontServiceKind,
 } from '@floral/domain';
@@ -33,7 +39,8 @@ import {
   openServiceQuoteTx,
 } from '../service-request-thread-internals';
 import { requireEntitlement } from './billing';
-import { insertDraftQuote } from './quote-internals';
+import { loadDeliveryPricing } from './delivery-settings';
+import { dateToParts, insertDraftQuote, partsToDate } from './quote-internals';
 
 const LOCALE = 'es-MX';
 
@@ -113,6 +120,9 @@ export async function quoteFromServiceRequest(
         answers: true,
         neighborhood: true,
         city: true,
+        latitude: true,
+        longitude: true,
+        coordinatesAt: true,
         service: { select: { kind: true, name: true } },
       },
     });
@@ -127,6 +137,10 @@ export async function quoteFromServiceRequest(
     });
     // Il cliente del CRM è stato archiviato: va ripristinato prima.
     if (!quote) throw new ConflictError('service_request_no_customer');
+    // M7-1: «Flores cada semana» nasce con la scheda «Ogni settimana» già compilata dalla richiesta.
+    if (row.service.kind === 'WEEKLY') {
+      await prefillWeeklyPlanTx(tx, ctx, quote, row);
+    }
     return { quoteId: quote.id, created: true };
   });
   if (!result) return notFound(ctx, 'ServiceRequest', requestId);
@@ -137,6 +151,71 @@ export async function quoteFromServiceRequest(
     );
   }
   return result;
+}
+
+/**
+ * M7-1: il piano della settimana proposto dalla richiesta «Flores cada semana» (giorno, fascia, da
+ * quando, per quanto, a domicilio) con il costo di consegna dalla distanza, come gli ordini online;
+ * senza la posizione, o fuori zona, il costo abituale: decide la fioreria. Non si controlla qui
+ * (la fascia può non esserci più): la scheda lo dice e l'invio lo ricontrolla.
+ */
+async function prefillWeeklyPlanTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  quote: { readonly id: string; readonly number: number },
+  request: {
+    readonly answers: unknown;
+    readonly preferredDate: Date | null;
+    readonly latitude: number | null;
+    readonly longitude: number | null;
+    readonly coordinatesAt: Date | null;
+  },
+): Promise<void> {
+  const answers = parseServiceRequestAnswers(request.answers);
+  const draft = answers
+    ? weeklyPlanFromRequest({
+        answers,
+        preferredDate: dateToParts(request.preferredDate),
+        today: todayInTimeZone(ctx.timezone),
+      })
+    : null;
+  if (!draft) return;
+  const pricing = await loadDeliveryPricing(tx, ctx.tenantId);
+  const fee = quoteDeliveryFee({
+    tiers: pricing.tiers,
+    defaultFeeMinor: pricing.defaultFeeMinor,
+    from: pricing.origin,
+    to: freshCoordinates(request, new Date()),
+    radiusKm: pricing.radiusKm,
+  });
+  const deliveryFeeMinor = fee.kind === 'out_of_zone' ? pricing.defaultFeeMinor : fee.feeMinor;
+  await tx.quoteWeeklyPlan.create({
+    data: {
+      tenantId: ctx.tenantId,
+      quoteId: quote.id,
+      weekday: draft.weekday,
+      windowStartMinutes: draft.window?.start ?? null,
+      windowEndMinutes: draft.window?.end ?? null,
+      startDate: partsToDate(draft.startDate),
+      duration: draft.duration,
+      fulfillmentMode: draft.mode,
+      deliveryFeeMinor,
+    },
+  });
+  await recordAudit(tx, ctx, {
+    action: AUDIT_ACTIONS.quoteWeeklyPlanSaved,
+    entityType: 'Quote',
+    entityId: quote.id,
+    metadata: {
+      number: formatQuoteNumber(quote.number),
+      weekday: draft.weekday,
+      duration: draft.duration,
+      mode: draft.mode,
+      deliveryFeeMinor,
+      created: true,
+      fromRequest: true,
+    },
+  });
 }
 
 /**

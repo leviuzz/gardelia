@@ -28,7 +28,6 @@ import {
   canBuyerCancelServiceRequest,
   formatOrderNumber,
   formatServiceRequestNumber,
-  formatTimeOfDay,
   isUuid,
   newId,
   resolveLocale,
@@ -58,6 +57,7 @@ import {
   type CareBookingFormDto,
 } from './buyer-care-bookings';
 import { linkBuyerCustomerTx } from './buyer-customer';
+import { loadWeeklyRulesTx, windowDto, type WindowDto } from './delivery-calendar';
 import type { RequestMeta } from './context';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { logger } from './logger';
@@ -71,6 +71,7 @@ import {
 } from './media/stored-files';
 import { sendOrderMails, type OrderMailDeps } from './order-mail';
 import { publishedTenantId, readPublishedServiceTx } from './public-store';
+import { weeklyPlanProblemTx } from './quote-weekly-plan-internals';
 import {
   isoDate,
   serviceRequestSelect,
@@ -193,9 +194,14 @@ export interface ServiceRequestFormDto {
   /** Le date che si possono scegliere (`YYYY-MM-DD`, ora della fioreria): da domani a 12 mesi. */
   readonly minDate: string;
   readonly maxDate: string;
-  /** «Flores cada semana»: le fasce della fioreria e i giorni in cui non consegna. */
-  readonly windows: readonly { readonly start: string; readonly end: string }[];
+  /**
+   * «Flores cada semana»: le fasce della fioreria con i giorni in cui valgono (M7-1: in «Horario»
+   * solo quelle del giorno scelto), i giorni in cui non consegna e le chiusure dei prossimi 12 mesi
+   * (la prima consegna non ci cade).
+   */
+  readonly windows: readonly WindowDto[];
   readonly closedWeekdays: readonly number[];
+  readonly closures: readonly { readonly startDate: string; readonly endDate: string }[];
   /** Floral Care: le frequenze che la fioreria offre. */
   readonly careFrequencies: readonly CareFrequency[];
   /** M6-1: la prenotazione di Floral Care (fasce, primo giorno, termini, «desde»). */
@@ -237,7 +243,7 @@ export async function getServiceRequestForm(
       tx.deliveryWindow.findMany({
         where: { tenantId },
         orderBy: [{ startMinutes: 'asc' }, { endMinutes: 'asc' }],
-        select: { startMinutes: true, endMinutes: true },
+        select: { startMinutes: true, endMinutes: true, weekdays: true },
       }),
       Promise.resolve(null),
       tx.user.findUniqueOrThrow({ where: { id: buyer.userId }, select: { name: true } }),
@@ -267,6 +273,11 @@ export async function getServiceRequestForm(
     ]);
     const today = todayInTimeZone(tenant.timezone);
     const care = service.kind === 'CARE' ? await getCareBookingFormTx(tx, tenantId, tenant) : null;
+    const maxDate = addMonths(today, SERVICE_REQUEST_LIMITS.monthsAhead);
+    const closures =
+      service.kind === 'WEEKLY'
+        ? (await loadWeeklyRulesTx(tx, tenantId, today, addDays(maxDate, 7))).closures
+        : [];
     return {
       store: {
         slug: tenant.slug,
@@ -283,12 +294,13 @@ export async function getServiceRequestForm(
       },
       needsAddress: serviceRequestNeedsAddress(service),
       minDate: toIsoDate(addDays(today, 1)),
-      maxDate: toIsoDate(addMonths(today, SERVICE_REQUEST_LIMITS.monthsAhead)),
-      windows: windows.map((window) => ({
-        start: formatTimeOfDay(window.startMinutes),
-        end: formatTimeOfDay(window.endMinutes),
-      })),
+      maxDate: toIsoDate(maxDate),
+      windows: windows.map(windowDto),
       closedWeekdays: tenant.deliveryClosedWeekdays,
+      closures: closures.map((closure) => ({
+        startDate: toIsoDate(closure.startDate),
+        endDate: toIsoDate(closure.endDate),
+      })),
       careFrequencies: care?.frequencies ?? [],
       care,
       buyer: { name: user.name, phone: profile?.phone ?? null, addresses },
@@ -494,16 +506,19 @@ export async function submitServiceRequest(
       if (dateProblem) throw new ValidationError({ date: dateProblem });
 
       if (input.kind === 'WEEKLY') {
-        if (tenant.deliveryClosedWeekdays.includes(input.weekday)) {
-          throw new ValidationError({ weekday: 'invalid_option' });
-        }
-        // Una fascia scelta deve essere una di quelle della fioreria; vuota = qualsiasi ora.
-        if (input.window) {
-          const window = await tx.deliveryWindow.findFirst({
-            where: { tenantId, startMinutes: input.window.start, endMinutes: input.window.end },
-            select: { id: true },
+        // M7-1: le regole del piano della settimana (le stesse del preventivo): un giorno in cui la
+        // fioreria consegna, una sua fascia di quel giorno (vuota = qualsiasi ora), la prima
+        // consegna non in una chiusura. «A partir de» è già da domani a 12 mesi.
+        const problem = await weeklyPlanProblemTx(
+          tx,
+          tenantId,
+          { weekday: input.weekday, window: input.window, startDate: input.date },
+          todayInTimeZone(tenant.timezone),
+        );
+        if (problem) {
+          throw new ValidationError({
+            [problem.field === 'startDate' ? 'date' : problem.field]: problem.code,
           });
-          if (!window) throw new ValidationError({ window: 'invalid_option' });
         }
       }
 
@@ -528,6 +543,11 @@ export async function submitServiceRequest(
           address = newAddress;
         }
       }
+
+      // M7-1: «Flores cada semana» tiene la posizione dell'indirizzo (Google, come la prenotazione):
+      // la fioreria propone il costo di ogni consegna dalla distanza. Si cancella dopo 30 giorni.
+      const weeklyPlace =
+        input.kind === 'WEEKLY' ? await bookingPlaceTx(tx, buyer, raw, buyerAddressId) : null;
 
       // M6-1: la prenotazione di Floral Care, con il prezzo e le fasce calcolati qui (mai dal
       // browser). Le fasce non si tengono: «Disponible» si ricontrolla quando la fioreria accetta.
@@ -599,6 +619,7 @@ export async function submitServiceRequest(
           message: input.message,
           answers: serviceRequestAnswers(input),
           ...(booking ? booking.place : {}),
+          ...(weeklyPlace ?? {}),
           submitKey: input.submitKey,
         },
       });

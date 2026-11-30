@@ -527,10 +527,13 @@ describe('chi compra chiede un servizio', () => {
         { fromSearch: false },
         deps,
       );
+    // M7-1: le regole del piano della settimana (le stesse del preventivo).
     expect(await fieldErrorsOf(weekly({ window: '13:00-15:00' }))).toEqual({
-      window: 'invalid_option',
+      window: 'weekly_window_not_that_day',
     });
-    expect(await fieldErrorsOf(weekly({ weekday: '0' }))).toEqual({ weekday: 'invalid_option' });
+    expect(await fieldErrorsOf(weekly({ weekday: '0' }))).toEqual({
+      weekday: 'weekly_day_closed',
+    });
     const sent = await weekly({});
     const view = await getServiceRequest(shop.manager, sent.requestId);
     expect(view.request).toMatchObject({

@@ -21,6 +21,7 @@ import {
   effectiveQuoteStatus,
   formatQuoteNumber,
   formatServiceRequestNumber,
+  formatSubscriptionNumber,
   isIngredientType,
   isQuoteEditable,
   isUuid,
@@ -53,6 +54,13 @@ import {
 import { readStoredImage } from '../media/stored-files';
 import { sendOrderMails, type OrderMailDeps } from '../order-mail';
 import { buyerServiceQuoteSentMailTx } from '../service-request-mail';
+import {
+  toQuoteWeeklyPlanDto,
+  weeklyPlanProblemTx,
+  weeklyPlanRuleOf,
+  weeklyPlanSelect,
+  type QuoteWeeklyPlanDto,
+} from '../quote-weekly-plan-internals';
 import { followQuoteStatusTx, lockRequestOfQuoteTx } from '../service-request-thread-internals';
 import {
   catalogLineDraft,
@@ -154,6 +162,22 @@ export interface QuoteDetailDto extends QuoteSummaryDto {
     readonly kind: StorefrontServiceKind;
     /** Solo i servizi della fioreria; i predefiniti hanno il nome dalla lingua. */
     readonly serviceName: string | null;
+  } | null;
+  /**
+   * M7-1 «Fiori ogni settimana»: il piano della settimana (il preventivo vale per una consegna e si
+   * ripete), o null. Accettato, diventa un abbonamento invece di un ordine.
+   */
+  readonly weeklyPlan: QuoteWeeklyPlanDto | null;
+  /**
+   * In bozza: il problema del piano con le regole di oggi (es. `weekly_window_not_that_day`, la
+   * fascia della richiesta che la fioreria non ha più), da correggere prima di inviare; o null.
+   */
+  readonly weeklyPlanProblem: string | null;
+  /** M7-1: l'abbonamento nato dal preventivo accettato (il link «Abbonamento SUS-0012»). */
+  readonly deliverySubscription: {
+    readonly id: string;
+    readonly numberLabel: string;
+    readonly status: string;
   } | null;
 }
 
@@ -313,7 +337,7 @@ export async function getQuote(ctx: TenantContext, quoteId: string): Promise<Quo
       include: quoteInclude,
     });
     if (!quote) return null;
-    const [lines, request] = await Promise.all([
+    const [lines, request, weeklyPlan, deliverySubscription] = await Promise.all([
       tx.quoteLine.findMany({
         where: { tenantId: ctx.tenantId, quoteId },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
@@ -328,11 +352,28 @@ export async function getQuote(ctx: TenantContext, quoteId: string): Promise<Quo
             select: { id: true, number: true, kind: true, service: { select: { name: true } } },
           })
         : null,
+      tx.quoteWeeklyPlan.findUnique({
+        where: { tenantId_quoteId: { tenantId: ctx.tenantId, quoteId: quote.id } },
+        select: weeklyPlanSelect,
+      }),
+      tx.customerSubscription.findFirst({
+        where: { tenantId: ctx.tenantId, quoteId: quote.id, kind: 'DELIVERY' },
+        select: { id: true, number: true, status: true },
+      }),
     ]);
-    return { quote, lines, request };
+    const weeklyPlanProblem =
+      weeklyPlan && quote.status === 'DRAFT'
+        ? await weeklyPlanProblemTx(
+            tx,
+            ctx.tenantId,
+            weeklyPlanRuleOf(weeklyPlan),
+            todayInTimeZone(ctx.timezone),
+          )
+        : null;
+    return { quote, lines, request, weeklyPlan, weeklyPlanProblem, deliverySubscription };
   });
   if (!result) return notFound(ctx, 'Quote', quoteId);
-  const { quote, lines, request } = result;
+  const { quote, lines, request, weeklyPlan, weeklyPlanProblem, deliverySubscription } = result;
 
   const summary = toSummary(quote, ctx);
   const lineDtos: QuoteLineDto[] = lines.map((line) => {
@@ -398,6 +439,15 @@ export async function getQuote(ctx: TenantContext, quoteId: string): Promise<Quo
           numberLabel: formatServiceRequestNumber(request.number),
           kind: request.kind as StorefrontServiceKind,
           serviceName: request.service.name,
+        }
+      : null,
+    weeklyPlan: weeklyPlan ? toQuoteWeeklyPlanDto(weeklyPlan, quote) : null,
+    weeklyPlanProblem: weeklyPlanProblem?.code ?? null,
+    deliverySubscription: deliverySubscription
+      ? {
+          id: deliverySubscription.id,
+          numberLabel: formatSubscriptionNumber(deliverySubscription.number),
+          status: deliverySubscription.status,
         }
       : null,
   };
@@ -662,6 +712,23 @@ export async function changeQuoteStatus(
       // La richiesta chiusa (rifiutata, annullata, chiusa) non riceve più preventivi.
       if (request && request.status !== 'NEW' && request.status !== 'QUOTED') {
         throw new ConflictError('service_request_closed');
+      }
+      // M7-1: il piano della settimana si ricontrolla con le regole di oggi (data passata, giorno
+      // chiuso, fascia cambiata): chi compra non accetta un piano che la fioreria non può fare.
+      const plan = await tx.quoteWeeklyPlan.findUnique({
+        where: { tenantId_quoteId: { tenantId: ctx.tenantId, quoteId: quote.id } },
+        select: weeklyPlanSelect,
+      });
+      if (
+        plan &&
+        (await weeklyPlanProblemTx(
+          tx,
+          ctx.tenantId,
+          weeklyPlanRuleOf(plan),
+          todayInTimeZone(ctx.timezone),
+        ))
+      ) {
+        throw new ConflictError('quote_weekly_plan_outdated');
       }
     }
     await tx.quote.update({

@@ -389,3 +389,48 @@ export function serviceRequestDetailsEs(value: unknown): string | null {
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join('; ') : null;
 }
+
+/** «7 de enero de 2027» da "AAAA-MM-GG" (una data del calendario, senza ora). */
+function longDateEs(isoDate: string): string {
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+/**
+ * M7-1 «Flores cada semana»: il piano della settimana in una frase, nella lingua del mercato (email
+ * ed esportazioni): «Cada jueves, de 10:00 a 14:00, desde el 7 de enero de 2027, por 3 meses (13
+ * entregas), a domicilio».
+ */
+export function weeklyPlanSentenceEs(plan: {
+  readonly weekday: number;
+  /** "HH:MM", o null: a qualsiasi ora. */
+  readonly windowStart: string | null;
+  readonly windowEnd: string | null;
+  /** "AAAA-MM-GG": la prima consegna. */
+  readonly firstDelivery: string;
+  readonly duration: WeeklyDuration;
+  readonly deliveries: number | null;
+  readonly fulfillmentMode: FulfillmentMode;
+}): string {
+  const day = LABELS.weekday[plan.weekday] ?? '';
+  const parts = [
+    `Cada ${day}`,
+    plan.windowStart && plan.windowEnd
+      ? `de ${plan.windowStart} a ${plan.windowEnd}`
+      : 'a cualquier hora',
+    `desde el ${longDateEs(plan.firstDelivery)}`,
+    plan.duration === 'OPEN'
+      ? 'sin fecha de fin'
+      : `por ${LABELS.weeklyDuration[plan.duration]}${
+          plan.deliveries !== null
+            ? ` (${plan.deliveries} ${plan.deliveries === 1 ? 'entrega' : 'entregas'})`
+            : ''
+        }`,
+    plan.fulfillmentMode === 'DELIVERY' ? 'a domicilio' : 'para recoger en la tienda',
+  ];
+  return parts.join(', ');
+}

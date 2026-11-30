@@ -114,6 +114,14 @@ export type ConflictReason =
   | 'review_hidden'
   /** M7-1: di un abbonamento si dà un'opinione sola, sulla prima consegna. */
   | 'review_subscription_later'
+  /**
+   * M7-1 «Fiori ogni settimana»: un preventivo che si ripete diventa un abbonamento, non un ordine;
+   * il suo piano si ricontrolla prima di inviarlo (data passata, giorno chiuso, fascia cambiata).
+   */
+  | 'quote_is_weekly'
+  | 'quote_weekly_plan_outdated'
+  /** Un preventivo di Floral Care (un extra del contratto) non si ripete ogni settimana. */
+  | 'quote_weekly_care_quote'
   // La fioreria non risponde a un'opinione nascosta da Gardelia (revisione di M8).
   | 'review_hidden_reply'
   | 'review_already_reported'
