@@ -34,7 +34,10 @@ Al crear tu cuenta y al enviar un pedido aceptas estos términos y el [Aviso de 
    calendario ves los días que puedes elegir: la florería decide qué días no abre, sus cierres (por
    ejemplo, vacaciones o días festivos), los horarios de cada día y, para los pedidos del mismo día,
    hasta qué hora los recibe; algunas florerías solo entregan a domicilio o solo en la tienda.
-   [Borrador del 30/11/2026 — validar con el abogado.]
+   También decide cuántos pedidos recibe por día y por horario: cuando un día o un horario ya no
+   tiene lugar, no lo puedes elegir. La florería entrega a domicilio solo dentro de su zona; fuera
+   de ella puedes recoger en la tienda, si la florería lo ofrece. [Borrador del 30/11/2026 —
+   validar con el abogado.]
 2. **Envías el pedido.** Es una solicitud a la florería: todavía no es una compra.
 3. **La florería lo acepta o lo rechaza.** Si lo acepta, te escribimos con el total y cómo pagar; si
    lo rechaza, con su motivo. Antes de aceptarlo, la florería puede **proponerte cambios** (por

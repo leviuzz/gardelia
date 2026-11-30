@@ -187,6 +187,17 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   `expirePendingOrderIfDueTx` (`core/src/order-expiry.ts`) annulla un ordine scaduto anche quando
   lo tocca qualcuno («Accetta l'ordine», le risposte di chi compra ai cambi), con le stesse email.
   Al banco le chiusure e le fasce fuori giorno sono solo un avviso (`lib/delivery-options.ts`).
+  **Capienza e zona (M4-2, ADR-093):** i limiti (`DeliveryWindow.capacity` per fascia,
+  `Tenant.deliveryDailyCapacity` per giorno, i giorni preparati `DeliveryDayPlan` con le loro fasce
+  `DeliveryDayWindowCapacity`) e i conti degli ordini in programma (`ORDER_LOAD_STATUSES`, per
+  giorno e per i minuti della fascia) li leggono `loadCapacityRulesTx` e `loadOrderLoadsTx` dentro
+  `loadOrderDaysTx`; il dominio (`delivery-capacity.ts`) dice se giorno o fascia sono pieni
+  (`dayLimits`, `capacityProblem`), il calendario li spegne e il primo giorno li salta. L'invio
+  riconta dopo un advisory lock per fioreria e giorno (`capacity:<fioreria>:<data>`, preso dopo
+  quello della persona): due invii sull'ultimo posto non passano insieme. Al banco i moduli
+  ricevono limiti e conti da `getDeliveryLoad` (senza l'ordine che si sta cambiando) e mostrano solo
+  un avviso. La zona di consegna è una sola (`deliveryZoneKm`: l'ultima fascia di costo, se no il
+  raggio della sede principale) per ricerca, vetrina e invio.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

@@ -3288,8 +3288,8 @@ niente codice nuovo»):**
   M2-1 «Tamaños e colori», M2-2 «Complementi, confezione e Floral Care» e la revisione) su staging
   il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» con la revisione su staging
   il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; M4
-  «Calendario e capienza» (ADR-093): M4-1 «Giorni e orari» sul ramo di lavoro il 30/11, poi M4-2
-  «Capienza, giorni di punta e zona» e la revisione; poi M8, M7.
+  «Calendario e capienza» (ADR-093): M4-1 «Giorni e orari» e M4-2 «Capienza, giorni di punta e
+  zona» sul ramo di lavoro il 30/11, poi la revisione di tutto il blocco; poi M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4121,13 +4121,13 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   fiori esauriti, il `tenantId` esplicito). Su staging il 30/11 (merge `54b4e20`, CI run 352 sul
   ramo e 353 su `staging`); M9-2 con il suo piano dopo le risposte del founder.
 
-### ADR-093 — Marketplace M4: calendario e capienza — M4-1 «Giorni e orari» SUL RAMO DI LAVORO (30/11/2026); M4-2 col suo piano
+### ADR-093 — Marketplace M4: calendario e capienza — M4-1 «Giorni e orari» e M4-2 «Capienza, giorni di punta e zona» SUL RAMO DI LAVORO (30/11/2026)
 
 - **Contesto:** blocco M4 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §11),
   «prima del 14 febbraio»: la fioreria dice quando non consegna, fino a che ora prende gli ordini
-  per oggi e come consegna; chi compra lo vede nel calendario prima di scegliere, non dopo l'invio.
-  Due rilasci: M4-1 «Giorni e orari» (qui) e M4-2 «Capienza, giorni di punta e zona» (piano di
-  dettaglio prima di partire).
+  per oggi, come consegna e quanti ordini regge; chi compra lo vede nel calendario prima di
+  scegliere, non dopo l'invio. Due rilasci, ognuno con il suo piano di dettaglio: M4-1 «Giorni e
+  orari» e M4-2 «Capienza, giorni di punta e zona» (sotto).
 - **Le regole in un posto solo** (dominio, `delivery.ts`, `marketplace-order.ts`,
   `delivery-calendar.ts`): `marketplaceDateProblem` (troppo presto, oltre 60 giorni, giorno chiuso,
   chiusura per data, oggi dopo l'ora limite), `marketplaceWindowProblem` (la fascia quel giorno non
@@ -4190,12 +4190,67 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   8. il calendario senza un giorno scelto in partenza;
   9. la vetrina dice la prossima chiusura dei 60 giorni del calendario (il piano diceva 14), così
      chi ordina per una data lontana la vede prima di aprire il modulo.
+- **M4-2, le regole** (dominio, `delivery-capacity.ts`): `DELIVERY_CAPACITY_LIMITS` (da 1 a 200
+  ordini per fascia, da 1 a 1000 al giorno, giorni preparati da oggi a un anno e fino a 30 in
+  programma); `dayLimits` (i limiti di una data: quelli del giorno preparato al posto di quelli di
+  sempre, e una fascia che il giorno preparato non nomina quel giorno non ha limite);
+  `capacityProblem` (prima il giorno pieno, poi la fascia; «A qualsiasi ora» guarda solo il giorno)
+  e `capacityWarning` per il banco; `orderCalendar` con lo stato `full` del giorno e `full` su ogni
+  fascia; `firstOrderableDate` salta anche i giorni pieni. Contano gli ordini in programma
+  (`ORDER_LOAD_STATUSES`: da accettare fino a consegnato o ritirato, non le bozze né gli
+  annullati), con la fascia riconosciuta dai minuti di inizio e fine come in Ordini → Giorno (gli
+  ordini copiano i minuti, senza FK).
+- **M4-2, database** (migrazione `delivery_capacity`): `DeliveryWindow.capacity` (CHECK
+  `DeliveryWindow_capacity_check`); `Tenant.deliveryDailyCapacity` (CHECK
+  `Tenant_deliveryDailyCapacity_check`, accanto ai giorni chiusi e al costo, perché il giorno vale
+  anche al banco); `DeliveryDayPlan` (una data per fioreria con gli ordini al giorno, CHECK
+  `DeliveryDayPlan_dailyCapacity_check`) e `DeliveryDayWindowCapacity` (le fasce di un giorno
+  preparato, CHECK `DeliveryDayWindowCapacity_capacity_check`, FK composite verso il piano e
+  verso la fascia con `CASCADE`: la fascia si cancella davvero e porta via i suoi limiti), con la
+  RLS. Un giorno preparato si toglie davvero, come una chiusura; il registro lo ricorda. Nessuna
+  funzione SQL cambia: la zona si calcola nel dominio da quello che la ricerca legge già.
+- **M4-2, core:** `loadCapacityRulesTx` e `loadOrderLoadsTx` (`core/src/delivery-calendar.ts`)
+  leggono limiti e conti dentro `loadOrderDaysTx`: modulo, invio, vetrina e anteprima li vedono
+  uguali. L'invio prende, dopo il lock della persona, un lock per fioreria e giorno
+  (`pg_advisory_xact_lock(hashtext('capacity:<fioreria>:<data>'))`) e riconta: `checkout_day_full`
+  o `checkout_window_full`, e il modulo resta com'era (due invii insieme sull'ultimo posto: ne passa
+  uno; il test fallisce togliendo il lock). Impostazioni → Consegne: la capienza nel modulo della
+  fascia e in «Cambia» (`updateDeliveryWindow`, giorni e ordini insieme), il giorno in
+  `updateDeliverySettings`, i giorni preparati (`saveDeliveryDayPlan` con il lock della fioreria: la
+  stessa data si aggiorna, una fascia di un'altra fioreria risponde 404 con l'evento, oltre i 30
+  `delivery_day_plan_limit`; `removeDeliveryDayPlan`) e i prossimi giorni di punta del mercato non
+  ancora preparati (`upcomingCarePeakDays`, gli stessi di Floral Care, un giorno alla volta).
+  `getDeliveryLoad(ctx, { excludeOrderId })` (`orders:read`) dà limiti e conti fino all'ultimo
+  giorno del banco per gli avvisi, senza l'ordine che si sta cambiando. Ordini → Giorno con i
+  limiti del giorno e di ogni fascia («1 su 1», «Piena»), Ordini → Calendario con i giorni pieni e
+  quelli preparati. Accettare un ordine online non cambia i conti: contava già da quando è arrivato.
+- **M4-2, una zona di consegna:** `deliveryZoneKm({ tiers, radiusKm })`: l'ultima fascia di costo,
+  se no il raggio della sede principale se è più di 0, se no nessuna zona. La usano uguale la
+  ricerca (10 km quando manca, come prima), la vetrina («Entregamos hasta X km», nessuna frase senza
+  zona) e l'invio: senza fasce di costo, un indirizzo con le coordinate oltre il raggio risponde
+  `checkout_out_of_zone`, come oltre l'ultima fascia. Floral Care tiene la sua distanza (ADR-075); al
+  banco non blocca.
+- **M4-2, registro:** `delivery_window.added` e `.updated` con la capienza,
+  `delivery_settings.updated` con gli ordini al giorno, `delivery_day_plan.saved` (la data, nuovo o
+  aggiornato, gli ordini al giorno, quante fasce) e `.removed` (la data).
+- **PROPOSTO di M4-2 (da confermare in staging):**
+  1. ordini al massimo per fascia e per giorno, facoltativi; contano tutti gli ordini in programma
+     (da accettare, accettati, del banco, già consegnati), non le bozze né gli annullati;
+  2. online il limite blocca; al banco è solo un avviso, e accettare non cambia i conti;
+  3. «A qualsiasi ora» conta solo nel limite del giorno;
+  4. un giorno preparato sostituisce i limiti di sempre per quella data (il modulo parte da quelli);
+  5. i giorni di punta proposti sono quelli di Floral Care; si prepara anche un altro giorno;
+  6. chi compra non vede mai quanti posti restano;
+  7. le schede della ricerca non guardano i giorni pieni; vetrina e calendario sì;
+  8. una zona sola: l'ultima fascia di costo, se no il raggio (0 = non impostato); fuori zona online
+     solo il ritiro, ora anche con il solo raggio.
 - **DA VALIDARE:** termini per chi compra (il tempo per accettare scelto dalla fioreria, da 1 a 3
-  giorni; chiusure, fasce per giorno e ora limite decise dalla fioreria), `docs/legal/README.md`
-  punto 12.
+  giorni; chiusure, fasce per giorno e ora limite decise dalla fioreria; quanti ordini prende per
+  giorno e per fascia), `docs/legal/README.md` punto 12.
 - **Stato:** M4-1 sul ramo di lavoro (S1 `07c1925`, S2 `fb49939`, S3 `b463bf9`, `06d640a` e
-  `db81510`, S4 `72fa958` e `901ab53`); E2E `delivery-calendar.spec.ts` a 320 px. Poi il piano di
-  dettaglio di M4-2, i suoi passi e la revisione di tutto M4 prima di staging.
+  `db81510`, S4 `72fa958` e `901ab53`); E2E `delivery-calendar.spec.ts` a 320 px. M4-2 sul ramo di
+  lavoro (S1 `9d64b99`, S2 `8ece9a4`, S3 `31aa08f`, S4 `29d6a65` e `3b85910`); E2E
+  `delivery-capacity.spec.ts` a 320 px. Poi la revisione di tutto M4 prima di staging.
 
 ## 3. Proposte da approvare
 

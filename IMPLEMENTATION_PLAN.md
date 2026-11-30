@@ -1770,6 +1770,39 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M4-2 «Capienza, giorni di punta e zona» (30/11, ADR-093) — sul ramo di lavoro
+
+- **Piano:** `docs/MARKETPLACE_FLOWS.md` §11 (piano di dettaglio del 30/11, dopo M4-1).
+- **Fatto:**
+  - S1 dominio (`9d64b99`): limiti per fascia e per giorno, i limiti di una data con il giorno
+    preparato al posto di quelli di sempre, giorno e fascia pieni, il calendario con i pieni, il
+    primo giorno che salta i pieni, l'avviso del banco, lo schema di «Prepara il giorno», una zona di
+    consegna (`deliveryZoneKm`) per ricerca, vetrina e ordine;
+  - S2 migrazione `delivery_capacity` (`8ece9a4`): `DeliveryWindow.capacity`,
+    `Tenant.deliveryDailyCapacity`, `DeliveryDayPlan` e `DeliveryDayWindowCapacity` con CHECK, FK
+    composite e RLS; 3 test RLS (i CHECK e la fascia cancellata che porta via i suoi limiti,
+    l'isolamento fra fiorerie, la fascia di un'altra fioreria rifiutata anche nel contesto di
+    sistema), più l'inventario delle tabelle che le controlla da solo;
+  - S3 servizi (`31aa08f`): limiti e conti in `loadOrderDaysTx`, l'invio che riconta sotto il lock
+    per fioreria e giorno, Impostazioni (capienza delle fasce e del giorno, giorni preparati, giorni
+    di punta), `getDeliveryLoad` per il banco, Ordini → Giorno e Calendario, la zona in vetrina,
+    ricerca e invio; `delivery-capacity.test.ts` (13 test, con due invii insieme sull'ultimo posto e
+    l'isolamento A↔B);
+  - S4 pagine (`29d6a65`, `3b85910`): Impostazioni → Consegne («Ordini al massimo», «Ordini al
+    giorno al massimo», «Giorni speciali» con «Prepara il giorno»), il calendario e le fasce «Sin
+    lugar» nel modulo d'ordine, gli errori dell'invio, Ordini → Giorno («1 su 1», «Piena») e
+    Calendario (pieni e preparati), gli avvisi al banco, la zona in vetrina; testi nelle tre lingue;
+    E2E `delivery-capacity.spec.ts` a 320 px;
+  - S5 documenti: ADR-093 con M4-2, ARCHITECTURE, MARKETPLACE_FLOWS §11, V1_SCOPE,
+    ORDERS_MARKETPLACE_PLAN, termini per chi compra (§3) e `docs/legal/README.md` punto 12,
+    `legal:sync`.
+- **Controlli:** lint, formato, tipi, 1840 test (176 file); E2E toccati verdi in locale
+  (`delivery-capacity` e i 39 dei flussi di consegna, ordini, vetrina e negozio online).
+- **Da confermare dal founder:** i PROPOSTO di M4-2 (ADR-093).
+- **Prossimo:** la revisione minuziosa di tutto M4 (`/code-review` xhigh e l'elenco fisso), le
+  correzioni con un test ciascuna, i controlli completi con l'E2E completo, la CI, staging e il
+  recap; poi il piano di dettaglio di M8.
+
 ### Marketplace M4-1 «Giorni e orari» (30/11, ADR-093) — sul ramo di lavoro
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §11. Due rilasci: M4-1 «Giorni e orari» (qui) e M4-2
@@ -1799,8 +1832,8 @@ founder il 26/11, in cinque passi come M3-1.
   `orders`, `orders-day`, `public-links`, `buyer-privacy`).
 - **Da confermare dal founder:** i PROPOSTO di M4-1 (ADR-093), fra cui la prossima chiusura in
   vetrina sui 60 giorni del calendario invece dei 14 del piano.
-- **Prossimo:** il piano di dettaglio di M4-2 e i suoi passi; poi la revisione minuziosa di tutto
-  M4, i controlli completi, la CI, staging e il recap.
+- **Prossimo:** M4-2 (sopra), poi la revisione minuziosa di tutto M4, i controlli completi, la CI,
+  staging e il recap.
 
 ### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 su staging (30/11)
 

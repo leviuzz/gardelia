@@ -722,7 +722,7 @@ dettaglio tecnico va in ADR-090 quando parte.
     ramo è fra gli «omitidos»), e dice quando sostituisce un ramo in corso;
   - con tutti i fiori offerti esauriti la scheda e la pagina non si vedono.
 
-## 11. M4, calendario e capienza (M4-1 sul ramo di lavoro il 30/11; ADR-093)
+## 11. M4, calendario e capienza (M4-1 e M4-2 sul ramo di lavoro il 30/11; ADR-093)
 
 - **Perché:** prima del 14 febbraio la fioreria deve poter dire quando non consegna, fino a che ora
   prende gli ordini per oggi e quanti ordini regge; chi compra deve vederlo nel calendario prima di
@@ -804,7 +804,8 @@ dettaglio tecnico va in ADR-090 quando parte.
   pagine ed E2E `delivery-calendar.spec.ts` a 320 px (la fioreria mette la fascia del sabato, una
   chiusura e l'ora limite; chi compra vede il giorno chiuso, la fascia solo il sabato e ordina; gli
   avvisi al banco; Ordini → Giorno e Calendario; solo ritiro). Le decisioni in ADR-093.
-- **M4-2 «Capienza, giorni di punta e zona» (piano di dettaglio del 30/11):**
+- **M4-2 «Capienza, giorni di punta e zona» (piano di dettaglio del 30/11, fatto sul ramo di
+  lavoro):**
   - **il fiorista, Impostazioni → Consegne:** «Ordini al massimo» per fascia (da 1 a 200, vuoto =
     senza limite) e «Ordini al giorno al massimo» (da 1 a 1000, «A qualsiasi ora» compresi); la
     sezione «Giorni speciali» con i prossimi giorni di punta (14 febbraio, 10 maggio, 1–2
@@ -813,9 +814,10 @@ dettaglio tecnico va in ADR-090 quando parte.
     qualsiasi, fino a 30 in programma;
   - **contano** tutti gli ordini in programma quel giorno (da accettare, accettati, del banco, già
     consegnati), non le bozze né gli annullati; «A qualsiasi ora» conta solo nel giorno;
-  - **Ordini → Giorno** con «5/6» per fascia e «12 su 20 ordini», «Piena»; **Ordini → Calendario**
-    con i giorni pieni; **al banco** solo un avviso («Quel giorno hai già 20 ordini su 20»), senza
-    contare l'ordine che si cambia; accettare non cambia i conti;
+  - **Ordini → Giorno** con «5 su 6» per fascia e «12 su 20 ordini del giorno», «Piena»; **Ordini →
+    Calendario** con i giorni pieni e quelli preparati; **al banco** solo un avviso («Quel giorno hai
+    già 20 ordini su 20 al massimo. Puoi registrarlo lo stesso.»), senza contare l'ordine che si
+    cambia; accettare non cambia i conti;
   - **chi compra:** il giorno pieno spento nel calendario («ya no hay lugar ese día» per il lettore
     di schermo), la fascia piena spenta con «Sin lugar», mai quanti posti restano; all'invio il
     server riconta sotto un lock per fioreria e giorno (`checkout_day_full`,
@@ -825,18 +827,35 @@ dettaglio tecnico va in ADR-090 quando parte.
     impostato); la usano uguale la ricerca (10 km se manca), la vetrina («Entregamos hasta X km») e
     l'invio (fuori zona solo ritiro, ora anche con il solo raggio);
   - **tecnica:** migrazione `delivery_capacity` con `DeliveryWindow.capacity`,
-    `Tenant.deliveryDailyCapacity`, `DeliveryDayPlan` e `DeliveryDayWindowCapacity` (FK composite,
-    RLS), la funzione della ricerca con la zona; i limiti di un giorno, il calendario con i pieni,
-    l'avviso del banco e la zona nel dominio; `loadOrderDaysTx` con limiti e conti dei 60 giorni;
-    registro `delivery_day_plan.saved` e `.removed`.
+    `Tenant.deliveryDailyCapacity` (sulla fioreria, accanto ai giorni chiusi e al costo, perché vale
+    anche al banco), `DeliveryDayPlan` e `DeliveryDayWindowCapacity` (FK composite, RLS); nessuna
+    funzione SQL cambia: la zona si calcola nel dominio dalle fasce di costo e dal raggio che la
+    ricerca legge già; i limiti di un giorno, il calendario con i pieni, l'avviso del banco e la zona
+    nel dominio; `loadOrderDaysTx` con limiti e conti dei 60 giorni, l'invio con il lock per
+    fioreria e giorno; registro `delivery_day_plan.saved` e `.removed`.
+- **M4-2, fatto (30/11, sul ramo di lavoro):** dominio, migrazione `delivery_capacity`, servizi
+  (`delivery-capacity.test.ts`, con due invii insieme sull'ultimo posto), pagine ed E2E
+  `delivery-capacity.spec.ts` a 320 px (la fioreria mette una fascia con un ordine al massimo e
+  prepara un giorno; il primo cliente prende il posto, il secondo, dal telefono, vede la fascia
+  «Sin lugar»; il giorno preparato con un ordine al massimo è pieno nel calendario; Ordini → Giorno
+  con «1 su 1» e «Piena»; al banco «Proponi un'altra data» avvisa sul giorno pieno, senza contare
+  l'ordine che si sta cambiando). Le decisioni in ADR-093.
 - **PROPOSTO (M4-1):** fasce con i loro giorni; chiusure per data con i limiti sopra, per consegna
   e ritiro, separate dai blocchi di Floral Care, senza cambiare gli ordini già presi; chi compra
   vede i giorni chiusi ma non la nota; l'ora limite obbligatoria con «Per lo stesso giorno» (14:00
   anche alle fiorerie che l'hanno già acceso); solo consegna o solo ritiro; il tempo per accettare
   da 1 a 3 giorni; «Accetta» dopo la scadenza annulla subito; il calendario senza un giorno scelto
   in partenza.
+- **PROPOSTO (M4-2):** ordini al massimo per fascia e per giorno, facoltativi, contando tutti gli
+  ordini in programma (non le bozze né gli annullati); online il limite blocca, al banco è un
+  avviso; «A qualsiasi ora» conta solo nel giorno; un giorno preparato sostituisce i limiti di
+  sempre; i giorni di punta di Floral Care, più un altro giorno qualsiasi; chi compra non vede mai
+  quanti posti restano; le schede della ricerca non guardano i giorni pieni; una zona sola
+  (l'ultima fascia di costo, se no il raggio, 0 = non impostato), con il solo raggio che ora blocca
+  online fuori zona.
 - **DA VALIDARE:** termini per chi compra (il tempo per accettare deciso dalla fioreria, da 1 a 3
-  giorni; l'ora limite per gli ordini di oggi).
+  giorni; l'ora limite per gli ordini di oggi; quanti ordini la fioreria prende per giorno e per
+  fascia).
 
 ## PROPOSTO (da confermare)
 
