@@ -3289,7 +3289,8 @@ niente codice nuovo»):**
   il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» con la revisione su staging
   il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; M4
   «Calendario e capienza» (ADR-093: M4-1 «Giorni e orari», M4-2 «Capienza, giorni di punta e zona»
-  e la revisione di tutto il blocco) su staging il 30/11; poi M8, M7.
+  e la revisione di tutto il blocco) su staging il 30/11; M8 «Clienti che tornano» (ADR-094): M8-1
+  «Consenso, date speciali e codici online» sul ramo di lavoro, poi M8-2; poi M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4279,6 +4280,147 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   `31aa08f`, S4 `29d6a65` e `3b85910`; E2E `delivery-capacity.spec.ts` a 320 px) e la revisione di
   tutto M4 (`df3892b`, `118f367`, `a31408f`) su staging: merge `189ba64`, CI run 370 sul ramo e
   371 su `staging`.
+
+### ADR-094 — Marketplace M8: clienti che tornano — M8-1 SUL RAMO DI LAVORO (30/11/2026)
+
+- **Contesto:** blocco M8 del giro del marketplace (ADR-086, `docs/MARKETPLACE_FLOWS.md` §12): chi
+  ha comprato una volta deve tornare. Prima di M8 chi compra online entrava nel CRM senza poter dire
+  sì alle promozioni, le sue date speciali restavano a lui, i codici delle promo valevano solo al
+  banco e i telefoni passavano solo se messicani. Due rilasci, ognuno con il suo piano di dettaglio:
+  **M8-1 «Consenso, date speciali e codici online»** (sotto) e M8-2 «Opinioni, ordina di nuovo e
+  report online» (dopo M8-1).
+- **Il consenso alle promozioni** (cambia ADR-067, dove il cliente online nasceva sempre senza
+  consenso):
+  - `Customer.marketingConsentSource` (`SHOP` o `ONLINE`; CHECK `Customer_marketingConsentSource_check`:
+    solo con il consenso acceso; vuoto per i consensi registrati dalla fioreria prima di M8 e quando
+    il consenso si toglie);
+  - la casella spenta «Quiero recibir promociones de {florería}» nel modulo d'ordine, nelle richieste
+    dei servizi e nella prenotazione di Floral Care (lo stesso modulo); `linkBuyerCustomerTx` la
+    accende sul cliente della fioreria con l'email di chi compra e non la spegne mai; registro
+    `customer.consent_given` con da dove (`online_order`, `service_request`, `care_booking`) e la
+    versione del testo (`MARKETING_CONSENT_TEXT_VERSION`), mai email o testi; la fioreria che la
+    segna a mano scrive `SHOP`;
+  - la scheda del cliente dice «Lo aceptó el cliente en su pedido en línea el …» con la fonte `ONLINE`.
+- **Le date speciali di chi compra** (dati della persona, come indirizzi e profilo, ADR-064):
+  - `BuyerOccasion` (tipo, etichetta solo per «Otra fecha», di chi, giorno, mese, anno facoltativo,
+    promemoria acceso e giorni prima, la fioreria dell'ordine da cui è nata in `shopTenantId` con
+    `SET NULL`) e `BuyerOccasionReminder` (uno per data e giorno, fino a 3 tentativi), con la RLS per
+    utente (`app_enable_user_rls`) e i CHECK `BuyerOccasion_values_check` e
+    `BuyerOccasionReminder_values_check`; cancellando il conto se ne vanno con il profilo (`CASCADE`);
+  - servizi in `core/src/services/buyer-occasions.ts`, sempre in `withUserContext`: elenco, aggiungi,
+    cambia, elimina (davvero: un dato personale, come l'eliminazione del conto, ADR-068); fino a 30
+    (`buyer_occasion_limit`), la stessa data due volte no (`buyer_occasion_duplicate`); un ID di
+    un'altra persona risponde 404;
+  - nel modulo d'ordine «¿Es para una fecha especial?» con «Recordármela cada año» (acceso), di chi
+    (già scritto con chi riceve, per la consegna) e il giorno (quello della consegna, si cambia): la
+    data si salva dopo il commit dell'ordine (`rememberCheckoutOccasion`); se le date sono già 30 o la
+    data c'è già, l'ordine parte lo stesso;
+  - «Mi cuenta → Mis fechas especiales» (`/cuenta/fechas`): «Agregar fecha», «Editar», «Eliminar», il
+    promemoria e i giorni prima (7 di default, da 0 a 60), «Pedir en {florería}» se quella fioreria
+    prende ancora ordini online; il nome della fioreria lo dà `app_buyer_occasion_shops()` (DEFINER,
+    solo le fiorerie attive delle date della persona del contesto: la RLS di `Tenant` lo nasconde a
+    chi compra).
+- **Il promemoria di Gardelia** (`core/src/jobs/buyer-reminders.ts`, terzo lavoro di ogni giorno dopo
+  la manutenzione e le promo, indipendente dagli altri):
+  - le date candidate da `app_buyer_occasion_candidates(mesi, dopo, max)` (DEFINER, solo date con il
+    promemoria acceso di persone con l'email verificata, a pagine di 500), il giorno nel fuso del
+    Messico, la regola del dominio `dueBuyerReminders` (la stessa delle promo, ADR-047: da N giorni
+    prima fino al giorno);
+  - la presa in carico nel contesto della persona prima dell'invio (una riga per data e giorno con
+    `skipDuplicates`, o un fallito con meno di 3 tentativi; due giri insieme mandano una email sola),
+    poi l'invio e l'esito; un invio rimasto a metà per più di un'ora diventa fallito senza riprovare
+    (potrebbe essere partito); prima dell'invio si ricontrollano la data e l'email verificata;
+  - l'email (es-MX, di Gardelia): «Se acerca el cumpleaños de Papá: faltan 2 días», con «Pedir en
+    {florería}» o «Buscar florerías», «Ver mis fechas» e «Ya no quiero este recordatorio»: un link
+    firmato (`gardelia:buyer-reminder-off:v1`) che apre `/recordatorios/<token>` e, con
+    `List-Unsubscribe-Post`, spegne il promemoria con un clic dal programma di posta (POST su
+    `/api/recordatorios/<token>`).
+- **La data condivisa con la fioreria:** con le promozioni accese, «Y que {florería} me mande una
+  promoción para esa fecha» copia la data dell'ordine (tipo, etichetta, di chi, giorno e mese) fra le
+  ricorrenze del cliente della fioreria, nella transazione dell'ordine, con `CustomerOccasion.fromBuyerAt`;
+  mai il telefono o l'indirizzo di chi riceve. La copia è della fioreria (non si aggiorna da sola e
+  resta se chi compra elimina la sua data); la promo automatica la usa come le altre; scheda del
+  cliente e Calendario la segnano «Del cliente en línea».
+- **I codici delle promo valgono online** (ADR-048):
+  - il codice sta sull'ordine, non il contrario: `Order.promoEmailId` (FK composita verso
+    `OccasionPromoEmail`, `NO ACTION`) con la fotografia `promoCode`, `promoDiscountKind` e
+    `promoDiscountValue` (CHECK `Order_promoCode_check`: tutto o niente, valori della promo) e l'indice
+    unico parziale `Order_promoEmailId_live_key` (un codice in un solo ordine non annullato). Lo stato si
+    deduce dall'ordine: da accettare = «En un pedido» (`IN_ORDER`), accettato = usato, annullato = di
+    nuovo libero, anche quando annulla chi compra, che non tocca mai la riga del codice: la guardia di
+    chi compra (ADR-088) non cambia;
+  - «Aplicar» (`previewCheckoutPromoCode`) dice subito se il codice vale, senza scrivere niente;
+    all'invio il codice si ricontrolla sotto il lock della sua riga (`FOR UPDATE`) e lo sconto lo
+    calcola il server (`promoCodeDiscountMinor`: la percentuale arrotondata all'unità, l'importo al
+    massimo pari ai prodotti, mai sulla consegna). Errori `checkout_promo_invalid` (non esiste o è di un
+    altro conto: stessa risposta), `_expired`, `_used`, `_in_order`; due invii insieme con lo stesso
+    codice: ne passa uno;
+  - un codice vale per il conto con l'email del cliente a cui è arrivato, fino al giorno della data
+    (conta l'invio dell'ordine), uno per ordine;
+  - nell'ordine: con il codice lo sconto lo decide il codice (`recalculateOrderTotals` ricalcola la
+    percentuale quando cambiano i prodotti; lo sconto a mano si rifiuta, `order_has_promo_code`);
+    «Quitar el código» (`removeOrderPromoCode`, chi può cambiare l'ordine; registro
+    `order.promo_code_removed`; su un ordine da accettare è un cambio come gli altri, M3-2);
+  - Promociones → «Descuentos» e il Calendario dicono «En el pedido en línea PED-…, por aceptar» o
+    «Usado en el pedido en línea PED-…» con il link, senza «Marcar como usado» (che il servizio
+    rifiuta con un ordine vivo, `promo_in_order`); eliminare la ricorrenza stacca prima il codice dagli
+    ordini sotto il lock della sua riga (l'ordine tiene la fotografia);
+  - le email dell'ordine dicono lo sconto accanto al totale («con el código K7M-4QH: −$90.00»); l'email
+    della promo, se la fioreria prende ordini online, ha «Úsalo en tu pedido en línea».
+- **«Promociones de tus florerías»** in «Mi cuenta»: le fiorerie attive dove un cliente attivo con
+  l'email verificata della persona ha il consenso, da quando (`app_buyer_shop_consents()`, DEFINER,
+  mai i dati del cliente); «Ya no quiero promociones» (`stopBuyerShopPromotions`) vale solo per una
+  fioreria di quella lista e poi scrive nel contesto della fioreria con la persona come autore: i
+  clienti attivi con quell'email perdono il consenso, registro `customer.unsubscribed` con
+  `via: 'buyer_account'`, come il link dell'email.
+- **I telefoni di altri paesi:** `normalizePhone` accetta «+» o «00» con la clave del país (E.164 di 8–15
+  cifre; +52 con le regole del Messico); senza, il Messico come prima. Vale in tutti i moduli (ordine,
+  richieste, prenotazione, profilo, CRM); gli aiuti dei campi lo dicono.
+- **Dati:** «Descargar mis datos» con le date (e i loro promemoria) e le fiorerie del consenso; lo ZIP
+  della fioreria con «Promociones: registrado por» e «Promociones: desde» in `clientes.csv`,
+  «Compartida por el cliente» in `fechas_especiales.csv`, «Código de descuento» in `pedidos.csv`.
+- **Altro:** quando chi compra salva l'indirizzo, «Nombre de la dirección (opcional)» (es. «Casa de
+  mamá»).
+- **Scostamenti dal piano** (PROPOSTO, da confermare in staging):
+  1. niente pulsante «Quitar» per il codice nel modulo d'ordine: vale il codice scritto e applicato;
+     svuotare o cambiare il campo lo toglie (il riepilogo lo dice subito);
+  2. niente limite di prove su «Aplicar»: un codice che non esiste e quello di un altro conto danno la
+     stessa risposta, prima di scadenza e uso, quindi provare codici non scopre niente (e un codice vale
+     solo per l'email a cui è arrivato);
+  3. un promemoria fallito si riprova al giro dopo del lavoro di ogni giorno, fino a 3 volte, come le
+     promo;
+  4. la data dell'ordine parte già scritta: il giorno della consegna o del ritiro e, per la consegna,
+     chi riceve come «¿De quién?».
+- **PROPOSTO di M8-1 (da confermare in staging):**
+  1. il consenso è una casella spenta, per quella fioreria, anche nelle richieste e nelle
+     prenotazioni; non toglie mai un consenso già registrato;
+  2. la prova del consenso: data, da dove e versione del testo, nel registro;
+  3. le date speciali di chi compra sono sue: le vede e le cambia solo lui; «Eliminar» le cancella
+     davvero; fino a 30;
+  4. il promemoria lo manda Gardelia, 7 giorni prima se non cambiato, una volta per data e per anno,
+     anche quando la fioreria manda la sua promo per la stessa data;
+  5. con le promozioni accese si condivide con la fioreria solo la data di quell'ordine (tipo, di chi,
+     giorno), mai il telefono o l'indirizzo di chi riceve; la copia diventa della fioreria;
+     condividere le altre date viene dopo;
+  6. solo i codici personali delle date; uno per ordine; sconto solo sui prodotti; vale per il conto
+     con l'email del cliente a cui è arrivato, fino al giorno della data;
+  7. il codice è «nell'ordine» finché l'ordine è da accettare, «usato» quando la fioreria lo accetta
+     (o chi compra conferma i cambi), di nuovo libero se l'ordine si annulla;
+  8. con un codice lo sconto lo decide il codice; «Quitar el código» lo libera;
+  9. telefoni: con «+» o «00» un numero di qualunque paese; senza, messicano;
+  10. «Promociones de tus florerías» mostra le fiorerie dove l'email del conto ha detto sì; «Ya no
+      quiero promociones» vale come il link dell'email;
+  11. i quattro scostamenti qui sopra.
+- **DA VALIDARE** (`docs/legal/README.md`):
+  - privacy (LFPDPPP): il consenso raccolto da Gardelia per conto della fioreria, il testo della
+    casella e la revoca; l'aviso de privacidad (date, promemoria, consensi, la copia della data alla
+    fioreria, anche dopo l'eliminazione del conto); il promemoria di Gardelia è una finalità necessaria
+    o in più;
+  - promozioni (PROFECO): le condizioni del codice dette prima di ordinare;
+  - contador: sconto e IVA.
+- **Stato:** M8-1 sul ramo di lavoro (S1 `defc543` dominio, S2 `812aeaa` migrazione `buyer_marketing`,
+  S3 `49eeb08` servizi con `20261130200000_buyer_occasion_shops`, S4 `2b666ad` pagine ed E2E
+  `marketplace-loyalty.spec.ts` a 320 px); poi M8-2 e la revisione di tutto M8 prima di staging.
 
 ## 3. Proposte da approvare
 

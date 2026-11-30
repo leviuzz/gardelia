@@ -1770,6 +1770,38 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Marketplace M8-1 «Consenso, date speciali e codici online» (30/11, ADR-094) — sul ramo di lavoro
+
+- **Chi compra:** nel modulo d'ordine «Código de descuento» con «Aplicar» (il codice personale della
+  promo arrivato per email vale online, lo sconto lo calcola il server), «¿Es para una fecha
+  especial?» con «Recordármela cada año», la casella spenta «Quiero recibir promociones de
+  {florería}» e, con lei, «Y que {florería} me mande una promoción para esa fecha»; la stessa
+  casella nelle richieste dei servizi e nella prenotazione di Floral Care; il nome dell'indirizzo
+  salvato; i telefoni di altri paesi con «+». In «Mi cuenta» le pagine «Mis fechas especiales» (fino
+  a 30, con il promemoria e i giorni prima) e «Promociones de tus florerías» con «Ya no quiero
+  promociones». Il promemoria di Gardelia arriva qualche giorno prima di una data, con «Pedir en
+  {florería}» e il «no» con un clic.
+- **La fioreria:** nella scheda del cliente da dove viene il consenso e le date «Del cliente en
+  línea» (anche nel Calendario); in Promociones → «Descuentos» il codice «En un pedido» con il link
+  all'ordine; nell'ordine il riquadro del codice con «Quitar el código»; le email dell'ordine con lo
+  sconto accanto al totale; l'email della promo con «Úsalo en tu pedido en línea».
+- **Tecnica:** migrazioni `buyer_marketing` (fonte del consenso, date e promemoria di chi compra con
+  la RLS per utente, il codice sull'ordine con la fotografia e un indice unico sugli ordini non
+  annullati, due funzioni DEFINER) e `buyer_occasion_shops` (il nome della fioreria delle date e un
+  indice per i consensi per email); il lavoro di ogni giorno ha un terzo passo, `runBuyerReminders`
+  (`buyerReminders` nella risposta del cron). Nessuna variabile nuova.
+- **Passi:** S1 `defc543` dominio, S2 `812aeaa` migrazione, S3 `49eeb08` servizi
+  (`buyer-marketing.test.ts`, `online-promo-codes.test.ts`, `buyer-reminder-email.test.ts`), S4
+  `2b666ad` pagine ed E2E `marketplace-loyalty.spec.ts` a 320 px, S5 documenti (ADR-094, CLAUDE.md
+  §4.3, ARCHITECTURE, MARKETPLACE_FLOWS §12, V1_SCOPE, ORDERS_MARKETPLACE_PLAN, bozze legali).
+- **Controlli:** lint, formato, tipi, 1933 test (182 file), migrazioni uguali allo schema, build; E2E
+  di M8-1 verde.
+- **PROPOSTO e DA VALIDARE:** in ADR-094 (con quattro scostamenti dal piano: niente «Quitar» per il
+  codice nel modulo, niente limite di prove su «Aplicar», i promemoria falliti riprovati al giro
+  dopo, la data dell'ordine già scritta); aviso de privacidad e termini per chi compra aggiornati.
+- **Prossimo:** il piano di dettaglio di M8-2 «Opinioni, ordina di nuovo e report online», poi M8-2,
+  poi la revisione minuziosa di tutto M8, staging e il recap; poi M7.
+
 ### Marketplace M4 — chiusura: revisione minuziosa di tutto M4 (30/11, ADR-093) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M4 (M4-1 e M4-2, da `07c1925`),

@@ -863,7 +863,7 @@ dettaglio tecnico va in ADR-090 quando parte.
   giorni; l'ora limite per gli ordini di oggi; quanti ordini la fioreria prende per giorno e per
   fascia).
 
-## 12. M8, clienti che tornano (piano di dettaglio del 30/11; ADR-094)
+## 12. M8, clienti che tornano (piano di dettaglio del 30/11; M8-1 fatto sul ramo di lavoro; ADR-094)
 
 - **Perché:** chi ha comprato una volta deve tornare (C4, C5, C6, C9, F11, F12). Oggi chi compra
   online entra nel CRM senza poter dire sì alle promozioni; le sue date speciali restano a lui; i
@@ -953,6 +953,25 @@ dettaglio tecnico va in ADR-090 quando parte.
   - **registro:** `customer.consent_given` (da dove e versione del testo), `customer.unsubscribed`
     anche da «Mi cuenta», `order.promo_code_removed`; in `order.placed_online` il codice usato e la
     data condivisa (sì o no). Mai email, telefoni, codici o testi.
+- **M8-1, fatto (30/11, sul ramo di lavoro):** dominio, migrazioni `buyer_marketing` e
+  `buyer_occasion_shops`, servizi (`buyer-marketing.test.ts`, `online-promo-codes.test.ts`, con due
+  invii insieme sullo stesso codice) e pagine con l'E2E `marketplace-loyalty.spec.ts` a 320 px: chi
+  compra, con il codice arrivato per email, prima ne prova uno sbagliato, poi applica il suo (lo
+  sconto nel totale), salva la data dell'ordine, accetta le promozioni e condivide la data, con un
+  telefono degli Stati Uniti; la fioreria vede il codice «En un pedido» in «Descuentos» con il link,
+  lo toglie dall'ordine (il codice torna «Vigente») e nella scheda del cliente legge da dove viene il
+  consenso e la data «Del cliente en línea»; chi compra trova la data in «Mis fechas especiales», ne
+  aggiunge una fra due giorni, riceve il promemoria dal lavoro di ogni giorno, lo spegne dal link e
+  dice «Ya no quiero promociones». Il Calendario dice anche quando un codice è in un ordine online o
+  usato lì. Le decisioni in ADR-094.
+- **M8-1, cosa è cambiato rispetto al piano** (PROPOSTO anche questi):
+  1. nel modulo d'ordine niente «Quitar» per il codice: vale il codice scritto e applicato, e
+     svuotare o cambiare il campo lo toglie;
+  2. niente limite di prove su «Aplicar»: un codice che non esiste e quello di un altro conto danno
+     la stessa risposta, prima di scadenza e uso, quindi provare non scopre niente;
+  3. un promemoria fallito si riprova al giro dopo, fino a 3 volte, come le promo;
+  4. la data dell'ordine parte già scritta con il giorno della consegna (o del ritiro) e, per la
+     consegna, con chi riceve.
 - **M8-2 (schema; il dettaglio dopo M8-1):**
   - opinioni dopo la consegna: stelle e commento facoltativo, la risposta della fioreria, «Segnala
     a Gardelia», la media e «★ 4,8 · 23 opiniones» dalla terza;

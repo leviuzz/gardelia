@@ -202,6 +202,21 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   (`Order.acceptDays`): ogni scadenza (dominio, funzioni SQL del lavoro di ogni giorno, pagine,
   email) legge quelli dell'ordine, poi quelli della fioreria, così un'impostazione cambiata vale per
   gli ordini che arrivano dopo.
+  **Clienti che tornano (M8-1, ADR-094):** il consenso alle promozioni lo accende
+  `linkBuyerCustomerTx` (`core/src/buyer-customer.ts`) dall'ordine, dalla richiesta o dalla
+  prenotazione, con la fonte (`Customer.marketingConsentSource`) e il registro, e non lo spegne mai.
+  Le date speciali di chi compra (`BuyerOccasion`, `BuyerOccasionReminder`) sono dati per utente come
+  gli indirizzi: servizi in `withUserContext` (`core/src/services/buyer-occasions.ts`), il nome della
+  fioreria da `app_buyer_occasion_shops()`. Il promemoria è un lavoro di Gardelia
+  (`core/src/jobs/buyer-reminders.ts`): trova le date con `app_buyer_occasion_candidates`, prende in
+  carico ognuna nel contesto della persona prima dell'invio e mette nell'email il «no» con un clic
+  firmato (`core/src/buyer-reminder-off.ts`). Il codice della promo usato online sta sull'ordine
+  (`Order.promoEmailId` con la fotografia del codice e l'indice unico parziale sugli ordini non
+  annullati): lo stato del codice si deduce dall'ordine, così chi compra non scrive mai sui codici e
+  annullare un ordine libera il codice; l'invio, «Marcar como usado» e l'eliminazione della
+  ricorrenza bloccano la riga del codice (`FOR UPDATE`). «Promociones de tus florerías» legge
+  `app_buyer_shop_consents()` e scrive la disiscrizione nel contesto della fioreria solo per una
+  fioreria di quella lista.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

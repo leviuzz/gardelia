@@ -143,6 +143,17 @@ che si registra con ogni ordine online.
   cambio di prezzo di un servizio continuativo (PROFECO)? Il motivo del «no» si conserva con la
   risposta e va in «Descargar mis datos».
 
+- **Clienti che tornano (M8-1, ADR-094, bozze del 30/11/2026):** chi compra accetta le promozioni
+  di una fioreria con una casella spenta (nell'ordine, nelle richieste, nella prenotazione); Gardelia
+  raccoglie il consenso per conto della fioreria e lo conserva con la data, da dove e la versione del
+  testo; si revoca dall'email o da «Mi cuenta». Domande: il consenso raccolto da Gardelia per conto
+  della fioreria (termini per le fiorerie §7) e il testo della casella bastano per la LFPDPPP? Il
+  promemoria delle date speciali lo manda Gardelia a chi compra: è una finalità necessaria o in più
+  (aviso §4)? La data condivisa con la fioreria (tipo, di chi, giorno) diventa della fioreria e resta
+  anche se chi compra la cancella o cancella il conto: va bene così, detto nell'aviso §5? I codici
+  delle promo usati online (termini §4.6): condizioni dette prima di ordinare, uno per ordine, solo
+  sui prodotti, valido fino al giorno della data; basta per PROFECO? Sconto e IVA con il contador.
+
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
 - Revisione dell'avvocato e testi definitivi (senza riquadro "BORRADOR") sulle pagine già pronte.

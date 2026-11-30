@@ -7,7 +7,8 @@
 > revisión: `docs/legal/README.md`.
 
 **Última actualización:** [fecha de publicación] · Borrador del 23/11/2026 (compradores), del
-25/11/2026 (Mi Floral Care) y del 29/11/2026 (tamaños, colores y «Ármalo en ramo» en el carrito)
+25/11/2026 (Mi Floral Care), del 29/11/2026 (tamaños, colores y «Ármalo en ramo» en el carrito) y
+del 30/11/2026 (fechas especiales, recordatorios, promociones de las florerías y códigos en línea)
 
 ## 1. Quién es el responsable de tus datos
 
@@ -79,6 +80,10 @@ archiva al cliente y 30 días después del fin del contrato.
    la dirección (para la distancia; se borra a los 30 días); si la florería acepta, esos datos
    pasan a tu servicio de Floral Care y entras a Mi Floral Care.
    [Borrador del 26/11/2026 y del 28/11/2026 — validar con el abogado.]
+   Tus **fechas especiales** («Mis fechas especiales»: qué fecha, de quién, el día y, si lo das, el
+   año, si quieres el recordatorio y cuántos días antes) y los recordatorios que te enviamos; las
+   florerías de las que aceptaste recibir promociones y desde cuándo; el código de una promoción
+   que usas en un pedido. [Borrador del 30/11/2026 — validar con el abogado.]
 7. **Datos de la persona que recibe las flores** (nombre, teléfono y dirección): nos los das tú para
    la entrega. Compártelos solo si esa persona está de acuerdo.
 8. **Si una florería te invita a "Mi Floral Care":** el correo de la invitación, a qué florería y
@@ -127,11 +132,21 @@ archiva al cliente y 30 días después del fin del contrato.
    terminada), y el resto se conserva con la solicitud. Si aceptas la cotización, el pedido que
    prepara la florería queda en tu cuenta como tus demás pedidos. [Borrador del 26/11/2026 y del
    28/11/2026 — validar con el abogado.]
-7. Mantener la seguridad de la plataforma, prevenir fraudes y accesos indebidos y conservar
+7. Si guardas fechas especiales: recordártelas por correo unos días antes de cada una (los días los
+   eliges tú), con un enlace para pedir flores. Puedes quitar el recordatorio de una fecha con un
+   clic desde el mismo correo o en «Mi cuenta → Mis fechas especiales», y borrar la fecha cuando
+   quieras. Si al hacer un pedido marcas «Quiero recibir promociones de {florería}», guardamos esa
+   aceptación para esa florería (cuándo, desde qué formulario y qué texto aceptaste) y la florería te
+   podrá escribir con promociones; en «Mi cuenta → Promociones de tus florerías» ves a cuáles dijiste
+   que sí y te das de baja con «Ya no quiero promociones», o con el enlace de sus correos. Un código
+   de una promoción que te mandó una florería solo vale con la cuenta del correo al que llegó.
+   [Borrador del 30/11/2026 — validar con el abogado si el recordatorio de Gardelia es una finalidad
+   necesaria o adicional, y el texto de la casilla de promociones de la florería.]
+8. Mantener la seguridad de la plataforma, prevenir fraudes y accesos indebidos y conservar
    registros de auditoría.
-8. Darte soporte cuando lo pidas.
-9. Cobrar el servicio a las florerías y emitir comprobantes, cuando corresponda.
-10. Cumplir obligaciones legales y atender requerimientos de autoridades competentes.
+9. Darte soporte cuando lo pidas.
+10. Cobrar el servicio a las florerías y emitir comprobantes, cuando corresponda.
+11. Cumplir obligaciones legales y atender requerimientos de autoridades competentes.
 
 ### Finalidades adicionales (puedes negarte)
 
@@ -151,6 +166,13 @@ registro.]
 tu teléfono, la dirección de entrega, quién recibe, el mensaje de la tarjeta y tus comentarios, y te
 agrega a su lista de clientes para atender el pedido y contactarte. La florería no recibe tu
 contraseña ni tus otras direcciones guardadas. Te lo recordamos en el formulario antes de enviar.
+Si marcas «Quiero recibir promociones de {florería}» (en un pedido, una solicitud o una reserva de
+Floral Care), la florería guarda que aceptaste y cuándo, y es la responsable de las promociones que
+te envía. Si además marcas «Y que {florería} me mande una promoción para esa fecha», le damos solo
+la fecha especial de ese pedido (cuál, de quién y el día), nunca la dirección ni el teléfono de
+quien recibe: esa copia queda en la florería, también si después borras la fecha o tu cuenta. Si
+usas un código de una promoción, la florería ve en el pedido qué código usaste y el descuento.
+[Borrador del 30/11/2026 — validar con el abogado.]
 
 Para prestar el servicio usamos proveedores que tratan los datos por nuestra cuenta, con las medidas
 de seguridad y confidencialidad necesarias:
@@ -226,8 +248,10 @@ Mientras tu cuenta esté activa. Si la cancelas, eliminaremos o anonimizaremos t
 de [plazo — definir], salvo los que debamos conservar por obligaciones legales, fiscales o
 contables, durante el tiempo que estas exijan.
 
-Si compras y eliminas tu cuenta desde "Mi cuenta", borramos de inmediato tu cuenta, tu teléfono y tus
-direcciones guardadas. Los pedidos quedan en las florerías que los atendieron (son responsables de
+Si compras y eliminas tu cuenta desde "Mi cuenta", borramos de inmediato tu cuenta, tu teléfono, tus
+direcciones guardadas y tus fechas especiales con sus recordatorios (las fechas que compartiste con
+una florería se quedan en esa florería). Una fecha que borras en «Mis fechas especiales» se borra en
+ese momento. Los pedidos quedan en las florerías que los atendieron (son responsables de
 esos datos) sin el vínculo con tu cuenta, y los mensajes que les escribiste sobre esos pedidos se
 quedan ahí sin tu nombre. Tus accesos a "Mi Floral Care" se borran con la cuenta;
 el servicio de cuidado sigue en la florería, y los mensajes que le escribiste se quedan ahí sin tu
