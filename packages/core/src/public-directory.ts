@@ -13,8 +13,9 @@ import {
   occasionFromSlug,
   rankStoresForAddress,
   readCoordinates,
+  parseIsoDate,
   toIsoDate,
-  todayInTimeZone,
+  zonedClock,
   type CatalogOccasion,
   type DeliveryFeeSummary,
   type DirectoryStore,
@@ -42,6 +43,11 @@ interface DirectoryRow {
   default_fee_minor: number;
   fee_tiers: { maxMeters: number; feeMinor: number }[];
   occasions: string[];
+  /** M4-1: come consegna, fino a che ora prende gli ordini per oggi, le chiusure vicine. */
+  offers_delivery: boolean;
+  offers_pickup: boolean;
+  same_day_cutoff_minutes: number | null;
+  closures: { startDate: string; endDate: string }[];
 }
 
 export interface DirectoryStoreDto {
@@ -61,6 +67,9 @@ export interface DirectoryStoreDto {
   /** Primo giorno di consegna e oggi, nell'ora della fioreria (`YYYY-MM-DD`). */
   readonly firstDate: string | null;
   readonly today: string;
+  /** Come consegna la fioreria (M4-1): a domicilio, ritiro in negozio, o tutti e due. */
+  readonly offersDelivery: boolean;
+  readonly offersPickup: boolean;
   /** Costo per l'indirizzo cercato (`exact`) o il riassunto della vetrina. */
   readonly fee: { readonly summary: DeliveryFeeSummary; readonly exact: boolean };
   readonly currency: string;
@@ -84,6 +93,8 @@ interface Listed extends DirectoryStore {
   readonly ordersOnline: boolean;
   readonly firstDate: string | null;
   readonly today: string;
+  readonly offersDelivery: boolean;
+  readonly offersPickup: boolean;
   readonly currency: string;
   readonly defaultFeeMinor: number;
   readonly feeTiers: readonly { readonly maxMeters: number; readonly feeMinor: number }[];
@@ -92,16 +103,26 @@ interface Listed extends DirectoryStore {
 
 async function readDirectory(): Promise<Listed[]> {
   const rows = await getDb().$queryRaw<DirectoryRow[]>`SELECT * FROM app_public_store_directory()`;
+  const now = new Date();
   return (
     rows
       // Una tienda rimasta senza prodotti visibili non serve a chi cerca.
       .filter((row) => row.online_items > 0)
       .map((row) => {
-        // Le stesse regole della testata della vetrina (`public-store.ts`).
-        const today = todayInTimeZone(row.timezone);
+        // Le stesse regole della testata della vetrina (`public-store.ts`), con le chiusure per
+        // data e l'ora limite di oggi (M4-1).
+        const clock = zonedClock(now, row.timezone);
+        const today = clock.today;
         const first = firstOrderableDate(today, {
           minLeadDays: row.min_lead_days,
           closedWeekdays: row.closed_weekdays,
+          closures: row.closures.flatMap((closure) => {
+            const startDate = parseIsoDate(closure.startDate);
+            const endDate = parseIsoDate(closure.endDate);
+            return startDate && endDate ? [{ startDate, endDate }] : [];
+          }),
+          nowMinutes: clock.minutes,
+          sameDayCutoffMinutes: row.same_day_cutoff_minutes,
         });
         return {
           slug: row.slug,
@@ -117,6 +138,8 @@ async function readDirectory(): Promise<Listed[]> {
           ordersOnline: row.orders_enabled && first !== null,
           firstDate: first ? toIsoDate(first) : null,
           today: toIsoDate(today),
+          offersDelivery: row.offers_delivery,
+          offersPickup: row.offers_pickup,
           currency: row.currency,
           defaultFeeMinor: row.default_fee_minor,
           feeTiers: row.fee_tiers,
@@ -138,6 +161,8 @@ function toDto(store: Listed, distanceKm: number | null): DirectoryStoreDto {
     ordersOnline: store.ordersOnline,
     firstDate: store.firstDate,
     today: store.today,
+    offersDelivery: store.offersDelivery,
+    offersPickup: store.offersPickup,
     fee: directoryFee({
       tiers: store.feeTiers,
       defaultFeeMinor: store.defaultFeeMinor,

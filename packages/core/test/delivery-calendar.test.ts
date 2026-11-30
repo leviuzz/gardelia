@@ -1,7 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
-import { addDays, dayOfWeek, toIsoDate, todayInTimeZone, type CalendarDate } from '@floral/domain';
+import {
+  addDays,
+  compareDates,
+  dayOfWeek,
+  firstOrderableDate,
+  toIsoDate,
+  todayInTimeZone,
+  zonedClock,
+  type CalendarDate,
+} from '@floral/domain';
 import {
   ConflictError,
   ForbiddenError,
@@ -11,11 +20,14 @@ import {
   addDeliveryClosure,
   addDeliveryWindow,
   createCatalogItem,
+  getCheckoutForm,
   getDeliverySettings,
   getOnlineStoreSettings,
+  getPublicStore,
   listDeliveryClosures,
   placeMarketplaceOrder,
   removeDeliveryClosure,
+  searchPublicStores,
   setOnlineStorePublished,
   updateDeliverySettings,
   updateDeliveryWindowDays,
@@ -445,5 +457,218 @@ describe('ordini online: modi, ora limite e giorni per accettare', () => {
     }
     await save('delivery');
     expect((await getOnlineStoreSettings(fresh.owner)).fulfillment).toBe('delivery');
+  });
+});
+
+describe('chi compra: il calendario del modulo d’ordine e l’invio', () => {
+  let cal: TestShop;
+  let item: CatalogItemDto;
+  /** Due giorni di fila fra lunedì e venerdì da dopodomani: la chiusura di prova. */
+  let closedFrom: CalendarDate;
+  let closedTo: CalendarDate;
+  let saturday: CalendarDate;
+  let weekday: CalendarDate;
+
+  const orderOn = (day: CalendarDate, extra: Record<string, string> = {}) => ({
+    [`qty.${item.id}`]: '1',
+    fulfillmentMode: 'PICKUP',
+    scheduledDate: toIsoDate(day),
+    window: '09:00-12:00',
+    buyerAddressId: '',
+    contactPhone: '449 555 0101',
+    ...extra,
+  });
+  const send = async (slug: string, form: Record<string, string>) =>
+    placeMarketplaceOrder(await buyer(), slug, form, { fromSearch: false }, deps);
+  const fieldsOf = async (promise: Promise<unknown>) => {
+    const error = await promise.then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(ValidationError);
+    return (error as ValidationError).fieldErrors;
+  };
+  const ramo = (name: string) =>
+    itemInput({
+      name,
+      type: 'BOUQUET',
+      saleUnit: 'PIECE',
+      canonicalFlowerId: null,
+      variety: null,
+      priceMinor: 45000,
+      isOnline: true,
+    });
+
+  beforeAll(async () => {
+    cal = await createTestShop('Florería Calendario Cliente');
+    await openShop(cal, 'Florería Calendario Cliente');
+    await addDeliveryWindow(cal.owner, { start: '16:00', end: '19:00', weekdays: ['6'] });
+    item = await createCatalogItem(cal.owner, ramo('Ramo Sábado'));
+    await setOnlineStorePublished(cal.owner, true);
+    let day = addDays(today(), 2);
+    while (dayOfWeek(day) < 1 || dayOfWeek(day) > 4) day = addDays(day, 1);
+    closedFrom = day;
+    closedTo = addDays(day, 1);
+    await addDeliveryClosure(cal.owner, {
+      startDate: toIsoDate(closedFrom),
+      endDate: toIsoDate(closedTo),
+      note: 'Inventario anual',
+    });
+    saturday = addDays(today(), 1);
+    while (dayOfWeek(saturday) !== 6) saturday = addDays(saturday, 1);
+    weekday = addDays(closedTo, 1);
+    while (dayOfWeek(weekday) < 1 || dayOfWeek(weekday) > 5) weekday = addDays(weekday, 1);
+  });
+
+  it('il calendario: troppo presto, domeniche e chiusure chiuse, le fasce del sabato il sabato', async () => {
+    const form = (await getCheckoutForm(await buyer(), cal.tenant.slug))!;
+    const { calendar } = form.delivery;
+    expect(calendar).toHaveLength(61);
+    expect(calendar[0]).toEqual({ date: iso(0), status: 'too_soon', windows: [] });
+    const dayOf = (date: CalendarDate) => calendar.find((entry) => entry.date === toIsoDate(date))!;
+    expect(dayOf(closedFrom)).toMatchObject({ status: 'closed', windows: [] });
+    expect(dayOf(closedTo)).toMatchObject({ status: 'closed', windows: [] });
+    let sunday = addDays(today(), 1);
+    while (dayOfWeek(sunday) !== 0) sunday = addDays(sunday, 1);
+    expect(dayOf(sunday).status).toBe('closed');
+    expect(dayOf(saturday)).toEqual({
+      date: toIsoDate(saturday),
+      status: 'open',
+      windows: [
+        { start: '09:00', end: '12:00' },
+        { start: '16:00', end: '19:00' },
+      ],
+    });
+    expect(dayOf(weekday).windows).toEqual([{ start: '09:00', end: '12:00' }]);
+    expect(form.delivery).toMatchObject({
+      offersDelivery: true,
+      offersPickup: true,
+      sameDayCutoff: null,
+      acceptDays: 3,
+    });
+    expect(form.delivery.windows).toContainEqual({ start: '16:00', end: '19:00', weekdays: [6] });
+  });
+
+  it('l’invio ricontrolla la chiusura, la fascia del giorno e il modo', async () => {
+    expect(await fieldsOf(send(cal.tenant.slug, orderOn(closedFrom)))).toEqual({
+      scheduledDate: 'checkout_closed_date',
+    });
+    expect(
+      await fieldsOf(send(cal.tenant.slug, orderOn(weekday, { window: '16:00-19:00' }))),
+    ).toEqual({ window: 'checkout_window_not_that_day' });
+    // Il sabato la fascia del sabato va bene.
+    const placed = await send(cal.tenant.slug, orderOn(saturday, { window: '16:00-19:00' }));
+    const order = await withTenantContext(db, cal.owner, (tx) =>
+      tx.order.findFirst({
+        where: { tenantId: cal.owner.tenantId, id: placed.orderId },
+        select: { windowStartMinutes: true, windowEndMinutes: true },
+      }),
+    );
+    expect(order).toEqual({ windowStartMinutes: 960, windowEndMinutes: 1140 });
+
+    // Solo consegna: il ritiro non si sceglie più.
+    await updateOnlineOrderSettings(cal.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '1',
+      fulfillment: 'delivery',
+    });
+    try {
+      expect((await getCheckoutForm(await buyer(), cal.tenant.slug))!.delivery).toMatchObject({
+        offersDelivery: true,
+        offersPickup: false,
+      });
+      expect(await fieldsOf(send(cal.tenant.slug, orderOn(weekday)))).toEqual({
+        fulfillmentMode: 'checkout_mode_unavailable',
+      });
+    } finally {
+      await updateOnlineOrderSettings(cal.owner, {
+        ordersEnabled: 'on',
+        minLeadDays: '1',
+        fulfillment: 'both',
+      });
+    }
+  });
+
+  it('per lo stesso giorno: dopo l’ora limite oggi non si sceglie, né una fascia già iniziata', async () => {
+    const same = await createTestShop('Florería Mismo Día Cliente');
+    await openShop(same, 'Florería Mismo Día Cliente');
+    // Aperta tutti i giorni: oggi conta solo l'ora limite.
+    await updateDeliverySettings(same.owner, { closedWeekdays: [], defaultFee: '80' });
+    await addDeliveryWindow(same.owner, { start: '00:00', end: '00:30' });
+    const sameItem = await createCatalogItem(same.owner, ramo('Ramo Express'));
+    await setOnlineStorePublished(same.owner, true);
+    const todayOrder = (window: string) => ({
+      [`qty.${sameItem.id}`]: '1',
+      fulfillmentMode: 'PICKUP',
+      scheduledDate: iso(0),
+      window,
+      buyerAddressId: '',
+      contactPhone: '449 555 0101',
+    });
+    // Ora limite a mezzanotte: oggi è sempre «dopo l'ora limite».
+    await updateOnlineOrderSettings(same.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '0',
+      sameDayCutoff: '00:00',
+    });
+    const closedToday = (await getCheckoutForm(await buyer(), same.tenant.slug))!;
+    expect(closedToday.delivery.calendar[0]).toMatchObject({ date: iso(0), status: 'past_cutoff' });
+    expect(closedToday.delivery.sameDayCutoff).toBe('00:00');
+    expect(await fieldsOf(send(same.tenant.slug, todayOrder('')))).toEqual({
+      scheduledDate: 'checkout_past_cutoff',
+    });
+    // Fino alle 23:59: oggi si sceglie, ma la fascia da mezzanotte è già iniziata.
+    await updateOnlineOrderSettings(same.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '0',
+      sameDayCutoff: '23:59',
+    });
+    if (zonedClock(new Date(), TZ).minutes < 23 * 60 + 59) {
+      const openToday = (await getCheckoutForm(await buyer(), same.tenant.slug))!;
+      expect(openToday.delivery.calendar[0]!.status).toBe('open');
+      expect(openToday.delivery.calendar[0]!.windows.map((w) => w.start)).not.toContain('00:00');
+      expect(await fieldsOf(send(same.tenant.slug, todayOrder('00:00-00:30')))).toEqual({
+        window: 'checkout_window_started',
+      });
+    }
+  });
+
+  it('la vetrina e la ricerca: il primo giorno salta le chiusure; i modi e la prossima chiusura', async () => {
+    const near = await createTestShop('Florería Cierre Mañana');
+    await openShop(near, 'Florería Cierre Mañana');
+    await createCatalogItem(near.owner, ramo('Ramo Cierre'));
+    await setOnlineStorePublished(near.owner, true);
+    await addDeliveryClosure(near.owner, { startDate: iso(1), endDate: iso(3), note: 'Viaje' });
+    await updateOnlineOrderSettings(near.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '1',
+      fulfillment: 'pickup',
+    });
+    const expected = firstOrderableDate(today(), {
+      minLeadDays: 1,
+      closedWeekdays: [0],
+      closures: [{ startDate: addDays(today(), 1), endDate: addDays(today(), 3) }],
+    })!;
+    expect(compareDates(expected, addDays(today(), 3))).toBeGreaterThan(0);
+
+    const store = (await getPublicStore(near.tenant.slug))!;
+    expect(store.delivery).toMatchObject({
+      firstDate: toIsoDate(expected),
+      offersDelivery: false,
+      offersPickup: true,
+      nextClosure: { startDate: iso(1), endDate: iso(3) },
+    });
+    expect(JSON.stringify(store)).not.toContain('Viaje');
+
+    const found = await searchPublicStores({ city: 'Aguascalientes' });
+    const card = [...found.nearby, ...found.sameCity].find(
+      (entry) => entry.slug === near.tenant.slug,
+    );
+    expect(card).toMatchObject({
+      firstDate: toIsoDate(expected),
+      offersDelivery: false,
+      offersPickup: true,
+      ordersOnline: true,
+    });
   });
 });

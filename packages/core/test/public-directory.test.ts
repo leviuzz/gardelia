@@ -148,6 +148,9 @@ describe('ricerca per indirizzo', () => {
         'fee',
         'firstDate',
         'occasions',
+        // M4-1: come consegna (la vetrina lo mostra già).
+        'offersDelivery',
+        'offersPickup',
         'ordersOnline',
         'today',
       ].sort(),
