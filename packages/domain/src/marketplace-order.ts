@@ -6,9 +6,10 @@
 import { z } from 'zod';
 import { zonedDateTime } from './ai';
 import { arrangeField } from './arrange';
-import { addDays, compareDates, dayOfWeek, type CalendarDate } from './calendar';
+import { addDays, compareDates, dayOfWeek, sameDate, type CalendarDate } from './calendar';
 import { colorChoicesField } from './color-choices';
 import { CUSTOMER_LIMITS, optionalPhoneField } from './customer';
+import { closureOn, type DeliveryClosureRule } from './delivery';
 import type { MarketCountry } from './markets';
 import {
   FULFILLMENT_MODES,
@@ -49,10 +50,14 @@ export const MARKETPLACE_ORDER_LIMITS = {
   /** Anticipo minimo che la fioreria può chiedere (giorni). */
   leadDaysMax: 14,
   /**
-   * Giorni per accettare: dopo (o se intanto arriva il giorno della consegna) l'ordine si annulla
-   * da solo e chi compra lo sa per email. PROPOSTO (ADR-067).
+   * Giorni per accettare di default: dopo (o se intanto arriva il giorno della consegna) l'ordine si
+   * annulla da solo e chi compra lo sa per email. PROPOSTO (ADR-067). Dal marketplace M4-1 ogni
+   * fioreria sceglie da 1 a 3 giorni (`OnlineStore.acceptDays`).
    */
   acceptDays: 3,
+  /** I giorni per accettare che una fioreria può scegliere (M4-1). */
+  acceptDaysMin: 1,
+  acceptDaysMax: 3,
   /**
    * Il promemoria alla fioreria parte dal lavoro giornaliero per gli ordini che si annullerebbero
    * prima del giro dopo (una volta al giorno su Vercel Hobby): entro queste ore.
@@ -194,28 +199,54 @@ export function marketplaceOrderSchema(country: MarketCountry) {
 }
 export type MarketplaceOrderInput = z.infer<ReturnType<typeof marketplaceOrderSchema>>;
 
-export type MarketplaceDateProblem = 'too_soon' | 'too_far' | 'closed_day';
+export type MarketplaceDateProblem =
+  | 'too_soon'
+  | 'too_far'
+  | 'closed_day'
+  /** Una chiusura per data della fioreria (ferie, festivi; M4-1). */
+  | 'closed_date'
+  /** Oggi, dopo l'ora limite degli ordini per lo stesso giorno (M4-1). */
+  | 'past_cutoff';
 
 /** Codice di validazione (testi in `checkout.validation.*`) di un giorno non valido. */
 export const MARKETPLACE_DATE_ERRORS: Record<MarketplaceDateProblem, string> = {
   too_soon: 'checkout_date_too_soon',
   too_far: 'checkout_date_too_far',
   closed_day: 'checkout_closed_day',
+  closed_date: 'checkout_closed_date',
+  past_cutoff: 'checkout_past_cutoff',
 };
+
+/**
+ * Le regole dei giorni di una fioreria per gli ordini online (M4-1, ADR-093): anticipo, giorni
+ * chiusi della settimana, chiusure per data e ora limite per gli ordini di oggi. `today` e
+ * `nowMinutes` sono l'ora della fioreria (`zonedClock`).
+ */
+export interface MarketplaceDayRules {
+  readonly today: CalendarDate;
+  readonly minLeadDays: number;
+  readonly closedWeekdays: readonly number[];
+  /** Ferie e festivi: in quei giorni niente consegne né ritiri. */
+  readonly closures?: readonly DeliveryClosureRule[];
+  /** Minuti dalla mezzanotte di adesso, nel fuso della fioreria. */
+  readonly nowMinutes?: number;
+  /** Fino a che ora (minuti) si prendono gli ordini per oggi; null = senza limite. */
+  readonly sameDayCutoffMinutes?: number | null;
+}
 
 /** Primo giorno che si può scegliere (oggi + anticipo della fioreria). */
 export function earliestMarketplaceDate(today: CalendarDate, minLeadDays: number): CalendarDate {
   return addDays(today, Math.min(Math.max(minLeadDays, 0), MARKETPLACE_ORDER_LIMITS.leadDaysMax));
 }
 
-/** Un giorno di consegna o ritiro per un ordine online: anticipo, limite e giorni di chiusura. */
+/**
+ * Un giorno di consegna o ritiro per un ordine online: anticipo, i 60 giorni, giorni chiusi della
+ * settimana, chiusure per data e, per oggi, l'ora limite. È la sola regola: la usano il calendario
+ * del modulo, l'invio, la vetrina e la ricerca.
+ */
 export function marketplaceDateProblem(
   date: CalendarDate,
-  rules: {
-    readonly today: CalendarDate;
-    readonly minLeadDays: number;
-    readonly closedWeekdays: readonly number[];
-  },
+  rules: MarketplaceDayRules,
 ): MarketplaceDateProblem | null {
   if (compareDates(date, earliestMarketplaceDate(rules.today, rules.minLeadDays)) < 0) {
     return 'too_soon';
@@ -225,6 +256,16 @@ export function marketplaceDateProblem(
   }
   // A differenza del banco (solo un avviso), online la chiusura blocca: nessuno è lì a decidere.
   if (rules.closedWeekdays.includes(dayOfWeek(date))) return 'closed_day';
+  if (rules.closures && closureOn(rules.closures, date)) return 'closed_date';
+  if (
+    sameDate(date, rules.today) &&
+    rules.sameDayCutoffMinutes !== undefined &&
+    rules.sameDayCutoffMinutes !== null &&
+    rules.nowMinutes !== undefined &&
+    rules.nowMinutes >= rules.sameDayCutoffMinutes
+  ) {
+    return 'past_cutoff';
+  }
   return null;
 }
 
@@ -273,15 +314,19 @@ export function pendingOrderClockStart(order: Omit<PendingOrderClock, 'scheduled
 }
 
 /**
- * Fino a quando un ordine online si può accettare: `acceptDays` giorni dopo l'inizio del conto
- * (`pendingOrderClockStart`), ma non oltre la fine del suo giorno di consegna nel fuso della
- * fioreria. È la sola regola della scadenza: la usano l'annullamento automatico, il promemoria e la
- * scadenza mostrata, e le funzioni SQL `app_pending_orders_to_expire` e
- * `app_pending_orders_to_remind` la ripetono (provato da tutti e due i lati).
+ * Fino a quando un ordine online si può accettare: i giorni per accettare della fioreria (da 1 a 3,
+ * M4-1) dopo l'inizio del conto (`pendingOrderClockStart`), ma non oltre la fine del suo giorno di
+ * consegna nel fuso della fioreria. È la sola regola della scadenza: la usano l'annullamento
+ * automatico, il promemoria e la scadenza mostrata, e le funzioni SQL
+ * `app_pending_orders_to_expire` e `app_pending_orders_to_remind` la ripetono (provato da tutti e
+ * due i lati).
  */
-export function pendingOrderDeadline(order: PendingOrderClock, timeZone: string): Date {
-  const clock =
-    pendingOrderClockStart(order).getTime() + MARKETPLACE_ORDER_LIMITS.acceptDays * DAY_MS;
+export function pendingOrderDeadline(
+  order: PendingOrderClock,
+  timeZone: string,
+  acceptDays: number = MARKETPLACE_ORDER_LIMITS.acceptDays,
+): Date {
+  const clock = pendingOrderClockStart(order).getTime() + acceptDays * DAY_MS;
   if (!order.scheduledDate) return new Date(clock);
   const dayEnd = zonedDateTime(addDays(order.scheduledDate, 1), 0, timeZone).getTime();
   return new Date(Math.min(clock, dayEnd));
@@ -295,8 +340,9 @@ export function isPendingOrderExpired(
   order: PendingOrderClock,
   now: Date,
   timeZone: string,
+  acceptDays: number = MARKETPLACE_ORDER_LIMITS.acceptDays,
 ): boolean {
-  return now.getTime() >= pendingOrderDeadline(order, timeZone).getTime();
+  return now.getTime() >= pendingOrderDeadline(order, timeZone, acceptDays).getTime();
 }
 
 /**
