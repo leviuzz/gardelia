@@ -53,44 +53,50 @@ model User {
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
-  sessions                   Session[]
-  twoFactors                 TwoFactor[]
-  accounts                   Account[]
-  memberships                Membership[]                @relation("MembershipUser")
-  invitedMemberships         Membership[]                @relation("MembershipInviter")
-  sentInvitations            Invitation[]                @relation("InvitationInviter")
-  buyerProfile               BuyerProfile?
-  buyerOrders                Order[]                     @relation("BuyerOrders")
+  sessions                    Session[]
+  twoFactors                  TwoFactor[]
+  accounts                    Account[]
+  memberships                 Membership[]                 @relation("MembershipUser")
+  invitedMemberships          Membership[]                 @relation("MembershipInviter")
+  sentInvitations             Invitation[]                 @relation("InvitationInviter")
+  buyerProfile                BuyerProfile?
+  buyerOrders                 Order[]                      @relation("BuyerOrders")
   /// Floral Care, pagina del cliente (ADR-084): i contratti che la persona vede.
-  carePortalAccesses         CarePortalAccess[]          @relation("CarePortalAccessUser")
+  carePortalAccesses          CarePortalAccess[]           @relation("CarePortalAccessUser")
   /// Floral Care, messaggi (ADR-084): quelli scritti dalla persona (restano senza autore se il
   /// conto si elimina) e fin dove li ha letti.
-  careMessages               CareMessage[]               @relation("CareMessageAuthor")
-  carePortalReads            CarePortalRead[]            @relation("CarePortalReadUser")
+  careMessages                CareMessage[]                @relation("CareMessageAuthor")
+  carePortalReads             CarePortalRead[]             @relation("CarePortalReadUser")
   /// Marketplace M3 (ADR-088): i messaggi scritti sugli ordini (restano senza autore se il conto si
   /// elimina) e fin dove chi compra li ha letti.
-  orderMessages              OrderMessage[]              @relation("OrderMessageAuthor")
-  orderPaymentProofs         OrderPaymentProof[]         @relation("OrderPaymentProofBuyer")
-  orderReviews               OrderReview[]               @relation("OrderReviewBuyer")
+  orderMessages               OrderMessage[]               @relation("OrderMessageAuthor")
+  orderPaymentProofs          OrderPaymentProof[]          @relation("OrderPaymentProofBuyer")
+  orderReviews                OrderReview[]                @relation("OrderReviewBuyer")
   /// Marketplace M5 (ADR-089): le richieste dei servizi della vetrina fatte da questa persona.
-  serviceRequests            ServiceRequest[]            @relation("ServiceRequestBuyer")
+  serviceRequests             ServiceRequest[]             @relation("ServiceRequestBuyer")
   /// M5-2: i messaggi scritti sulle richieste (restano senza autore se il conto si elimina) e fin
   /// dove chi le ha fatte li ha letti.
-  serviceRequestMessages     ServiceRequestMessage[]     @relation("ServiceRequestMessageAuthor")
-  serviceRequestBuyerReads   ServiceRequestBuyerRead[]   @relation("ServiceRequestBuyerReadUser")
-  orderBuyerReads            OrderBuyerRead[]            @relation("OrderBuyerReadUser")
-  assistantCases             AssistantCase[]             @relation("AssistantCaseAskedBy")
-  assistantAnswers           AssistantAnswer[]           @relation("AssistantAnswerAskedBy")
-  assistantCreditAllocations AssistantCreditAllocation[] @relation("AssistantCreditGivenBy")
-  assistantCreditRequests    AssistantCreditRequest[]    @relation("AssistantCreditRequestedBy")
-  assistantCreditDecisions   AssistantCreditRequest[]    @relation("AssistantCreditDecidedBy")
-  assistantCreditHolds       AssistantCreditHold[]
-  carePriceChangesSent       CarePriceChange[]           @relation("CarePriceChangeSentBy")
-  carePriceChangesAnswered   CarePriceChange[]           @relation("CarePriceChangeAnsweredBy")
-  carePriceChangesHandled    CarePriceChange[]           @relation("CarePriceChangeHandledBy")
+  serviceRequestMessages      ServiceRequestMessage[]      @relation("ServiceRequestMessageAuthor")
+  serviceRequestBuyerReads    ServiceRequestBuyerRead[]    @relation("ServiceRequestBuyerReadUser")
+  orderBuyerReads             OrderBuyerRead[]             @relation("OrderBuyerReadUser")
+  assistantCases              AssistantCase[]              @relation("AssistantCaseAskedBy")
+  assistantAnswers            AssistantAnswer[]            @relation("AssistantAnswerAskedBy")
+  assistantCreditAllocations  AssistantCreditAllocation[]  @relation("AssistantCreditGivenBy")
+  assistantCreditRequests     AssistantCreditRequest[]     @relation("AssistantCreditRequestedBy")
+  assistantCreditDecisions    AssistantCreditRequest[]     @relation("AssistantCreditDecidedBy")
+  assistantCreditHolds        AssistantCreditHold[]
+  carePriceChangesSent        CarePriceChange[]            @relation("CarePriceChangeSentBy")
+  carePriceChangesAnswered    CarePriceChange[]            @relation("CarePriceChangeAnsweredBy")
+  carePriceChangesHandled     CarePriceChange[]            @relation("CarePriceChangeHandledBy")
   /// M7-1: le consegne degli abbonamenti saltate o rimesse (chi compra o la squadra).
-  subscriptionSkipsCreated   CustomerSubscriptionSkip[]  @relation("SubscriptionSkipCreatedBy")
-  subscriptionSkipsUndone    CustomerSubscriptionSkip[]  @relation("SubscriptionSkipUndoneBy")
+  subscriptionSkipsCreated    CustomerSubscriptionSkip[]   @relation("SubscriptionSkipCreatedBy")
+  subscriptionSkipsUndone     CustomerSubscriptionSkip[]   @relation("SubscriptionSkipUndoneBy")
+  /// M7-2: le pause messe o tolte, i cambi mandati, risposti o gestiti.
+  subscriptionPausesCreated   CustomerSubscriptionPause[]  @relation("SubscriptionPauseCreatedBy")
+  subscriptionPausesEnded     CustomerSubscriptionPause[]  @relation("SubscriptionPauseEndedBy")
+  subscriptionChangesSent     CustomerSubscriptionChange[] @relation("SubscriptionChangeSentBy")
+  subscriptionChangesAnswered CustomerSubscriptionChange[] @relation("SubscriptionChangeAnsweredBy")
+  subscriptionChangesHandled  CustomerSubscriptionChange[] @relation("SubscriptionChangeHandledBy")
 }
 
 model Session {
@@ -442,6 +448,8 @@ model Tenant {
   quoteWeeklyPlans            QuoteWeeklyPlan[]
   customerSubscriptionLines   CustomerSubscriptionLine[]
   customerSubscriptionSkips   CustomerSubscriptionSkip[]
+  customerSubscriptionPauses  CustomerSubscriptionPause[]
+  customerSubscriptionChanges CustomerSubscriptionChange[]
 }
 
 /// Sede operativa. Indirizzo strutturato (mai concatenato in una stringa unica).
@@ -3149,6 +3157,8 @@ model CustomerSubscription {
   serviceRequest  ServiceRequest?               @relation(fields: [tenantId, serviceRequestId], references: [tenantId, id], onDelete: NoAction)
   deliveryLines   CustomerSubscriptionLine[]
   deliverySkips   CustomerSubscriptionSkip[]
+  deliveryPauses  CustomerSubscriptionPause[]
+  deliveryChanges CustomerSubscriptionChange[]
   deliveryOrders  Order[]
   slots           CustomerSubscriptionSlot[]
   /// M6-2b: le date scelte a mano della bozza.
@@ -3272,6 +3282,79 @@ model CustomerSubscriptionSkip {
   @@index([tenantId, subscriptionId, date])
   @@index([createdById])
   @@index([undoneById])
+}
+
+/// M7-2: una pausa di un abbonamento di consegne, messa dalla fioreria o da chi compra: dalla prima
+/// consegna in pausa (`startDate`, compresa) al primo giorno fuori (`resumeDate`, esclusa; NULL =
+/// finché non si riprende). Ripresa prima o annullata prima di cominciare: `resumeDate` spostata e
+/// `endedAt`. L'abbonamento resta attivo e la sua fine non si sposta (PROPOSTO).
+model CustomerSubscriptionPause {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @db.Uuid
+  subscriptionId String    @db.Uuid
+  startDate      DateTime  @db.Date
+  resumeDate     DateTime? @db.Date
+  /// SHOP | BUYER (CHECK nel SQL).
+  createdByKind  String
+  createdById    String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+  endedAt        DateTime?
+  /// SHOP | BUYER: chi l'ha ripresa o annullata.
+  endedByKind    String?
+  endedById      String?   @db.Uuid
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
+  createdBy    User?                @relation("SubscriptionPauseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  endedBy      User?                @relation("SubscriptionPauseEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, subscriptionId, startDate])
+  @@index([createdById])
+  @@index([endedById])
+}
+
+/// M7-2: il cambio che la fioreria propone a un abbonamento di consegne (voci, prezzi, sconto,
+/// costo di consegna, fascia, modo e indirizzo: prima e dopo in JSON, validati dal dominio). Con chi
+/// ha il conto vale solo con il suo sì; con il cliente del banco si applica subito. Uno in attesa
+/// per abbonamento (indice unico parziale nel SQL).
+model CustomerSubscriptionChange {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @db.Uuid
+  subscriptionId   String    @db.Uuid
+  /// PENDING | APPLIED | DECLINED | WITHDRAWN (CHECK nel SQL).
+  status           String    @default("PENDING")
+  /// La versione dei prezzi dell'abbonamento quando è partito: un'altra versione lo rende vecchio.
+  fromVersion      Int
+  before           Json
+  after            Json
+  /// Il messaggio della fioreria per chi compra (facoltativo).
+  message          String?
+  sentById         String?   @db.Uuid
+  sentAt           DateTime  @default(now())
+  answeredAt       DateTime?
+  answeredByUserId String?   @db.Uuid
+  declineReason    String?
+  /// Il «no» gestito dalla fioreria: tenuto com'era o un altro cambio mandato.
+  handledAt        DateTime?
+  handledById      String?   @db.Uuid
+  appliedAt        DateTime?
+  /// La prima consegna con le condizioni nuove (senza ordine quando è stato applicato).
+  effectiveFrom    DateTime? @db.Date
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
+  sentBy       User?                @relation("SubscriptionChangeSentBy", fields: [sentById], references: [id], onDelete: SetNull)
+  answeredBy   User?                @relation("SubscriptionChangeAnsweredBy", fields: [answeredByUserId], references: [id], onDelete: SetNull)
+  handledBy    User?                @relation("SubscriptionChangeHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, subscriptionId])
+  @@index([tenantId, status])
+  @@index([sentById])
+  @@index([answeredByUserId])
+  @@index([handledById])
 }
 
 /// Le fasce scelte per il calendario del contratto (una per le mensili, una per giorno per quella

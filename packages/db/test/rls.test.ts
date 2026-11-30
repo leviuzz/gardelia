@@ -2629,7 +2629,10 @@ describe('richieste dei servizi: la guardia di chi compra (ADR-089)', () => {
       'CareBookingRequest',
       // M7-1: l'abbonamento della richiesta, le sue voci e i salti; il piano del preventivo.
       'CustomerSubscription',
+      // M7-2: le pause e i cambi dell'abbonamento, tramite l'abbonamento.
+      'CustomerSubscriptionChange',
       'CustomerSubscriptionLine',
+      'CustomerSubscriptionPause',
       'CustomerSubscriptionSkip',
       'Quote',
       'QuoteLine',
@@ -4832,6 +4835,68 @@ describe('M7-1: «Fiori ogni settimana», gli abbonamenti di consegne (ADR-095)'
       }),
     );
 
+  /** M7-2: una pausa (fixture nel contesto della fioreria). */
+  const pause = (
+    sub: { tenantId: string; subscriptionId: string },
+    start: string,
+    resume: string | null,
+    data: Record<string, unknown> = {},
+  ) =>
+    withTenantContext(db, ctx(sub.tenantId), (tx) =>
+      tx.customerSubscriptionPause.create({
+        data: {
+          tenantId: sub.tenantId,
+          subscriptionId: sub.subscriptionId,
+          startDate: new Date(`${start}T00:00:00Z`),
+          resumeDate: resume === null ? null : new Date(`${resume}T00:00:00Z`),
+          createdByKind: 'SHOP',
+          ...data,
+        },
+        select: { id: true },
+      }),
+    );
+
+  /** M7-2: le condizioni di una consegna come le salva il cambio (JSON). */
+  const terms = (totalMinor: number) => ({
+    lines: [
+      {
+        ref: null,
+        kind: 'CUSTOM',
+        description: 'Ramo',
+        quantity: 1,
+        unitPriceMinor: totalMinor,
+        lineTotalMinor: totalMinor,
+      },
+    ],
+    subtotalMinor: totalMinor,
+    discountMinor: 0,
+    deliveryFeeMinor: 0,
+    taxMinor: 0,
+    totalMinor,
+    window: null,
+    mode: 'PICKUP',
+    address: null,
+  });
+
+  /** M7-2: un cambio della fioreria (fixture nel contesto della fioreria). */
+  const change = (
+    sub: { tenantId: string; subscriptionId: string },
+    data: Record<string, unknown> = {},
+  ) =>
+    withTenantContext(db, ctx(sub.tenantId), (tx) =>
+      tx.customerSubscriptionChange.create({
+        data: {
+          tenantId: sub.tenantId,
+          subscriptionId: sub.subscriptionId,
+          fromVersion: 1,
+          before: terms(65000),
+          after: terms(70000),
+          ...data,
+        },
+        select: { id: true },
+      }),
+    );
+
   /** Oggi nel fuso delle fiorerie di prova ("AAAA-MM-GG"), letto dal database come la funzione. */
   async function shopToday(): Promise<string> {
     const [row] = await db.$queryRaw<{ today: string }[]>`
@@ -5338,6 +5403,8 @@ describe('M7-1: «Fiori ogni settimana», gli abbonamenti di consegne (ADR-095)'
     });
     await skip(sub, '2027-01-14', { reason: 'BUYER', createdById: owner.id });
     await deliveryOrder(sub, '2027-01-07');
+    await pause(sub, '2027-01-21', null, { createdByKind: 'BUYER', createdById: owner.id });
+    await change(sub, { status: 'PENDING' });
     await withSystemContext(db, { reason: 'test: archive shop' }, (tx) =>
       tx.tenant.update({
         where: { id: shop.tenantId },
@@ -5364,7 +5431,220 @@ describe('M7-1: «Fiori ogni settimana», gli abbonamenti di consegne (ADR-095)'
       skips: await tx.customerSubscriptionSkip.count({ where: { tenantId: shop.tenantId } }),
       plans: await tx.quoteWeeklyPlan.count({ where: { tenantId: shop.tenantId } }),
       orders: await tx.order.count({ where: { tenantId: shop.tenantId } }),
+      pauses: await tx.customerSubscriptionPause.count({ where: { tenantId: shop.tenantId } }),
+      changes: await tx.customerSubscriptionChange.count({ where: { tenantId: shop.tenantId } }),
     }));
-    expect(left).toEqual({ subscriptions: 0, lines: 0, skips: 0, plans: 0, orders: 0 });
+    expect(left).toEqual({
+      subscriptions: 0,
+      lines: 0,
+      skips: 0,
+      plans: 0,
+      orders: 0,
+      pauses: 0,
+      changes: 0,
+    });
+  });
+  it('M7-2, le pause: chi l’ha messa, la fine con chi e il ritorno, vuota solo se annullata', async () => {
+    const sub = await weeklySubscription(tenantA.tenantId, null);
+    await expect(pause(sub, '2027-01-14', '2027-02-04')).resolves.toBeTruthy();
+    await expect(pause(sub, '2027-03-04', null, { createdByKind: 'BUYER' })).resolves.toBeTruthy();
+    const rejected = [
+      { start: '2027-01-14', resume: null, data: { createdByKind: 'NOBODY' } },
+      { start: '2027-01-14', resume: '2027-01-07', data: {} },
+      // Vuota senza la fine: no.
+      { start: '2027-01-14', resume: '2027-01-14', data: {} },
+      // Finita senza chi l'ha finita, o senza il giorno di ritorno.
+      { start: '2027-01-14', resume: '2027-01-21', data: { endedAt: new Date() } },
+      { start: '2027-01-14', resume: null, data: { endedAt: new Date(), endedByKind: 'SHOP' } },
+    ];
+    for (const row of rejected) {
+      await expect(pause(sub, row.start, row.resume, row.data)).rejects.toThrow(
+        /CustomerSubscriptionPause_values_check/,
+      );
+    }
+    await expect(
+      pause(sub, '2027-04-01', '2027-04-01', { endedAt: new Date(), endedByKind: 'SHOP' }),
+    ).resolves.toBeTruthy();
+  });
+
+  it('M7-2, i cambi: gli stati e i loro campi, uno in attesa per abbonamento', async () => {
+    const sub = await weeklySubscription(tenantA.tenantId, null);
+    const first = await change(sub);
+    // Un secondo in attesa no; ritirato il primo, sì.
+    await expect(change(sub)).rejects.toThrow(/CustomerSubscriptionChange_pending_key/);
+    await withTenantContext(db, ctx(sub.tenantId), (tx) =>
+      tx.customerSubscriptionChange.update({
+        where: { id: first.id, tenantId: sub.tenantId },
+        data: { status: 'WITHDRAWN' },
+      }),
+    );
+    await expect(change(sub)).resolves.toBeTruthy();
+    const rejected: Record<string, unknown>[] = [
+      { status: 'MAYBE' },
+      { status: 'WITHDRAWN', after: [] },
+      { status: 'WITHDRAWN', fromVersion: 0 },
+      { status: 'WITHDRAWN', message: ' con spazi ' },
+      // Il motivo solo nel «no»; il «no» con la risposta; applicato con il giorno.
+      { status: 'WITHDRAWN', declineReason: 'Muy caro' },
+      { status: 'DECLINED' },
+      { status: 'APPLIED', answeredAt: new Date() },
+      { status: 'WITHDRAWN', appliedAt: new Date() },
+      { status: 'WITHDRAWN', effectiveFrom: new Date('2027-01-14T00:00:00Z') },
+      { status: 'APPLIED', appliedAt: new Date(), handledAt: new Date() },
+    ];
+    for (const data of rejected) {
+      await expect(change(sub, data)).rejects.toThrow(/CustomerSubscriptionChange_values_check/);
+    }
+    await expect(
+      change(sub, {
+        status: 'DECLINED',
+        answeredAt: new Date(),
+        declineReason: 'Muy caro',
+        handledAt: new Date(),
+      }),
+    ).resolves.toBeTruthy();
+    await expect(
+      change(sub, {
+        status: 'APPLIED',
+        appliedAt: new Date(),
+        effectiveFrom: new Date('2027-01-14T00:00:00Z'),
+      }),
+    ).resolves.toBeTruthy();
+    // L'abbonamento di un'altra fioreria no (la FK composita).
+    const other = await weeklySubscription(tenantB.tenantId, null);
+    await expect(
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.customerSubscriptionPause.create({
+          data: {
+            tenantId: tenantA.tenantId,
+            subscriptionId: other.subscriptionId,
+            startDate: new Date('2027-01-14T00:00:00Z'),
+            createdByKind: 'SHOP',
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('M7-2, la guardia: chi compra vede e tocca solo pause e cambi del suo abbonamento', async () => {
+    const buyer = await createTestUser(db);
+    const stranger = await createTestUser(db);
+    const mine = await weeklySubscription(tenantA.tenantId, buyer);
+    const another = await weeklySubscription(tenantA.tenantId, stranger);
+    const counter = await weeklySubscription(tenantA.tenantId, null);
+    for (const sub of [mine, another, counter]) {
+      await pause(sub, '2027-01-14', '2027-01-28');
+      await change(sub);
+    }
+    const scope = { tenantId: tenantA.tenantId, userId: buyer.id, requestId: mine.requestId! };
+    const seen = await withBuyerRequestContext(db, scope, async (tx) => {
+      const where = { where: { tenantId: tenantA.tenantId } };
+      const pauses = await tx.customerSubscriptionPause.findMany({
+        ...where,
+        select: { subscriptionId: true },
+      });
+      const changes = await tx.customerSubscriptionChange.findMany({
+        ...where,
+        select: { subscriptionId: true },
+      });
+      const touched = await tx.customerSubscriptionChange.updateMany({
+        where: {
+          tenantId: tenantA.tenantId,
+          subscriptionId: { in: [another.subscriptionId, counter.subscriptionId] },
+        },
+        data: { status: 'WITHDRAWN' },
+      });
+      // La sua pausa la mette (e la sua risposta la scrive).
+      await tx.customerSubscriptionPause.create({
+        data: {
+          tenantId: tenantA.tenantId,
+          subscriptionId: mine.subscriptionId,
+          startDate: new Date('2027-03-04T00:00:00Z'),
+          createdByKind: 'BUYER',
+          createdById: buyer.id,
+        },
+      });
+      const answered = await tx.customerSubscriptionChange.updateMany({
+        where: { tenantId: tenantA.tenantId, subscriptionId: mine.subscriptionId },
+        data: { status: 'DECLINED', answeredAt: new Date(), answeredByUserId: buyer.id },
+      });
+      return {
+        pauses: pauses.map((row) => row.subscriptionId),
+        changes: changes.map((row) => row.subscriptionId),
+        touched: touched.count,
+        answered: answered.count,
+      };
+    });
+    expect(seen).toEqual({
+      pauses: [mine.subscriptionId],
+      changes: [mine.subscriptionId],
+      touched: 0,
+      answered: 1,
+    });
+    // Sull'abbonamento di un altro (o del banco) non scrive niente.
+    for (const sub of [another, counter]) {
+      await expect(
+        withBuyerRequestContext(db, scope, (tx) =>
+          tx.customerSubscriptionPause.create({
+            data: {
+              tenantId: tenantA.tenantId,
+              subscriptionId: sub.subscriptionId,
+              startDate: new Date('2027-03-04T00:00:00Z'),
+              createdByKind: 'BUYER',
+            },
+          }),
+        ),
+      ).rejects.toThrow();
+    }
+  });
+
+  it('M7-2, «Descargar mis datos»: le pause e i cambi dei suoi abbonamenti, il motivo solo suo', async () => {
+    const buyer = await createTestUser(db);
+    const stranger = await createTestUser(db);
+    const mine = await weeklySubscription(tenantA.tenantId, buyer);
+    const another = await weeklySubscription(tenantA.tenantId, stranger);
+    await pause(mine, '2027-01-14', '2027-01-28', {
+      createdByKind: 'BUYER',
+      createdById: buyer.id,
+    });
+    await pause(another, '2027-01-14', null);
+    await change(mine, {
+      status: 'DECLINED',
+      answeredAt: new Date(),
+      answeredByUserId: buyer.id,
+      declineReason: 'Prefiero el precio de antes',
+    });
+    await change(another);
+    const seen = await withUserContext(db, buyer.id, async (tx) => ({
+      pauses: await tx.$queryRaw<
+        { number: number; start_date: Date; resume_date: Date | null; created_by_kind: string }[]
+      >`SELECT number, start_date, resume_date, created_by_kind
+        FROM app_buyer_subscription_pauses()`,
+      changes: await tx.$queryRaw<
+        {
+          status: string;
+          decline_reason: string | null;
+          total_before_minor: number;
+          total_after_minor: number;
+        }[]
+      >`SELECT status, decline_reason, total_before_minor, total_after_minor
+        FROM app_buyer_subscription_changes()`,
+    }));
+    expect(seen.pauses).toHaveLength(1);
+    expect(seen.pauses[0]).toMatchObject({ created_by_kind: 'BUYER' });
+    expect(seen.pauses[0]!.start_date.toISOString().slice(0, 10)).toBe('2027-01-14');
+    expect(seen.changes).toEqual([
+      {
+        status: 'DECLINED',
+        decline_reason: 'Prefiero el precio de antes',
+        total_before_minor: 65000,
+        total_after_minor: 70000,
+      },
+    ]);
+    const nobody = await withTenantContext(db, ctx(tenantA.tenantId), async (tx) => [
+      ...(await tx.$queryRaw<unknown[]>`SELECT * FROM app_buyer_subscription_pauses()`),
+      ...(await tx.$queryRaw<unknown[]>`SELECT * FROM app_buyer_subscription_changes()`),
+    ]);
+    expect(nobody).toEqual([]);
   });
 });
