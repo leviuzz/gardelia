@@ -1893,6 +1893,9 @@ model Order {
   /// La prima risposta della fioreria a un ordine online (M8-2, ADR-094): accetta, rifiuta, chiedi
   /// conferma o proponi una data. Per i Report («tempo di risposta»); NULL senza risposta.
   firstResponseAt        DateTime?
+  /// «Ripeti l'ordine» (M8-2, ADR-094): l'ordine da cui nasce questa bozza, della stessa fioreria.
+  /// La bozza riparte dal suo modo, indirizzo e chi riceve, e lo dice («Da PED-0042»).
+  repeatedFromOrderId    String?            @db.Uuid
   /// Registro d'inventario con cui si sono scaricati i materiali quando l'ordine è diventato
   /// "Listo" (ADR-071); NULL finché non si scarica (o se niente si controlla).
   inventoryEntryId       String?            @db.Uuid
@@ -1911,6 +1914,8 @@ model Order {
   inventoryEntry       InventoryEntry?       @relation(fields: [tenantId, inventoryEntryId], references: [tenantId, id], onDelete: Restrict)
   inventoryReservation InventoryReservation? @relation(fields: [tenantId, inventoryReservationId], references: [tenantId, id], onDelete: Restrict)
   promoEmail           OccasionPromoEmail?   @relation(fields: [tenantId, promoEmailId], references: [tenantId, id], onDelete: NoAction)
+  repeatedFrom         Order?                @relation("OrderRepeats", fields: [tenantId, repeatedFromOrderId], references: [tenantId, id], onDelete: NoAction)
+  repeats              Order[]               @relation("OrderRepeats")
   lines                OrderLine[]
   payments             OrderPayment[]
   events               OrderStatusEvent[]
@@ -1938,6 +1943,7 @@ model Order {
   @@index([tenantId, customerId])
   @@index([tenantId, assignedMembershipId])
   @@index([tenantId, promoEmailId])
+  @@index([tenantId, repeatedFromOrderId])
 }
 
 /// Righe dell'ordine: stesse regole e snapshot delle righe del preventivo (`QuoteLineKind`).

@@ -3,13 +3,16 @@ import { getTranslations } from 'next-intl/server';
 import type { TenantRoutes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
-/** Le viste dei Pedidos (ADR-057, ADR-058): elenco, giorno ("Hoy salen"), ruta e mese. */
+/**
+ * Le viste dei Pedidos (ADR-057, ADR-058): elenco, giorno ("Hoy salen"), ruta, mese e (M8-2) le
+ * opinioni dei clienti. A 320 px le schede vanno a capo.
+ */
 export async function OrdersTabs({
   routes,
   current,
 }: {
   readonly routes: TenantRoutes;
-  readonly current: 'list' | 'day' | 'route' | 'calendar';
+  readonly current: 'list' | 'day' | 'route' | 'calendar' | 'reviews';
 }) {
   const t = await getTranslations('orders.tabs');
   const tabs = [
@@ -17,11 +20,12 @@ export async function OrdersTabs({
     { key: 'day', href: routes.orders.day() },
     { key: 'route', href: routes.orders.route() },
     { key: 'calendar', href: routes.orders.calendar() },
+    { key: 'reviews', href: routes.orders.reviews() },
   ] as const;
   return (
     <nav
       aria-label={t('label')}
-      className="flex gap-1 rounded-xl bg-muted p-1 sm:w-fit print:hidden"
+      className="flex flex-wrap gap-1 rounded-xl bg-muted p-1 sm:w-fit print:hidden"
     >
       {tabs.map((tab) => (
         <Link
@@ -29,7 +33,7 @@ export async function OrdersTabs({
           href={tab.href}
           aria-current={current === tab.key ? 'page' : undefined}
           className={cn(
-            'flex-1 rounded-lg px-4 py-1.5 text-center text-sm font-medium transition-colors sm:flex-none',
+            'grow rounded-lg px-3 py-1.5 text-center text-sm font-medium whitespace-nowrap transition-colors sm:grow-0 sm:px-4',
             current === tab.key
               ? 'bg-card text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground',

@@ -206,6 +206,9 @@ describe('«Ripeti l’ordine» della fioreria', () => {
         addressLine1: 'Av. Madero 120',
         postalCode: '20000',
       });
+      // La bozza ricorda da dove nasce (la pagina riparte dai suoi dati e lo dice).
+      expect(draft.repeatedFrom).toEqual({ id: source, numberLabel: original.numberLabel });
+      expect(original.repeatedFrom).toBeNull();
       expect(
         draft.lines.map((line) => [line.description, line.quantity, line.unitPriceMinor]),
       ).toEqual([

@@ -203,6 +203,8 @@ export async function repeatOrder(ctx: TenantContext, orderId: string): Promise<
         totalMinor: subtotalMinor,
         paymentStatus: orderPaymentStatus(0, subtotalMinor),
         acquisitionSource: customer.acquisitionSource,
+        // La bozza ricorda da dove nasce: riparte da modo, indirizzo e chi riceve di quell'ordine.
+        repeatedFromOrderId: source.id,
         createdById: ctx.userId,
       },
       select: { id: true },

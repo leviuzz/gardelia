@@ -36,6 +36,7 @@ import {
   openBuyerAccount,
   placeMarketplaceOrder,
   purgeDeletedTenants,
+  repeatOrder,
   requestTenantDeletion,
   resolveTenantContext,
   restoreTenant,
@@ -329,6 +330,8 @@ describe('cancellazione definitiva (manutenzione)', () => {
         },
       });
     });
+    // M8-2: una bozza di «Ripeti l'ordine» punta all'ordine di prima: vanno via insieme.
+    await repeatOrder(shop.owner, orderId);
     // M3-3: una prova di pagamento confermata (con la foto) e dei contanti confermati vanno via con
     // la fioreria, anche se puntano a un pagamento e a un membro.
     const proofKeys = [

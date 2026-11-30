@@ -1378,7 +1378,9 @@
       "carePriceDeclined": "{count, plural, one {# cliente ha detto no al prezzo nuovo} other {# clienti hanno detto no al prezzo nuovo}}",
       "carePriceDeclinedLink": "Vedi i contratti",
       "careAssistantPacks": "{count, plural, one {# cliente chiede domande dell'Assistente delle piante} other {# clienti chiedono domande dell'Assistente delle piante}}",
-      "careAssistantPacksLink": "Vedi i contratti"
+      "careAssistantPacksLink": "Vedi i contratti",
+      "reviewsToAnswer": "{count, plural, one {# opinione da rispondere} other {# opinioni da rispondere}}",
+      "reviewsToAnswerLink": "Rispondi"
     }
   },
   "activity": {
@@ -2844,7 +2846,8 @@
       "list": "Elenco",
       "day": "Giorno",
       "calendar": "Calendario",
-      "route": "Percorso"
+      "route": "Percorso",
+      "reviews": "Opinioni"
     },
     "day": {
       "title": "Ordini del giorno",
@@ -3181,6 +3184,78 @@
       "removeBody": "L'ordine perde lo sconto del codice e il codice torna libero. Se l'ordine è da accettare, il cliente conferma il totale nuovo.",
       "removed": "Codice tolto",
       "summary": "Sconto ({code})"
+    },
+    "review": {
+      "title": "Opinione del cliente",
+      "starsLabel": "{rating} stelle su 5",
+      "anonymous": "Cliente",
+      "noComment": "Solo le stelle, senza commento.",
+      "hiddenByGardelia": "Gardelia ha nascosto questa opinione: non si vede nel negozio e non conta nella media.",
+      "keptByGardelia": "Gardelia ha visto la segnalazione e ha lasciato l'opinione nel negozio.",
+      "reportedOn": "Segnalata a Gardelia il {date}: {reason}. Resta visibile finché Gardelia non decide.",
+      "reasons": {
+        "OFFENSIVE": "Linguaggio offensivo",
+        "PERSONAL_DATA": "Contiene dati personali",
+        "NOT_ABOUT_ORDER": "Non parla di questo ordine",
+        "OTHER": "Altro motivo"
+      },
+      "replyTitle": "La tua risposta",
+      "repliedOn": "Pubblicata il {date}",
+      "reply": "Rispondi",
+      "replyChange": "Cambia risposta",
+      "replyRemove": "Togli risposta",
+      "replyRemoveTitle": "Togliere la risposta?",
+      "replyRemoveBody": "Non si vedrà più nel negozio. Puoi scriverne un'altra quando vuoi.",
+      "waitingReply": "Senza risposta",
+      "replyDialogTitle": "Rispondi all'opinione",
+      "replyDialogBody": "La risposta è pubblica: si vede nel negozio sotto l'opinione, e il cliente la legge nel suo ordine.",
+      "replyLabel": "Risposta",
+      "replyHint": "Fino a 500 caratteri. La leggono i tuoi clienti.",
+      "replySave": "Pubblica risposta",
+      "report": "Segnala a Gardelia",
+      "reportTitle": "Segnala a Gardelia",
+      "reportBody": "Gardelia legge la segnalazione e decide se nascondere l'opinione; intanto resta visibile. Un'opinione si segnala una volta sola.",
+      "reportReason": "Motivo",
+      "reportNote": "Nota per Gardelia",
+      "reportNoteHint": "Obbligatoria con «Altro motivo». La legge solo Gardelia. Fino a 300 caratteri.",
+      "reportSend": "Invia segnalazione",
+      "replied": "Risposta pubblicata",
+      "replyRemoved": "Risposta tolta",
+      "reported": "Segnalazione inviata a Gardelia"
+    },
+    "repeat": {
+      "button": "Ripeti l'ordine",
+      "title": "Ripetere l'ordine {number}?",
+      "body": "Nasce una bozza per lo stesso cliente con gli stessi prodotti ai prezzi di oggi (quelli non più disponibili si saltano), con consegna o ritiro, indirizzo e chi riceve. Giorno, fascia e biglietto li scegli confermando la bozza.",
+      "confirm": "Crea la bozza",
+      "draftFrom": "Bozza da «Ripeti l'ordine» di {number}: prodotti ai prezzi di oggi; consegna o ritiro, indirizzo e chi riceve come allora. Giorno, fascia e biglietto si scelgono confermando.",
+      "draftFromLink": "Vedi l'ordine di prima",
+      "skipped": "{count, plural, one {# prodotto non si è ripetuto: non è più disponibile.} other {# prodotti non si sono ripetuti: non sono più disponibili.}}",
+      "fromOrder": "Ripetuto da {number}"
+    },
+    "reviews": {
+      "title": "Opinioni dei clienti",
+      "subtitle": "Le opinioni sugli ordini del negozio online. Rispondi a quelle con un commento: la risposta si vede nel negozio.",
+      "averageLabel": "{average} stelle su 5",
+      "summary": "{average} di media · {count, plural, one {# opinione visibile} other {# opinioni visibili}}",
+      "summaryFew": "La media compare (anche nel negozio) da {from} opinioni visibili in su.",
+      "filtersLabel": "Filtra le opinioni",
+      "filterCount": "{label} ({count})",
+      "filters": {
+        "all": "Tutte",
+        "to_answer": "Da rispondere",
+        "reported": "Segnalate"
+      },
+      "empty": {
+        "all": "Ancora nessuna opinione",
+        "to_answer": "Niente da rispondere",
+        "reported": "Nessuna opinione segnalata"
+      },
+      "emptyBody": "I clienti scrivono l'opinione dal loro conto dopo la consegna o il ritiro di un ordine online; il giorno dopo arriva loro un'email che lo ricorda.",
+      "hiddenBadge": "Nascosta da Gardelia",
+      "reportedBadge": "Segnalata",
+      "repliedBadge": "Con risposta",
+      "toAnswerBadge": "Da rispondere"
     }
   },
   "plans": {
@@ -6129,6 +6204,66 @@
       "open": "Ancora da incassare di quegli addebiti",
       "overdue": "{count, plural, one {# addebito scaduto} other {# addebiti scaduti}}: {amount}",
       "toCharges": "Vedi Incassi"
+    },
+    "tabs": {
+      "label": "Viste dei report",
+      "sales": "Vendite",
+      "online": "Negozio online"
+    },
+    "online": {
+      "title": "Negozio online",
+      "subtitle": "Come va il negozio online nel periodo: vendite per canale, ordini arrivati, risposte, codici e opinioni.",
+      "duration": {
+        "minutes": "{minutes} min",
+        "hours": "{hours} h",
+        "hoursMinutes": "{hours} h {minutes} min",
+        "days": "{days} g",
+        "daysHours": "{days} g {hours} h"
+      },
+      "kpi": {
+        "onlineSales": "Vendite dal negozio online",
+        "orders": "{count, plural, one {# ordine consegnato o ritirato} other {# ordini consegnati o ritirati}}",
+        "arrived": "Ordini online arrivati",
+        "accepted": "{count, plural, one {# accettato} other {# accettati}}",
+        "response": "Prima risposta (mediana)",
+        "withinDay": "{count} su {answered} entro {hours} ore",
+        "noResponse": "Ancora nessuna risposta nel periodo",
+        "reviews": "Opinioni (media)",
+        "reviewsCount": "{count, plural, =0 {Nessuna opinione nel periodo} one {# opinione nel periodo} other {# opinioni nel periodo}}"
+      },
+      "channels": {
+        "title": "Vendite per canale",
+        "subtitle": "Ordini consegnati o ritirati nel periodo (per giorno di consegna).",
+        "COUNTER": "Dalla fioreria (banco, telefono, WhatsApp)",
+        "ONLINE": "Dal negozio online",
+        "REQUEST": "Dalle richieste dei servizi",
+        "orders": "({count, plural, one {# ordine} other {# ordini}})",
+        "fromGardelia": "Di cui clienti arrivati da Gardelia",
+        "fromGardeliaHint": "Clienti arrivati da Gardelia: quelli nati da un ordine o da una richiesta dal negozio online (l'origine nella scheda del cliente)."
+      },
+      "outcomes": {
+        "title": "Ordini online arrivati",
+        "subtitle": "{count, plural, one {# ordine arrivato} other {# ordini arrivati}} nel periodo, e com'è andata.",
+        "PENDING": "Ancora da accettare",
+        "ACCEPTED": "Accettati",
+        "CANCELLED_AFTER": "Annullati dopo l'accettazione",
+        "DECLINED": "Rifiutati",
+        "EXPIRED": "Scaduti (nessuno li ha accettati)",
+        "WITHDRAWN": "Annullati dal cliente prima della risposta"
+      },
+      "promo": {
+        "title": "Codici delle promo usati online",
+        "subtitle": "Ordini online arrivati nel periodo e accettati, con il codice di una promo.",
+        "orders": "Ordini con un codice",
+        "discount": "Sconto dato"
+      },
+      "reviewsCard": {
+        "title": "Opinioni",
+        "subtitle": "Le opinioni visibili scritte nel periodo.",
+        "none": "Nessuna opinione nel periodo.",
+        "averageLabel": "{average} stelle su 5 di media",
+        "stars": "{rating, plural, one {# stella} other {# stelle}}"
+      }
     }
   },
   "duration": {

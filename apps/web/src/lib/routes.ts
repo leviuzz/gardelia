@@ -88,6 +88,9 @@ export function tenantRoutes(slug: string) {
     /** Reportes (ADR-080): `mes` = AAAA-MM oppure `ano` = AAAA; senza = il mese di oggi. */
     reports: (query?: { readonly mes?: string; readonly ano?: string }) =>
       withQuery(`${home}/reports`, query),
+    /** M8-2: Report → «Negozio online», stesso mese o anno dei Report. */
+    reportsOnline: (query?: { readonly mes?: string; readonly ano?: string }) =>
+      withQuery(`${home}/reports/online`, query),
     /** Calendario delle date speciali dei clienti (`view`: month, week, day, agenda). */
     calendar: (query?: { readonly view?: string; readonly date?: string }) =>
       withQuery(`${home}/calendar`, query),
@@ -174,6 +177,11 @@ export function tenantRoutes(slug: string) {
         withQuery(`${orders}/${segment(orderId)}/proofs/${segment(proofId)}`, {
           size: options?.thumb ? 'thumb' : undefined,
         }),
+      /** M8-2: l'opinione del cliente nella pagina dell'ordine (l'email ai gestori porta qui). */
+      review: (orderId: string) => `${orders}/${segment(orderId)}#opinion`,
+      /** M8-2: Ordini → «Opinioni» (`filtro`: all, to_answer, reported; `pagina`). */
+      reviews: (query?: { readonly filtro?: string; readonly pagina?: string }) =>
+        withQuery(`${orders}/reviews`, query),
     },
     /** Inventario (ADR-060): existencias, prodotti da controllare, scheda e movimenti. */
     inventory: {

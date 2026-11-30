@@ -1378,7 +1378,9 @@
       "carePriceDeclined": "{count, plural, one {# customer said no to the new price} other {# customers said no to the new price}}",
       "carePriceDeclinedLink": "See contracts",
       "careAssistantPacks": "{count, plural, one {# customer is requesting plant assistant questions} other {# customers are requesting plant assistant questions}}",
-      "careAssistantPacksLink": "See contracts"
+      "careAssistantPacksLink": "See contracts",
+      "reviewsToAnswer": "{count, plural, one {# review to answer} other {# reviews to answer}}",
+      "reviewsToAnswerLink": "Answer"
     }
   },
   "activity": {
@@ -2844,7 +2846,8 @@
       "list": "List",
       "day": "Day",
       "calendar": "Calendar",
-      "route": "Route"
+      "route": "Route",
+      "reviews": "Reviews"
     },
     "day": {
       "title": "Orders for the day",
@@ -3181,6 +3184,78 @@
       "removeBody": "The order loses the code's discount and the code becomes free again. If the order is waiting for you, the customer confirms the new total.",
       "removed": "Code removed",
       "summary": "Discount ({code})"
+    },
+    "review": {
+      "title": "Customer review",
+      "starsLabel": "{rating} out of 5 stars",
+      "anonymous": "Customer",
+      "noComment": "Stars only, no comment.",
+      "hiddenByGardelia": "Gardelia hid this review: it isn't shown in the store and doesn't count in the average.",
+      "keptByGardelia": "Gardelia looked at the report and kept the review in the store.",
+      "reportedOn": "Reported to Gardelia on {date}: {reason}. It stays visible until Gardelia decides.",
+      "reasons": {
+        "OFFENSIVE": "Offensive language",
+        "PERSONAL_DATA": "Contains personal data",
+        "NOT_ABOUT_ORDER": "Not about this order",
+        "OTHER": "Other reason"
+      },
+      "replyTitle": "Your reply",
+      "repliedOn": "Published on {date}",
+      "reply": "Reply",
+      "replyChange": "Edit reply",
+      "replyRemove": "Remove reply",
+      "replyRemoveTitle": "Remove the reply?",
+      "replyRemoveBody": "It won't show in the store any more. You can write another one any time.",
+      "waitingReply": "No reply yet",
+      "replyDialogTitle": "Reply to the review",
+      "replyDialogBody": "The reply is public: it shows in the store under the review, and the customer reads it in their order.",
+      "replyLabel": "Reply",
+      "replyHint": "Up to 500 characters. Your customers read it.",
+      "replySave": "Publish reply",
+      "report": "Report to Gardelia",
+      "reportTitle": "Report to Gardelia",
+      "reportBody": "Gardelia reads the report and decides whether to hide the review; until then it stays visible. A review can be reported only once.",
+      "reportReason": "Reason",
+      "reportNote": "Note for Gardelia",
+      "reportNoteHint": "Required with «Other reason». Only Gardelia reads it. Up to 300 characters.",
+      "reportSend": "Send report",
+      "replied": "Reply published",
+      "replyRemoved": "Reply removed",
+      "reported": "Report sent to Gardelia"
+    },
+    "repeat": {
+      "button": "Repeat order",
+      "title": "Repeat order {number}?",
+      "body": "A draft is created for the same customer with the same products at today's prices (those no longer available are skipped), with delivery or pickup, the address and the recipient. You pick the day, the time slot and the card when you confirm the draft.",
+      "confirm": "Create draft",
+      "draftFrom": "Draft from «Repeat order» of {number}: products at today's prices; delivery or pickup, address and recipient as back then. The day, time slot and card are picked when you confirm.",
+      "draftFromLink": "See the previous order",
+      "skipped": "{count, plural, one {# product wasn't repeated: it's no longer available.} other {# products weren't repeated: they're no longer available.}}",
+      "fromOrder": "Repeated from {number}"
+    },
+    "reviews": {
+      "title": "Customer reviews",
+      "subtitle": "Reviews of your online store orders. Reply to the ones with a comment: the reply shows in the store.",
+      "averageLabel": "{average} out of 5 stars",
+      "summary": "{average} average · {count, plural, one {# visible review} other {# visible reviews}}",
+      "summaryFew": "The average shows (in the store too) from {from} visible reviews on.",
+      "filtersLabel": "Filter reviews",
+      "filterCount": "{label} ({count})",
+      "filters": {
+        "all": "All",
+        "to_answer": "To answer",
+        "reported": "Reported"
+      },
+      "empty": {
+        "all": "No reviews yet",
+        "to_answer": "Nothing to answer",
+        "reported": "No reported reviews"
+      },
+      "emptyBody": "Customers write their review from their account after an online order is delivered or picked up; the next day they get an email reminding them.",
+      "hiddenBadge": "Hidden by Gardelia",
+      "reportedBadge": "Reported",
+      "repliedBadge": "Replied",
+      "toAnswerBadge": "To answer"
     }
   },
   "plans": {
@@ -6129,6 +6204,66 @@
       "open": "Still to collect from those charges",
       "overdue": "{count, plural, one {# overdue charge} other {# overdue charges}}: {amount}",
       "toCharges": "See Billing"
+    },
+    "tabs": {
+      "label": "Report views",
+      "sales": "Sales",
+      "online": "Online store"
+    },
+    "online": {
+      "title": "Online store",
+      "subtitle": "How the online store is doing in the period: sales by channel, orders received, replies, codes and reviews.",
+      "duration": {
+        "minutes": "{minutes} min",
+        "hours": "{hours} h",
+        "hoursMinutes": "{hours} h {minutes} min",
+        "days": "{days} d",
+        "daysHours": "{days} d {hours} h"
+      },
+      "kpi": {
+        "onlineSales": "Online store sales",
+        "orders": "{count, plural, one {# order delivered or picked up} other {# orders delivered or picked up}}",
+        "arrived": "Online orders received",
+        "accepted": "{count, plural, one {# accepted} other {# accepted}}",
+        "response": "First reply (median)",
+        "withinDay": "{count} of {answered} within {hours} hours",
+        "noResponse": "No replies in the period yet",
+        "reviews": "Reviews (average)",
+        "reviewsCount": "{count, plural, =0 {No reviews in the period} one {# review in the period} other {# reviews in the period}}"
+      },
+      "channels": {
+        "title": "Sales by channel",
+        "subtitle": "Orders delivered or picked up in the period (by delivery day).",
+        "COUNTER": "By the shop (counter, phone, WhatsApp)",
+        "ONLINE": "From the online store",
+        "REQUEST": "From service requests",
+        "orders": "({count, plural, one {# order} other {# orders}})",
+        "fromGardelia": "Of which customers who came through Gardelia",
+        "fromGardeliaHint": "Customers who came through Gardelia: those created by an online store order or request (the source on the customer card)."
+      },
+      "outcomes": {
+        "title": "Online orders received",
+        "subtitle": "{count, plural, one {# order received} other {# orders received}} in the period, and how they ended.",
+        "PENDING": "Still to accept",
+        "ACCEPTED": "Accepted",
+        "CANCELLED_AFTER": "Cancelled after accepting",
+        "DECLINED": "Declined",
+        "EXPIRED": "Expired (nobody accepted them)",
+        "WITHDRAWN": "Cancelled by the customer before the reply"
+      },
+      "promo": {
+        "title": "Promo codes used online",
+        "subtitle": "Online orders received in the period and accepted, with a promo code.",
+        "orders": "Orders with a code",
+        "discount": "Discount given"
+      },
+      "reviewsCard": {
+        "title": "Reviews",
+        "subtitle": "Visible reviews written in the period.",
+        "none": "No reviews in the period.",
+        "averageLabel": "{average} out of 5 stars on average",
+        "stars": "{rating, plural, one {# star} other {# stars}}"
+      }
     }
   },
   "duration": {

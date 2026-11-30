@@ -265,6 +265,8 @@ export interface OrderServiceZoneDto {
 
 export interface OrderDetailDto extends OrderSummaryDto {
   readonly quote: { readonly id: string; readonly numberLabel: string } | null;
+  /** M8-2: la bozza nata da «Ripeti l'ordine» ricorda l'ordine di prima. */
+  readonly repeatedFrom: { readonly id: string; readonly numberLabel: string } | null;
   readonly serviceZone: OrderServiceZoneDto | null;
   readonly customer: {
     readonly id: string;
@@ -676,6 +678,7 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
       include: {
         ...orderInclude,
         quote: { select: { id: true, number: true } },
+        repeatedFrom: { select: { id: true, number: true } },
         assignedTo: { select: { id: true, user: { select: { name: true } } } },
         photos: {
           where: { status: 'ACTIVE' },
@@ -794,6 +797,9 @@ export async function getOrder(ctx: TenantContext, orderId: string): Promise<Ord
     ...toSummary(order, { timeZone: ctx.timezone, acceptDays }, unread),
     quote: order.quote
       ? { id: order.quote.id, numberLabel: formatQuoteNumber(order.quote.number) }
+      : null,
+    repeatedFrom: order.repeatedFrom
+      ? { id: order.repeatedFrom.id, numberLabel: formatOrderNumber(order.repeatedFrom.number) }
       : null,
     serviceZone,
     customer: order.customer,

@@ -222,6 +222,15 @@ describe('percorsi della fioreria (routes.ts)', () => {
     );
     // I messaggi di un ordine online (M3).
     expect(routes.orders.thread('o1')).toBe('/app/las-camelias/orders/o1#mensajes');
+    // M8-2: l'opinione nella pagina dell'ordine, Ordini → «Opinioni», Report → «Negozio online».
+    expect(routes.orders.review('o1')).toBe('/app/las-camelias/orders/o1#opinion');
+    expect(routes.orders.reviews()).toBe('/app/las-camelias/orders/reviews');
+    expect(routes.orders.reviews({ filtro: 'to_answer', pagina: '2' })).toBe(
+      '/app/las-camelias/orders/reviews?filtro=to_answer&pagina=2',
+    );
+    expect(routes.reportsOnline({ mes: '2026-11' })).toBe(
+      '/app/las-camelias/reports/online?mes=2026-11',
+    );
     expect(routes.orders.thread('o1', { mensajes: 2 })).toBe(
       '/app/las-camelias/orders/o1?mensajes=2#mensajes',
     );

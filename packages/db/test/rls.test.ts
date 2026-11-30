@@ -4544,4 +4544,30 @@ describe('M8-2: opinioni, la prima risposta e l’email del giorno dopo (ADR-094
     );
     expect(row?.firstResponseAt?.toISOString()).toBe(at.toISOString());
   });
+
+  it('«Ripeti l’ordine»: la bozza punta a un ordine della stessa fioreria, mai a sé stessa', async () => {
+    const source = await deliveredOrder(tenantA.tenantId, null, HOUR);
+    const draft = await deliveredOrder(tenantA.tenantId, null, HOUR);
+    await expect(
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.order.update({
+          where: { id: draft.id },
+          data: { repeatedFromOrderId: source.id },
+          select: { repeatedFromOrderId: true },
+        }),
+      ),
+    ).resolves.toEqual({ repeatedFromOrderId: source.id });
+    await expect(
+      withSystemContext(db, { reason: 'test: ordine da sé stesso' }, (tx) =>
+        tx.order.update({ where: { id: source.id }, data: { repeatedFromOrderId: source.id } }),
+      ),
+    ).rejects.toThrow(/Order_repeatedFrom_check/);
+    // Un ordine di B non nasce da uno di A, nemmeno senza la RLS.
+    const orderB = await deliveredOrder(tenantB.tenantId, null, HOUR);
+    await expect(
+      withSystemContext(db, { reason: 'test: ripetuto da un’altra fioreria' }, (tx) =>
+        tx.order.update({ where: { id: orderB.id }, data: { repeatedFromOrderId: source.id } }),
+      ),
+    ).rejects.toThrow(/Order_tenantId_repeatedFromOrderId_fkey/);
+  });
 });
