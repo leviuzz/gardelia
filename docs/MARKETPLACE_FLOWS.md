@@ -972,15 +972,52 @@ dettaglio tecnico va in ADR-090 quando parte.
   3. un promemoria fallito si riprova al giro dopo, fino a 3 volte, come le promo;
   4. la data dell'ordine parte già scritta con il giorno della consegna (o del ritiro) e, per la
      consegna, con chi riceve.
-- **M8-2 (schema; il dettaglio dopo M8-1):**
-  - opinioni dopo la consegna: stelle e commento facoltativo, la risposta della fioreria, «Segnala
-    a Gardelia», la media e «★ 4,8 · 23 opiniones» dalla terza;
-  - «¿Cómo te fue?» il giorno dopo la consegna, con «Pedir de nuevo» e l'invito a Floral Care (C9);
-  - «Pedir de nuevo» dall'email e da «Mis pedidos», con gli stessi dati di consegna; «Ripeti
-    l'ordine» per la fioreria (una bozza ai prezzi di oggi);
-  - Report → «Negozio online»: vendite per canale (banco, online, da richieste; quelle portate da
-    Gardelia), esiti degli ordini online, tempo di risposta, sconti usati online, opinioni; la
-    commissione solo dopo la decisione del founder.
+- **M8-2 «Opinioni, ordina di nuovo e report online» (piano di dettaglio del 30/11, dopo M8-1):**
+  - **chi compra (es-MX):**
+    - nell'ordine consegnato o ritirato, fino a 30 giorni dopo, «¿Cómo te fue?»: stelle da 1 a 5
+      (obbligatorie), «Cuéntanos más (opcional)» fino a 500 caratteri, «Publicar opinión»; si vede
+      nella tienda con il nome e l'iniziale del cognome («Lucía P.»); poi «Eliminar mi opinión» (si
+      cancella davvero e, entro i 30 giorni, se ne scrive un'altra); nascosta da Gardelia lo dice;
+    - l'email «¿Cómo te fue con tu pedido PED-0042?» il giorno dopo (fra 12 ore e 7 giorni dalla
+      consegna), una volta e solo senza opinione, con «Dar mi opinión», «Pedir de nuevo» (alla
+      pagina dell'ordine) e, se la fioreria offre Floral Care in vetrina, «¿Tienes plantas?»;
+    - «Pedir de nuevo» anche sulle righe di «Mis pedidos»; il modulo d'ordine riparte con modo,
+      indirizzo (quello salvato se c'è, se no già scritto da confermare), chi riceve e il suo
+      telefono; giorno e biglietto di nuovo;
+    - nella vetrina «★ 4,8 · 23 opiniones» dalla terza opinione, la sezione «Opiniones» (le ultime 6
+      con un commento, con la risposta della fioreria) e «Ver todas» (`/f/<slug>/opiniones`); nelle
+      schede della ricerca «★ 4,8 (23)»;
+  - **il fiorista (it-IT):**
+    - nell'ordine «Opinione del cliente» con «Rispondi» (pubblica, fino a 500, si cambia o si toglie)
+      e «Segnala a Gardelia» con il motivo; segnalata resta visibile finché Gardelia non decide;
+    - Ordini → «Opinioni»: la media e i filtri «Da rispondere» (con un commento, senza risposta,
+      degli ultimi 30 giorni), «Segnalate», «Tutte»; «Da gestire» con lo stesso conto; un'email ai
+      gestori per ogni opinione nuova, senza il testo;
+    - «Ripeti l'ordine» (non per le bozze): una bozza per lo stesso cliente ai prezzi di oggi, con modo,
+      indirizzo e chi riceve, senza giorno, biglietto, codice né sconto; i prodotti non più
+      disponibili si saltano, detto;
+    - Report → «Negozio online» (stesso mese o anno): vendite per canale (banco, negozio online, da
+      richieste) e quelle dei clienti arrivati da Gardelia; esiti degli ordini online arrivati;
+      tempo di risposta (mediana, quanti entro 24 ore); codici usati online; opinioni; niente
+      commissione;
+  - **Gardelia:** le operazioni di piattaforma `reported-reviews` (id, fioreria, giorno, motivo,
+    stelle: mai testi né nomi, perché i log sono pubblici) e `moderate-review` (nascondi o tieni, con
+    una nota);
+  - **tecnica:** migrazione `order_reviews` con `OrderReview` (RLS e guardia di chi compra),
+    `Order.firstResponseAt` (ricostruito per gli ordini di prima dagli eventi e dalle richieste di
+    conferma), `REVIEW_ASK` fra gli avvisi, le funzioni `app_orders_to_ask_review`,
+    `app_buyer_order_reviews` e `app_public_store_directory()` con numero e media; permesso nuovo
+    `reviews:manage` (proprietario e gerente);
+  - **PROPOSTO (M8-2):** opinioni solo sugli ordini online consegnati o ritirati, entro 30 giorni, una
+    per ordine, cancellabile e non modificabile; stelle obbligatorie e commento facoltativo; nome
+    pubblico «Lucía P.» («Cliente» se il conto non c'è più); media dalla terza; una risposta pubblica;
+    la segnalazione non nasconde, decide Gardelia; «¿Cómo te fue?» una volta, senza disiscrizione;
+    email ai gestori senza testo; «Pedir de nuevo» con gli stessi dati di consegna; «Ripeti
+    l'ordine» ai prezzi di oggi; i Report con l'origine del cliente per «da Gardelia» e il tempo di
+    risposta anche sugli ordini di prima; moderazione con le operazioni di piattaforma;
+  - **DA VALIDARE (M8-2):** opinioni pubblicate con nome e iniziale, le loro regole, la risposta
+    pubblica e la moderazione (PROFECO, LFPDPPP; termini per chi compra e per le fiorerie); l'email
+    del giorno dopo come finalità necessaria.
 - **PROPOSTO (M8-1):**
   1. il consenso è una casella spenta, per quella fioreria, anche nelle richieste e nelle
      prenotazioni; non toglie mai un consenso già registrato;
