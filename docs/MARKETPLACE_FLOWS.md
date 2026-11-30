@@ -565,7 +565,7 @@ dettaglio tecnico va in ADR-090 quando parte.
 - **DA VALIDARE (M6-1):** termini per chi compra (prenotazione non vincolante, prezzo che cambia
   dopo la prima visita) e aviso de privacidad (coordinate, foto delle piante).
 
-## 9. M2, opzioni ed extra (piano di dettaglio del 29/11; M2-1 e M2-2 sul ramo di lavoro)
+## 9. M2, opzioni ed extra (su staging il 29/11, con la revisione)
 
 - **Due rilasci:** M2-1 «Tamaños e colori», M2-2 «Complementi, armado e upsell».
 - **M2-1, i tamaños e i colori:**
@@ -642,6 +642,85 @@ dettaglio tecnico va in ADR-090 quando parte.
   vetrina.
 - **DA VALIDARE:** aviso de privacidad (il cookie del carrello con tamaño, colori e armado); termini
   per chi compra (un colore scelto che finisce segue la politica di sostituzione).
+
+## 10. M9, «Disegna il tuo ramo» (piano di dettaglio del 29/11; M9-1 fatto, ADR-092)
+
+- **Due rilasci:** M9-1 «Componi e ordina» (senza IA), M9-2 «Vista realistica con l'IA» sui crediti
+  della fioreria. M9-2 aspetta le risposte del founder sui costi (sotto); intanto si costruisce
+  M9-1.
+- **Conflitto da confermare:** `docs/V1_SCOPE.md` §4 e `docs/ORDERS_MARKETPLACE_PLAN.md` mettono
+  ancora il «Diseñador pubblico» dopo la V1 (22–23/11); l'ordine dei blocchi approvato il 25/11 lo
+  mette dopo M2. Si segue l'ordine dei blocchi; il founder dice se M9 serve per il lancio.
+- **M9-1, il fiorista:**
+  - Impostazioni → Negozio online, scheda «Disegna il tuo ramo»: accesa solo con gli ordini online;
+    la manodopera è il «Costo di realizzazione» del Designer di bouquet; quanti articoli offre per
+    tipo e gli avvisi (senza foto, fiori senza ritaglio);
+  - Catalogo: la casella «Offri in "Disegna il tuo ramo"» (fiori, verde, carta, vasi, accessori; il
+    prezzo per pezzo si vedrà ai clienti), il filtro e le azioni insieme; un archiviato esce, una
+    misura non si offre. Il flag «usabile nel Designer» non vale come consenso;
+  - l'ordine arriva «Da accettare» con la riga «Ramo personalizado»: boceto, ricetta, prezzo; per
+    comanda, produzione, inventario e «Mancano fiori» è una riga del Designer.
+- **M9-1, chi compra:**
+  - la scheda «Diseña tu ramo» in vetrina; `/f/<slug>/disena` in quattro passi (Flores, Verde,
+    Papel o florero, Listón y detalles) con le foto, − e +, i colori e la barra «12 flores · $560»;
+  - «Ver mi ramo»: boceto (con il conto), ricetta, armado, totale; senza boceto possibile (più di 24
+    steli, un fiore senza ritaglio) la ricetta;
+  - modulo d'ordine con «Ramo personalizado» (quantità 1–10, «Editar», «Quitar»); l'invio si ferma
+    se prezzo o disponibilità sono cambiati; «Pedir de nuevo» rimette il disegno.
+- **M9-1, tecnica:** consenso `CatalogItem.isDesignerOnline` con CHECK; `OnlineStore.designerEnabled`;
+  la composizione nel cookie `gardelia_design` (solo ID, quantità e colori) fino all'invio;
+  all'invio un `BouquetConfiguration` con `origin = STOREFRONT` e la riga `BUILDER` di sempre, il
+  boceto salvato (`OrderLine.sketchKey`); `Order.submitKey` contro il doppio invio di ogni ordine
+  dalla vetrina (oggi mancava). Regole e prezzi del Designer (`domain/src/builder.ts`) così come
+  sono; nessuna tabella nuova.
+- **M9-2, schema:** «Vista realistica per i clienti (usa i tuoi crediti)» con i limiti per persona
+  (3) e per fioreria (20) al giorno; solo foto con il numero dei fiori verificato; stessa coda,
+  crediti e cache, una colonna `channel` e un budget suo.
+- **Domande al founder (M9-2, costi):** il budget delle viste dei clienti (proposta: 20 USD al mese
+  in più dei 50 di oggi); i tentativi che non passano il controllo pagati dalla piattaforma
+  (0,22–0,26 USD l'uno); se le viste usano anche i crediti compresi nel piano o solo quelli comprati.
+- **PROPOSTO:** consenso per articolo spento di default; solo articoli con foto; niente bozze nel
+  database; un ramo disegnato per ordine, quantità 1–10; boceto solo con il conto e salvato con
+  l'ordine; senza boceto si ordina con la ricetta; l'invio si ferma se cambia il prezzo; il disegno
+  del cliente fuori dai disegni del Designer.
+- **DA VALIDARE:** aviso de privacidad §7 (il cookie del disegno); termini per chi compra (il ramo
+  fatto su misura, PROFECO).
+- **M9-1, com'è fatto (29/11):**
+  - **fioreria:** il consenso dalla scheda dell'articolo («Disegna il tuo ramo», con il perché se
+    non si può: senza foto, una misura, archiviato) e dal Catalogo (filtro «offerti / non offerti»,
+    il segno sulle righe, «Offri» e «Togli» nella barra, anche per verde e carta che non vanno nel
+    negozio); la scheda delle Impostazioni con la manodopera e il link al «Costo di realizzazione»,
+    gli articoli per passo con il limite dei 150 e gli avvisi (nessun fiore, senza foto, fiori
+    senza una foto senza sfondo). Nell'ordine la riga con il boceto salvato in «Qué lleva», la
+    ricetta con i colori e niente link al Designer;
+  - **chi compra:** la scheda in vetrina; i quattro passi (solo quelli con articoli), una carta o un
+    vaso («Sin papel ni florero»), il colore dove serve, la barra con fiori e prezzo; «Ver mi ramo»
+    con il boceto solo con il conto, «Agregar al pedido» che apre il modulo; nel modulo il blocco
+    «Ramo personalizado» con il boceto, da 1 a 10 rami, «Editar», «Quitar» e «Volver a agregar»;
+  - **cambi rispetto al piano:** il passo «Verde» si chiama «Follaje» in es-MX; nella pagina della
+    fioreria la nota del boceto sta nel riquadro dei prodotti, l'immagine in «Qué lleva»; la barra
+    del Catalogo ha due azioni legate («Offri», «Togli») perché un pulsante che cambia l'azione del
+    modulo non manda il suo valore;
+  - **test:** dominio (`storefront-designer.test.ts`, compreso «Pedir de nuevo»), RLS (6 test),
+    integrazione (`storefront-designer.test.ts` del core: consenso, scheda, pagina, disegno rifatto,
+    boceto, ordine, doppio invio, prezzo cambiato, esaurito, spento, inventario, «Pedir de nuevo»,
+    esportazione, filtro del Catalogo, A↔B; la cancellazione della fioreria con un boceto), E2E
+    `storefront-designer.spec.ts` a 320 px.
+- **M9-1, dopo la revisione (30/11):**
+  - senza il Designer di bouquet nel piano il ramo disegnato si spegne per chi compra; la scheda
+    delle Impostazioni resta finché l'interruttore è acceso, per spegnerlo (accendere e «Offri»
+    vogliono il piano);
+  - il modulo d'ordine con il solo ramo, anche senza prodotti nel negozio; se all'invio il ramo è
+    cambiato la pagina si rilegge da sola con i prezzi di adesso;
+  - il disegno si legge sempre dal cookie e si scrive solo quando chi compra cambia qualcosa:
+    tornando indietro non si perde;
+  - la chiave d'invio salvata è legata al contenuto: il modulo riaperto con un ordine diverso fa un
+    ordine nuovo;
+  - il boceto è un aiuto: se non si disegna o non si salva, l'ordine parte con la ricetta; la sua
+    rotta ha un tetto di 30 al minuto per persona;
+  - «Pedir de nuevo» anche per un ordine con il solo ramo, solo con il designer acceso (se no il
+    ramo è fra gli «omitidos»), e dice quando sostituisce un ramo in corso;
+  - con tutti i fiori offerti esauriti la scheda e la pagina non si vedono.
 
 ## PROPOSTO (da confermare)
 

@@ -1,15 +1,32 @@
-import { ArrowLeft, Check, CircleAlert, EyeOff, Globe, MapPinOff, Star } from 'lucide-react';
+import {
+  ArrowLeft,
+  CameraOff,
+  Check,
+  CircleAlert,
+  EyeOff,
+  Flower,
+  Globe,
+  MapPinOff,
+  Scissors,
+  Star,
+} from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import {
   getOnlineStoreSettings,
   getPlacesProvider,
+  getStoreDesignerSettings,
   getStorefrontServicesSettings,
   hasPermission,
   listFeaturedItems,
 } from '@floral/core';
-import { STORE_LIMITS, minorToDecimalString, whatsappShareLink } from '@floral/domain';
+import {
+  DESIGNER_STEPS,
+  STORE_LIMITS,
+  minorToDecimalString,
+  whatsappShareLink,
+} from '@floral/domain';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { ActionButton } from '@/components/form/action-button';
 import { Forbidden } from '@/components/forbidden';
@@ -19,6 +36,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { serverEnv } from '@/lib/env';
+import { money } from '@/lib/format';
 import { publicStoreRoutes, tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import {
@@ -27,12 +45,14 @@ import {
   updateOnlineOrderSettingsAction,
   updateOnlineStoreAction,
   updateStoreArrangeAction,
+  updateStoreDesignerAction,
   updateStorePoliciesAction,
   uploadStoreImageAction,
 } from '../actions';
 import {
   OnlineOrdersForm,
   StoreArrangeForm,
+  StoreDesignerForm,
   StoreImageField,
   StoreInfoForm,
   StoreLinkCard,
@@ -55,10 +75,11 @@ export default async function StoreSettingsPage({
   const { tenantSlug } = await params;
   const ctx = await getTenantContext(tenantSlug);
   if (!hasPermission(ctx, 'tenant:settings:update')) return <Forbidden />;
-  const [settings, featured, serviceSettings] = await Promise.all([
+  const [settings, featured, serviceSettings, designer] = await Promise.all([
     getOnlineStoreSettings(ctx),
     listFeaturedItems(ctx),
     getStorefrontServicesSettings(ctx),
+    getStoreDesignerSettings(ctx),
   ]);
   const services = {
     published: [...serviceSettings.presets, ...serviceSettings.custom].filter(
@@ -294,6 +315,105 @@ export default async function StoreSettingsPage({
           />
         </CardContent>
       </Card>
+
+      {/* M9-1: «Disegna il tuo ramo», il ramo composto da chi compra. Vive con il Designer di bouquet:
+          senza nel piano la scheda resta solo se l'interruttore è rimasto acceso, per spegnerlo. */}
+      {designer.included || designer.enabled ? (
+        <Card id="store-designer" className="scroll-mt-20" data-testid="store-designer">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              {t('store.designer.title')}
+              {designer.enabled && designer.included ? (
+                <Badge variant="success">{t('store.designer.on')}</Badge>
+              ) : (
+                <Badge variant="secondary">{t('store.designer.off')}</Badge>
+              )}
+            </CardTitle>
+            <CardDescription>{t('store.designer.subtitle')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {designer.included ? null : (
+              <Alert variant="warning" data-testid="store-designer-plan">
+                <CircleAlert aria-hidden="true" />
+                <AlertDescription>{t('store.designer.planMissing')}</AlertDescription>
+              </Alert>
+            )}
+            <StoreDesignerForm
+              action={updateStoreDesignerAction.bind(null, slug)}
+              enabled={designer.enabled}
+              canEnable={designer.ordersEnabled && designer.included}
+              ordersEnabled={designer.ordersEnabled}
+            />
+            <p className="text-sm text-muted-foreground">
+              {t('store.designer.labor', {
+                fee: money(designer.laborFeeMinor, designer.currency),
+              })}{' '}
+              <Link
+                href={`${routes.settings.general}#builder-settings`}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t('store.designer.laborLink')}
+              </Link>
+            </p>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">{t('store.designer.offeredTitle')}</p>
+              <ul
+                className="grid gap-1.5 text-sm sm:grid-cols-2"
+                data-testid="store-designer-counts"
+              >
+                {DESIGNER_STEPS.map((step) => (
+                  <li
+                    key={step}
+                    className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
+                  >
+                    <span>{t(`store.designer.steps.${step}`)}</span>
+                    <span className="font-medium tabular-nums">{designer.offered[step]}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                {t('store.designer.limit', { limit: designer.limit })}{' '}
+                <Link
+                  href={routes.catalog.list({ designer: 'yes' })}
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {t('store.designer.catalogLink')}
+                </Link>
+              </p>
+            </div>
+            {designer.enabled && designer.offered.FLOWER === 0 ? (
+              <Alert variant="warning" data-testid="store-designer-no-flower">
+                <Flower aria-hidden="true" />
+                <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>{t('store.designer.noFlower')}</span>
+                  <Link
+                    href={routes.catalog.list({ designer: 'no', type: 'CUT_FLOWER' })}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {t('store.designer.offerFlowers')}
+                  </Link>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {designer.offeredWithoutPhoto > 0 ? (
+              <Alert variant="warning">
+                <CameraOff aria-hidden="true" />
+                <AlertDescription>
+                  {t('store.designer.withoutPhoto', { count: designer.offeredWithoutPhoto })}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {designer.withoutCutout > 0 ? (
+              <Alert variant="info">
+                <Scissors aria-hidden="true" />
+                <AlertDescription>
+                  {t('store.designer.withoutCutout', { count: designer.withoutCutout })}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* M5: i servizi in vetrina hanno la loro pagina. */}
       <Card id="store-services" className="scroll-mt-20">

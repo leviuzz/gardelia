@@ -119,6 +119,14 @@ che si registra con ogni ordine online.
   inviare; se la fioreria lo cambia prima dell'invio, l'ordine non parte (termini §5.4): basta così
   per PROFECO? Un colore scelto che finisce segue la domanda «Sí / No» (termini §5.3).
 
+- **«Diseña tu ramo» (M9-1, ADR-092, bozze del 29/11/2026):** chi compra compone il suo ramo con gli
+  articoli che la fioreria offre; il disegno resta in un cookie della fioreria per 30 giorni (solo
+  chiavi, mai prezzi né dati personali) e il boceto si salva con l'ordine. Domande: basta l'aviso §7,
+  come cookie tecnica? Il ramo fatto su misura (termini §5.5): prezzo deciso dalla fioreria e visto
+  prima di inviare, il boceto come guida e non come foto del ramo, l'invio che si ferma se cambia
+  un prezzo; i cambi e gli annullamenti di un ramo su misura (PROFECO) hanno bisogno di regole
+  diverse dagli altri prodotti?
+
 - **Prezzo nuovo in Mi Floral Care (M6-2a, ADR-090, bozze del 29/11/2026):** dopo la prima visita
   la fioreria propone il prezzo nuovo e la persona che vede i prezzi lo accetta o dice no nell'app,
   con un motivo facoltativo; accettato vale dal mese dopo. Basta l'accettazione nell'app per il

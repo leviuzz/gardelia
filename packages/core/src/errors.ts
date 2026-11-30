@@ -51,6 +51,9 @@ export type ConflictReason =
   | 'catalog_extra_not_extra'
   | 'catalog_extra_already'
   | 'catalog_extra_full'
+  // «Disegna il tuo ramo» (marketplace M9-1).
+  | 'designer_needs_orders'
+  | 'designer_offered_limit'
   | 'last_owner'
   | 'already_member'
   | 'ingredient_already_in_recipe'

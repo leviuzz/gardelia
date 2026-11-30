@@ -137,6 +137,19 @@ describe('percorsi della fioreria (routes.ts)', () => {
     );
   });
 
+  it('«Diseña tu ramo» nella vetrina (M9-1)', () => {
+    const store = publicStoreRoutes('las-camelias');
+    expect(store.designer).toBe('/f/las-camelias/disena');
+    expect(store.designerReview).toBe('/f/las-camelias/disena/ramo');
+    expect(store.designerSketch('a1b2')).toBe('/f/las-camelias/disena/boceto?v=a1b2');
+    expect(store.designerPhoto('i/1', 'p1', { thumb: true })).toBe(
+      '/f/las-camelias/disena/foto/i%2F1/p1?size=thumb',
+    );
+    expect(store.designerPhoto('i1', 'p1')).toBe('/f/las-camelias/disena/foto/i1/p1');
+    expect(publicStoreLinks('las-camelias').designer).toBe('/f/las-camelias/disena');
+    expect(previewStoreLinks('las-camelias').designer).toBeNull();
+  });
+
   it('servizi in vetrina e richieste nell’app della fioreria (M5)', () => {
     const routes = tenantRoutes('las-camelias');
     expect(routes.settings.storeServices).toBe('/app/las-camelias/settings/store/services');

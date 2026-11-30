@@ -1770,7 +1770,50 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — sul ramo di lavoro
+### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 fatto sul ramo di lavoro
+
+- **Piano:** `docs/MARKETPLACE_FLOWS.md` §10. Due rilasci: M9-1 «Componi e ordina» (il fiorista
+  sceglie cosa offrire con un consenso per articolo; chi compra compone con le foto, vede prezzo e
+  boceto, ordina; nessuna IA) e M9-2 «Vista realistica con l'IA» sui crediti della fioreria, con i
+  limiti al giorno e un budget suo.
+- **M9-1 fatto:**
+  - S1 dominio (`1bd9e7b`): cosa si può offrire, il cookie `gardelia_design`, il colore di carta e
+    nastro, la descrizione della riga, lo schema dell'ordine con il ramo e la chiave d'invio;
+  - S2 migrazione `storefront_designer` (`210600f`): `CatalogItem.isDesignerOnline`,
+    `OnlineStore.designerEnabled`, `BouquetConfiguration.origin`, `Order.submitKey`,
+    `OrderLine.sketchKey`, con i CHECK e 6 test RLS;
+  - S3 servizi (`cbf9efd`, `e7d013c`): consenso e scheda della fioreria, pagina, boceto e foto per
+    chi compra, l'invio con il ramo (disegno `STOREFRONT`, riga del Diseñador, boceto salvato,
+    chiave d'invio), i lettori (immagine della riga, Designer solo `SHOP`, «Pedir de nuevo», barra
+    «Tu pedido», `catalogo.csv`, cancellazione della fioreria);
+  - S4 pagine (`b989842`, `0ee72ac`): Impostazioni → Negozio online, Catalogo (filtro, segno,
+    «Offri» e «Togli»), la scheda dell'articolo; la scheda in vetrina, `/f/<slug>/disena`, «Ver mi
+    ramo», le rotte del boceto e delle foto, il blocco nel modulo d'ordine; testi nelle tre lingue;
+    E2E `storefront-designer.spec.ts` a 320 px;
+  - S5 documenti: ADR-092, ARCHITECTURE, MARKETPLACE_FLOWS §10, V1_SCOPE, ORDERS_MARKETPLACE_PLAN,
+    aviso de privacidad §7 e termini per chi compra.
+- **Da confermare dal founder:** se M9 serve per il lancio (`docs/V1_SCOPE.md` §4 lo metteva dopo la
+  V1, l'ordine dei blocchi del 25/11 subito dopo M2); i PROPOSTO di M9-1 (ADR-092); per M9-2 il
+  budget delle viste dei clienti, i tentativi non verificati pagati dalla piattaforma, i crediti
+  compresi nel piano o solo quelli comprati.
+- **Revisione di M9-1** (`/code-review` xhigh e l'elenco fisso, 30/11): 13 correzioni, ognuna con
+  il suo test dove si può provare:
+  - il ramo disegnato vive con il Designer di bouquet nel piano (la scheda resta per spegnerlo;
+    `storefront-designer-plan.test.ts` con i piani veri);
+  - il modulo d'ordine con il solo ramo (`checkoutView`); dopo «Tu ramo cambió» la pagina si
+    rilegge da sola (E2E con il prezzo cambiato mentre chi compra è nel modulo);
+  - il disegno letto sempre dal cookie (`useStoreDesign`), scritto solo dai clic;
+  - la chiave d'invio legata al contenuto: lo stesso modulo con un ordine diverso fa un ordine nuovo;
+  - «Pedir de nuevo» per un ordine con il solo ramo, solo con il designer acceso, e l'avviso quando
+    sostituisce un ramo in corso;
+  - il boceto come aiuto (un errore nel disegnarlo o nel salvarlo non ferma l'ordine), un tetto di
+    30 boceti al minuto per persona (`requestWindow`, lo stesso di Google Places);
+  - niente scheda né pagina con tutti i fiori offerti esauriti; la chiave React per articolo; il
+    `tenantId` esplicito nell'aggiornamento del consenso.
+- **Prossimo:** i controlli completi (build, E2E completo), la CI e staging; M9-2 con il suo piano
+  dopo le risposte del founder; intanto il piano di dettaglio di M4.
+
+### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — su staging
 
 - **Revisione:** `/code-review` a livello xhigh su tutto il diff di M2 (M2-1 e M2-2, da
   `f832053`), più la mia rilettura con l'elenco fisso (isolamento A↔B e 404, permessi in ogni
@@ -1797,10 +1840,15 @@ founder il 26/11, in cinque passi come M3-1.
   il salvataggio (fallisce con il codice di prima), il nome lungo, «Pedir de nuevo» con la
   confezione rimasta sola, l'invito solo per «¡Listo!», i complementi esauriti e il gruppo con una
   misura disponibile; nell'E2E `storefront-options.spec.ts` il link di WhatsApp con la misura.
-- **Prossimo:** controlli completi, build ed E2E completo, CI, staging e il recap; poi il piano di
-  M9.
+- **Controlli:** lint, formato, tipi, 1714 test (166 file), build ed E2E completo in locale (137 su
+  137).
+- **CI e staging:** CI run 341 verde su `e86b08f` (commit delle correzioni), E2E compreso; la run 340
+  su `190b251` era verde. Merge `6eaa169` su `staging` (`--no-ff`, autore il founder), CI run 342
+  verde su `staging`. Le migrazioni `catalog_sizes_colors` e `catalog_extras_arrange` le applica il
+  deploy di Vercel; nessuna variabile nuova.
+- **Prossimo:** M9 «Disegna il tuo ramo» (sopra).
 
-### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — sul ramo di lavoro
+### Marketplace M2-2 «Complementi, confezione e Floral Care» (29/11, ADR-091) — su staging
 
 - **Fatto (Catalogo → un prodotto):** la scheda «Complementi» per ramos, piante e fiori: «Aggiungi
   complemento» (un accessorio o un vaso attivo, fino a 6), le frecce per l'ordine e «Togli»; il
@@ -1842,7 +1890,7 @@ founder il 26/11, in cinque passi come M3-1.
   servizi, `0e25953` pagine ed E2E, `190b251` documenti.
 - **Prossimo:** la chiusura di M2 (sopra).
 
-### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — sul ramo di lavoro
+### Marketplace M2-1 «Tamaños e colori» (29/11, ADR-091) — su staging
 
 - **Fatto (Catalogo → un prodotto):** la scheda «Misure» con «Aggiungi una misura» (una copia del
   prodotto con il prezzo nuovo, o un prodotto da solo dello stesso tipo), «Cambia nome» e «Togli

@@ -104,7 +104,7 @@ export async function requestTenantDeletion(
     // La tienda si spegne subito: nessuno può più ordinare a una fioreria che sparisce.
     await tx.onlineStore.updateMany({
       where: { tenantId: ctx.tenantId },
-      data: { isPublished: false, ordersEnabled: false },
+      data: { isPublished: false, ordersEnabled: false, designerEnabled: false },
     });
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.tenantDeletionRequested,
@@ -216,6 +216,7 @@ export async function purgeDeletedTenants(): Promise<number> {
         servicePhotos,
         requestPhotos,
         requestMessagePhotos,
+        orderSketches,
       ] = await Promise.all([
         tx.onlineStore.findMany({ where, select: { logoKey: true, coverKey: true } }),
         tx.aiJob.findMany({ where, select: { outputKey: true } }),
@@ -258,6 +259,11 @@ export async function purgeDeletedTenants(): Promise<number> {
           where: { tenantId, photoKey: { not: null }, photoDeletedAt: null },
           select: { photoKey: true, photoThumbKey: true },
         }),
+        // I boceti dei rami disegnati dai clienti, salvati con l'ordine (M9-1).
+        tx.orderLine.findMany({
+          where: { tenantId, sketchKey: { not: null } },
+          select: { sketchKey: true },
+        }),
       ]);
       const keys = [
         ...store.flatMap((row) => [row.logoKey, row.coverKey]),
@@ -277,6 +283,7 @@ export async function purgeDeletedTenants(): Promise<number> {
           ...requestPhotos,
           ...requestMessagePhotos,
         ].flatMap((row) => [row.photoKey, row.photoThumbKey]),
+        ...orderSketches.map((row) => row.sketchKey),
       ].filter((key): key is string => typeof key === 'string' && key !== '');
       return { ...tenant, keys: [...new Set(keys)] };
     });

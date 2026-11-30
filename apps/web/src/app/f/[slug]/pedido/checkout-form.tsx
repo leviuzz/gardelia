@@ -10,16 +10,19 @@ import {
   TriangleExclamationPoint,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  DESIGNER_LIMITS,
   MARKETPLACE_ORDER_LIMITS,
   ORDER_LIMITS,
   formatColorChoices,
   isClosedOn,
   quoteDeliveryFee,
   readCoordinates,
+  serializeDesign,
   type Availability,
   type CartArrange,
   type CartLine,
@@ -27,6 +30,7 @@ import {
   type ColorChoice,
   type Coordinates,
   type DeliveryFeeQuote,
+  type DesignLine,
   type SaleUnit,
   type StorePaymentMethod,
 } from '@floral/domain';
@@ -48,6 +52,7 @@ import { preserveOnSubmit } from '@/lib/preserve-on-submit';
 import { calendarDate } from '@/lib/quote-ui';
 import { legalRoutes } from '@/lib/routes';
 import { writeCartInBrowser } from '@/lib/storefront-cart';
+import { writeDesignInBrowser } from '@/lib/storefront-design';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -79,13 +84,37 @@ export interface CheckoutArrange {
   readonly minStems: number;
 }
 
+/** Il ramo disegnato da chi compra (M9-1), rifatto dal server con i prezzi di adesso. */
+export interface CheckoutDesign {
+  /** Quanti rami così erano nel pedido (1–10). */
+  readonly bouquets: number;
+  /** Le righe che valgono (il cookie e il campo `design` si riscrivono con queste). */
+  readonly lines: readonly DesignLine[];
+  /** «9 × Rosa roja», «1 × Papel coreano (rosa)», con il totale di riga. */
+  readonly components: readonly {
+    readonly itemId: string;
+    readonly label: string;
+    readonly lineTotalMinor: number;
+  }[];
+  /** Totale per ramo con l'armado, e l'armado; null se così non si può ordinare. */
+  readonly unitTotalMinor: number | null;
+  readonly laborMinor: number | null;
+  /** Perché così non si può ordinare, già tradotto; null se si può. */
+  readonly problem: string | null;
+  /** Righe scartate dal server (articoli non più offerti o esauriti). */
+  readonly dropped: number;
+  /** L'indirizzo del boceto, o null se non si può disegnare. */
+  readonly sketchSrc: string | null;
+  readonly editHref: string;
+}
+
 const STEPS = ['products', 'delivery', 'card', 'confirm'] as const;
 const NEW_ADDRESS = 'new';
 const CARD_FIELDS = new Set(['cardMessage', 'cardSignature', 'cardAnonymous', 'buyerNotes']);
 
 /** Passo di un campo con un errore del server. */
 function stepOfField(name: string): number {
-  if (name === 'lines' || name.startsWith('qty')) return 0;
+  if (name === 'lines' || name === 'design' || name.startsWith('qty')) return 0;
   if (CARD_FIELDS.has(name)) return 2;
   if (name === 'contactPhone' || name === '_form') return 3;
   return 1;
@@ -108,6 +137,8 @@ export function CheckoutForm({
   initialQuantities,
   arrange = null,
   suggestedIds = [],
+  design = null,
+  submitKey,
 }: {
   readonly action: Action;
   /** Per tenere allineato il carrello (cookie della fioreria) mentre si cambiano le quantità. */
@@ -151,6 +182,10 @@ export function CheckoutForm({
   readonly arrange?: CheckoutArrange | null;
   /** «Agrega a tu pedido» (M2-2): i complementi dei prodotti del carrello (ID di `items`). */
   readonly suggestedIds?: readonly string[];
+  /** Il ramo disegnato in «Diseña tu ramo» (M9-1), o null. */
+  readonly design?: CheckoutDesign | null;
+  /** La chiave di questo invio (M9-1): lo stesso invio due volte fa un ordine solo. */
+  readonly submitKey: string;
 }) {
   const t = useTranslations('checkout');
   const ts = useTranslations('steps');
@@ -250,6 +285,28 @@ export function CheckoutForm({
         }),
     );
   }, [quantities, cartIds, items, slug, choices, arranges, arrange]);
+  // Il ramo disegnato (M9-1): quanti rami così; 0 = tolto dal pedido (il disegno resta nel cookie).
+  const [designBouquets, setDesignBouquets] = useState(design?.bouquets ?? 0);
+  const designOrderable =
+    design !== null && design.problem === null && design.unitTotalMinor !== null;
+  const designInOrder = designOrderable && designBouquets > 0;
+  const designSubtotal = designInOrder ? designBouquets * design.unitTotalMinor! : 0;
+  /**
+   * Quanti rami così: il cookie del disegno segue la scelta, con le righe rifatte dal server. Si
+   * scrive solo al clic, mai aprendo la pagina: tornando indietro le props possono essere quelle di
+   * prima e il disegno nuovo non si deve perdere (revisione M9-1).
+   */
+  const changeDesignBouquets = (next: number) => {
+    setDesignBouquets(next);
+    if (design) writeDesignInBrowser(slug, { bouquets: next, lines: design.lines });
+  };
+  // Il ramo è cambiato dall'apertura del modulo (prezzo, un articolo esaurito o tolto) o «Diseña tu
+  // ramo» si è spento: la pagina si rilegge dal server, con i dati di adesso nei campi nascosti.
+  const router = useRouter();
+  const designError = state.status === 'error' ? state.fieldErrors?.design : undefined;
+  useEffect(() => {
+    if (designError) router.refresh();
+  }, [state, designError, router]);
   const [productsError, setProductsError] = useState(false);
   const [mode, setMode] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [date, setDate] = useState('');
@@ -281,7 +338,8 @@ export function CheckoutForm({
   const arrangedCount = chosen.filter((item) => arrangeOf(item) !== null).length;
   const subtotal =
     chosen.reduce((sum, item) => sum + item.priceMinor * quantities[item.id]!, 0) +
-    arrangedCount * (arrange?.feeMinor ?? 0);
+    arrangedCount * (arrange?.feeMinor ?? 0) +
+    designSubtotal;
   // Costo di consegna: si calcola lasciando il passo "Entrega" (`checkStep(1)`), con l'indirizzo
   // scelto; il server lo rifà uguale. Senza fasce o senza posizioni vale il costo abituale.
   const [feeQuote, setFeeQuote] = useState<DeliveryFeeQuote | null>(null);
@@ -385,7 +443,7 @@ export function CheckoutForm({
       }
       setZoneError(null);
     }
-    if (index === 0 && chosen.length === 0) {
+    if (index === 0 && chosen.length === 0 && !designInOrder) {
       flushSync(() => {
         setStep(0);
         setProductsError(true);
@@ -581,6 +639,125 @@ export function CheckoutForm({
     );
   }
 
+  /** «Ramo personalizado» (M9-1): boceto, ricetta, prezzo per ramo, quanti rami, «Editar». */
+  function designBlock() {
+    if (!design) return null;
+    return (
+      <section className="space-y-3 rounded-xl border p-4" data-testid="checkout-design">
+        <div className="flex flex-wrap items-start gap-3">
+          {design.sketchSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element -- boceto disegnato dall'app.
+            <img
+              src={design.sketchSrc}
+              alt={t('design.sketchAlt')}
+              className="size-24 shrink-0 rounded-xl border bg-white object-contain"
+            />
+          ) : null}
+          <div className="min-w-0 flex-1 basis-44 space-y-1">
+            <h3 className="text-sm font-semibold">{t('design.title')}</h3>
+            <ul className="text-sm text-muted-foreground" data-testid="checkout-design-recipe">
+              {design.components.map((component) => (
+                <li key={component.itemId}>{component.label}</li>
+              ))}
+            </ul>
+            {design.laborMinor && design.laborMinor > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {t('design.labor', { fee: fmt(design.laborMinor) })}
+              </p>
+            ) : null}
+            {design.unitTotalMinor !== null ? (
+              <p className="text-sm font-medium tabular-nums">
+                {t('design.perBouquet', { price: fmt(design.unitTotalMinor) })}
+              </p>
+            ) : null}
+            <a href={design.editHref} className="text-xs font-medium text-primary underline">
+              {t('design.edit')}
+            </a>
+          </div>
+        </div>
+        {design.dropped > 0 ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {t('design.dropped', { count: design.dropped })}
+          </p>
+        ) : null}
+        {design.problem ? (
+          <p
+            className="text-sm text-destructive"
+            role="alert"
+            data-testid="checkout-design-problem"
+          >
+            {design.problem}
+          </p>
+        ) : designBouquets > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={t('design.less')}
+                disabled={designBouquets <= 1}
+                onClick={() => changeDesignBouquets(Math.max(1, designBouquets - 1))}
+              >
+                <Minus />
+              </Button>
+              <span
+                className="w-10 text-center text-sm font-semibold tabular-nums"
+                aria-live="polite"
+                data-testid="checkout-design-bouquets"
+              >
+                {designBouquets}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={t('design.more')}
+                disabled={designBouquets >= DESIGNER_LIMITS.bouquetsMax}
+                onClick={() =>
+                  changeDesignBouquets(Math.min(DESIGNER_LIMITS.bouquetsMax, designBouquets + 1))
+                }
+              >
+                <Plus />
+              </Button>
+            </span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => changeDesignBouquets(0)}>
+              {t('design.remove')}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span className="text-muted-foreground">{t('design.removed')}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => changeDesignBouquets(1)}
+            >
+              {t('design.addBack')}
+            </Button>
+          </div>
+        )}
+        {err('design') ? (
+          <p className="text-sm text-destructive" role="alert">
+            {err('design')}
+          </p>
+        ) : null}
+        {/* Il ramo va con l'invio solo se si può ordinare; il server rifà tutto. */}
+        {designInOrder ? (
+          <>
+            <input
+              type="hidden"
+              name="design"
+              value={serializeDesign({ bouquets: designBouquets, lines: design.lines })}
+            />
+            <input type="hidden" name="designTotal" value={String(design.unitTotalMinor)} />
+          </>
+        ) : null}
+      </section>
+    );
+  }
+
   function productRow(item: CheckoutItem) {
     return (
       <li key={item.id} className="py-3 first:pt-0">
@@ -625,6 +802,8 @@ export function CheckoutForm({
       noValidate
       className="mt-6 max-w-3xl space-y-6"
     >
+      {/* M9-1: lo stesso invio arrivato due volte fa un ordine solo. */}
+      <input type="hidden" name="submitKey" value={submitKey} />
       <div ref={top} className="scroll-mt-6">
         <StepIndicator
           steps={STEPS.map((key) => ({ key, label: t(`steps.${key}`) }))}
@@ -642,6 +821,7 @@ export function CheckoutForm({
             <CardTitle>{t('steps.products')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {designBlock()}
             {cartItems.length > 0 ? (
               <ul className="divide-y" data-testid="checkout-cart-items">
                 {cartItems.map((item) => productRow(item))}
@@ -658,11 +838,11 @@ export function CheckoutForm({
             {otherItems.length > 0 ? (
               <details
                 className="group rounded-xl border"
-                open={cartItems.length === 0}
+                open={cartItems.length === 0 && !designInOrder}
                 data-testid="checkout-other-items"
               >
                 <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
-                  {cartItems.length > 0 ? t('moreProducts') : t('chooseProducts')}
+                  {cartItems.length > 0 || designInOrder ? t('moreProducts') : t('chooseProducts')}
                 </summary>
                 <div className="space-y-3 px-4 pb-3">
                   {otherItems.length > 8 ? (
@@ -974,6 +1154,17 @@ export function CheckoutForm({
           </CardHeader>
           <CardContent className="grid gap-6">
             <ul className="divide-y text-sm">
+              {designInOrder ? (
+                <li
+                  className="flex justify-between gap-4 py-2 first:pt-0"
+                  data-testid="checkout-design-summary"
+                >
+                  <span>
+                    <span className="tabular-nums">{designBouquets} ×</span> {t('design.title')}
+                  </span>
+                  <span className="text-right tabular-nums">{fmt(designSubtotal)}</span>
+                </li>
+              ) : null}
               {chosen.map((item) => (
                 <li key={item.id} className="flex justify-between gap-4 py-2 first:pt-0">
                   <span>

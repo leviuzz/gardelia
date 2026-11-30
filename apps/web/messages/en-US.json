@@ -78,7 +78,9 @@
     "size_label_taken": "There is already a size with that name.",
     "arrange_unavailable": "The shop no longer arranges bouquets: remove the arrangement.",
     "arrange_min_stems": "Choose at least 3 stems for the arrangement.",
-    "arrange_not_flowers": "This product can't be arranged: remove the arrangement."
+    "arrange_not_flowers": "This product can't be arranged: remove the arrangement.",
+    "designer_unavailable": "The shop no longer takes designed bouquets online: remove your bouquet from the order.",
+    "designer_changed": "Your bouquet changed (a price, or a flower no longer available): check it and send the order again."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -183,7 +185,9 @@
       "service_request_not_care": "This request is not for Floral Care, or Floral Care is not in your plan.",
       "service_request_message_daily_limit": "You've reached today's message limit on this request. If it's urgent, call the shop.",
       "recipe_color_needs_colors": "The ingredient needs at least two colours for the customer to choose.",
-      "recipe_color_choices_full": "The customer already picks the colour on 3 ingredients of this recipe, the maximum."
+      "recipe_color_choices_full": "The customer already picks the colour on 3 ingredients of this recipe, the maximum.",
+      "designer_needs_orders": "Turn on online orders first: without them nobody can order their bouquet.",
+      "designer_offered_limit": "You already offer 150 items in «Design your bouquet»: remove some before adding more."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -841,7 +845,8 @@
       "image_removed": "{actor} removed the online shop logo or cover",
       "orders_updated": "{actor} changed online orders",
       "policies_updated": "{actor} changed the online shop policies",
-      "arrange_updated": "{actor} changed the bouquet arrangement of the online store"
+      "arrange_updated": "{actor} changed the bouquet arrangement of the online store",
+      "designer_updated": "{actor} changed «Design your bouquet» in the online store"
     },
     "imagesTitle": "Logo and cover",
     "imagesSubtitle": "How people recognize your flower shop on the page and when you share the link.",
@@ -969,6 +974,33 @@
       "noPapers": "You don't have any paper in your catalog yet: create a packaging product to choose it here.",
       "save": "Save bouquet arrangement",
       "saved": "Bouquet arrangement saved."
+    },
+    "designer": {
+      "title": "Design your bouquet",
+      "on": "On",
+      "off": "Off",
+      "subtitle": "Your customers put together their own bouquet in your online store with the flowers, foliage, paper and ribbons you offer: they see the price and the sketch, and order it. The order arrives «To accept», like the others.",
+      "enabled": "Turn on «Design your bouquet» in the store",
+      "enabledHint": "It appears at the top of the store once you offer at least one flower with a photo.",
+      "needsOrders": "It needs online orders: turn them on above, in «Online orders».",
+      "save": "Save «Design your bouquet»",
+      "saved": "«Design your bouquet» saved.",
+      "labor": "Making cost per bouquet: {fee}, the same as in the Bouquet designer.",
+      "laborLink": "Change it in Settings",
+      "offeredTitle": "Items you offer",
+      "steps": {
+        "FLOWER": "Flowers",
+        "FOLIAGE": "Foliage",
+        "PACKAGING": "Paper and vases",
+        "ACCESSORY": "Ribbons and extras"
+      },
+      "limit": "Up to {limit} items; you choose them in the Catalog.",
+      "catalogLink": "See them in the Catalog",
+      "noFlower": "Offer at least one flower: without flowers the page doesn't show in the store.",
+      "offerFlowers": "Choose flowers in the Catalog",
+      "withoutPhoto": "{count, plural, one {# offered item has no photo: customers don't see it.} other {# offered items have no photo: customers don't see them.}}",
+      "withoutCutout": "{count, plural, one {# offered flower has no photo with the background removed yet: with it the sketch isn't drawn (the customer orders from the recipe).} other {# offered flowers have no photo with the background removed yet: with them the sketch isn't drawn (the customer orders from the recipe).}}",
+      "planMissing": "Your plan doesn't include the Bouquet designer: your customers don't see «Design your bouquet». Here you can only turn it off."
     }
   },
   "publicStore": {
@@ -1126,6 +1158,11 @@
       "title": "Shall we look after it?",
       "body": "{shop} looks after your plants at home or at work with Floral Care, from {price} per visit.",
       "link": "About Floral Care"
+    },
+    "designer": {
+      "title": "Design your bouquet",
+      "body": "Choose your flowers, foliage and paper: see the price and the sketch before you order.",
+      "cta": "Design my bouquet"
     }
   },
   "timezones": {
@@ -1612,7 +1649,9 @@
       "cancel": "Cancel",
       "shown": "{count, plural, =0 {No product changed.} one {# product is now in your shop.} other {# products are now in your shop.}}",
       "hidden": "{count, plural, =0 {No product changed.} one {# product is no longer in your shop.} other {# products are no longer in your shop.}}",
-      "skipped": "{count, plural, one {# can’t be shown (archived or a material).} other {# can’t be shown (archived or materials).}}"
+      "skipped": "{count, plural, one {# can’t be shown (archived or a material).} other {# can’t be shown (archived or materials).}}",
+      "offer": "Offer in «Design your bouquet»",
+      "withdraw": "Remove from «Design your bouquet»"
     },
     "validation": {
       "bulk_empty": "Choose at least one product.",
@@ -1699,6 +1738,34 @@
       "full": "It already has {limit} add-ons, the maximum.",
       "noCandidates": "Create an accessory or a vase in the Catalog to offer it here.",
       "soldOutCount": "{count, plural, one {# sold-out add-on isn't shown in the store until it's available again.} other {# sold-out add-ons aren't shown in the store until they're available again.}}"
+    },
+    "designer": {
+      "badge": "In «Design your bouquet»",
+      "filter": "Design your bouquet",
+      "filterAll": "Design your bouquet: all",
+      "filterYes": "Offered in «Design your bouquet»",
+      "filterNo": "Not offered in «Design your bouquet»",
+      "selectRow": "For «Design your bouquet»",
+      "offeredCount": "{count, plural, =0 {No item changed.} one {# item is now offered in «Design your bouquet».} other {# items are now offered in «Design your bouquet».}}",
+      "removedCount": "{count, plural, =0 {No item changed.} one {# item is no longer offered in «Design your bouquet».} other {# items are no longer offered in «Design your bouquet».}}",
+      "skipped": "{count, plural, one {# can't be offered: only flowers, foliage, paper, vases and accessories with a photo, and not sizes.} other {# can't be offered: only flowers, foliage, paper, vases and accessories with a photo, and not sizes.}}",
+      "cannotOffer": "It can't be offered: it needs at least one photo and can't be a size or archived.",
+      "offered": "It's now offered in «Design your bouquet».",
+      "removed": "It's no longer offered in «Design your bouquet».",
+      "title": "Design your bouquet",
+      "offeredBadge": "Offered",
+      "notOfferedBadge": "Not offered",
+      "subtitle": "Your customers can choose it when they put together their own bouquet in your online store.",
+      "problem": {
+        "designer_item_type": "Only flowers, foliage, paper, vases and accessories can be offered.",
+        "designer_item_archived": "It's archived: restore it to offer it.",
+        "designer_item_size": "It's a size of another product: it isn't offered on its own.",
+        "designer_item_no_photo": "Add at least one photo: customers choose by looking at the photos."
+      },
+      "offer": "Offer in «Design your bouquet»",
+      "withdraw": "Remove from «Design your bouquet»",
+      "priceVisible": "Customers will see the price per piece.",
+      "settingsLink": "«Design your bouquet» settings"
     }
   },
   "recipe": {
@@ -2319,7 +2386,8 @@
       "orderHint": "The customer accepted: turn it into an order to set delivery, card and payments.",
       "orderDone": "This quote is already order {number}.",
       "serviceDuration": "Approx. {duration}",
-      "recipeReplaces": "instead of {name}"
+      "recipeReplaces": "instead of {name}",
+      "imageNoteSketch": "The sketch the customer saw while designing the bouquet: make it from the recipe."
     },
     "whatsapp": {
       "greeting": "Hi {name}, here’s quote {number} from {shop}:",
@@ -4064,7 +4132,8 @@
     "reorder": {
       "added": "We added the products from your previous order: check the quantities and choose the delivery.",
       "skipped": "{count, plural, one {# product from that order can't be ordered online (a design or a special item).} other {# products from that order can't be ordered online (designs or special items).}}",
-      "full": "{count, plural, one {# product didn't fit in the order: the limit is 20 products.} other {# products didn't fit in the order: the limit is 20 products.}}"
+      "full": "{count, plural, one {# product didn't fit in the order: the limit is 20 products.} other {# products didn't fit in the order: the limit is 20 products.}}",
+      "designReplaced": "We put the bouquet from your previous order in place of the one you were designing: you can change it before sending."
     },
     "changeChoices": "Change",
     "suggested": {
@@ -4073,7 +4142,20 @@
     },
     "arrangeSummary": "Bouquet arrangement",
     "arrangeSummaryPaper": "Bouquet arrangement · {paper} paper",
-    "arrangeFee": "+ {fee} for the arrangement"
+    "arrangeFee": "+ {fee} for the arrangement",
+    "design": {
+      "title": "Custom bouquet",
+      "sketchAlt": "Sketch of your bouquet",
+      "labor": "Making included: {fee}",
+      "perBouquet": "{price} per bouquet",
+      "edit": "Edit",
+      "dropped": "{count, plural, one {We removed # item from your bouquet that is no longer available.} other {We removed # items from your bouquet that are no longer available.}}",
+      "less": "One bouquet less",
+      "more": "One more bouquet",
+      "remove": "Remove",
+      "removed": "You removed your bouquet from the order.",
+      "addBack": "Add it back"
+    }
   },
   "legal": {
     "linksLabel": "Legal documents",
@@ -6364,5 +6446,58 @@
       "assistantGone": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
       "proposalDeclinedNext": "Propose another slot or decline the booking."
     }
+  },
+  "storeDesigner": {
+    "title": "Design your bouquet",
+    "intro": "Choose your flowers, foliage and paper from {shop}. We show you the price and the sketch before you order.",
+    "stepsLabel": "Steps",
+    "steps": {
+      "FLOWER": "Flowers",
+      "FOLIAGE": "Foliage",
+      "PACKAGING": "Paper or vase",
+      "ACCESSORY": "Ribbon and extras"
+    },
+    "stepHints": {
+      "FLOWER": "Choose how many of each flower.",
+      "FOLIAGE": "Optional: foliage goes with the flowers.",
+      "PACKAGING": "Just one: paper to wrap it or a vase.",
+      "ACCESSORY": "Optional: ribbon, card and other extras."
+    },
+    "noPackaging": "No paper or vase",
+    "color": "Colour",
+    "chosen": "Chosen",
+    "chooseShort": "Choose",
+    "choose": "Choose {name}",
+    "less": "One less {name}",
+    "more": "One more {name}",
+    "previous": "Back",
+    "next": "Next",
+    "full": "Your bouquet already has {count} items: remove one to add another.",
+    "barFlowers": "{count, plural, =0 {No flowers} one {# flower} other {# flowers}}",
+    "review": "See my bouquet",
+    "laborIncluded": "Making included ({fee}).",
+    "priceFromServer": "Price of the flowers and materials you chose.",
+    "needFlower": "Choose at least one flower to see your bouquet.",
+    "reviewTitle": "Your bouquet",
+    "reviewEmpty": "Your bouquet is empty: choose your flowers.",
+    "startDesign": "Design my bouquet",
+    "dropped": "{count, plural, one {We removed # item that is no longer available.} other {We removed # items that are no longer available.}}",
+    "sketchAlt": "Sketch of your bouquet",
+    "sketchNote": "Sketch with the flowers you chose: the shop makes your bouquet from this recipe.",
+    "sketchSignIn": "Sign in to see the sketch of your bouquet.",
+    "sketchUnavailable": "The sketch isn't available for this bouquet: the shop makes it from this recipe.",
+    "recipeTitle": "What's in it",
+    "labor": "Making",
+    "totalPerBouquet": "Total per bouquet",
+    "problems": {
+      "builder_needs_flower": "Your bouquet needs at least one flower.",
+      "builder_one_packaging": "Choose just one paper or one vase.",
+      "builder_line_limit": "Your bouquet has too many items: remove some.",
+      "amount_too_large": "The bouquet is too large to order online: write to the shop."
+    },
+    "inOrder": "{count, plural, one {It's already in your order: # bouquet.} other {It's already in your order: # bouquets.}}",
+    "addToOrder": "Add to order",
+    "goToOrder": "Go to my order",
+    "keepEditing": "Keep editing"
   }
 }

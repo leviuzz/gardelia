@@ -558,6 +558,8 @@ export async function exportTenantData(
         { header: 'Moneda', value: (r) => r.currency },
         { header: 'Disponibilidad', value: (r) => LABELS.availability[r.availability] },
         { header: 'En la tienda en línea', value: (r) => yesNo(r.isOnline) },
+        // «Diseña tu ramo» (M9-1): l'articolo si offre a chi compone il suo ramo nella vetrina.
+        { header: 'En «Diseña tu ramo»', value: (r) => yesNo(r.isDesignerOnline) },
         // Tamaños (M2-1): il nome del tamaño e il principale del gruppo.
         { header: 'Tamaño', value: (r) => r.sizeLabel },
         { header: 'tamaño_de_id', value: (r) => r.sizeOfItemId },

@@ -616,6 +616,9 @@ model OnlineStore {
   arrangeFeeMinor     Int?
   /// La carta della confezione (facoltativa): un articolo di tipo carta della fioreria.
   arrangePaperItemId  String?   @db.Uuid
+  /// «Disegna il tuo ramo» (marketplace M9-1): acceso solo con gli ordini online accesi (CHECK nel
+  /// SQL della migrazione `storefront_designer`).
+  designerEnabled     Boolean   @default(false)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -659,6 +662,11 @@ model CatalogItem {
   /// «In evidenza» nella vetrina (M1, ADR-087): quando la fioreria l'ha scelto, NULL = no. Solo per
   /// prodotti online e attivi (CHECK); indice parziale nel SQL della migrazione.
   featuredAt             DateTime?
+  /// «Offri in "Disegna il tuo ramo"» (marketplace M9-1): il consenso della fioreria a mostrare
+  /// l'articolo, con il suo prezzo, a chi compone il ramo nella vetrina. Solo componenti del
+  /// Diseñador attivi e non misure (CHECK e indice parziale nel SQL della migrazione
+  /// `storefront_designer`); il flag del Diseñador non vale come consenso.
+  isDesignerOnline       Boolean         @default(false)
   /// Occasioni scelte dal fiorista (M1-2, ADR-087): identificativi in inglese, solo i 9 previsti
   /// (CHECK nel SQL della migrazione `storefront_visibility`).
   occasions              String[]        @default([])
@@ -1489,6 +1497,13 @@ enum BouquetSize {
   EXTRA_LARGE
 }
 
+/// Chi ha composto il ramo (marketplace M9-1): la fioreria nel Diseñador, o chi compra in «Disegna il
+/// tuo ramo» (nasce all'invio dell'ordine e non compare fra i disegni del Diseñador).
+enum BouquetOrigin {
+  SHOP
+  STOREFRONT
+}
+
 enum BuilderRole {
   FLOWER
   FOLIAGE
@@ -1512,6 +1527,9 @@ model BouquetConfiguration {
   /// Costo materiali al salvataggio; NULL se manca un costo.
   estimatedCostMinor Int?
   pricingVersion     String
+  /// SHOP = disegno del Diseñador; STOREFRONT = ramo composto da chi compra (M9-1), con
+  /// `createdById` la persona che l'ha ordinato.
+  origin             BouquetOrigin @default(SHOP)
   status             RecordStatus  @default(ACTIVE)
   archivedAt         DateTime?
   createdById        String        @db.Uuid
@@ -1526,7 +1544,7 @@ model BouquetConfiguration {
   photos     BouquetPhoto[]
 
   @@unique([tenantId, id])
-  @@index([tenantId, status, updatedAt])
+  @@index([tenantId, origin, status, updatedAt])
 }
 
 /// Foto vera di un ramo del Diseñador, caricata dalla fioreria invece di generarla (ADR-052).
@@ -1778,6 +1796,9 @@ model Order {
   buyerUserId            String?            @db.Uuid
   /// Commenti di chi compra per la fioreria ("colores pastel", "sin lirios").
   buyerNotes             String?
+  /// La chiave del modulo d'ordine della vetrina (M9-1): lo stesso invio arrivato due volte fa un
+  /// ordine solo. NULL per gli ordini della fioreria e per quelli di prima.
+  submitKey              String?            @db.Uuid
   /// Registro d'inventario con cui si sono scaricati i materiali quando l'ordine è diventato
   /// "Listo" (ADR-071); NULL finché non si scarica (o se niente si controlla).
   inventoryEntryId       String?            @db.Uuid
@@ -1814,6 +1835,7 @@ model Order {
   @@unique([tenantId, quoteId])
   @@unique([tenantId, inventoryEntryId])
   @@unique([tenantId, inventoryReservationId])
+  @@unique([tenantId, submitKey])
   @@index([buyerUserId])
   @@index([tenantId, status])
   @@index([tenantId, scheduledDate])
@@ -1838,6 +1860,10 @@ model OrderLine {
   previewJobId           String?       @db.Uuid
   /// Foto vera del ramo (ADR-052), copiata dalla riga del preventivo: ha la precedenza sull'AI.
   bouquetPhotoId         String?       @db.Uuid
+  /// Il boceto del ramo disegnato da chi compra (M9-1), salvato all'invio: la fioreria vede quello
+  /// che ha visto il cliente. Solo righe BUILDER, chiave sotto `tenants/<id>/order-sketches/`
+  /// (CHECK nel SQL della migrazione `storefront_designer`).
+  sketchKey              String?
   sortOrder              Int           @default(0)
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt

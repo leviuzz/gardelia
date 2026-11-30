@@ -1,6 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import { serverEnv } from './env';
+import { requestWindow } from './request-window';
 import { getSession } from './session';
 
 /**
@@ -9,26 +10,7 @@ import { getSession } from './session';
  * per persona. Il tetto vive nel processo (sulle funzioni di Vercel vale per istanza): la protezione
  * dei costi vera sono le quote e l'avviso di spesa impostati su Google Cloud.
  */
-const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 60;
-const hits = new Map<string, number[]>();
-
-function allow(key: string, now: number): boolean {
-  const recent = (hits.get(key) ?? []).filter((time) => now - time < WINDOW_MS);
-  if (recent.length >= MAX_PER_WINDOW) {
-    hits.set(key, recent);
-    return false;
-  }
-  recent.push(now);
-  hits.set(key, recent);
-  // Pulizia leggera: il dizionario non cresce senza limite.
-  if (hits.size > 5000) {
-    for (const [other, times] of hits) {
-      if (times.every((time) => now - time >= WINDOW_MS)) hits.delete(other);
-    }
-  }
-  return true;
-}
+const allow = requestWindow({ windowMs: 60_000, max: 60 });
 
 export type PlacesGate =
   | { readonly ok: true; readonly body: Record<string, unknown> }

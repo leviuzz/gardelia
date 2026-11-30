@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Flower2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,9 @@ import type { ActionState } from '@/lib/action-state';
 import { useToastActionState } from '@/lib/use-action-toast';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
+
+/** Senza «Disegna il tuo ramo» nel piano non ci sono le sue azioni: gli hook restano gli stessi. */
+const noAction: Action = async (prev) => prev;
 
 interface Selection {
   readonly selected: ReadonlySet<string>;
@@ -21,18 +24,32 @@ const SelectionContext = createContext<Selection | null>(null);
  * Più prodotti insieme nel Catalogo (M1-2, ADR-087): le caselle delle righe (schede su telefono e
  * tabella su schermo largo condividono la stessa scelta) e la barra «Mostra nel negozio» / «Togli
  * dal negozio». La scelta vale per la pagina: cambiando pagina o filtro si ricomincia. Il server
- * ricontrolla permessi, tipi, stato e il limite dei 500.
+ * ricontrolla permessi, tipi, stato e il limite dei 500. Con `designerAction` (M9-1) anche «Offri in
+ * "Disegna il tuo ramo"» / «Togli», con il limite dei 150.
  */
 export function CatalogBulkSelection({
   action,
+  designerActions,
   children,
 }: {
   readonly action: Action;
+  /** «Offri» e «Togli» in «Disegna il tuo ramo» (M9-1): un'azione per pulsante. */
+  readonly designerActions?: { readonly offer: Action; readonly withdraw: Action };
   readonly children: React.ReactNode;
 }) {
   const t = useTranslations('catalog.bulk');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [, formAction, pending] = useToastActionState(action, () => setSelected(new Set()));
+  const clear = () => setSelected(new Set());
+  const [, formAction, onlinePending] = useToastActionState(action, clear);
+  const [, offerAction, offerPending] = useToastActionState(
+    designerActions?.offer ?? noAction,
+    clear,
+  );
+  const [, withdrawAction, withdrawPending] = useToastActionState(
+    designerActions?.withdraw ?? noAction,
+    clear,
+  );
+  const pending = onlinePending || offerPending || withdrawPending;
   const selection = useMemo<Selection>(
     () => ({
       selected,
@@ -87,6 +104,29 @@ export function CatalogBulkSelection({
               <EyeOff />
               {t('hide')}
             </Button>
+            {designerActions ? (
+              <>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="outline"
+                  formAction={offerAction}
+                  disabled={pending}
+                >
+                  <Flower2 />
+                  {t('offer')}
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="outline"
+                  formAction={withdrawAction}
+                  disabled={pending}
+                >
+                  {t('withdraw')}
+                </Button>
+              </>
+            ) : null}
             <Button
               type="button"
               size="sm"

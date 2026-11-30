@@ -81,9 +81,16 @@ entrega, y si lo cambia después de aceptarlo. [Borrador del 26/11/2026 — vali
    precio que ves antes de enviar el pedido, y que decide la florería. Si la florería lo deja de
    ofrecer o lo cambia antes de que envíes tu pedido, el pedido no se envía y lo ves en la página.
    [Validar con el abogado (PROFECO).]
-5. La florería entrega en el día y el horario elegidos. Revisa que la dirección y el teléfono de
+5. Si armas tu propio ramo en «Diseña tu ramo», el precio es el de las flores y los materiales que
+   elegiste más el armado, como lo ves antes de enviar el pedido, y lo decide la florería. El boceto
+   es una guía con las flores que elegiste: el ramo real puede variar en la forma y en la
+   colocación. Si antes de que envíes tu pedido cambia un precio o algo deja de estar disponible,
+   el pedido no se envía y lo ves en la página. Si después falta una flor, la florería te lo
+   pregunta como en el punto 2. [Validar con el abogado (PROFECO): un ramo hecho a la medida, sus
+   cambios y cancelaciones.]
+6. La florería entrega en el día y el horario elegidos. Revisa que la dirección y el teléfono de
    quien recibe sean correctos.
-6. Si das datos de otra persona (quien recibe), hazlo solo con su permiso.
+7. Si das datos de otra persona (quien recibe), hazlo solo con su permiso.
 
 ## 6. Cancelaciones, cambios y devoluciones
 

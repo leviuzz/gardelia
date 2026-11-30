@@ -11,10 +11,13 @@ import {
 import {
   BRAND,
   STOREFRONT_CART_COOKIE,
+  STOREFRONT_DESIGN_COOKIE,
   parseCart,
+  parseDesign,
   parseStorefrontQuery,
   whatsappLink,
   type CartLine,
+  type StoreDesign,
 } from '@floral/domain';
 import { publicStoreLinks, type StoreLinks } from './routes';
 
@@ -55,6 +58,14 @@ export async function readCartCookie(): Promise<CartLine[]> {
 }
 
 /**
+ * Il disegno di «Diseña tu ramo» di chi guarda (cookie della fioreria, M9-1): solo ID, quantità e
+ * colori. La barra «Tu pedido», «Ver mi ramo» e il modulo d'ordine lo fanno rifare al core.
+ */
+export async function readDesignCookie(): Promise<StoreDesign> {
+  return parseDesign((await cookies()).get(STOREFRONT_DESIGN_COOKIE)?.value);
+}
+
+/**
  * Le letture della pagina pubblica, una per richiesta: `generateMetadata` e la pagina chiedono gli
  * stessi dati e `cache` li legge una volta sola. La vetrina usa una chiave testuale (scheda,
  * ricerca, ordine, pagina) perché `cache` confronta gli argomenti per identità.
@@ -62,7 +73,10 @@ export async function readCartCookie(): Promise<CartLine[]> {
 export const loadPublicStore = cache((slug: string) => getPublicStore(slug));
 
 export const loadStorefront = cache(async (slug: string, queryKey: string) =>
-  getPublicStorefront(slug, JSON.parse(queryKey) as unknown, { cart: await readCartCookie() }),
+  getPublicStorefront(slug, JSON.parse(queryKey) as unknown, {
+    cart: await readCartCookie(),
+    design: await readDesignCookie(),
+  }),
 );
 
 export function storefrontQueryKey(searchParams: unknown): string {
@@ -70,5 +84,9 @@ export function storefrontQueryKey(searchParams: unknown): string {
 }
 
 export const loadStoreItem = cache(async (slug: string, itemId: string, sizeId?: string) =>
-  getPublicStoreItem(slug, itemId, { cart: await readCartCookie(), sizeId }),
+  getPublicStoreItem(slug, itemId, {
+    cart: await readCartCookie(),
+    design: await readDesignCookie(),
+    sizeId,
+  }),
 );

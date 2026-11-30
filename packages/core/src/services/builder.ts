@@ -230,7 +230,8 @@ export async function listBouquetConfigurations(
   const status = options.status ?? 'ACTIVE';
   return withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'bouquetBuilder', tx);
-    const where = { tenantId: ctx.tenantId, status };
+    // I rami disegnati dai clienti nella vetrina (M9-1) non sono fra i disegni del Designer.
+    const where = { tenantId: ctx.tenantId, status, origin: 'SHOP' as const };
     const total = await tx.bouquetConfiguration.count({ where });
     const pageCount = Math.max(1, Math.ceil(total / BUILDER_PAGE_SIZE));
     const page = Math.min(Math.max(1, Math.trunc(options.page ?? 1)), pageCount);
@@ -260,7 +261,7 @@ export async function getBouquetConfiguration(
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'bouquetBuilder', tx);
     const config = await tx.bouquetConfiguration.findFirst({
-      where: { id: configurationId, tenantId: ctx.tenantId },
+      where: { id: configurationId, tenantId: ctx.tenantId, origin: 'SHOP' },
       include: {
         lines: {
           where: { tenantId: ctx.tenantId },
@@ -384,7 +385,7 @@ export async function saveBouquetConfiguration(
     }
 
     const existing = await tx.bouquetConfiguration.findFirst({
-      where: { id: configurationId, tenantId: ctx.tenantId },
+      where: { id: configurationId, tenantId: ctx.tenantId, origin: 'SHOP' },
       select: { id: true, status: true },
     });
     if (!existing) return null;
@@ -419,7 +420,7 @@ export async function setBouquetConfigurationArchived(
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'bouquetBuilder', tx);
     const existing = await tx.bouquetConfiguration.findFirst({
-      where: { id: configurationId, tenantId: ctx.tenantId },
+      where: { id: configurationId, tenantId: ctx.tenantId, origin: 'SHOP' },
       select: { id: true, name: true, status: true },
     });
     if (!existing) return false;
@@ -475,6 +476,7 @@ export async function deleteBouquetConfiguration(
     const [existing] = await tx.$queryRaw<{ id: string; name: string }[]>`
       SELECT "id", "name" FROM "BouquetConfiguration"
       WHERE "id" = ${configurationId}::uuid AND "tenantId" = ${ctx.tenantId}::uuid
+        AND "origin" = 'SHOP'
       FOR UPDATE`;
     if (!existing) return null;
     if (await isConfigurationInUse(tx, ctx, existing.id)) {

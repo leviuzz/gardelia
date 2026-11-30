@@ -268,7 +268,8 @@ export async function addCatalogSize(
         extrasRemoved = await detachCatalogExtrasTx(tx, ctx.tenantId, existing.id);
         await tx.catalogItem.update({
           where: { id: existing.id },
-          // Un tamaño non decide il negozio: fuori da vetrina, evidenza e occasioni (CHECK).
+          // Un tamaño non decide il negozio: fuori da vetrina, evidenza, occasioni e «Disegna il
+          // tuo ramo» (CHECK).
           data: {
             sizeOfItemId: main.id,
             sizeLabel: input.label,
@@ -276,6 +277,7 @@ export async function addCatalogSize(
             isOnline: false,
             featuredAt: null,
             occasions: [],
+            isDesignerOnline: false,
           },
         });
         sizeId = existing.id;

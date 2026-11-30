@@ -18,6 +18,7 @@ import {
   parseTimeInput,
   type FulfillmentMode,
 } from './order';
+import { designOrderField, designSeenTotalField } from './storefront-designer';
 import { checkboxField, optionalText, toTrimmedString } from './validation';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -128,50 +129,68 @@ const windowField = z.preprocess(
 );
 
 export function marketplaceOrderSchema(country: MarketCountry) {
-  return z.object({
-    lines: z
-      .array(
-        z.object({
-          itemId: z.uuid({ error: 'invalid_option' }),
-          quantity: z
-            .int({ error: 'out_of_range' })
-            .min(1, { error: 'out_of_range' })
-            .max(MARKETPLACE_ORDER_LIMITS.quantityMax, { error: 'out_of_range' }),
-          /**
-           * I colori scelti (M2-1): mai un errore, una scelta strana vale «sceglie la fioreria». Il
-           * servizio le accetta solo per le righe della ricetta di oggi che le permettono.
-           */
-          choices: colorChoicesField,
-          /**
-           * «Ármalo en ramo» (M2-2): la confezione con il colore della carta, o null. Il servizio
-           * la accetta solo per i fiori a stelo con le regole e il prezzo delle Impostazioni.
-           */
-          arrange: arrangeField,
-        }),
-      )
-      .min(1, { error: 'checkout_no_items' })
-      .max(MARKETPLACE_ORDER_LIMITS.lines, { error: 'too_many_items' }),
-    fulfillmentMode: z.preprocess(
-      toTrimmedString,
-      z.enum(FULFILLMENT_MODES, { error: 'required' }),
-    ),
-    scheduledDate: orderDateField,
-    window: windowField,
-    /** Indirizzo salvato in "Mi cuenta"; vuoto = uno nuovo (validato a parte dal servizio). */
-    buyerAddressId: optionalUuidField,
-    recipientName: optionalText(CUSTOMER_LIMITS.recipientName),
-    recipientPhone: optionalPhoneField(country),
-    deliveryNotes: optionalText(CUSTOMER_LIMITS.deliveryNotes),
-    cardMessage: optionalText(ORDER_LIMITS.cardMessage),
-    cardSignature: optionalText(ORDER_LIMITS.cardSignature),
-    cardAnonymous: checkboxField(),
-    /** Commenti per la fioreria ("colores pastel", "sin lirios"). */
-    buyerNotes: optionalText(MARKETPLACE_ORDER_LIMITS.buyerNotes),
-    /** "Guardar esta dirección en mi cuenta" (solo per un indirizzo nuovo). */
-    saveAddress: checkboxField(),
-    /** Telefono di chi ordina: la fioreria deve poterlo chiamare (si salva anche nel profilo). */
-    contactPhone: requiredPhone(country),
-  });
+  return z
+    .object({
+      lines: z
+        .array(
+          z.object({
+            itemId: z.uuid({ error: 'invalid_option' }),
+            quantity: z
+              .int({ error: 'out_of_range' })
+              .min(1, { error: 'out_of_range' })
+              .max(MARKETPLACE_ORDER_LIMITS.quantityMax, { error: 'out_of_range' }),
+            /**
+             * I colori scelti (M2-1): mai un errore, una scelta strana vale «sceglie la fioreria». Il
+             * servizio le accetta solo per le righe della ricetta di oggi che le permettono.
+             */
+            choices: colorChoicesField,
+            /**
+             * «Ármalo en ramo» (M2-2): la confezione con il colore della carta, o null. Il servizio
+             * la accetta solo per i fiori a stelo con le regole e il prezzo delle Impostazioni.
+             */
+            arrange: arrangeField,
+          }),
+        )
+        .max(MARKETPLACE_ORDER_LIMITS.lines, { error: 'too_many_items' }),
+      /**
+       * «Disegna il tuo ramo» (M9-1): il ramo disegnato da chi compra, nel formato del cookie, e il
+       * totale per ramo che ha visto. Il servizio ricalcola tutto: un disegno strano non è un errore,
+       * le righe che non valgono si scartano.
+       */
+      design: designOrderField,
+      designTotal: designSeenTotalField,
+      /**
+       * La chiave del modulo aperto: lo stesso invio arrivato due volte (doppio tocco, rete lenta)
+       * fa un ordine solo (M9-1).
+       */
+      submitKey: optionalUuidField,
+      fulfillmentMode: z.preprocess(
+        toTrimmedString,
+        z.enum(FULFILLMENT_MODES, { error: 'required' }),
+      ),
+      scheduledDate: orderDateField,
+      window: windowField,
+      /** Indirizzo salvato in "Mi cuenta"; vuoto = uno nuovo (validato a parte dal servizio). */
+      buyerAddressId: optionalUuidField,
+      recipientName: optionalText(CUSTOMER_LIMITS.recipientName),
+      recipientPhone: optionalPhoneField(country),
+      deliveryNotes: optionalText(CUSTOMER_LIMITS.deliveryNotes),
+      cardMessage: optionalText(ORDER_LIMITS.cardMessage),
+      cardSignature: optionalText(ORDER_LIMITS.cardSignature),
+      cardAnonymous: checkboxField(),
+      /** Commenti per la fioreria ("colores pastel", "sin lirios"). */
+      buyerNotes: optionalText(MARKETPLACE_ORDER_LIMITS.buyerNotes),
+      /** "Guardar esta dirección en mi cuenta" (solo per un indirizzo nuovo). */
+      saveAddress: checkboxField(),
+      /** Telefono di chi ordina: la fioreria deve poterlo chiamare (si salva anche nel profilo). */
+      contactPhone: requiredPhone(country),
+    })
+    .refine((value) => value.lines.length > 0 || value.design !== null, {
+      // Almeno un prodotto o il ramo disegnato (M9-1), detto insieme agli altri errori del modulo.
+      path: ['lines'],
+      error: 'checkout_no_items',
+      when: (payload) => Array.isArray((payload.value as { lines?: unknown } | undefined)?.lines),
+    });
 }
 export type MarketplaceOrderInput = z.infer<ReturnType<typeof marketplaceOrderSchema>>;
 

@@ -153,6 +153,27 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   (`effectiveSizeLabel` del dominio, con il conteggio dei tamaños attivi nelle letture); un
   prodotto collegato come tamaño perde i complementi suoi e quelli in cui compare
   (`detachCatalogExtrasTx`).
+  **«Disegna il tuo ramo» (M9-1, ADR-092):** la fioreria dà il consenso articolo per articolo
+  (`CatalogItem.isDesignerOnline`, solo componenti del Diseñador attivi, non misure, con una foto) e
+  accende la scheda (`OnlineStore.designerEnabled`, solo con gli ordini online; per chi compra vale
+  solo con il Designer di bouquet nel piano, `readStoreDesignerStateTx`). Chi compra compone in
+  `/f/<slug>/disena`; il disegno è un cookie per fioreria (`gardelia_design`, `d1.<rami>.<id>~
+<quantità>[~<colore>]…`, `storefront-designer.ts` del dominio), mai una bozza nel database; le
+  pagine lo leggono dal browser con `useStoreDesign` (mai dalle props, che tornando indietro possono
+  essere vecchie) e lo scrivono solo ai clic.
+  `core/src/storefront-designer.ts` lo rifà sempre nel server (`resolveDesignTx`: solo articoli
+  offerti, attivi, non esauriti e con la foto di quella fioreria; colori con `resolveDesignerColor`;
+  prezzo con `priceBouquet` e la manodopera del Designer) per la barra «Tu pedido», «Ver mi ramo», il
+  modulo d'ordine e l'invio. Il boceto si disegna con il motore del Diseñador
+  (`previewSpecForComponentsTx`, `renderSketchForTenant`) solo per chi ha il conto, con un tetto per
+  persona (`requestWindow`); all'invio si disegna fuori dalla transazione e si salva prima del commit
+  (`OrderLine.sketchKey`) se si riesce: è un aiuto, senza l'ordine parte con la ricetta
+  (`storeOptionalFile`). `storefrontDesignLineTx` crea il `BouquetConfiguration` `STOREFRONT` e la
+  riga BUILDER con la fotografia del Diseñador, che inventario, sostituzioni, produzione e pagine
+  leggono già. Il Designer della fioreria filtra `origin: 'SHOP'`. `Order.submitKey` (unico per
+  fioreria) fa di due invii uguali un ordine solo, per tutti gli ordini dalla vetrina: si salva la
+  chiave del modulo legata al contenuto dell'invio, così lo stesso modulo riaperto con un ordine
+  diverso fa un ordine nuovo.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

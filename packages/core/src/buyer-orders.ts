@@ -11,6 +11,7 @@
 import { getDb, withBuyerOrderContext, withUserContext, type TransactionClient } from '@floral/db';
 import {
   ORDER_MESSAGE_LIMITS,
+  designFromOrderSnapshot,
   formatOrderNumber,
   isOrderClosed,
   isUuid,
@@ -32,6 +33,7 @@ import {
   type OrderChangeDiff,
   type OrderChangeStatus,
   type OrderStatus,
+  type StoreDesign,
 } from '@floral/domain';
 import { snapshotColorChoices } from './services/line-internals';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
@@ -57,6 +59,7 @@ import {
 } from './public-links';
 import type { BuyerContext } from './services/buyer-account';
 import { dateToParts } from './services/quote-internals';
+import { readStoreDesignerStateTx } from './storefront-designer';
 
 function assertBuyer(buyer: BuyerContext): void {
   if (!isUuid(buyer.userId)) throw new TypeError('BuyerContext senza un utente valido');
@@ -232,7 +235,7 @@ export async function getBuyerOrder(
       ? await readCustomerOrderTx(tx, shop.tenantId, order.id, publicShop)
       : null;
     if (!publicShop || !detail) throw new NotFoundError('Order');
-    const [read, rows, link, store, catalogLines, change] = await Promise.all([
+    const [read, rows, link, store, catalogLines, builderLines, change] = await Promise.all([
       tx.orderBuyerRead.findUnique({
         where: {
           tenantId_orderId_userId: {
@@ -266,6 +269,11 @@ export async function getBuyerOrder(
       }),
       tx.orderLine.count({
         where: { tenantId: shop.tenantId, orderId: order.id, catalogItemId: { not: null } },
+      }),
+      tx.orderLine.findMany({
+        where: { tenantId: shop.tenantId, orderId: order.id, kind: 'BUILDER' },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: { kind: true, quantity: true, snapshot: true },
       }),
       tx.orderChangeRequest.findUnique({
         where: { tenantId_orderId: { tenantId: shop.tenantId, orderId: order.id } },
@@ -314,6 +322,12 @@ export async function getBuyerOrder(
       },
     });
     const storeOpen = Boolean(store?.publishedAt && store.ordersEnabled);
+    // «Pedir de nuevo» anche per un ordine con il solo ramo disegnato (M9-1), con le stesse regole
+    // di `buyerReorderLines`.
+    const reorderable =
+      isOrderClosed(order.status) &&
+      storeOpen &&
+      (catalogLines > 0 || (await reorderDesignTx(tx, shop.tenantId, builderLines)) !== null);
     return {
       orderId: order.id,
       shop: { ...shop, ...publicShop },
@@ -325,7 +339,7 @@ export async function getBuyerOrder(
         unreadCount,
       },
       canCancel: order.status === 'PENDING_ACCEPTANCE',
-      canReorder: isOrderClosed(order.status) && storeOpen && catalogLines > 0,
+      canReorder: reorderable,
       deadline: pending
         ? pendingOrderDeadline(
             {
@@ -547,10 +561,39 @@ export interface BuyerReorderDto {
     readonly arrange: CartArrange | null;
   }[];
   /**
+   * Il ramo disegnato da chi compra (M9-1), dalla fotografia della sua riga: torna nel disegno, con
+   * tanti rami quanti ne aveva l'ordine; il modulo d'ordine lo ricontrolla. Null senza ramo.
+   */
+  readonly design: StoreDesign | null;
+  /**
    * Righe che non si ripetono online (composizioni del Designer, voci libere); la riga di una
-   * confezione non conta: torna con i suoi fiori.
+   * confezione non conta (torna con i suoi fiori), né quella del ramo disegnato da chi compra.
    */
   readonly skipped: number;
+}
+
+/**
+ * Il ramo disegnato da chi compra (M9-1) che «Pedir de nuevo» rimette nel disegno: il primo (uno per
+ * ordine), solo con «Disegna il tuo ramo» acceso per chi compra (altrimenti la riga conta fra gli
+ * «omitidos»). Le composizioni del Designer della fioreria non tornano.
+ */
+async function reorderDesignTx(
+  tx: TransactionClient,
+  tenantId: string,
+  lines: readonly {
+    readonly kind: string;
+    readonly quantity: number;
+    readonly snapshot: unknown;
+  }[],
+): Promise<StoreDesign | null> {
+  const designs = lines.flatMap((line) => {
+    const design =
+      line.kind === 'BUILDER' ? designFromOrderSnapshot(line.snapshot, line.quantity) : null;
+    return design ? [design] : [];
+  });
+  if (designs.length === 0) return null;
+  if (!(await readStoreDesignerStateTx(tx, tenantId)).enabled) return null;
+  return designs[0]!;
 }
 
 /**
@@ -592,6 +635,7 @@ export async function buyerReorderLines(
       arrangementLines += 1;
       arrangements.set(arrangement.forItemId, { color: arrangement.paperColor });
     }
+    const design = await reorderDesignTx(tx, shop.tenantId, lines);
     return {
       shopSlug: shop.slug,
       lines: catalog.map((line) => ({
@@ -600,7 +644,8 @@ export async function buyerReorderLines(
         choices: snapshotColorChoices(line.snapshot),
         arrange: arrangements.get(line.catalogItemId) ?? null,
       })),
-      skipped: lines.length - catalog.length - arrangementLines,
+      design,
+      skipped: lines.length - catalog.length - arrangementLines - (design ? 1 : 0),
     };
   });
 }

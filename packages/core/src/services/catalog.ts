@@ -18,6 +18,7 @@ import {
   AVAILABILITY_STATES,
   CATALOG_PAGE_SIZE,
   INGREDIENT_TYPES,
+  DESIGNER_ITEM_TYPES,
   ONLINE_ITEM_TYPES,
   canShowOnline,
   catalogItemInputSchema,
@@ -75,6 +76,8 @@ export interface CatalogItemDto {
   readonly isBuilderEnabled: boolean;
   /** Mostrato nella pagina pubblica della fioreria (ADR-065). */
   readonly isOnline: boolean;
+  /** Offerto a chi compone il suo ramo nella vetrina, «Disegna il tuo ramo» (M9-1). */
+  readonly isDesignerOnline: boolean;
   /** «In evidenza» nella riga «Destacados» della vetrina (M1). */
   readonly featured: boolean;
   /** Occasioni per la vetrina (M1-2). */
@@ -146,6 +149,7 @@ function toDto(item: ItemWithRelations, ctx: TenantContext): CatalogItemDto {
     tags: item.tags,
     isBuilderEnabled: item.isBuilderEnabled,
     isOnline: item.isOnline,
+    isDesignerOnline: item.isDesignerOnline,
     featured: item.featuredAt !== null,
     occasions: normalizeOccasions(item.occasions),
     status: item.status,
@@ -195,6 +199,21 @@ export async function listCatalogItems(
       : {}),
     ...(filters.online === 'no_photo'
       ? { isOnline: true, photos: { none: { status: 'ACTIVE' as const } } }
+      : {}),
+    // «Disegna il tuo ramo» (M9-1): «no» guarda solo i componenti del Diseñador, non le misure.
+    // In AND: il tipo si somma a quello del filtro «Negozio online».
+    ...(filters.designer
+      ? {
+          AND: [
+            filters.designer === 'yes'
+              ? { isDesignerOnline: true }
+              : {
+                  isDesignerOnline: false,
+                  sizeOfItemId: null,
+                  type: { in: [...DESIGNER_ITEM_TYPES] },
+                },
+          ],
+        }
       : {}),
     ...(filters.q
       ? {
@@ -540,8 +559,9 @@ export async function setCatalogItemArchived(
         data: {
           status: targetStatus,
           archivedAt: archived ? now : null,
-          // Archiviato: fuori dalla riga «Destacados» (CHECK nel database).
-          ...(archived ? { featuredAt: null } : {}),
+          // Archiviato: fuori dalla riga «Destacados» e da «Disegna il tuo ramo» (CHECK nel
+          // database); ripristinato, il consenso si ridà a mano (M9-1).
+          ...(archived ? { featuredAt: null, isDesignerOnline: false } : {}),
         },
         include: itemInclude,
       });

@@ -37,6 +37,7 @@ import {
 } from '../actions';
 import { ItemForm, type ItemFormDefaults } from '../item-form';
 import { loadSupplierChoices } from '../supplier-choices';
+import { DesignerSection } from './designer-section';
 import { ExtrasSection } from './extras-section';
 import { PhotosSection } from './photos-section';
 import { SizesSection } from './sizes-section';
@@ -158,6 +159,9 @@ export default async function ItemPage({
       <SizesSection ctx={ctx} item={item} />
 
       <PhotosSection ctx={ctx} item={item} />
+
+      {/* «Disegna il tuo ramo» (M9-1): il consenso dell'articolo per la vetrina. */}
+      <DesignerSection ctx={ctx} item={item} />
 
       {/* Complementi (M2-2): accessori e floreros proposti con questo prodotto. */}
       <ExtrasSection ctx={ctx} item={item} />

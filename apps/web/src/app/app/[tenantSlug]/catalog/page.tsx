@@ -1,14 +1,16 @@
-import { CameraOff, Flower2, Layers, Plus } from 'lucide-react';
+import { CameraOff, Flower, Flower2, Layers, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { listCatalogItems, type CatalogItemDto } from '@floral/core';
+import { getEntitlements, listCatalogItems, type CatalogItemDto } from '@floral/core';
 import {
   AVAILABILITY_STATES,
+  CATALOG_DESIGNER_FILTERS,
   CATALOG_ITEM_TYPES,
   CATALOG_ONLINE_FILTERS,
   canShowOnline,
   catalogListFiltersSchema,
+  isDesignerItemType,
 } from '@floral/domain';
 import { AvailabilityBadge } from '@/components/common/status-badges';
 import { ColorSwatch } from '@/components/common/color-swatch';
@@ -24,7 +26,12 @@ import { money } from '@/lib/format';
 import { tenantRoutes, type TenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import { PrivateImage } from '@/components/common/private-image';
-import { setItemFeaturedAction, setItemOnlineAction, setItemsOnlineAction } from './actions';
+import {
+  setItemFeaturedAction,
+  setItemOnlineAction,
+  setItemsInDesignerAction,
+  setItemsOnlineAction,
+} from './actions';
 import { CatalogBulkSelection, SelectItemCheckbox, SelectPageCheckbox } from './bulk-online';
 import { FeaturedToggle } from './featured-toggle';
 import { OnlineToggle } from './online-toggle';
@@ -51,10 +58,16 @@ export default async function CatalogPage({
     status: single(raw.status),
     availability: single(raw.availability),
     online: single(raw.online),
+    designer: single(raw.designer),
     page: single(raw.page),
   };
   const filters = catalogListFiltersSchema.parse(query);
-  const result = await listCatalogItems(ctx, query);
+  const [result, entitlements] = await Promise.all([
+    listCatalogItems(ctx, query),
+    getEntitlements(ctx),
+  ]);
+  // «Disegna il tuo ramo» (M9-1) vive con il Designer di bouquet: senza, niente filtro né azioni.
+  const designerAvailable = entitlements.bouquetBuilder;
   const t = await getTranslations('catalog');
   const routes = tenantRoutes(ctx.tenantSlug);
   const hasFilters = Boolean(
@@ -62,6 +75,7 @@ export default async function CatalogPage({
     filters.type ||
     filters.availability ||
     filters.online ||
+    filters.designer ||
     filters.status !== 'ACTIVE',
   );
 
@@ -103,10 +117,27 @@ export default async function CatalogPage({
     </span>
   );
 
-  // Più prodotti insieme (M1-2): le righe che l'interruttore può cambiare.
-  const selectableIds = result.items.filter(canToggleOnline).map((item) => item.id);
+  // «Disegna il tuo ramo» (M9-1): i componenti del Diseñador attivi, non le misure.
+  const canOffer = (item: CatalogItemDto) =>
+    result.canWrite &&
+    designerAvailable &&
+    isDesignerItemType(item.type) &&
+    item.status === 'ACTIVE' &&
+    item.sizeOf === null;
+  const designerBadge = (item: CatalogItemDto) =>
+    designerAvailable && item.isDesignerOnline ? (
+      <Badge variant="info" className="gap-1" data-testid="catalog-designer-badge">
+        <Flower className="size-3" aria-hidden="true" />
+        {t('designer.badge')}
+      </Badge>
+    ) : null;
+
+  // Più prodotti insieme (M1-2): le righe che l'interruttore o «Disegna il tuo ramo» possono
+  // cambiare (verde e carta non vanno nel negozio, ma si offrono nel disegno).
+  const selectable = (item: CatalogItemDto) => canToggleOnline(item) || canOffer(item);
+  const selectableIds = result.items.filter(selectable).map((item) => item.id);
   const select = (item: CatalogItemDto) =>
-    canToggleOnline(item) ? <SelectItemCheckbox id={item.id} name={item.name} /> : null;
+    selectable(item) ? <SelectItemCheckbox id={item.id} name={item.name} /> : null;
   const noPhoto = (item: CatalogItemDto) =>
     item.isOnline && item.coverPhotoId === null ? (
       <Badge variant="warning" className="gap-1">
@@ -121,6 +152,7 @@ export default async function CatalogPage({
       type: filters.type,
       availability: filters.availability,
       online: filters.online,
+      designer: filters.designer,
       status: filters.status === 'ACTIVE' ? undefined : filters.status,
       page: page > 1 ? page : undefined,
     });
@@ -147,7 +179,11 @@ export default async function CatalogPage({
         action={routes.catalog.list()}
         search={{ defaultValue: filters.q, placeholder: t('searchPlaceholder') }}
         hasFilters={hasFilters}
-        className="sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]"
+        className={
+          designerAvailable
+            ? 'sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))_auto]'
+            : 'sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]'
+        }
         searchClassName="sm:col-span-2 lg:col-span-1"
         submitClassName="lg:flex-none"
       >
@@ -187,6 +223,20 @@ export default async function CatalogPage({
             </option>
           ))}
         </NativeSelect>
+        {designerAvailable ? (
+          <NativeSelect
+            name="designer"
+            defaultValue={filters.designer ?? ''}
+            aria-label={t('designer.filter')}
+          >
+            <option value="">{t('designer.filterAll')}</option>
+            {CATALOG_DESIGNER_FILTERS.map((value) => (
+              <option key={value} value={value}>
+                {t(value === 'yes' ? 'designer.filterYes' : 'designer.filterNo')}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : null}
       </FilterBar>
 
       {/* Prodotti online senza foto (M1-2): chi compra vede solo un'icona. */}
@@ -228,7 +278,17 @@ export default async function CatalogPage({
         }
         count={t('results', { count: result.total })}
       >
-        <CatalogBulkSelection action={setItemsOnlineAction.bind(null, ctx.tenantSlug)}>
+        <CatalogBulkSelection
+          action={setItemsOnlineAction.bind(null, ctx.tenantSlug)}
+          designerActions={
+            designerAvailable
+              ? {
+                  offer: setItemsInDesignerAction.bind(null, ctx.tenantSlug, true),
+                  withdraw: setItemsInDesignerAction.bind(null, ctx.tenantSlug, false),
+                }
+              : undefined
+          }
+        >
           {/* Mobile: schede */}
           {result.canWrite && selectableIds.length > 0 ? (
             <div className="flex items-center gap-3 px-1 text-sm text-muted-foreground md:hidden">
@@ -257,6 +317,7 @@ export default async function CatalogPage({
                       <Badge variant="info">{t('onlineBadge')}</Badge>
                     ) : null}
                     {noPhoto(item)}
+                    {designerBadge(item)}
                     {item.status === 'ARCHIVED' ? (
                       <Badge variant="muted">{t('archivedBadge')}</Badge>
                     ) : null}
@@ -270,6 +331,11 @@ export default async function CatalogPage({
                       {t('onlineRow')}
                     </span>
                     {onlineToggle(item)}
+                  </div>
+                ) : canOffer(item) ? (
+                  <div className="flex items-center gap-3 border-t px-4 py-2.5 text-sm">
+                    {select(item)}
+                    {t('designer.selectRow')}
                   </div>
                 ) : null}
               </li>
@@ -353,6 +419,7 @@ export default async function CatalogPage({
                           <Badge variant="muted">{t('archivedBadge')}</Badge>
                         ) : null}
                         {noPhoto(item)}
+                        {designerBadge(item)}
                       </div>
                     </td>
                     <td className="px-4 py-3">

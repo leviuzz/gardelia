@@ -96,7 +96,7 @@ export async function addBouquetPhoto(
     withTenantContext(getDb(), ctx, async (tx) => {
       await requireEntitlement(ctx, 'bouquetBuilder', tx);
       const config = await tx.bouquetConfiguration.findFirst({
-        where: { id: configurationId, tenantId: ctx.tenantId },
+        where: { id: configurationId, tenantId: ctx.tenantId, origin: 'SHOP' },
         select: { id: true, name: true, style: true, status: true },
       });
       if (!config) return null;
@@ -167,7 +167,7 @@ export async function removeBouquetPhoto(
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
     await requireEntitlement(ctx, 'bouquetBuilder', tx);
     const config = await tx.bouquetConfiguration.findFirst({
-      where: { id: configurationId, tenantId: ctx.tenantId },
+      where: { id: configurationId, tenantId: ctx.tenantId, origin: 'SHOP' },
       select: { id: true, name: true, status: true },
     });
     if (!config) return false;

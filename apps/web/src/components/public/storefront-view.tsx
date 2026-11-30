@@ -260,6 +260,37 @@ export async function StorefrontView({
           ) : null}
         </section>
 
+        {/* M9-1: «Diseña tu ramo», solo sulla vetrina intera e con gli ordini aperti. */}
+        {view.designerAvailable && canOrder && !filtered ? (
+          <section
+            aria-labelledby="designer-card"
+            className="mt-8 rounded-2xl border bg-card p-4 sm:p-6"
+            data-testid="storefront-designer"
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <h2
+                  id="designer-card"
+                  className="flex items-center gap-2 font-display text-xl font-semibold"
+                >
+                  <Flower2 className="size-5 text-primary" aria-hidden="true" />
+                  {t('designer.title')}
+                </h2>
+                <p className="text-sm text-muted-foreground">{t('designer.body')}</p>
+              </div>
+              {preview || !links.designer ? (
+                <Button disabled className="shrink-0">
+                  {t('designer.cta')}
+                </Button>
+              ) : (
+                <Button asChild className="shrink-0">
+                  <Link href={links.designer}>{t('designer.cta')}</Link>
+                </Button>
+              )}
+            </div>
+          </section>
+        ) : null}
+
         {view.featured.length > 0 ? (
           <section aria-labelledby="featured" className="mt-10">
             <h2

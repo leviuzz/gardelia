@@ -904,6 +904,7 @@ describe('foto cancellate, «Pedir de nuevo» e dati della persona', () => {
       shopSlug: shop.tenant.slug,
       // Senza colori scelti (M2-1): decide la fioreria.
       lines: [{ itemId: bouquet.id, quantity: 2, choices: [], arrange: null }],
+      design: null,
       skipped: 0,
     });
   });

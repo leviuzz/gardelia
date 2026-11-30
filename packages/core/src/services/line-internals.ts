@@ -269,8 +269,9 @@ export async function configurationLineDraft(
   ctx: TenantContext,
   configurationId: string,
 ): Promise<LineDraft | null> {
+  // Il ramo disegnato da un cliente nella vetrina (M9-1) vive solo nel suo ordine.
   const config = await tx.bouquetConfiguration.findFirst({
-    where: { id: configurationId, tenantId: ctx.tenantId, status: 'ACTIVE' },
+    where: { id: configurationId, tenantId: ctx.tenantId, status: 'ACTIVE', origin: 'SHOP' },
     include: { lines: { where: { tenantId: ctx.tenantId } } },
   });
   if (!config) return null;

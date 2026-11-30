@@ -213,6 +213,13 @@ claves, ni precios ni datos tuyos, para que no los pierdas al
 cambiar de página o al crear tu cuenta. Es solo de esa florería y se borra cuando envías el pedido.
 [Validar con el abogado si esta cookie debe tratarse como técnica.]
 
+Cuando armas tu propio ramo en «Diseña tu ramo» de una florería, otra cookie guarda durante 30 días
+qué flores, follaje, papel y detalles elegiste, cuántos y de qué color, y cuántos ramos quieres:
+solo esas claves, ni precios ni datos tuyos, para que no pierdas tu ramo al cambiar de página o al
+crear tu cuenta. Es solo de esa florería y se borra cuando envías el pedido con tu ramo. El boceto
+de tu ramo se guarda con tu pedido, para que la florería vea lo mismo que viste tú. [Validar con
+el abogado si esta cookie debe tratarse como técnica.]
+
 ## 8. Cuánto tiempo conservamos tus datos
 
 Mientras tu cuenta esté activa. Si la cancelas, eliminaremos o anonimizaremos tus datos en un plazo
