@@ -4,7 +4,8 @@ Documento vivo per la continuità fra sessioni di sviluppo. **Aggiornalo alla fi
 Requisiti: [`docs/FLORAL_OS_MASTER_SPEC.md`](docs/FLORAL_OS_MASTER_SPEC.md) · Decisioni:
 [`docs/DECISIONS.md`](docs/DECISIONS.md) · Architettura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
-Legenda: ✅ fatto e testato · 🟡 parziale · ⬜ da fare · ⛔ bloccato da una decisione aperta
+Legenda: ✅ fatto e testato · 🟡 parziale · ⬜ da fare · ⛔ bloccato da una decisione aperta ·
+le parole usate qui sono spiegate in [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md)
 
 ---
 

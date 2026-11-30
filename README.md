@@ -10,6 +10,7 @@ clienti, preventivi…), AI Bouquet Builder nel piano Plus e, in seguito, il mar
 - Decisioni e ADR: [`docs/DECISIONS.md`](docs/DECISIONS.md)
 - Architettura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Stato e backlog: [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md)
+- Glossario (le parole dei documenti e dei recap): [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md)
 - Istruzioni per Claude Code: [`CLAUDE.md`](CLAUDE.md)
 
 ## Cosa funziona oggi (Sprint 1)
