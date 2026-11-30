@@ -712,65 +712,72 @@ describe('scadenza e promemoria con la richiesta', () => {
     ];
     class Rollback extends Error {}
     for (const step of steps) {
-      let expired = new Set<string>();
-      let remind = new Set<string>();
-      // Giorni, date e richieste scritti e letti nella stessa transazione, poi annullata: gli altri
-      // test (anche di altri file, che girano insieme) non vedono mai questi ordini scaduti.
-      await expect(
-        withSystemContext(
-          db,
-          { reason: 'test: scadenza con i giorni della fioreria' },
-          async (tx) => {
-            await tx.onlineStore.update({
-              where: { tenantId: shop.owner.tenantId },
-              data: { acceptDays: step.acceptDays },
-            });
-            for (const [index, candidate] of candidates.entries()) {
-              await tx.order.updateMany({
-                where: { tenantId: shop.owner.tenantId, id: ids[index]! },
-                data: { createdAt: candidate.createdAt },
+      // Due modi, lo stesso risultato (M4): l'ordine con i suoi giorni, copiati all'invio, mentre la
+      // fioreria ne ha altri (contano quelli dell'ordine); oppure un ordine di prima, senza giorni,
+      // con quelli della fioreria.
+      for (const mode of ['order', 'legacy'] as const) {
+        const storeDays = mode === 'legacy' ? step.acceptDays : step.acceptDays === 3 ? 1 : 3;
+        const orderDays = mode === 'legacy' ? null : step.acceptDays;
+        let expired = new Set<string>();
+        let remind = new Set<string>();
+        // Giorni, date e richieste scritti e letti nella stessa transazione, poi annullata: gli
+        // altri test (anche di altri file, che girano insieme) non vedono mai questi ordini scaduti.
+        await expect(
+          withSystemContext(
+            db,
+            { reason: 'test: scadenza con i giorni della fioreria' },
+            async (tx) => {
+              await tx.onlineStore.update({
+                where: { tenantId: shop.owner.tenantId },
+                data: { acceptDays: storeDays },
               });
-              if (candidate.askedAt) {
-                await tx.orderChangeRequest.create({
-                  data: {
-                    tenantId: shop.owner.tenantId,
-                    orderId: ids[index]!,
-                    status: candidate.answeredAt ? 'DECLINED' : 'ASKED',
-                    before: {},
-                    after: {},
-                    round: 1,
-                    askedAt: candidate.askedAt,
-                    answeredAt: candidate.answeredAt,
-                  },
+              for (const [index, candidate] of candidates.entries()) {
+                await tx.order.updateMany({
+                  where: { tenantId: shop.owner.tenantId, id: ids[index]! },
+                  data: { createdAt: candidate.createdAt, acceptDays: orderDays },
                 });
+                if (candidate.askedAt) {
+                  await tx.orderChangeRequest.create({
+                    data: {
+                      tenantId: shop.owner.tenantId,
+                      orderId: ids[index]!,
+                      status: candidate.answeredAt ? 'DECLINED' : 'ASKED',
+                      before: {},
+                      after: {},
+                      round: 1,
+                      askedAt: candidate.askedAt,
+                      answeredAt: candidate.answeredAt,
+                    },
+                  });
+                }
               }
-            }
-            await tx.order.updateMany({
-              where: { tenantId: other.owner.tenantId, id: foreignId },
-              data: { createdAt: new Date(now - 1.5 * DAY) },
-            });
-            const expiredRows = await tx.$queryRaw<{ order_id: string }[]>`
-            SELECT order_id FROM app_pending_orders_to_expire(100000)`;
-            const remindRows = await tx.$queryRaw<{ order_id: string }[]>`
-            SELECT order_id FROM app_pending_orders_to_remind(24, 100000)`;
-            expired = new Set(expiredRows.map((row) => row.order_id));
-            remind = new Set(remindRows.map((row) => row.order_id));
-            throw new Rollback();
-          },
-        ),
-      ).rejects.toBeInstanceOf(Rollback);
-      const expectedExpired = clocks.map((clock) =>
-        isPendingOrderExpired(clock, new Date(), TZ, step.acceptDays),
-      );
-      expect(expectedExpired).toEqual(step.expired);
-      expect(ids.map((id) => expired.has(id))).toEqual(expectedExpired);
-      const expectedRemind = clocks.map((clock) =>
-        pendingOrderNeedsReminder(pendingOrderDeadline(clock, TZ, step.acceptDays), new Date()),
-      );
-      expect(expectedRemind).toEqual(step.remind);
-      expect(ids.map((id) => remind.has(id))).toEqual(expectedRemind);
-      // I giorni sono di ogni fioreria: l'altra ne ha ancora 3.
-      expect(expired.has(foreignId)).toBe(false);
+              await tx.order.updateMany({
+                where: { tenantId: other.owner.tenantId, id: foreignId },
+                data: { createdAt: new Date(now - 1.5 * DAY) },
+              });
+              const expiredRows = await tx.$queryRaw<{ order_id: string }[]>`
+              SELECT order_id FROM app_pending_orders_to_expire(100000)`;
+              const remindRows = await tx.$queryRaw<{ order_id: string }[]>`
+              SELECT order_id FROM app_pending_orders_to_remind(24, 100000)`;
+              expired = new Set(expiredRows.map((row) => row.order_id));
+              remind = new Set(remindRows.map((row) => row.order_id));
+              throw new Rollback();
+            },
+          ),
+        ).rejects.toBeInstanceOf(Rollback);
+        const expectedExpired = clocks.map((clock) =>
+          isPendingOrderExpired(clock, new Date(), TZ, step.acceptDays),
+        );
+        expect(expectedExpired).toEqual(step.expired);
+        expect(ids.map((id) => expired.has(id))).toEqual(expectedExpired);
+        const expectedRemind = clocks.map((clock) =>
+          pendingOrderNeedsReminder(pendingOrderDeadline(clock, TZ, step.acceptDays), new Date()),
+        );
+        expect(expectedRemind).toEqual(step.remind);
+        expect(ids.map((id) => remind.has(id))).toEqual(expectedRemind);
+        // I giorni sono di ogni fioreria (e del suo ordine): l'altra ne ha ancora 3.
+        expect(expired.has(foreignId)).toBe(false);
+      }
     }
   });
 });

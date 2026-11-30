@@ -87,7 +87,8 @@
     "delivery_closure_too_far": "Choose a date within the next year.",
     "store_pickup_needs_address": "For in-store pickup, first enter the address in Settings → Main store.",
     "delivery_day_plan_past": "Choose a date from today on.",
-    "delivery_day_plan_too_far": "Choose a date within the next year."
+    "delivery_day_plan_too_far": "Choose a date within the next year.",
+    "delivery_window_no_days": "Choose at least one day. To stop offering this window, remove it."
   },
   "errors": {
     "validation": "Check the highlighted fields.",
@@ -282,7 +283,8 @@
     "occasionTitle": "Occasion: {occasion}",
     "clearOccasion": "Remove the occasion {occasion}",
     "chooseCity": "Which city should we deliver to?",
-    "noOccasionStores": "No shops have products for this occasion yet."
+    "noOccasionStores": "No shops have products for this occasion yet.",
+    "pickupTitle": "{count, plural, one {# florist for in-store pickup nearby} other {# florists for in-store pickup nearby}}"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -4226,8 +4228,9 @@
       "window_not_that_day": "That time isn’t available that day: choose another.",
       "window_started": "That time has already started: choose a later one or another day.",
       "mode_unavailable": "The shop no longer offers this option: choose the other one.",
-      "checkout_day_full": "That day is full: please choose another.",
-      "checkout_window_full": "That time window is full: please choose another."
+      "day_full": "That day is full: please choose another.",
+      "window_full": "That time window is full: please choose another.",
+      "out_of_zone_delivery_only": "The shop doesn’t deliver that far: choose another address."
     },
     "conflict": {
       "closed": "This shop is not taking online orders right now.",
@@ -4292,7 +4295,8 @@
     },
     "onlyDelivery": "This shop only delivers.",
     "onlyPickup": "This shop only hands orders over in store: you pick it up.",
-    "windowFull": "{window} · Full"
+    "windowFull": "{window} · Full",
+    "outOfZoneDeliveryOnly": "This address is {km} km away and the shop delivers up to {max} km. Choose another address."
   },
   "legal": {
     "linksLabel": "Legal documents",

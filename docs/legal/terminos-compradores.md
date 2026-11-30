@@ -48,8 +48,8 @@ Al crear tu cuenta y al enviar un pedido aceptas estos términos y el [Aviso de 
    de nuevo. El total que vale es el del correo de aceptación. [Borrador del 26/11/2026 — validar
    con el abogado.]
 4. **Si la florería no responde a tiempo**, cancelamos el pedido y te avisamos. Cada florería
-   elige ese tiempo, de 1 a 3 días, y te lo decimos al enviar el pedido; nunca va más allá del día
-   que elegiste. Si la florería te propuso cambios, ese tiempo cuenta desde la propuesta y, si no
+   elige ese tiempo, de 1 a 3 días, y te lo decimos al enviar el pedido (si después lo cambia, tu
+   pedido conserva el que te dijimos); nunca va más allá del día que elegiste. Si la florería te propuso cambios, ese tiempo cuenta desde la propuesta y, si no
    respondes a tiempo, también cancelamos el pedido y te avisamos. [Borrador del 30/11/2026 —
    validar con el abogado.]
 5. Puedes tener como máximo 3 pedidos esperando respuesta de una misma florería.

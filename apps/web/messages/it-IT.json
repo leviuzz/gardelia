@@ -87,7 +87,8 @@
     "delivery_closure_too_far": "Scegli una data entro il prossimo anno.",
     "store_pickup_needs_address": "Per il ritiro in negozio, prima scrivi l'indirizzo in Impostazioni → Negozio principale.",
     "delivery_day_plan_past": "Scegli una data da oggi in poi.",
-    "delivery_day_plan_too_far": "Scegli una data entro il prossimo anno."
+    "delivery_day_plan_too_far": "Scegli una data entro il prossimo anno.",
+    "delivery_window_no_days": "Scegli almeno un giorno. Per non offrire più questa fascia, toglila."
   },
   "errors": {
     "validation": "Controlla i campi evidenziati.",
@@ -282,7 +283,8 @@
     "occasionTitle": "Occasione: {occasion}",
     "clearOccasion": "Togli l’occasione {occasion}",
     "chooseCity": "In quale città lo consegniamo?",
-    "noOccasionStores": "Non ci sono ancora fiorerie con prodotti per questa occasione."
+    "noOccasionStores": "Non ci sono ancora fiorerie con prodotti per questa occasione.",
+    "pickupTitle": "{count, plural, one {# fioreria dove ritirare in negozio, qui vicino} other {# fiorerie dove ritirare in negozio, qui vicino}}"
   },
   "auth": {
     "loginTitle": "Accedi",
@@ -4226,8 +4228,9 @@
       "window_not_that_day": "Quell’orario non c’è quel giorno: scegline un altro.",
       "window_started": "Quell’orario è già iniziato: scegline uno più tardi o un altro giorno.",
       "mode_unavailable": "La fioreria non offre più questa opzione: scegli l’altra.",
-      "checkout_day_full": "Quel giorno non c'è più posto: scegline un altro.",
-      "checkout_window_full": "Quella fascia non ha più posto: scegline un'altra."
+      "day_full": "Quel giorno non c'è più posto: scegline un altro.",
+      "window_full": "Quella fascia non ha più posto: scegline un'altra.",
+      "out_of_zone_delivery_only": "La fioreria non consegna così lontano: scegli un altro indirizzo."
     },
     "conflict": {
       "closed": "Questa fioreria per ora non riceve ordini online.",
@@ -4292,7 +4295,8 @@
     },
     "onlyDelivery": "Questa fioreria consegna solo a domicilio.",
     "onlyPickup": "Questa fioreria consegna solo in negozio: lo ritiri tu.",
-    "windowFull": "{window} · Senza posto"
+    "windowFull": "{window} · Senza posto",
+    "outOfZoneDeliveryOnly": "Questo indirizzo è a {km} km e la fioreria consegna fino a {max} km. Scegli un altro indirizzo."
   },
   "legal": {
     "linksLabel": "Documenti legali",

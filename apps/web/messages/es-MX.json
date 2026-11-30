@@ -87,7 +87,8 @@
     "delivery_closure_too_far": "Elige una fecha dentro del próximo año.",
     "store_pickup_needs_address": "Para la recolección en tienda, primero escribe la dirección en Ajustes → Tienda principal.",
     "delivery_day_plan_past": "Elige una fecha de hoy en adelante.",
-    "delivery_day_plan_too_far": "Elige una fecha dentro del próximo año."
+    "delivery_day_plan_too_far": "Elige una fecha dentro del próximo año.",
+    "delivery_window_no_days": "Elige al menos un día. Para dejar de ofrecer esta franja, quítala."
   },
   "errors": {
     "validation": "Revisa los campos marcados.",
@@ -282,7 +283,8 @@
     "occasionTitle": "Ocasión: {occasion}",
     "clearOccasion": "Quitar la ocasión {occasion}",
     "chooseCity": "¿En qué ciudad lo entregamos?",
-    "noOccasionStores": "Todavía no hay florerías con productos para esta ocasión."
+    "noOccasionStores": "Todavía no hay florerías con productos para esta ocasión.",
+    "pickupTitle": "{count, plural, one {# florería para recoger en la tienda, cerca de aquí} other {# florerías para recoger en la tienda, cerca de aquí}}"
   },
   "auth": {
     "loginTitle": "Inicia sesión",
@@ -4226,8 +4228,9 @@
       "window_not_that_day": "Ese horario no está disponible ese día: elige otro.",
       "window_started": "Ese horario ya empezó: elige uno más tarde u otro día.",
       "mode_unavailable": "La florería ya no ofrece esta opción: elige la otra.",
-      "checkout_day_full": "Ese día ya no hay lugar: elige otro.",
-      "checkout_window_full": "Ese horario ya no tiene lugar: elige otro."
+      "day_full": "Ese día ya no hay lugar: elige otro.",
+      "window_full": "Ese horario ya no tiene lugar: elige otro.",
+      "out_of_zone_delivery_only": "La florería no entrega tan lejos: elige otra dirección."
     },
     "conflict": {
       "closed": "Esta florería no está recibiendo pedidos en línea por ahora.",
@@ -4292,7 +4295,8 @@
     },
     "onlyDelivery": "Esta florería solo entrega a domicilio.",
     "onlyPickup": "Esta florería solo entrega en la tienda: lo recoges tú.",
-    "windowFull": "{window} · Sin lugar"
+    "windowFull": "{window} · Sin lugar",
+    "outOfZoneDeliveryOnly": "Esta dirección está a {km} km y la florería entrega hasta {max} km. Elige otra dirección."
   },
   "legal": {
     "linksLabel": "Documentos legales",

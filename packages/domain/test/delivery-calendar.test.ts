@@ -9,6 +9,7 @@ import {
   deliveryClosureProblem,
   deliveryClosureSchema,
   deliveryWindowEditSchema,
+  deliveryWindowSchema,
   firstOrderableDate,
   fulfillmentFlags,
   fulfillmentModesProblem,
@@ -76,12 +77,22 @@ describe('le fasce per giorno della settimana', () => {
     expect(windowsOn([afternoon, saturdayOnly, morning], TUESDAY)).toEqual([morning, afternoon]);
   });
 
-  it('«Cambia»: almeno un giorno (nessuno vale tutti), senza doppioni; la capienza facoltativa', () => {
+  it('«Cambia»: almeno un giorno, senza doppioni; la capienza facoltativa', () => {
     expect(deliveryWindowEditSchema.parse({ weekdays: ['5', '5', '1'] })).toEqual({
       weekdays: [1, 5],
       capacity: null,
     });
+    // Senza il campo valgono tutti i giorni (chi chiama senza giorni, le fasce di prima)…
     expect(deliveryWindowEditSchema.parse({}).weekdays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    // …ma tutti i giorni tolti sono un errore, non «tutti i giorni».
+    for (const empty of [[], '']) {
+      const result = deliveryWindowEditSchema.safeParse({ weekdays: empty });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe('delivery_window_no_days');
+      expect(
+        deliveryWindowSchema.safeParse({ start: '09:00', end: '12:00', weekdays: empty }).success,
+      ).toBe(false);
+    }
     expect(deliveryWindowEditSchema.parse({ capacity: ' 6 ' }).capacity).toBe(6);
     expect(deliveryWindowEditSchema.safeParse({ capacity: '0' }).success).toBe(false);
     expect(deliveryWindowEditSchema.safeParse({ capacity: '201' }).success).toBe(false);

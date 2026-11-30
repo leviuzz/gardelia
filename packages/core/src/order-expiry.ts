@@ -60,13 +60,14 @@ export async function expirePendingOrderIfDueTx(
     },
     now,
     tenant.timezone,
-    acceptDays,
+    // M4: quelli copiati all'invio; se mancano (ordini di prima), quelli della fioreria.
+    order.acceptDays ?? acceptDays,
   );
   if (!due) return { expired: false, mails: [] };
   // M3-2: mentre aspettava la conferma di chi compra, il motivo è suo, non della fioreria.
   const unconfirmed = orderWaitsForBuyer((change?.status ?? null) as OrderChangeStatus | null);
   await tx.order.update({
-    where: { id: order.id },
+    where: { tenantId_id: { tenantId, id: order.id } },
     data: {
       status: 'CANCELLED',
       statusChangedAt: now,

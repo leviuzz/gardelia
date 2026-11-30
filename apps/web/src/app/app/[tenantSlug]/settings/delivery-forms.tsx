@@ -836,9 +836,13 @@ export function DeliveryDayPlansEditor({
                       id={`day-plan-window-${window.id}`}
                       label={window.label}
                       className="max-w-56"
+                      error={err(`capacity.${window.id}`)}
                     >
                       <Input
-                        {...controlProps(`day-plan-window-${window.id}`, undefined)}
+                        {...controlProps(
+                          `day-plan-window-${window.id}`,
+                          err(`capacity.${window.id}`),
+                        )}
                         name={`capacity.${window.id}`}
                         type="number"
                         inputMode="numeric"

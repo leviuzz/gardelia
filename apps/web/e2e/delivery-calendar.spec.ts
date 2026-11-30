@@ -1,13 +1,21 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectFitsAt320 } from './support/floral-care';
-import { closeStore, ensurePublishedWithOrders, newBuyer, showCalendarDay } from './support/store';
+import {
+  closeStore,
+  ensurePublishedWithOrders,
+  newBuyer,
+  pickOpenDay,
+  showCalendarDay,
+} from './support/store';
 
 /**
  * Giorni e orari degli ordini online (marketplace M4-1, ADR-093). La proprietaria mette una fascia
  * solo il sabato, una chiusura per data e «Para el mismo día» fino alle 14:00; chi compra, a 320 px,
  * vede il giorno chiuso spento nel calendario, la fascia solo il sabato, sceglie il sabato con la sua
  * fascia e ordina. La fioreria vede la chiusura in Ordini → Giorno e nel Calendario; poi passa a
- * «Solo recolección en tienda» e il modulo offre solo il ritiro. Alla fine tutto torna com'era.
+ * «Solo recolección en tienda» e il modulo offre solo il ritiro; se poi passa a «Solo a domicilio»
+ * mentre chi compra ritira, l'invio lo dice accanto alla scelta. Togliere tutti i giorni a una fascia
+ * è un errore. Alla fine tutto torna com'era.
  */
 
 const TIMEZONE = 'America/Mexico_City';
@@ -71,7 +79,8 @@ async function saveOrderSettings(
   options: {
     readonly leadDays: '0' | '1';
     readonly cutoff?: string;
-    readonly fulfillment: 'A domicilio y recolección en tienda' | 'Solo recolección en tienda';
+    readonly fulfillment:
+      'A domicilio y recolección en tienda' | 'Solo recolección en tienda' | 'Solo a domicilio';
   },
 ): Promise<void> {
   await page.goto('/app/las-camelias/settings/store');
@@ -121,6 +130,16 @@ test.describe('días y horarios de los pedidos en línea', () => {
       await expect(days.getByRole('checkbox', { name: 'Sábado', exact: true })).toBeChecked();
       await page.getByRole('button', { name: 'Agregar franja' }).click();
       await expect(page.getByText('Franja agregada.')).toBeVisible();
+      await expect(
+        page.getByRole('listitem').filter({ hasText: WINDOW }).getByText('sáb', { exact: true }),
+      ).toBeVisible();
+      // Togliere tutti i giorni non la accende ogni giorno: errore, e la fascia resta il sabato.
+      await page.getByRole('button', { name: `Cambiar la franja ${WINDOW}` }).click();
+      const edit = page.getByRole('form', { name: `Cambiar la franja ${WINDOW}` });
+      await edit.getByRole('checkbox', { name: 'Sábado', exact: true }).uncheck();
+      await edit.getByRole('button', { name: 'Guardar franja' }).click();
+      await expect(edit.getByText('Elige al menos un día.', { exact: false })).toBeVisible();
+      await page.reload();
       await expect(
         page.getByRole('listitem').filter({ hasText: WINDOW }).getByText('sáb', { exact: true }),
       ).toBeVisible();
@@ -237,6 +256,17 @@ test.describe('días y horarios de los pedidos en línea', () => {
         shopper.getByText('Esta florería solo entrega en la tienda: lo recoges tú.'),
       ).toBeVisible();
       await expect(shopper.getByRole('group', { name: 'Día para recoger' })).toBeVisible();
+      // Se nel frattempo la fioreria smette di offrire il ritiro, l'invio lo dice accanto alla scelta.
+      await pickOpenDay(shopper, 'Día para recoger');
+      await saveOrderSettings(page, { leadDays: '1', fulfillment: 'Solo a domicilio' });
+      await shopper.getByRole('button', { name: 'Continuar' }).click();
+      await shopper.getByRole('button', { name: 'Continuar' }).click();
+      await shopper.getByLabel('Tu teléfono').fill('449 555 0188');
+      await shopper.getByRole('button', { name: 'Enviar pedido' }).click();
+      await expect(
+        shopper.getByRole('alert').filter({ hasText: 'La florería ya no ofrece esta opción' }),
+      ).toBeVisible();
+      await expect(shopper.getByRole('radio', { name: 'Recoger en la tienda' })).toBeVisible();
       await visitor.close();
     } finally {
       // Com'era per gli altri test: tutti e due i modi, un giorno d'anticipo, niente fascia né chiusure.

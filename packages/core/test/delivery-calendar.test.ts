@@ -36,7 +36,6 @@ import {
   getDeliverySettings,
   getOnlineStoreSettings,
   getPublicStore,
-  listDeliveryClosures,
   placeMarketplaceOrder,
   removeDeliveryClosure,
   searchPublicStores,
@@ -195,6 +194,13 @@ describe('fasce per giorno della settimana', () => {
     await expect(updateDeliveryWindow(shop.owner, id, { weekdays: ['7'] })).rejects.toBeInstanceOf(
       ValidationError,
     );
+    // Tutti i giorni tolti: un errore, non «tutti i giorni» (così si spegnerebbe al contrario).
+    await expect(updateDeliveryWindow(shop.owner, id, { weekdays: [] })).rejects.toSatisfy(
+      (error) =>
+        error instanceof ValidationError &&
+        error.fieldErrors.weekdays === 'delivery_window_no_days',
+    );
+    expect((await window()).weekdays).toEqual([5, 6]);
 
     await expect(updateDeliveryWindow(shop.staff, id, { weekdays: ['1'] })).rejects.toBeInstanceOf(
       ForbiddenError,
@@ -318,6 +324,17 @@ describe('chiusure per data', () => {
       note: 'Congreso',
     });
     expect((await getDeliverySettings(shop.staff)).closures.map((c) => c.id)).toContain(own.id);
+    // Le stesse date di nuovo (doppio clic): la stessa chiusura, niente doppioni né registro.
+    const again = await addDeliveryClosure(shop.owner, {
+      startDate: iso(20),
+      endDate: iso(22),
+      note: 'Congreso',
+    });
+    expect(again.id).toBe(own.id);
+    expect(
+      (await getDeliverySettings(shop.owner)).closures.filter((c) => c.startDate === iso(20)),
+    ).toHaveLength(1);
+    expect(await auditOf(own.id, 'delivery_closure.added')).toHaveLength(1);
     await expect(
       addDeliveryClosure(shop.staff, { startDate: iso(30), endDate: iso(30), note: 'No' }),
     ).rejects.toBeInstanceOf(ForbiddenError);
@@ -330,33 +347,26 @@ describe('chiusure per data', () => {
     await removeDeliveryClosure(shop.owner, own.id);
   });
 
-  it('i giorni chiesti: solo le chiusure che li toccano, con la nota per la fioreria', async () => {
-    const early = await addDeliveryClosure(shop.owner, {
-      startDate: iso(40),
-      endDate: iso(42),
-      note: 'Puente',
-    });
+  it('lo staff le legge con la nota, in ordine; un’altra fioreria non le vede', async () => {
     const late = await addDeliveryClosure(shop.owner, {
       startDate: iso(50),
       endDate: iso(50),
       note: 'Boda familiar',
     });
-    const range = (from: number, to: number) =>
-      listDeliveryClosures(shop.staff, {
-        from: addDays(today(), from),
-        to: addDays(today(), to),
-      });
-    expect(await range(41, 45)).toEqual([{ startDate: iso(40), endDate: iso(42), note: 'Puente' }]);
-    expect((await range(30, 60)).map((c) => c.note)).toEqual(['Puente', 'Boda familiar']);
-    expect(await range(43, 49)).toEqual([]);
-    expect(await range(60, 30)).toEqual([]);
-    expect(
-      await listDeliveryClosures(other.owner, {
-        from: addDays(today(), 30),
-        to: addDays(today(), 60),
-      }),
-    ).toEqual([]);
-    for (const id of [early.id, late.id]) await removeDeliveryClosure(shop.owner, id);
+    const early = await addDeliveryClosure(shop.owner, {
+      startDate: iso(40),
+      endDate: iso(42),
+      note: 'Puente',
+    });
+    const ids = [early.id, late.id];
+    const mine = (await getDeliverySettings(shop.staff)).closures.filter((c) => ids.includes(c.id));
+    expect(mine.map((c) => [c.startDate, c.endDate, c.note])).toEqual([
+      [iso(40), iso(42), 'Puente'],
+      [iso(50), iso(50), 'Boda familiar'],
+    ]);
+    const theirs = (await getDeliverySettings(other.owner)).closures.map((c) => c.id);
+    expect(theirs.filter((id) => ids.includes(id))).toEqual([]);
+    for (const id of ids) await removeDeliveryClosure(shop.owner, id);
   });
 });
 
@@ -727,7 +737,7 @@ describe('i giorni per accettare della fioreria', () => {
     return withTenantContext(db, quick.owner, (tx) =>
       tx.order.findFirst({
         where: { tenantId: quick.owner.tenantId, id: orderId },
-        select: { status: true, cancelReason: true, createdAt: true },
+        select: { status: true, cancelReason: true, createdAt: true, acceptDays: true },
       }),
     );
   }
@@ -776,6 +786,37 @@ describe('i giorni per accettare della fioreria', () => {
     expect(inbox.firstDeadline!.getTime()).toBeLessThanOrEqual(expected.getTime());
   });
 
+  it('i giorni restano quelli dell’invio: cambiarli dopo non sposta gli ordini in attesa', async () => {
+    const who = await buyerWithEmail('Cliente Días Fijos');
+    const orderId = await placeAt(who);
+    const row = (await orderRow(orderId))!;
+    expect(row.acceptDays).toBe(1);
+    const oneDay = pendingOrderDeadline({ createdAt: row.createdAt, scheduledDate: far() }, TZ, 1);
+    await updateOnlineOrderSettings(quick.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '1',
+      acceptDays: '3',
+    });
+    try {
+      expect((await getOrder(quick.owner, orderId)).onlineDeadline).toEqual(oneDay);
+      expect((await getBuyerOrder(who, orderId, { secret: deps.secret })).deadline).toEqual(oneDay);
+      // Oltre il suo giorno l'ordine scade lo stesso, anche se ora la fioreria ne dà tre.
+      await backdate(orderId, new Date(Date.now() - 1.5 * DAY));
+      await expect(acceptOnlineOrder(quick.owner, orderId, deps)).rejects.toSatisfy(
+        (error) => error instanceof ConflictError && error.reason === 'order_expired',
+      );
+      // Un ordine nuovo prende i tre giorni di adesso.
+      const later = await placeAt(await buyerWithEmail('Cliente Días Nuevos'));
+      expect((await orderRow(later))!.acceptDays).toBe(3);
+    } finally {
+      await updateOnlineOrderSettings(quick.owner, {
+        ordersEnabled: 'on',
+        minLeadDays: '1',
+        acceptDays: '1',
+      });
+    }
+  });
+
   it('«Accetta l’ordine» dopo la scadenza: l’ordine si annulla adesso, con le email del lavoro', async () => {
     const who = await buyerWithEmail('Cliente Tarde');
     const late = await placeAt(who);
@@ -797,6 +838,14 @@ describe('i giorni per accettare della fioreria', () => {
     await expect(acceptOnlineOrder(quick.owner, late, deps)).rejects.toSatisfy(
       (error) => error instanceof ConflictError && error.reason === 'order_not_pending',
     );
+
+    // Anche senza email da mandare (nessun mailer) la risposta è «scaduto», mai «accettato».
+    const quiet = await placeAt(await buyerWithEmail('Cliente Sin Correo'));
+    await backdate(quiet, new Date(Date.now() - 1.5 * DAY));
+    await expect(acceptOnlineOrder(quick.owner, quiet)).rejects.toSatisfy(
+      (error) => error instanceof ConflictError && error.reason === 'order_expired',
+    );
+    expect((await orderRow(quiet))!.status).toBe('CANCELLED');
 
     // Dentro il giorno della fioreria si accetta come sempre.
     const fresh = await placeAt(await buyerWithEmail('Cliente A Tiempo'));

@@ -271,8 +271,8 @@ export async function buyerOrderMail(
     case 'received':
       return onlineOrderReceivedEmail({
         ...common,
-        // M4-1: i giorni per accettare della fioreria.
-        acceptDays: store?.acceptDays ?? MARKETPLACE_ORDER_LIMITS.acceptDays,
+        // M4: i giorni per accettare copiati sull'ordine all'invio (se no quelli della fioreria).
+        acceptDays: order.acceptDays ?? store?.acceptDays ?? MARKETPLACE_ORDER_LIMITS.acceptDays,
       });
     case 'accepted': {
       // «¿Tienes plantas?» (M2-2): solo se la fioreria offre Floral Care in vetrina.
@@ -406,7 +406,7 @@ export async function newOrderMailsForShop(
       scheduledDate: order.scheduledDate ? dateToParts(order.scheduledDate) : null,
     },
     tenant.timezone,
-    acceptDays,
+    order.acceptDays ?? acceptDays,
   );
   return emails.map((to) =>
     newOnlineOrderEmail({
@@ -691,7 +691,7 @@ async function changeContextTx(tx: TransactionClient, tenantId: string, orderId:
       changeAnsweredAt: change?.answeredAt ?? null,
     },
     tenant.timezone,
-    acceptDays,
+    order.acceptDays ?? acceptDays,
   );
   return { order, buyer, tenant, deadline };
 }

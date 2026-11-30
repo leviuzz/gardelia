@@ -196,13 +196,24 @@ export async function updateDeliverySettingsAction(
   });
 }
 
+/**
+ * Il modulo di una fascia con i suoi giorni: il campo c'è sempre, anche senza caselle spuntate, così
+ * tutti i giorni tolti sono un errore e non «tutti i giorni» (M4-1).
+ */
+function windowForm(formData: FormData) {
+  return {
+    ...formDataToObject(formData, ['weekdays']),
+    weekdays: formData.getAll('weekdays').filter((value) => typeof value === 'string'),
+  };
+}
+
 export async function addDeliveryWindowAction(
   slug: string,
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   return runTenantAction(slug, async ({ ctx, routes }) => {
-    await addDeliveryWindow(ctx, formDataToObject(formData, ['weekdays']));
+    await addDeliveryWindow(ctx, windowForm(formData));
     return {
       revalidate: [routes.settings.general, section(routes.orders.list())],
       success: 'settings.delivery.windowAdded',
@@ -218,7 +229,7 @@ export async function updateDeliveryWindowAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runTenantAction(slug, async ({ ctx, routes }) => {
-    await updateDeliveryWindow(ctx, windowId, formDataToObject(formData, ['weekdays']));
+    await updateDeliveryWindow(ctx, windowId, windowForm(formData));
     return {
       revalidate: [routes.settings.general, section(routes.orders.list())],
       success: 'settings.delivery.windowSaved',

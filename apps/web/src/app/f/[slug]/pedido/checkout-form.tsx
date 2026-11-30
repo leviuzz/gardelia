@@ -472,7 +472,12 @@ export function CheckoutForm({
       if (quote.kind === 'out_of_zone') {
         flushSync(() => {
           setStep(1);
-          setZoneError(t('outOfZone', { km: quote.distanceKm, max: quote.maxKm }));
+          setZoneError(
+            t(delivery.offersPickup ? 'outOfZone' : 'outOfZoneDeliveryOnly', {
+              km: quote.distanceKm,
+              max: quote.maxKm,
+            }),
+          );
         });
         return false;
       }
@@ -946,6 +951,12 @@ export function CheckoutForm({
               {modes.length === 1 ? (
                 <p className="text-sm text-muted-foreground">
                   {modes[0] === 'DELIVERY' ? t('onlyDelivery') : t('onlyPickup')}
+                </p>
+              ) : null}
+              {/* Il modo scelto che la fioreria non offre più (M4-1): il motivo accanto alla scelta. */}
+              {err('fulfillmentMode') ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {err('fulfillmentMode')}
                 </p>
               ) : null}
               {mode === 'PICKUP' && store.pickupAddress ? (

@@ -1814,6 +1814,10 @@ model Order {
   /// La chiave del modulo d'ordine della vetrina (M9-1): lo stesso invio arrivato due volte fa un
   /// ordine solo. NULL per gli ordini della fioreria e per quelli di prima.
   submitKey              String?            @db.Uuid
+  /// I giorni per accettare della fioreria quando chi compra ha inviato l'ordine (M4, ADR-093):
+  /// la scadenza resta quella che ha letto, anche se poi la fioreria cambia l'impostazione. NULL per
+  /// gli ordini della fioreria (e vale quella di adesso).
+  acceptDays             Int?
   /// Registro d'inventario con cui si sono scaricati i materiali quando l'ordine è diventato
   /// "Listo" (ADR-071); NULL finché non si scarica (o se niente si controlla).
   inventoryEntryId       String?            @db.Uuid

@@ -1239,6 +1239,21 @@ describe('M4-2: capienza degli ordini e giorni preparati (ADR-093)', () => {
     );
     expect(seenByB).toEqual([]);
   });
+
+  it('i giorni per accettare copiati sull’ordine (revisione di M4): da 1 a 3, o vuoti', async () => {
+    const order = await onlineOrder(tenantA.tenantId, null);
+    const setDays = (acceptDays: number | null) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.order.updateMany({
+          where: { id: order.id, tenantId: tenantA.tenantId },
+          data: { acceptDays },
+        }),
+      );
+    await expect(setDays(0)).rejects.toThrow(/Order_acceptDays_check/);
+    await expect(setDays(4)).rejects.toThrow(/Order_acceptDays_check/);
+    await expect(setDays(2)).resolves.toMatchObject({ count: 1 });
+    await expect(setDays(null)).resolves.toMatchObject({ count: 1 });
+  });
 });
 
 describe('anteprime AI: crediti e coda', () => {

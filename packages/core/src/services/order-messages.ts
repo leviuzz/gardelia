@@ -476,6 +476,7 @@ export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> 
       select: {
         createdAt: true,
         scheduledDate: true,
+        acceptDays: true,
         changeRequest: { select: { askedAt: true, answeredAt: true } },
       },
       orderBy: { createdAt: 'asc' },
@@ -493,7 +494,7 @@ export async function getOrderInbox(ctx: TenantContext): Promise<OrderInboxDto> 
             changeAnsweredAt: order.changeRequest?.answeredAt ?? null,
           },
           ctx.timezone,
-          acceptDays,
+          order.acceptDays ?? acceptDays,
         ),
       )
       .sort((a, b) => a.getTime() - b.getTime());

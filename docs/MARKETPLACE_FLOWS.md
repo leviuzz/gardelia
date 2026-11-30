@@ -840,6 +840,12 @@ dettaglio tecnico va in ADR-090 quando parte.
   «Sin lugar»; il giorno preparato con un ordine al massimo è pieno nel calendario; Ordini → Giorno
   con «1 su 1» e «Piena»; al banco «Proponi un'altra data» avvisa sul giorno pieno, senza contare
   l'ordine che si sta cambiando). Le decisioni in ADR-093.
+- **Revisione di tutto M4 (30/11):** i giorni per accettare restano quelli letti all'invio
+  (copiati sull'ordine); «Accetta» dopo la scadenza dice sempre che l'ordine è scaduto; i testi del
+  giorno e della fascia pieni all'invio; togliere tutti i giorni a una fascia è un errore; nella
+  ricerca per indirizzo chi fa solo il ritiro ha un gruppo suo («para recoger en la tienda»); fuori
+  zona, a chi consegna soltanto non si propone il ritiro; gli errori accanto al modo e alle fasce di
+  «Prepara il giorno»; la stessa chiusura due volte è una sola. Dettagli in ADR-093.
 - **PROPOSTO (M4-1):** fasce con i loro giorni; chiusure per data con i limiti sopra, per consegna
   e ritiro, separate dai blocchi di Floral Care, senza cambiare gli ordini già presi; chi compra
   vede i giorni chiusi ma non la nota; l'ora limite obbligatoria con «Per lo stesso giorno» (14:00

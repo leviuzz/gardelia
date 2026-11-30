@@ -197,7 +197,11 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   quello della persona): due invii sull'ultimo posto non passano insieme. Al banco i moduli
   ricevono limiti e conti da `getDeliveryLoad` (senza l'ordine che si sta cambiando) e mostrano solo
   un avviso. La zona di consegna è una sola (`deliveryZoneKm`: l'ultima fascia di costo, se no il
-  raggio della sede principale) per ricerca, vetrina e invio.
+  raggio della sede principale) per ricerca, vetrina e invio; la ricerca per indirizzo mette chi fa
+  solo il ritiro in un gruppo suo. I giorni per accettare si copiano sull'ordine all'invio
+  (`Order.acceptDays`): ogni scadenza (dominio, funzioni SQL del lavoro di ogni giorno, pagine,
+  email) legge quelli dell'ordine, poi quelli della fioreria, così un'impostazione cambiata vale per
+  gli ordini che arrivano dopo.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

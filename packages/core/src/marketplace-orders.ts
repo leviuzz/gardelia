@@ -915,8 +915,11 @@ export async function placeMarketplaceOrder(
           radiusKm: pricing.radiusKm,
         });
         if (quote.kind === 'out_of_zone') {
+          // Senza il ritiro in negozio non si propone di ritirare (M4-1).
           throw new ValidationError({
-            [input.buyerAddressId ? 'buyerAddressId' : 'addressLine1']: 'checkout_out_of_zone',
+            [input.buyerAddressId ? 'buyerAddressId' : 'addressLine1']: days.offersPickup
+              ? 'checkout_out_of_zone'
+              : 'checkout_out_of_zone_delivery_only',
           });
         }
         deliveryFeeMinor = quote.feeMinor;
@@ -977,6 +980,9 @@ export async function placeMarketplaceOrder(
           buyerUserId: buyer.userId,
           buyerNotes: input.buyerNotes,
           submitKey,
+          // M4: i giorni per accettare che chi compra ha letto; valgono anche se la fioreria li
+          // cambia dopo.
+          acceptDays: days.acceptDays,
         },
       });
       await tx.orderLine.createMany({
@@ -1303,7 +1309,13 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
           const [order, tenant, change, acceptDays] = await Promise.all([
             tx.order.findFirst({
               where: { tenantId: candidate.tenant_id, id: candidate.order_id },
-              select: { id: true, status: true, createdAt: true, scheduledDate: true },
+              select: {
+                id: true,
+                status: true,
+                createdAt: true,
+                scheduledDate: true,
+                acceptDays: true,
+              },
             }),
             tx.tenant.findUniqueOrThrow({
               where: { id: candidate.tenant_id },
@@ -1329,7 +1341,7 @@ export async function remindPendingOrders(deps: OrderMailDeps | null): Promise<n
               scheduledDate: order.scheduledDate ? dateToParts(order.scheduledDate) : null,
             },
             tenant.timezone,
-            acceptDays,
+            order.acceptDays ?? acceptDays,
           );
           if (!pendingOrderNeedsReminder(deadline, new Date())) return { done: false, mails: [] };
           // Uno per scadenza (M3-2): una richiesta o una risposta fanno ripartire il conto.

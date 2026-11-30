@@ -250,26 +250,41 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * «Prepara il giorno»: la data, gli ordini al giorno e quelli di ogni fascia. Dal modulo arrivano i
  * campi `capacity.<id della fascia>`; quelli vuoti sono «senza limite» e non si salvano.
  */
-export const deliveryDayPlanSchema = z.object({
-  date: planDateField,
-  dailyCapacity: dailyCapacityField,
-  windows: z
-    .array(
-      z.object({
-        windowId: z.string().regex(UUID_PATTERN, { error: 'invalid_option' }),
-        capacity: windowCapacityField,
-      }),
-    )
-    .max(16, { error: 'invalid_option' })
-    .optional()
-    .transform((entries = []) =>
-      entries.filter(
-        (entry, index): entry is { windowId: string; capacity: number } =>
-          entry.capacity !== null &&
-          entries.findIndex((other) => other.windowId === entry.windowId) === index,
-      ),
-    ),
-});
+export const deliveryDayPlanSchema = z
+  .object({
+    date: planDateField,
+    dailyCapacity: dailyCapacityField,
+    windows: z
+      .array(
+        z.object({
+          windowId: z.string().regex(UUID_PATTERN, { error: 'invalid_option' }),
+          capacity: z.unknown(),
+        }),
+      )
+      .max(16, { error: 'invalid_option' })
+      .optional(),
+  })
+  .transform((value, ctx) => {
+    // Una fascia due volte vale la prima; l'errore di una fascia va sul suo campo del modulo
+    // (`capacity.<id>`), così il dialogo lo mostra accanto a lei.
+    const windows: { windowId: string; capacity: number }[] = [];
+    const seen = new Set<string>();
+    for (const entry of value.windows ?? []) {
+      if (seen.has(entry.windowId)) continue;
+      seen.add(entry.windowId);
+      const capacity = windowCapacityField.safeParse(entry.capacity);
+      if (!capacity.success) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [`capacity.${entry.windowId}`],
+          message: capacity.error.issues[0]?.message ?? 'invalid_number',
+        });
+      } else if (capacity.data !== null) {
+        windows.push({ windowId: entry.windowId, capacity: capacity.data });
+      }
+    }
+    return { date: value.date, dailyCapacity: value.dailyCapacity, windows };
+  });
 export type DeliveryDayPlanInput = z.infer<typeof deliveryDayPlanSchema>;
 
 /** I campi del modulo («date», «dailyCapacity», «capacity.<id>») nella forma dello schema. */

@@ -4247,10 +4247,35 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
 - **DA VALIDARE:** termini per chi compra (il tempo per accettare scelto dalla fioreria, da 1 a 3
   giorni; chiusure, fasce per giorno e ora limite decise dalla fioreria; quanti ordini prende per
   giorno e per fascia), `docs/legal/README.md` punto 12.
+- **Revisione di tutto M4 (30/11)**, con un test per ogni correzione:
+  - **i giorni per accettare restano quelli dell'invio:** `Order.acceptDays` (migrazione
+    `order_accept_days`, CHECK `Order_acceptDays_check`, da 1 a 3) li copia quando chi compra invia
+    l'ordine; scadenza, promemoria, pagine, «Da gestire», link di stato ed email leggono quelli
+    dell'ordine, poi quelli della fioreria (gli ordini di prima: la migrazione copia quelli di
+    adesso sugli ordini in attesa). Cambiarli vale per gli ordini che arrivano dopo, come già
+    diceva il servizio: prima un ordine a cui avevamo scritto «3 giorni» si annullava dopo 1;
+  - «Accetta l'ordine» dopo la scadenza risponde `order_expired` anche senza email da mandare;
+  - il giorno e la fascia pieni all'invio mostrano il loro testo (le chiavi non tornavano con il
+    nome del codice: chi compra vedeva «dato non valido»); un test controlla che ogni codice
+    d'errore di consegne e modulo d'ordine trovi il suo testo;
+  - una fascia con tutti i giorni tolti è un errore (`delivery_window_no_days`), non «tutti i
+    giorni»: il modulo manda sempre il campo, e senza il campo (chi chiama il servizio) valgono
+    ancora tutti;
+  - la ricerca per indirizzo mette chi fa solo il ritiro in un gruppo suo, «para recoger en la
+    tienda», entro 10 km: non fra quelle che «entregan en esta dirección»;
+  - fuori zona, a chi consegna soltanto non si propone il ritiro
+    (`checkout_out_of_zone_delivery_only`, anche nel controllo del browser);
+  - il modo che la fioreria non offre più si legge accanto alla scelta; in «Prepara il giorno»
+    l'errore di una fascia va accanto a lei (`capacity.<fascia>`);
+  - le stesse date di una chiusura due volte (un doppio clic) danno una chiusura sola;
+  - `tenantId` esplicito nelle scritture nuove (giorno preparato, ordine scaduto); tolta
+    `listDeliveryClosures`, che nessuno usava.
+  - Resta com'è (PROPOSTO 7): le schede della ricerca non guardano i giorni pieni.
 - **Stato:** M4-1 sul ramo di lavoro (S1 `07c1925`, S2 `fb49939`, S3 `b463bf9`, `06d640a` e
   `db81510`, S4 `72fa958` e `901ab53`); E2E `delivery-calendar.spec.ts` a 320 px. M4-2 sul ramo di
   lavoro (S1 `9d64b99`, S2 `8ece9a4`, S3 `31aa08f`, S4 `29d6a65` e `3b85910`); E2E
-  `delivery-capacity.spec.ts` a 320 px. Poi la revisione di tutto M4 prima di staging.
+  `delivery-capacity.spec.ts` a 320 px. La revisione di tutto M4 con le sue correzioni; poi
+  staging.
 
 ## 3. Proposte da approvare
 

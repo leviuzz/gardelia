@@ -437,34 +437,6 @@ async function currentClosuresTx(
 }
 
 /**
- * Le chiusure che toccano i giorni da `from` a `to` compresi (Ordini → Giorno e Calendario, gli
- * avvisi al banco): solo le date, la nota per chi gestisce la fioreria.
- */
-export async function listDeliveryClosures(
-  ctx: TenantContext,
-  range: { readonly from: CalendarDate; readonly to: CalendarDate },
-): Promise<{ readonly startDate: string; readonly endDate: string; readonly note: string }[]> {
-  requirePermission(ctx, 'tenant:read');
-  if (compareDates(range.to, range.from) < 0) return [];
-  return withTenantContext(getDb(), ctx, async (tx) => {
-    const closures = await tx.deliveryClosure.findMany({
-      where: {
-        tenantId: ctx.tenantId,
-        endDate: { gte: partsToDate(range.from) },
-        startDate: { lte: partsToDate(range.to) },
-      },
-      orderBy: [{ startDate: 'asc' }, { endDate: 'asc' }, { id: 'asc' }],
-      select: { startDate: true, endDate: true, note: true },
-    });
-    return closures.map((closure) => ({
-      startDate: toIsoDate(dateToParts(closure.startDate)!),
-      endDate: toIsoDate(dateToParts(closure.endDate)!),
-      note: closure.note,
-    }));
-  });
-}
-
-/**
  * «Aggiungi chiusura» (M4-1): dal–al, da oggi ed entro un anno, al massimo 92 giorni, fino a 30
  * chiusure future. Chi compra non sceglie quei giorni, né per la consegna né per il ritiro; gli
  * ordini già presi restano come sono (la risposta dice quanti ce ne sono, per gestirli). Il registro
@@ -485,6 +457,22 @@ export async function addDeliveryClosure(
     const today = todayInTimeZone(tenant!.timezone);
     const problem = deliveryClosureProblem(input, today);
     if (problem) throw new ValidationError({ [problem.field]: problem.code });
+    const startDate = partsToDate(input.startDate);
+    const endDate = partsToDate(input.endDate);
+    const countOpenOrders = () =>
+      tx.order.count({
+        where: {
+          tenantId: ctx.tenantId,
+          status: { in: [...OPEN_ORDER_STATUSES] },
+          scheduledDate: { gte: startDate, lte: endDate },
+        },
+      });
+    // Le stesse date due volte (un doppio clic, la rete lenta) sono una chiusura sola.
+    const same = await tx.deliveryClosure.findFirst({
+      where: { tenantId: ctx.tenantId, startDate, endDate },
+      select: { id: true },
+    });
+    if (same) return { id: same.id, openOrders: await countOpenOrders() };
     const upcoming = await tx.deliveryClosure.count({
       where: { tenantId: ctx.tenantId, endDate: { gte: partsToDate(today) } },
     });
@@ -494,20 +482,14 @@ export async function addDeliveryClosure(
     const created = await tx.deliveryClosure.create({
       data: {
         tenantId: ctx.tenantId,
-        startDate: partsToDate(input.startDate),
-        endDate: partsToDate(input.endDate),
+        startDate,
+        endDate,
         note: input.note,
         createdById: ctx.userId,
       },
       select: { id: true },
     });
-    const openOrders = await tx.order.count({
-      where: {
-        tenantId: ctx.tenantId,
-        status: { in: [...OPEN_ORDER_STATUSES] },
-        scheduledDate: { gte: partsToDate(input.startDate), lte: partsToDate(input.endDate) },
-      },
-    });
+    const openOrders = await countOpenOrders();
     await recordAudit(tx, ctx, {
       action: AUDIT_ACTIONS.deliveryClosureAdded,
       entityType: 'DeliveryClosure',
@@ -714,7 +696,7 @@ export async function saveDeliveryDayPlan(
     }
     const plan = existing
       ? await tx.deliveryDayPlan.update({
-          where: { id: existing.id },
+          where: { tenantId_id: { tenantId: ctx.tenantId, id: existing.id } },
           data: { dailyCapacity: input.dailyCapacity },
           select: { id: true },
         })

@@ -14,6 +14,7 @@ import {
   firstOrderableDate,
   orderCalendar,
   quoteDeliveryFee,
+  toFieldErrors,
   windowIsFull,
   type CapacityState,
   type MarketplaceDayRules,
@@ -184,6 +185,16 @@ describe('«Prepara il giorno»', () => {
 
     const missing = deliveryDayPlanSchema.safeParse(deliveryDayPlanFromForm([]));
     expect(missing.success).toBe(false);
+    // L'errore di una fascia va sul suo campo del modulo, così il dialogo lo mostra accanto a lei.
+    const wrongWindow = deliveryDayPlanSchema.safeParse(
+      deliveryDayPlanFromForm([
+        ['date', '2027-02-14'],
+        [`capacity.${MORNING.id}`, '0'],
+        [`capacity.${AFTERNOON.id}`, '5'],
+      ]),
+    );
+    expect(wrongWindow.success).toBe(false);
+    expect(Object.keys(toFieldErrors(wrongWindow.error!))).toEqual([`capacity.${MORNING.id}`]);
     expect(
       deliveryDayPlanSchema.safeParse({ date: '2027-02-30', dailyCapacity: '', windows: [] })
         .success,

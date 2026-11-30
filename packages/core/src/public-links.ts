@@ -493,7 +493,8 @@ export async function readCustomerOrderTx(
         }
       : null;
   return {
-    shop,
+    // M4: i giorni per accettare di questo ordine (copiati all'invio), non quelli di adesso.
+    shop: order.acceptDays === null ? shop : { ...shop, acceptDays: order.acceptDays },
     numberLabel: formatOrderNumber(order.number),
     status: order.status,
     fulfillmentMode: order.fulfillmentMode,

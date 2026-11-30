@@ -77,15 +77,16 @@ const weekdayField = z.preprocess(
 );
 
 /**
- * I giorni di una fascia (M4-1): checkbox ripetuti, in ordine e senza doppioni. Nessun giorno vale
- * «tutti» (una fascia senza giorni non avrebbe senso, e il modulo lascia sempre almeno un giorno
- * scelto): così anche le fasce di prima, senza giorni, valgono tutta la settimana.
+ * I giorni di una fascia (M4-1): checkbox ripetuti, in ordine e senza doppioni. Senza il campo vale
+ * «tutti» (chi chiama il servizio senza giorni, come le fasce di prima); una scelta vuota invece è
+ * un errore: togliere tutti i giorni per spegnere una fascia non deve accenderla ogni giorno (il
+ * modulo manda sempre il campo, anche vuoto).
  */
-const windowWeekdaysField = multiValueField(weekdayField, WEEKDAYS.length).transform(
-  (days): Weekday[] => {
-    const unique = [...new Set(days)].sort((a, b) => a - b) as Weekday[];
-    return unique.length > 0 ? unique : [...WEEKDAYS];
-  },
+const windowWeekdaysField = z.preprocess(
+  (value) => (value === undefined || value === null ? WEEKDAYS.map(String) : value),
+  multiValueField(weekdayField, WEEKDAYS.length)
+    .refine((days) => days.length > 0, { error: 'delivery_window_no_days' })
+    .transform((days): Weekday[] => [...new Set(days)].sort((a, b) => a - b) as Weekday[]),
 );
 
 /**

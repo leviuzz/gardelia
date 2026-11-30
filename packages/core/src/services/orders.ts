@@ -386,7 +386,8 @@ function toSummary(
             changeAnsweredAt: order.changeRequest?.answeredAt ?? null,
           },
           clock.timeZone,
-          clock.acceptDays,
+          // M4: i giorni copiati sull'ordine all'invio, se no quelli della fioreria.
+          order.acceptDays ?? clock.acceptDays,
         )
       : null,
     changeStatus:
@@ -1627,7 +1628,7 @@ export async function acceptOnlineOrder(
       { tenantId: ctx.tenantId, orderId: order.id, trigger: 'accept' },
       mail,
     );
-    if (expiry.expired) return { message: null, expiredMails: expiry.mails };
+    if (expiry.expired) return { expired: true, message: null, expiredMails: expiry.mails };
     const today = partsToDate(todayInTimeZone(ctx.timezone));
     if (!order.scheduledDate || order.scheduledDate < today) {
       throw new ConflictError('order_date_passed');
@@ -1661,13 +1662,16 @@ export async function acceptOnlineOrder(
       metadata: { number: formatOrderNumber(order.number), freeDelivery },
     });
     return {
+      expired: false,
       message: mail ? await buyerOrderMail(tx, ctx.tenantId, order.id, 'accepted', mail) : null,
       expiredMails: [] as EmailMessage[],
     };
   });
   if (!found) return notFound(ctx, 'Order', orderId);
-  if (found.expiredMails.length > 0) {
-    if (mail) await sendOrderMails(mail.mailer, found.expiredMails);
+  // Annullato perché scaduto: lo si dice sempre, anche senza email da mandare.
+  if (found.expired) {
+    if (mail && found.expiredMails.length > 0)
+      await sendOrderMails(mail.mailer, found.expiredMails);
     throw new ConflictError('order_expired');
   }
   if (mail && found.message) await sendOrderMails(mail.mailer, [found.message]);

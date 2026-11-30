@@ -81,6 +81,8 @@ interface BuyerOrderRow {
   readonly buyerUserId: string | null;
   readonly createdAt: Date;
   readonly scheduledDate: Date | null;
+  /** I giorni per accettare copiati all'invio (M4); null per gli ordini di prima. */
+  readonly acceptDays: number | null;
 }
 
 export interface BuyerOrderScope {
@@ -97,6 +99,7 @@ const buyerOrderSelect = {
   buyerUserId: true,
   createdAt: true,
   scheduledDate: true,
+  acceptDays: true,
 } as const;
 
 /**
@@ -350,7 +353,7 @@ export async function getBuyerOrder(
               changeAnsweredAt: change?.answeredAt ?? null,
             },
             publicShop.timezone,
-            store?.acceptDays,
+            order.acceptDays ?? store?.acceptDays,
           )
         : null,
       change:

@@ -166,7 +166,7 @@ afterAll(async () => {
 
 describe('i limiti nelle Impostazioni', () => {
   it('fascia e giorno, con il registro; lo staff li legge ma non li cambia', async () => {
-    await updateDeliveryWindow(shop.owner, morningId, { weekdays: [], capacity: '2' });
+    await updateDeliveryWindow(shop.owner, morningId, { capacity: '2' });
     await updateDeliverySettings(shop.manager, {
       closedWeekdays: [],
       defaultFee: '50',
@@ -183,10 +183,10 @@ describe('i limiti nelle Impostazioni', () => {
     });
 
     await expect(
-      updateDeliveryWindow(shop.staff, morningId, { weekdays: [], capacity: '3' }),
+      updateDeliveryWindow(shop.staff, morningId, { capacity: '3' }),
     ).rejects.toBeInstanceOf(ForbiddenError);
     await expect(
-      updateDeliveryWindow(shop.owner, morningId, { weekdays: [], capacity: '0' }),
+      updateDeliveryWindow(shop.owner, morningId, { capacity: '0' }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
       updateDeliverySettings(shop.owner, {
@@ -208,7 +208,7 @@ describe('i limiti nelle Impostazioni', () => {
 
   it('un’altra fioreria non cambia la fascia di questa: 404 con l’evento', async () => {
     await expect(
-      updateDeliveryWindow(other.owner, morningId, { weekdays: [], capacity: '9' }),
+      updateDeliveryWindow(other.owner, morningId, { capacity: '9' }),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect((await crossTenantEvents(morningId)).length).toBeGreaterThan(0);
     expect(
@@ -464,6 +464,28 @@ describe('una zona di consegna sola', () => {
         deps,
       ),
     ).rejects.toMatchObject({ fieldErrors: { addressLine1: 'checkout_out_of_zone' } });
+    // Chi consegna soltanto non può proporre il ritiro: il messaggio non lo dice (M4-1).
+    await updateOnlineOrderSettings(shop.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '1',
+      fulfillment: 'delivery',
+    });
+    await expect(
+      placeMarketplaceOrder(
+        await buyer(),
+        shop.tenant.slug,
+        deliveryTo(north(7)),
+        { fromSearch: false },
+        deps,
+      ),
+    ).rejects.toMatchObject({
+      fieldErrors: { addressLine1: 'checkout_out_of_zone_delivery_only' },
+    });
+    await updateOnlineOrderSettings(shop.owner, {
+      ordersEnabled: 'on',
+      minLeadDays: '1',
+      fulfillment: 'both',
+    });
     await expect(
       placeMarketplaceOrder(
         await buyer(),

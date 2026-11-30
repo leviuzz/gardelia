@@ -81,6 +81,8 @@ export interface DirectoryStoreDto {
 export interface StoreSearchResultDto {
   /** Consegnano all'indirizzo, dalla più vicina. */
   readonly nearby: readonly DirectoryStoreDto[];
+  /** Solo ritiro in negozio, vicine all'indirizzo, dalla più vicina (M4-1). */
+  readonly pickup: readonly DirectoryStoreDto[];
   /** Stessa città, posizione sconosciuta. */
   readonly sameCity: readonly DirectoryStoreDto[];
 }
@@ -198,7 +200,7 @@ export async function searchPublicStores(query: {
 }): Promise<StoreSearchResultDto> {
   const near = readCoordinates(query.latitude, query.longitude);
   const city = typeof query.city === 'string' ? query.city.slice(0, 120) : null;
-  if (!near && !city?.trim()) return { nearby: [], sameCity: [] };
+  if (!near && !city?.trim()) return { nearby: [], pickup: [], sameCity: [] };
   const ranked = rankStoresForAddress(
     await readDirectoryFor(query.occasion),
     { near, city },
@@ -206,6 +208,7 @@ export async function searchPublicStores(query: {
   );
   return {
     nearby: ranked.nearby.map((store) => toDto(store, store.distanceKm)),
+    pickup: ranked.pickup.map((store) => toDto(store, store.distanceKm)),
     sameCity: ranked.sameCity.map((store) => toDto(store, null)),
   };
 }
