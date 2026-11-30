@@ -161,6 +161,17 @@ export const AUDIT_ACTIONS = {
   /** Chi compra conferma i cambi (l'ordine è accettato) o dice «No, gracias» (M3-2). */
   orderChangeConfirmed: 'order.change_confirmed',
   orderChangeDeclined: 'order.change_declined',
+  /** M8-2: l'opinione di chi compra (autore: chi compra) e la sua cancellazione. */
+  orderReviewPublished: 'order.review_published',
+  orderReviewDeleted: 'order.review_deleted',
+  /** M8-2: la risposta pubblica della fioreria (data o tolta) e la segnalazione a Gardelia. */
+  orderReviewReplied: 'order.review_replied',
+  orderReviewReplyRemoved: 'order.review_reply_removed',
+  orderReviewReported: 'order.review_reported',
+  /** M8-2: la decisione di Gardelia su un'opinione segnalata (operazione di piattaforma). */
+  orderReviewModerated: 'order.review_moderated',
+  /** M8-2: «Ripeti l'ordine», la bozza nuova fatta da un ordine. */
+  orderRepeated: 'order.repeated',
   subscriptionAssigned: 'subscription.assigned',
   /** "Mi tienda en línea" (ADR-065). */
   storeUpdated: 'store.updated',

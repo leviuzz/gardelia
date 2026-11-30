@@ -1479,7 +1479,14 @@
       "cash_collected": "{actor} collected cash for order {number}",
       "cash_confirmed": "{actor} confirmed the cash for {number}",
       "cash_rejected": "{actor} rejected the cash for {number}",
-      "promo_code_removed": "{actor} removed the discount code from order {number}"
+      "promo_code_removed": "{actor} removed the discount code from order {number}",
+      "review_published": "{actor} left a review on order {number}",
+      "review_deleted": "{actor} deleted their review on order {number}",
+      "review_replied": "{actor} replied to the review on order {number}",
+      "review_reply_removed": "{actor} removed the reply to the review on order {number}",
+      "review_reported": "{actor} reported the review on order {number} to Gardelia",
+      "review_moderated": "Gardelia checked the reported review on order {number}",
+      "repeated": "{actor} created a draft repeating order {number}"
     },
     "delivery_settings": {
       "updated": "{actor} changed the delivery settings"

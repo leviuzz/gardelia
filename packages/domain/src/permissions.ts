@@ -76,6 +76,11 @@ export const PERMISSIONS = {
   /** Messaggi con chi ha fatto la richiesta (M5-2): tutta la squadra, come `orders:messages`. */
   'requests:messages': ALL,
   /**
+   * Le opinioni di chi compra (M8-2, ADR-094): le legge tutta la squadra (`orders:read`); rispondere
+   * in pubblico e segnalarle a Gardelia spetta a proprietario e gerente.
+   */
+  'reviews:manage': MANAGEMENT,
+  /**
    * Vedere giacenze, avvisi e movimenti dell'inventario (ADR-060). I costi solo con
    * `catalog:costs:read`: lo staff vede le quantità, mai i costi.
    */

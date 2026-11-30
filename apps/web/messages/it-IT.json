@@ -1479,7 +1479,14 @@
       "cash_collected": "{actor} ha incassato in contanti l’ordine {number}",
       "cash_confirmed": "{actor} ha confermato i contanti di {number}",
       "cash_rejected": "{actor} ha rifiutato i contanti di {number}",
-      "promo_code_removed": "{actor} ha tolto il codice sconto dall’ordine {number}"
+      "promo_code_removed": "{actor} ha tolto il codice sconto dall’ordine {number}",
+      "review_published": "{actor} ha lasciato un'opinione sull'ordine {number}",
+      "review_deleted": "{actor} ha eliminato la sua opinione sull'ordine {number}",
+      "review_replied": "{actor} ha risposto all'opinione dell'ordine {number}",
+      "review_reply_removed": "{actor} ha tolto la risposta all'opinione dell'ordine {number}",
+      "review_reported": "{actor} ha segnalato a Gardelia l'opinione dell'ordine {number}",
+      "review_moderated": "Gardelia ha valutato l'opinione segnalata dell'ordine {number}",
+      "repeated": "{actor} ha creato una bozza ripetendo l'ordine {number}"
     },
     "delivery_settings": {
       "updated": "{actor} ha cambiato le impostazioni di consegna"

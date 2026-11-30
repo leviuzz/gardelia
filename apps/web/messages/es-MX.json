@@ -1479,7 +1479,14 @@
       "cash_collected": "{actor} cobró en efectivo el pedido {number}",
       "cash_confirmed": "{actor} confirmó el efectivo de {number}",
       "cash_rejected": "{actor} rechazó el efectivo de {number}",
-      "promo_code_removed": "{actor} quitó el código de descuento del pedido {number}"
+      "promo_code_removed": "{actor} quitó el código de descuento del pedido {number}",
+      "review_published": "{actor} dejó una opinión sobre el pedido {number}",
+      "review_deleted": "{actor} eliminó su opinión sobre el pedido {number}",
+      "review_replied": "{actor} respondió la opinión del pedido {number}",
+      "review_reply_removed": "{actor} quitó la respuesta a la opinión del pedido {number}",
+      "review_reported": "{actor} reportó a Gardelia la opinión del pedido {number}",
+      "review_moderated": "Gardelia revisó la opinión reportada del pedido {number}",
+      "repeated": "{actor} creó un borrador repitiendo el pedido {number}"
     },
     "delivery_settings": {
       "updated": "{actor} cambió los ajustes de entrega"
