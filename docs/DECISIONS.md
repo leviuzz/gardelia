@@ -3286,8 +3286,9 @@ niente codice nuovo»):**
   di tutto il blocco) su staging; M6 «Floral Care prenotabile dal cliente» (ADR-090: M6-1, M6-2,
   M6-3 e la revisione di tutto il blocco) su staging il 29/11; M2 «Opzioni ed extra» (ADR-091:
   M2-1 «Tamaños e colori», M2-2 «Complementi, confezione e Floral Care» e la revisione) su staging
-  il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» fatto, M9-2 «Vista
-  realistica con l'IA» aspetta tre risposte del founder sui costi; poi M4, M8, M7.
+  il 29/11; M9 «Disegna il tuo ramo» (ADR-092): M9-1 «Componi e ordina» con la revisione su staging
+  il 30/11, M9-2 «Vista realistica con l'IA» aspetta tre risposte del founder sui costi; poi M4
+  (piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §11), M8, M7.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4001,7 +4002,7 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
 - **Stato:** M2-1, M2-2 e la revisione su staging il 29/11 (merge `6eaa169`, CI run 341 sul ramo e
   342 su `staging`); E2E `storefront-options.spec.ts` e `storefront-extras.spec.ts`.
 
-### ADR-092 — Marketplace M9: «Disegna il tuo ramo» — M9-1 FATTO (29/11/2026); M9-2 aspetta le risposte del founder sui costi
+### ADR-092 — Marketplace M9: «Disegna il tuo ramo» — M9-1 SU STAGING (30/11/2026); M9-2 aspetta le risposte del founder sui costi
 
 - **Contesto:** il giro del marketplace (ADR-086, D-30, `docs/MARKETPLACE_FLOWS.md` C10 e §10): chi
   compra compone il suo ramo nella vetrina con gli articoli che la fioreria offre, vede prezzo e
@@ -4116,8 +4117,8 @@ APPLIED` con CHECK; uno aperto per contratto (indice unico parziale); il «no» 
   xhigh e l'elenco fisso): 13 correzioni, ognuna con il suo test dove si può provare (il piano, il
   modulo con il solo ramo, «Pedir de nuevo», il modulo che si rilegge, il cookie letto sempre dal
   browser, la chiave d'invio legata al contenuto, il boceto come aiuto, il tetto del boceto, i
-  fiori esauriti, il `tenantId` esplicito). Poi i controlli, la CI e staging; M9-2 con il suo piano
-  dopo le risposte del founder.
+  fiori esauriti, il `tenantId` esplicito). Su staging il 30/11 (merge `54b4e20`, CI run 352 sul
+  ramo e 353 su `staging`); M9-2 con il suo piano dopo le risposte del founder.
 
 ## 3. Proposte da approvare
 

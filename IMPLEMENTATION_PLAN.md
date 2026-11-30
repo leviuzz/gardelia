@@ -1770,7 +1770,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 fatto sul ramo di lavoro
+### Marketplace M9 «Disegna il tuo ramo» (29/11, ADR-092) — M9-1 su staging (30/11)
 
 - **Piano:** `docs/MARKETPLACE_FLOWS.md` §10. Due rilasci: M9-1 «Componi e ordina» (il fiorista
   sceglie cosa offrire con un consenso per articolo; chi compra compone con le foto, vede prezzo e
@@ -1810,8 +1810,14 @@ founder il 26/11, in cinque passi come M3-1.
     30 boceti al minuto per persona (`requestWindow`, lo stesso di Google Places);
   - niente scheda né pagina con tutti i fiori offerti esauriti; la chiave React per articolo; il
     `tenantId` esplicito nell'aggiornamento del consenso.
-- **Prossimo:** i controlli completi (build, E2E completo), la CI e staging; M9-2 con il suo piano
-  dopo le risposte del founder; intanto il piano di dettaglio di M4.
+- **Controlli:** lint, formato, tipi, 1774 test (172 file), build ed E2E completo in locale (138 su
+  138).
+- **CI e staging:** CI run 352 verde su `e45dcbb` (commit delle correzioni), E2E compreso; la run 351
+  su `d986851` era verde. Merge `54b4e20` su `staging` (`--no-ff`, autore il founder), CI run 353
+  verde su `staging`. La migrazione `storefront_designer` la applica il deploy di Vercel; nessuna
+  variabile nuova.
+- **Prossimo:** M9-2 con il suo piano dopo le risposte del founder; intanto M4 «Calendario e
+  capienza», con il piano di dettaglio in `docs/MARKETPLACE_FLOWS.md` §11.
 
 ### Marketplace M2 — chiusura: revisione minuziosa di tutto M2 (29/11, ADR-091) — su staging
 
