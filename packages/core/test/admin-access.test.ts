@@ -22,6 +22,7 @@ import {
   reactivatePlatformShop,
   resetPlatformPersonTwoFactor,
   resolvePlatformAccess,
+  sendPlatformTestError,
   setPlatformSwitch,
   suspendPlatformPerson,
   suspendPlatformShop,
@@ -169,6 +170,8 @@ describe('un contesto costruito altrove', () => {
       ['getPlatformSwitchesForPanel', () => getPlatformSwitchesForPanel(forged)],
       // Un nome sconosciuto: anche senza il controllo non metterebbe in pausa niente.
       ['setPlatformSwitch', () => setPlatformSwitch(forged, { switchName: 'NOPE', paused: 'on' })],
+      // Sincrono: dentro una funzione async il rifiuto si controlla come gli altri.
+      ['sendPlatformTestError', async () => sendPlatformTestError(forged)],
     ];
     for (const [name, call] of calls) {
       await expect(call(), name).rejects.toBeInstanceOf(ForbiddenError);

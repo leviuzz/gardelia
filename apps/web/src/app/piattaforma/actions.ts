@@ -4,11 +4,12 @@
  * Pannello della piattaforma (ADR-099), panoramica: gli interruttori «Immagini con l'IA» e
  * «Asistente de plantas». Il contesto e il codice dell'app li controlla `runPlatformAction` prima
  * del lavoro; quale interruttore e se metterlo in pausa arrivano dal modulo e li valida il servizio.
+ * «Manda un errore di prova» (ADR-100) non cambia niente: passa da `runPlatformQuery`, senza codice.
  */
-import { setPlatformSwitch } from '@floral/core/admin';
+import { sendPlatformTestError, setPlatformSwitch } from '@floral/core/admin';
 import type { ActionState } from '@/lib/action-state';
 import { formDataToObject } from '@/lib/form-data';
-import { runPlatformAction, section } from '@/lib/platform-action';
+import { runPlatformAction, runPlatformQuery, section } from '@/lib/platform-action';
 import { platformRoutes } from '@/lib/routes';
 
 export async function setPlatformSwitchAction(
@@ -25,6 +26,18 @@ export async function setPlatformSwitchAction(
         const done = result.paused ? 'pausedToast' : 'resumedToast';
         return t(`platform.switches.${done}`, { name });
       },
+    };
+  });
+}
+
+export async function sendTestErrorAction(
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runPlatformQuery(async ({ pctx }) => {
+    const { reported } = sendPlatformTestError(pctx);
+    return {
+      success: reported ? 'platform.monitoring.testSent' : 'platform.monitoring.testNoSentry',
     };
   });
 }

@@ -37,6 +37,13 @@ const nextConfig: NextConfig = {
     // `PHOTO_LIMITS.maxUploadBytes`), sotto il limite di 4,5 MB delle funzioni di Vercel.
     serverActions: { bodySizeLimit: '5mb' },
   },
+  // Sentry nel browser (ADR-100): lo stesso DSN del server, l'ambiente e il commit, messi nella build.
+  // Il DSN non è un segreto (lo vede comunque il browser); senza DSN restano vuoti e niente parte.
+  env: {
+    NEXT_PUBLIC_SENTRY_DSN: process.env.SENTRY_DSN ?? '',
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.SENTRY_ENVIRONMENT ?? '',
+    NEXT_PUBLIC_SENTRY_RELEASE: process.env.VERCEL_GIT_COMMIT_SHA ?? '',
+  },
   outputFileTracingRoot: repoRoot,
   turbopack: { root: repoRoot },
   async headers() {

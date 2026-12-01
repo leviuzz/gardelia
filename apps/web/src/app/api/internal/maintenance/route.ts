@@ -23,9 +23,11 @@ import {
   type OccasionPromoRunResult,
 } from '@floral/core';
 import { aiConfig } from '@floral/core/config';
+import { DAILY_MAINTENANCE_MONITOR } from '@/lib/cron-monitors';
 import { serverEnv } from '@/lib/env';
 import { isAuthorizedInternalRequest } from '@/lib/internal-auth';
 import { orderMailDeps } from '@/lib/order-mail';
+import { withCronCheckIn } from '@/lib/sentry-server';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -34,6 +36,11 @@ async function handle(request: Request): Promise<Response> {
   if (!isAuthorizedInternalRequest(request.headers.get('authorization'), aiConfig().CRON_SECRET)) {
     return new Response('Not found', { status: 404 });
   }
+  // Con Sentry (ADR-100) la manutenzione ha il suo monitor: avvisa se non gira o se un lavoro fallisce.
+  return withCronCheckIn(DAILY_MAINTENANCE_MONITOR, runDailyJobs);
+}
+
+async function runDailyJobs(): Promise<{ readonly ok: boolean; readonly result: Response }> {
   let maintenance: MaintenanceResult | null = null;
   let promos: OccasionPromoRunResult | null = null;
   let buyerReminders: BuyerReminderRunResult | null = null;
@@ -63,9 +70,9 @@ async function handle(request: Request): Promise<Response> {
     logger.error({ err: error }, 'promemoria delle date speciali non riusciti');
   }
   if (!maintenance || !promos || !buyerReminders) {
-    return Response.json({ status: 'error' }, { status: 500 });
+    return { ok: false, result: Response.json({ status: 'error' }, { status: 500 }) };
   }
-  return Response.json({ ...maintenance, promos, buyerReminders });
+  return { ok: true, result: Response.json({ ...maintenance, promos, buyerReminders }) };
 }
 
 export const GET = handle;

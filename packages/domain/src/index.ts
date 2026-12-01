@@ -57,6 +57,7 @@ export * from './plant-assistant';
 export * from './production';
 export * from './plans';
 export * from './platform';
+export * from './privacy-scrub';
 export * from './promotions';
 export * from './public-link';
 export * from './opening-hours';

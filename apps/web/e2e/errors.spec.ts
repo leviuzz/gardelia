@@ -118,6 +118,8 @@ test('i lavori giornalieri rispondono solo con il segreto e dicono cosa hanno fa
     subscriptionsFinished: expect.any(Number),
     // ADR-096: riassunti del giorno mandati alla squadra.
     dailySummariesSent: expect.any(Number),
+    // ADR-100: avvisi della piattaforma (spesa IA oltre le soglie, coda delle immagini ferma).
+    platformAlerts: expect.any(Number),
     // M6-2a: prezzi nuovi di Floral Care accettati dal cliente e applicati.
     carePriceChangesApplied: expect.any(Number),
     // M6-3: domande del mese dell'assistente date, e i contratti rimasti senza per il saldo.

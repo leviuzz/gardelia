@@ -1,5 +1,7 @@
 import {
+  Activity,
   ArrowRight,
+  Bug,
   KeyRound,
   Pause,
   Play,
@@ -18,8 +20,10 @@ import {
   PLATFORM_SWITCHES,
   PLATFORM_TENANT_MODES,
   PLATFORM_TENANT_STATUSES,
+  platformQueueAlert,
   type PlatformSwitch,
 } from '@floral/domain';
+import { ActionButton } from '@/components/form/action-button';
 import { PageHeader } from '@/components/page-header';
 import { StepUpDialog } from '@/components/platform/step-up-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -28,7 +32,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { getPlatformAccess, platformMetadata } from '@/lib/platform';
 import { BUDGET_TIME_ZONE, formatUsdFromMicros, spendPercent } from '@/lib/platform-ui';
 import { platformRoutes, securityRoutes } from '@/lib/routes';
-import { setPlatformSwitchAction } from './actions';
+import { sendTestErrorAction, setPlatformSwitchAction } from './actions';
 
 export function generateMetadata(): Promise<Metadata> {
   return platformMetadata('platform.title');
@@ -44,7 +48,8 @@ const SWITCH_FIELD = {
  * Il pannello della piattaforma (ADR-099), panoramica. Senza la verifica in due passaggi spiega
  * come attivarla (con un conto solo Google, prima la password); chi non è l'amministratore riceve
  * 404. Per l'amministratore: fiorerie per stato e per modo, spesa del mese dell'IA contro il tetto,
- * gli interruttori, le opinioni da decidere e gli eventi di sicurezza della settimana.
+ * gli interruttori, la coda delle immagini e l'errore di prova per Sentry (ADR-100), le opinioni da
+ * decidere e gli eventi di sicurezza della settimana.
  */
 export default async function PlatformOverviewPage() {
   const access = await getPlatformAccess();
@@ -58,7 +63,18 @@ export default async function PlatformOverviewPage() {
     getFormatter(),
     getLocale(),
   ]);
-  const { shops, spend, switches } = overview;
+  const { shops, spend, switches, queue } = overview;
+  // La coda ferma come la vede l'avviso della manutenzione; con le immagini in pausa aspetta apposta.
+  const queueState = switches.aiImagesPaused
+    ? 'paused'
+    : platformQueueAlert({
+          paused: false,
+          oldestQueuedMinutes: queue.oldestQueuedMinutes,
+          stalledRunning: queue.stalledRunning,
+          day: '',
+        })
+      ? 'stuck'
+      : 'ok';
 
   return (
     <div className="space-y-6">
@@ -198,6 +214,55 @@ export default async function PlatformOverviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Activity className="size-4 text-primary" aria-hidden="true" />
+            {t('monitoring.title')}
+          </CardTitle>
+          <CardDescription>{t('monitoring.subtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 text-sm">
+          <div className="grid gap-1" data-testid="overview-queue">
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              {t('monitoring.queue.title')}
+              <Badge
+                variant={
+                  queueState === 'stuck' ? 'warning' : queueState === 'ok' ? 'success' : 'secondary'
+                }
+              >
+                {t(`monitoring.queue.state.${queueState}`)}
+              </Badge>
+            </span>
+            <span className="text-muted-foreground">
+              {t('monitoring.queue.counts', {
+                queued: queue.queued,
+                running: queue.running,
+                stalled: queue.stalledRunning,
+              })}
+            </span>
+            {queue.oldestQueuedMinutes === null ? null : (
+              <span className="text-muted-foreground">
+                {t('monitoring.queue.oldest', { minutes: queue.oldestQueuedMinutes })}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionButton
+              action={sendTestErrorAction}
+              variant="outline"
+              size="sm"
+              icon={<Bug aria-hidden="true" />}
+            >
+              {t('monitoring.test.button')}
+            </ActionButton>
+            <span className="min-w-48 flex-1 text-muted-foreground">
+              {t('monitoring.test.hint')}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

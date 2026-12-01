@@ -30,6 +30,7 @@ import { kickAiDrain } from './lib/ai-kick';
 import { assertConfiguration } from './lib/config-check';
 import { serverEnv } from './lib/env';
 import { orderMailDeps } from './lib/order-mail';
+import { initServerSentry } from './lib/sentry-server';
 import { startupRetryDelayMs } from './lib/startup-retry';
 import {
   reportRequestError,
@@ -48,6 +49,8 @@ export function reportNodeRequestError(
 
 export async function registerNode(): Promise<void> {
   assertConfiguration();
+  // Errori su Sentry (ADR-100), solo con il DSN: da qui ogni logger.error arriva anche lì.
+  await initServerSentry(serverEnv());
   onSystemContext(({ reason }) => logger.info({ reason }, 'contesto di sistema (bypass RLS)'));
   // Errore di configurazione dei provider (es. modello fal non provato) = l'app non parte.
   createAiProviderFromEnv();

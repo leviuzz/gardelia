@@ -24,6 +24,7 @@
     "db:migrate": "pnpm --filter @floral/db run migrate:dev",
     "db:deploy": "pnpm --filter @floral/db run deploy",
     "db:seed": "pnpm --filter @floral/db run seed",
+    "db:backup": "pnpm --filter @floral/db run backup",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "lint:fix": "eslint . --fix",
     "platform:assign-plan": "pnpm --filter @floral/core run assign-plan",

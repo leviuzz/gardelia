@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { reportClientError } from '@/lib/report-client-error';
 import { isStaleVersionError, reloadPage } from '@/lib/stale-version';
 import './globals.css';
 
@@ -28,6 +29,8 @@ export default function GlobalError({
   useEffect(() => {
     void import('../../messages/es-MX.json').then((messages) => setTexts(messages.default.errors));
   }, []);
+  // Un errore nato nel browser va su Sentry (con il DSN); quelli del server ci sono già.
+  useEffect(() => reportClientError(error), [error]);
 
   return (
     <html lang="es-MX">

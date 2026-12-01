@@ -71,6 +71,8 @@ La logica di business sta in `domain`/`core`, **mai** nelle pagine o nelle serve
 - **Testi UI:** mai stringhe hardcoded nei componenti: chiavi in `apps/web/messages/es-MX.json`.
 - **Audit:** modifiche critiche → `recordAudit(tx, ctx, …)` nella stessa transazione, con diff (`diffFields`). Niente PII o dati fiscali in chiaro nei metadati.
 - **Log:** `logger` di `@floral/core` (pino, JSON). Logga ID, non email; nessun token/password.
+  Ogni `logger.error`/`fatal` (e `warn` con `alert`) arriva anche su Sentry, ripulito da
+  `scrubEvent` (ADR-100): comunque mai dati personali nei messaggi e nei campi.
 - **Archiviazione:** nessuna cancellazione fisica di dati commerciali; si usa `status: ARCHIVED`.
   Eccezioni volute dal founder: un disegno del Diseñador mai usato in un preventivo si può
   eliminare con le sue foto (ADR-051); le foto delle visite e dei messaggi di Floral Care si

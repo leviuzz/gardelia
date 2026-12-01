@@ -7734,6 +7734,26 @@
       "resumedToast": "{name}: funcionando de nuevo",
       "unchanged": "{name} ya estaba así: no cambió nada."
     },
+    "monitoring": {
+      "title": "Monitoreo",
+      "subtitle": "La cola de imágenes y los errores en Sentry.",
+      "queue": {
+        "title": "Cola de imágenes",
+        "state": {
+          "ok": "Fluye",
+          "stuck": "Detenida",
+          "paused": "En pausa"
+        },
+        "counts": "{queued} en espera · {running} en curso · {stalled} detenidas",
+        "oldest": "La más antigua espera desde hace {minutes, plural, one {# minuto} other {# minutos}}."
+      },
+      "test": {
+        "button": "Enviar un error de prueba",
+        "hint": "Un error falso con un correo y un teléfono falsos: debe llegar a Sentry sin esos datos."
+      },
+      "testSent": "Error de prueba enviado: revísalo en Sentry en un minuto.",
+      "testNoSentry": "Sentry no está configurado: el error de prueba solo queda en el log del servidor."
+    },
     "statuses": {
       "ACTIVE": "Activa",
       "SUSPENDED": "Suspendida",

@@ -1,0 +1,216 @@
+name: Backup del database
+
+# ADR-100. Ogni notte, e a mano (Actions → «Backup del database» → Run workflow):
+# 1. una copia del database di staging, presa da una fotografia coerente
+#    (packages/db/scripts/backup.ts), con il ruolo in sola lettura gardelia_backup;
+# 2. la prova di ripristino in un Postgres del lavoro, della stessa versione, con il confronto di
+#    tabelle, righe, regole di accesso (RLS), funzioni e ultima migrazione: se non torna è rosso;
+# 3. la copia cifrata con la passphrase del founder (gpg, AES-256), provata subito, e caricata in
+#    un archivio R2 a parte; le copie oltre 30 giorni si tolgono, le ultime 7 restano sempre.
+# Con la variabile SENTRY_DSN il monitor «nightly-backup» di Sentry riceve l'esito: se il backup
+# fallisce o non parte, arriva un'email. Senza segreti, di notte il lavoro si salta con un avviso.
+# Il repository è pubblico: nei log solo conteggi dello schema, mai indirizzi, righe o dati.
+# Guida, anche per ripristinare: docs/RUNBOOK.md.
+on:
+  schedule:
+    # 07:23 UTC = 01:23 a Città del Messico. Lo stesso programma è nel monitor di Sentry
+    # (apps/web/scripts/sentry-ci.mjs, CI_MONITORS): un test controlla che siano uguali.
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup con la prova di ripristino
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      BACKUP_R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+      BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+      BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+      BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+      # La cartella nell'archivio: una per ambiente (staging, poi prod).
+      BACKUP_NAME: ${{ vars.BACKUP_NAME || 'staging' }}
+      SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+      SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT || 'staging' }}
+    steps:
+      - name: Configurazione
+        id: config
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in BACKUP_DATABASE_URL BACKUP_PASSPHRASE BACKUP_R2_ACCOUNT_ID \
+            BACKUP_R2_ACCESS_KEY_ID BACKUP_R2_SECRET_ACCESS_KEY BACKUP_R2_BUCKET; do
+            if [ -z "${!name}" ]; then missing+=("${name}"); fi
+          done
+          if [ "${#missing[@]}" -eq 6 ] && [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            echo "::notice::Backup non ancora configurato: mancano i segreti (docs/RUNBOOK.md)."
+            echo "enabled=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Mancano i segreti ${missing[*]} (docs/RUNBOOK.md)."
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
+            echo "::error::BACKUP_PASSPHRASE è troppo corta: servono almeno 20 caratteri."
+            exit 1
+          fi
+          if [[ ! "${BACKUP_NAME}" =~ ^[a-z0-9-]{2,30}$ ]]; then
+            echo "::error::BACKUP_NAME può avere solo lettere minuscole, numeri e trattini."
+            exit 1
+          fi
+          case "${BACKUP_DATABASE_URL}" in
+            *-pooler.*)
+              echo "::error::BACKUP_DATABASE_URL usa il pooler di Neon: serve la connessione diretta (senza -pooler)."
+              exit 1 ;;
+          esac
+          # Host, endpoint, utente e database non sono password, ma i log sono pubblici.
+          node -e '
+            let url;
+            try { url = new URL(process.env.BACKUP_DATABASE_URL); } catch { process.exit(3); }
+            const host = url.hostname;
+            for (const v of [host, host.split(".")[0], decodeURIComponent(url.username), url.pathname.slice(1)]) {
+              if (v && v.length >= 3) console.log("::add-mask::" + v);
+            }
+          ' || { echo "::error::BACKUP_DATABASE_URL non è un indirizzo postgresql://."; exit 1; }
+          echo "enabled=true" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/checkout@v5
+        if: steps.config.outputs.enabled == 'true'
+
+      - name: Client di Postgres della versione del database
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          if ! num=$(psql "${BACKUP_DATABASE_URL}" -XtAc "SELECT current_setting('server_version_num')" 2>/dev/null); then
+            echo "::error::Connessione al database non riuscita: controlla BACKUP_DATABASE_URL (docs/RUNBOOK.md)."
+            exit 1
+          fi
+          major=$(( num / 10000 ))
+          # Lo stesso aiuto del controllo del backup nella CI (ci.yml), che così lo prova a ogni push.
+          bin=$(bash packages/db/scripts/pg-client.sh "${major}")
+          echo "PG_MAJOR=${major}" >> "${GITHUB_ENV}"
+          echo "BACKUP_PG_BIN=${bin}" >> "${GITHUB_ENV}"
+          echo "Database su Postgres ${major}: client ${major} pronto."
+
+      - name: Postgres per la prova di ripristino
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          docker run -d --name restore -e POSTGRES_PASSWORD=restore -p 5433:5432 \
+            "postgres:${PG_MAJOR}-alpine" > /dev/null
+          for _ in $(seq 1 60); do
+            if "${BACKUP_PG_BIN}/pg_isready" -q -h localhost -p 5433 -U postgres; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::Il Postgres per la prova di ripristino non è partito."
+          exit 1
+
+      - uses: pnpm/action-setup@v4
+        if: steps.config.outputs.enabled == 'true'
+      - uses: actions/setup-node@v5
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Dipendenze dello script
+        if: steps.config.outputs.enabled == 'true'
+        run: pnpm install --frozen-lockfile --filter "@floral/db..."
+
+      - name: Backup e prova di ripristino
+        id: backup
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          BACKUP_RESTORE_URL: postgresql://postgres:restore@localhost:5433/postgres
+        run: |
+          set -euo pipefail
+          file="${RUNNER_TEMP}/gardelia-${BACKUP_NAME}-$(date -u +%Y%m%dT%H%M%SZ).dump"
+          echo "file=${file}" >> "${GITHUB_OUTPUT}"
+          BACKUP_FILE="${file}" pnpm --filter @floral/db run -s backup
+
+      - name: Cifratura, provata subito
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          FILE: ${{ steps.backup.outputs.file }}
+        run: |
+          set -euo pipefail
+          plain=$(sha256sum "${FILE}" | cut -d' ' -f1)
+          # La passphrase entra dallo standard input, mai dalla riga di comando.
+          gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+            --compress-algo none --output "${FILE}.gpg" "${FILE}" <<< "${BACKUP_PASSPHRASE}"
+          rm -f "${FILE}"
+          # Si decifra tutto con la stessa passphrase, senza scrivere il file in chiaro: l'impronta
+          # (sha256) deve essere quella della copia appena verificata.
+          round=$(gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            --decrypt "${FILE}.gpg" 3<<< "${BACKUP_PASSPHRASE}" | sha256sum | cut -d' ' -f1)
+          if [ "${round}" != "${plain}" ]; then
+            echo "::error::La copia cifrata non si decifra uguale all'originale."
+            exit 1
+          fi
+          echo "Copia cifrata e decifrata di prova: uguale all'originale."
+
+      - name: Caricamento nell'archivio e copie oltre 30 giorni
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          FILE: ${{ steps.backup.outputs.file }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 non vuole i controlli di integrità aggiunti dalle versioni recenti della CLI.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          endpoint="https://${BACKUP_R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          key="${BACKUP_NAME}/$(basename "${FILE}").gpg"
+          aws s3api put-object --bucket "${BACKUP_R2_BUCKET}" --key "${key}" \
+            --body "${FILE}.gpg" --endpoint-url "${endpoint}" > /dev/null
+          remote=$(aws s3api head-object --bucket "${BACKUP_R2_BUCKET}" --key "${key}" \
+            --endpoint-url "${endpoint}" --query ContentLength --output text)
+          if [ "${remote}" != "$(stat -c %s "${FILE}.gpg")" ]; then
+            echo "::error::La copia nell'archivio non è uguale a quella fatta."
+            exit 1
+          fi
+          echo "Copia caricata: ${key}"
+          # Le copie oltre 30 giorni (dalla data nel nome) si tolgono; le ultime 7 restano sempre.
+          cutoff=$(date -u -d '30 days ago' +%Y%m%dT%H%M%SZ)
+          mapfile -t keys < <(aws s3api list-objects-v2 --bucket "${BACKUP_R2_BUCKET}" \
+            --prefix "${BACKUP_NAME}/" --endpoint-url "${endpoint}" --query 'Contents[].Key' \
+            --output text | tr '\t' '\n' | grep -E '[0-9]{8}T[0-9]{6}Z\.dump\.gpg$' | sort)
+          removed=0
+          for (( i = 0; i < ${#keys[@]} - 7; i++ )); do
+            stamp=$(sed -E 's/.*-([0-9]{8}T[0-9]{6}Z)\.dump\.gpg$/\1/' <<< "${keys[$i]}")
+            if [[ "${stamp}" < "${cutoff}" ]]; then
+              aws s3api delete-object --bucket "${BACKUP_R2_BUCKET}" --key "${keys[$i]}" \
+                --endpoint-url "${endpoint}" > /dev/null
+              removed=$(( removed + 1 ))
+            fi
+          done
+          kept=$(( ${#keys[@]} - removed ))
+          echo "Copie nell'archivio: ${kept}; tolte perché oltre 30 giorni: ${removed}."
+          {
+            echo "- Copia cifrata caricata: \`${key}\`"
+            echo "- Copie nell'archivio: ${kept} (tolte oltre 30 giorni: ${removed})"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Esito al monitor di Sentry
+        if: always() && steps.config.outputs.enabled == 'true'
+        env:
+          RESULT: ${{ job.status == 'success' && 'ok' || 'error' }}
+        run: node apps/web/scripts/sentry-ci.mjs checkin nightly-backup "${RESULT}"
+
+      - name: Pulizia
+        if: always()
+        run: |
+          docker rm -f restore > /dev/null 2>&1 || true
+          rm -f "${RUNNER_TEMP}"/gardelia-*.dump "${RUNNER_TEMP}"/gardelia-*.dump.gpg

@@ -7734,6 +7734,26 @@
       "resumedToast": "{name}: running again",
       "unchanged": "{name} was already like that: nothing changed."
     },
+    "monitoring": {
+      "title": "Monitoring",
+      "subtitle": "The image queue and errors on Sentry.",
+      "queue": {
+        "title": "Image queue",
+        "state": {
+          "ok": "Flowing",
+          "stuck": "Stuck",
+          "paused": "Paused"
+        },
+        "counts": "{queued} waiting · {running} running · {stalled} stuck",
+        "oldest": "The oldest has been waiting for {minutes, plural, one {# minute} other {# minutes}}."
+      },
+      "test": {
+        "button": "Send a test error",
+        "hint": "A fake error with a fake email and phone number: it should reach Sentry without them."
+      },
+      "testSent": "Test error sent: check Sentry in a minute.",
+      "testNoSentry": "Sentry isn't configured: the test error is only in the server log."
+    },
     "statuses": {
       "ACTIVE": "Active",
       "SUSPENDED": "Suspended",

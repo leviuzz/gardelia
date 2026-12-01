@@ -9,7 +9,7 @@
 **Última actualización:** [fecha de publicación] · Borrador del 23/11/2026 (compradores), del
 25/11/2026 (Mi Floral Care), del 29/11/2026 (tamaños, colores y «Ármalo en ramo» en el carrito) y
 del 30/11/2026 (fechas especiales, recordatorios, promociones de las florerías, códigos en línea y
-opiniones)
+opiniones) y del 01/12/2026 (diagnóstico de errores y copias de seguridad)
 
 ## 1. Quién es el responsable de tus datos
 
@@ -196,17 +196,17 @@ el abogado.]
 Para prestar el servicio usamos proveedores que tratan los datos por nuestra cuenta, con las medidas
 de seguridad y confidencialidad necesarias:
 
-| Proveedor                         | Para qué                                                                                                                         | Dónde              |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Vercel Inc.                       | Alojamiento de la aplicación                                                                                                     | Estados Unidos     |
-| Neon (Databricks, Inc.)           | Base de datos                                                                                                                    | Estados Unidos     |
-| Cloudflare, Inc. (R2)             | Almacenamiento de fotos e imágenes                                                                                               | [región — validar] |
-| Resend                            | Envío de correos del servicio                                                                                                    | Estados Unidos     |
-| fal.ai (Features & Labels, Inc.)  | Procesamiento de imágenes con inteligencia artificial; puede usar modelos de terceros (por ejemplo, de Google y de Anthropic)    | Estados Unidos     |
-| Google LLC                        | Inicio de sesión, solo si eliges "Continuar con Google"                                                                          | Estados Unidos     |
-| Anthropic, PBC                    | Asistente de plantas: recibe la foto de la planta, la pregunta y los datos de la planta del servicio, nunca nombres ni contactos | Estados Unidos     |
-| Google LLC (Google Maps Platform) | Sugerencias y coordenadas de direcciones al escribirlas ("Buscar dirección"): recibe solo el texto que se escribe en ese campo   | Estados Unidos     |
-| [Sentry — cuando se active]       | Diagnóstico de errores                                                                                                           | [validar]          |
+| Proveedor                          | Para qué                                                                                                                                           | Dónde              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Vercel Inc.                        | Alojamiento de la aplicación                                                                                                                       | Estados Unidos     |
+| Neon (Databricks, Inc.)            | Base de datos                                                                                                                                      | Estados Unidos     |
+| Cloudflare, Inc. (R2)              | Almacenamiento de fotos e imágenes y de las copias de seguridad cifradas de la base de datos                                                       | [región — validar] |
+| Resend                             | Envío de correos del servicio                                                                                                                      | Estados Unidos     |
+| fal.ai (Features & Labels, Inc.)   | Procesamiento de imágenes con inteligencia artificial; puede usar modelos de terceros (por ejemplo, de Google y de Anthropic)                      | Estados Unidos     |
+| Google LLC                         | Inicio de sesión, solo si eliges "Continuar con Google"                                                                                            | Estados Unidos     |
+| Anthropic, PBC                     | Asistente de plantas: recibe la foto de la planta, la pregunta y los datos de la planta del servicio, nunca nombres ni contactos                   | Estados Unidos     |
+| Google LLC (Google Maps Platform)  | Sugerencias y coordenadas de direcciones al escribirlas ("Buscar dirección"): recibe solo el texto que se escribe en ese campo                     | Estados Unidos     |
+| Functional Software, Inc. (Sentry) | Diagnóstico de errores: recibe la descripción técnica del error, sin correos, teléfonos, contraseñas ni dirección IP (se quitan antes de enviarlo) | Estados Unidos     |
 
 Por eso **tus datos se alojan y procesan en Estados Unidos.** [Validar con el abogado cómo informar
 estas remisiones y transferencias internacionales conforme a la ley vigente.]
@@ -277,8 +277,11 @@ opinión que eliminas desde el pedido se borra en ese momento, con la respuesta 
 el servicio de cuidado sigue en la florería, y los mensajes que le escribiste se quedan ahí sin tu
 nombre. Las fotos de los mensajes se borran con las del servicio: 30 días después del fin del
 contrato, o antes si la florería las quita. En nuestros registros de seguridad solo queda un
-identificador técnico, sin tu nombre ni tu correo. Las copias de seguridad se borran automáticamente en
-un máximo de [7 a 30 días, según el plan de la base de datos — validar].
+identificador técnico, sin tu nombre ni tu correo. Las copias de seguridad se borran automáticamente:
+las de la base de datos en un máximo de [7 a 30 días, según el plan de la base de datos — validar], y
+la copia cifrada que hacemos cada noche en un almacenamiento separado a los 30 días. Por eso un dato
+que borras puede quedar en esas copias hasta 30 días, sin usarse para nada más que recuperar el
+servicio si algo falla. [Validar con el abogado.]
 
 ## 9. Cómo protegemos tus datos
 

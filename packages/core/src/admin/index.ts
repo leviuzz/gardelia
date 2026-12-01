@@ -15,6 +15,7 @@ export {
   platformStepUpLockedUntil,
   type PlatformStepUpResult,
 } from './step-up';
+export { PLATFORM_TEST_ERROR_MESSAGE, sendPlatformTestError } from './monitoring';
 export { getPlatformOverview, type PlatformOverviewDto, type PlatformSpendDto } from './overview';
 export {
   changePlatformShopPlan,

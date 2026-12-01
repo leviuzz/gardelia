@@ -7734,6 +7734,26 @@
       "resumedToast": "{name}: di nuovo in funzione",
       "unchanged": "{name}: era già così, nessun cambio."
     },
+    "monitoring": {
+      "title": "Controlli",
+      "subtitle": "La coda delle immagini e gli errori su Sentry.",
+      "queue": {
+        "title": "Coda delle immagini",
+        "state": {
+          "ok": "Scorre",
+          "stuck": "Ferma",
+          "paused": "In pausa"
+        },
+        "counts": "{queued} in attesa · {running} in corso · {stalled} ferme",
+        "oldest": "La più vecchia aspetta da {minutes, plural, one {# minuto} other {# minuti}}."
+      },
+      "test": {
+        "button": "Manda un errore di prova",
+        "hint": "Un errore finto con un'email e un telefono finti: su Sentry deve arrivare senza quei dati."
+      },
+      "testSent": "Errore di prova mandato: guardalo su Sentry tra un minuto.",
+      "testNoSentry": "Sentry non è configurato: l'errore di prova è solo nel log del server."
+    },
     "statuses": {
       "ACTIVE": "Attiva",
       "SUSPENDED": "Sospesa",

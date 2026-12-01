@@ -1,11 +1,12 @@
 /**
  * Il pannello della piattaforma (ADR-099): la panoramica. Le fiorerie per stato e per modo e quelle
  * nuove degli ultimi 30 giorni; la spesa del mese di immagini e assistente contro i tetti (gli stessi
- * dei controlli di spesa, dal primo del mese in UTC); gli interruttori; le opinioni segnalate da
- * decidere e gli eventi di sicurezza degli ultimi 7 giorni.
+ * dei controlli di spesa, dal primo del mese in UTC); gli interruttori; la coda delle immagini
+ * (ADR-100); le opinioni segnalate da decidere e gli eventi di sicurezza degli ultimi 7 giorni.
  */
 import { getDb, withSystemContext } from '@floral/db';
 import {
+  PLATFORM_ALERTS,
   PLATFORM_TENANT_MODES,
   PLATFORM_TENANT_STATUSES,
   type PlatformTenantMode,
@@ -14,6 +15,7 @@ import {
 import { aiSpendSinceTx, budgetMonthStart } from '../ai/budget';
 import { assistantMonthlyBudgetMicros } from '../ai/plant-assistant';
 import { aiMonthlyBudgetMicros } from '../ai/providers';
+import { readAiQueueHealthTx, type AiQueueHealth } from '../ai/queue-health';
 import { readPlatformSwitchesTx, type PlatformSwitchesDto } from '../platform-switches';
 import { assistantSpendSinceTx } from '../services/plant-assistant-internals';
 import { assertPlatformContext, type PlatformContext } from './context';
@@ -43,6 +45,11 @@ export interface PlatformOverviewDto {
     readonly assistant: PlatformSpendDto;
   };
   readonly switches: PlatformSwitchesDto;
+  /**
+   * La coda delle immagini di tutte le fiorerie attive (ADR-100): in attesa, in corso, ferme da
+   * almeno `PLATFORM_ALERTS.queueStaleMinutes` minuti, e da quanto aspetta la più vecchia.
+   */
+  readonly queue: AiQueueHealth;
   /** Opinioni segnalate dalle fiorerie e non ancora decise. */
   readonly reportedReviews: number;
   readonly securityEventsLast7Days: number;
@@ -80,6 +87,7 @@ export async function getPlatformOverview(
     const images = await aiSpendSinceTx(tx, monthStart);
     const assistant = await assistantSpendSinceTx(tx, monthStart);
     const switches = await readPlatformSwitchesTx(tx);
+    const queue = await readAiQueueHealthTx(tx, PLATFORM_ALERTS.queueStaleMinutes);
     const reportedReviews = await tx.orderReview.count({
       where: { reportedAt: { not: null }, moderatedAt: null },
     });
@@ -103,6 +111,7 @@ export async function getPlatformOverview(
         assistant: { spentMicros: assistant, budgetMicros: assistantMonthlyBudgetMicros() },
       },
       switches,
+      queue,
       reportedReviews,
       securityEventsLast7Days,
     };
