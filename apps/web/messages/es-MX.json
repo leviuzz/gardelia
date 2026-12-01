@@ -1096,7 +1096,7 @@
       "TRANSFER": "Transferencia",
       "CASH": "Efectivo",
       "CARD_IN_STORE": "Tarjeta en tienda",
-      "PAYMENT_LINK": "Link de pago"
+      "PAYMENT_LINK": "Enlace de pago"
     },
     "paymentInstructions": "Datos para pagar",
     "paymentInstructionsHint": "Los ve solo quien hizo un pedido en línea, cuando lo aceptas: en su pedido y en el correo. Por ejemplo, tu CLABE y el banco.",
@@ -1328,7 +1328,7 @@
       "TRANSFER": "Transferencia",
       "CASH": "Efectivo",
       "CARD_IN_STORE": "Tarjeta en tienda",
-      "PAYMENT_LINK": "Link de pago"
+      "PAYMENT_LINK": "Enlace de pago"
     },
     "paymentDirect": "Pagas directamente a la florería.",
     "backToStore": "Ver todos los productos",
@@ -2632,9 +2632,9 @@
       "continueDraft": "Continuar",
       "prepareTitle": "1. Prepara tu archivo",
       "prepareBody": "Una fila por cliente y, en la primera fila, el nombre de cada columna.",
-      "ruleColumns": "Reconocemos columnas como Nombre, Teléfono, Email, Cumpleaños, Aniversario y Etiquetas; las demás las eliges en el siguiente paso. Solo el nombre es obligatorio.",
+      "ruleColumns": "Reconocemos columnas como Nombre, Teléfono, Correo, Cumpleaños, Aniversario y Etiquetas; las demás las eliges en el siguiente paso. Solo el nombre es obligatorio.",
       "ruleDates": "Fechas con el día primero: 14/02 o 14/02/1990.",
-      "ruleDuplicates": "Si el teléfono o el email ya es de un cliente tuyo, esa fila no se importa.",
+      "ruleDuplicates": "Si el teléfono o el correo ya es de un cliente tuyo, esa fila no se importa.",
       "ruleLimits": "Hasta {rows} clientes y {kb} KB por archivo.",
       "downloadTemplate": "Descargar plantilla",
       "templateFileName": "plantilla-clientes.csv",
@@ -2665,7 +2665,7 @@
         "displayName": "Nombre",
         "type": "Tipo",
         "phone": "Teléfono",
-        "email": "Email",
+        "email": "Correo",
         "legalName": "Razón social",
         "taxId": "RFC",
         "notes": "Notas",
@@ -2676,7 +2676,7 @@
         "anniversary": "Aniversario"
       },
       "duplicateExisting": "Ya tienes este cliente: {name}",
-      "duplicateInFile": "Repite el teléfono o el email de la fila {line}",
+      "duplicateInFile": "Repite el teléfono o el correo de la fila {line}",
       "problemsTitle": "Filas que no se importarán",
       "problemsBody": "Corrígelas en tu archivo y vuelve a subirlo, o agrégalas a mano después.",
       "line": "Fila {line}",
@@ -2943,7 +2943,7 @@
       "CASH": "Efectivo",
       "TRANSFER": "Transferencia",
       "CARD_TERMINAL": "Terminal (tarjeta)",
-      "PAYMENT_LINK": "Link de pago",
+      "PAYMENT_LINK": "Enlace de pago",
       "OTHER": "Otro"
     },
     "paymentKinds": {
@@ -3009,7 +3009,7 @@
       "cancelled": "Pedido cancelado",
       "cancelledBecause": "Cancelado: {reason}",
       "payments": "Pagos",
-      "paymentsHint": "Registra lo que te pagan: efectivo, transferencia, terminal o link de pago.",
+      "paymentsHint": "Registra lo que te pagan: efectivo, transferencia, terminal o enlace de pago.",
       "noPayments": "Todavía no hay pagos registrados.",
       "amount": "Importe ({currency})",
       "method": "Forma de pago",

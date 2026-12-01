@@ -211,7 +211,7 @@ test.describe('import di clienti da CSV', () => {
     const problems = page.getByRole('region', { name: 'Filas que no se importarán' });
     await expect(problems.getByText(`Fila 3 · Importado Beto ${stamp}`)).toBeVisible();
     await expect(problems.getByText(/^Cumpleaños: /)).toBeVisible();
-    await expect(problems.getByText('Repite el teléfono o el email de la fila 2')).toBeVisible();
+    await expect(problems.getByText('Repite el teléfono o el correo de la fila 2')).toBeVisible();
     await expect(page.getByText('Los clientes importados no reciben promociones')).toBeVisible();
 
     await page.getByRole('button', { name: 'Importar 2 clientes' }).click();

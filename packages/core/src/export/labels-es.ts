@@ -141,7 +141,7 @@ export const LABELS = {
     CASH: 'Efectivo',
     TRANSFER: 'Transferencia',
     CARD_TERMINAL: 'Terminal (tarjeta)',
-    PAYMENT_LINK: 'Link de pago',
+    PAYMENT_LINK: 'Enlace de pago',
     OTHER: 'Otro',
   } satisfies Record<PaymentMethod, string>,
   inventoryKind: {
