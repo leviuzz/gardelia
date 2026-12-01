@@ -1,4 +1,5 @@
 import 'server-only';
+import type * as SentryNextjs from '@sentry/nextjs';
 import { logger, setErrorReporter, type ErrorReport } from '@floral/core';
 import type { CronMonitor } from './cron-monitors';
 import { keepAliveUntil } from './keep-alive';
@@ -10,7 +11,7 @@ import { sentryOptions } from './sentry-options';
  * ripuliti dai dati personali. Senza DSN l'SDK non si carica nemmeno.
  */
 
-type SentrySdk = typeof import('@sentry/nextjs');
+type SentrySdk = typeof SentryNextjs;
 
 let sdk: SentrySdk | null = null;
 
