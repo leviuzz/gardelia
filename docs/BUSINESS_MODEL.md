@@ -26,6 +26,9 @@ pagamento (decisione del founder del 22/11/2026, O-11).
 - **Al lancio solo Esencial e Profesional (PROPOSTO).** Il Premium apre quando esistono le funzioni
   che lo distinguono (Studio, Diseñador pubblico, priorità sugli ordini): la V1 non vende funzioni
   "in arrivo" (D-22, `docs/V1_SCOPE.md` §1).
+  **Nel codice dal 01/12 (ADR-102):** i tre livelli con le loro funzioni e i loro utenti, senza
+  prezzi; il Premium ha già «Disegna il tuo ramo» (il Diseñador pubblico, M9-1) e 30 immagini, quindi
+  si chiede al founder se mostrarlo già al lancio. Gli utenti extra si danno dal pannello.
 - **Precio de fundador (PROPOSTO):** i primi 20 fioristi pagano il 30% in meno per 12 mesi. Serve a
   verificare i prezzi e premia chi parte per primo.
 - **Gli ordini stanno nel livello d'ingresso** perché sono il motivo per cui un fiorista lascia

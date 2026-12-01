@@ -32,13 +32,13 @@ Ultimo aggiornamento: 26 novembre 2026 (marketplace M3, l'ordine tutto nell'app,
 | D-20       | Unica piattaforma multi-tenant                                                                                                                                                                                                                                                                                                    | DECISO                                                                                                   | Vedi ADR-003.                                                                                                                                                                                                   |
 | D-21       | Costi AI: quota mensile inclusa nel Plus + pacchetti extra pagati alla piattaforma                                                                                                                                                                                                                                                | DECISO (founder, 21/11/2026)                                                                             | Nessun collegamento di account/chiavi AI del fiorista; vedi ADR-024.                                                                                                                                            |
 | D-22       | Ai clienti veri arriva solo un **prodotto finito**, non un pilota: prima della V1 lo usano solo founder e tester                                                                                                                                                                                                                  | DECISO (founder, 22/11/2026)                                                                             | Perimetro e criterio di "finito" in `docs/V1_SCOPE.md`; la roadmap non ha più una fase pilota.                                                                                                                  |
-| D-23       | Listino a **tre livelli** (Esencial, Profesional, Premium) più add-on (Studio, crediti AI, utenti e sedi extra, WhatsApp a consumo), al posto di Basic/Plus. Prezzi 699 / 1.199 / 1.899 MXN + IVA; immagini AI incluse 15 nel Profesional e 30 nel Premium; crediti 169 / 299 / 549 MXN; al lancio solo Esencial e Profesional    | Struttura DECISA (founder, 23/11/2026); prezzi, quote e lancio a due livelli PROPOSTI                    | `SaasPlan`/entitlements (`packages/domain/src/plans.ts`) da rifare sui livelli nello sprint billing; dettagli e conti in `docs/BUSINESS_MODEL.md` §1–3                                                          |
+| D-23       | Listino a **tre livelli** (Esencial, Profesional, Premium) più add-on (Studio, crediti AI, utenti e sedi extra, WhatsApp a consumo), al posto di Basic/Plus. Prezzi 699 / 1.199 / 1.899 MXN + IVA; immagini AI incluse 15 nel Profesional e 30 nel Premium; crediti 169 / 299 / 549 MXN; al lancio solo Esencial e Profesional    | Struttura DECISA (founder, 23/11/2026); prezzi, quote e lancio a due livelli PROPOSTI                    | Livelli nel codice con ADR-102 (`packages/domain/src/plans.ts`, righe in `SaasPlan`; pagamento dopo); dettagli e conti in `docs/BUSINESS_MODEL.md` §1–3                                                         |
 | D-24       | Fee sugli ordini: **nessuna** sui clienti propri del fiorista (spec §3.2); **10–15%** sugli ordini portati da Gardelia, privati compresi, a carico del fiorista; **1–2%** sui pagamenti online tramite Gardelia, dopo la V1                                                                                                       | Regole DECISE (founder, 23/11/2026); percentuali PROPOSTE                                                | `AcquisitionSource` distingue gli ordini portati da Gardelia; all'inizio la fee va sulla fattura mensile del fiorista, senza soldi che passano dalla piattaforma (`docs/BUSINESS_MODEL.md` §4)                  |
 | D-25       | Aziende: per ora solo il marketplace per i clienti e gli ordini; poi **intermediario** (fee del 10% sulle fatture pagate, fiorista titolare più riserve, ricetta standard del cliente, pagamento per consegna confermata); il **servizio gestito** (fattura unica, margine) parte solo dopo che l'intermediario ha portato ricavi | Ordine e condizione DECISI (founder, 23/11/2026); fee e modalità PROPOSTE (il founder aveva indicato 7%) | Nessun codice ora (Network dopo la V1); `NetworkContract` (una sola offerta accettata, spec §12.2) andrà esteso con assegnazioni per consegna e riserve (`docs/BUSINESS_MODEL.md` §5)                           |
 | D-26       | **Marketplace per i clienti nella V1**: pagine pubbliche, ricerca per indirizzo, pagina di ogni fioreria con i suoi ramos, ordine del cliente. Il cliente **si registra prima di ordinare**; **pagamento diretto alla fioreria** (nessun pagamento online e nessun pagamento simulato nella V1)                                   | DECISO (founder, 23/11/2026); l'Asistente si paga con crediti della fioreria, non dei clienti: ADR-085   | Un solo `Order` per ordini del fiorista e del marketplace; piano in `docs/ORDERS_MARKETPLACE_PLAN.md`; dati del cliente in ADR-064, catalogo pubblico in ADR-065; ADR da scrivere per l’'ordine creato da fuori |
 | D-27       | **Ruta del día gratuita**: fermate ordinate per fascia oraria e vicinanza con un calcolo nostro, navigazione con i link di Google Maps; niente tracciamento in tempo reale né ottimizzazione a pagamento                                                                                                                          | DECISO (founder, 23/11/2026)                                                                             | Coordinate facoltative negli indirizzi; senza coordinate solo ordine per fascia (`docs/ORDERS_MARKETPLACE_PLAN.md` §4)                                                                                          |
 | D-28       | **Organizzazioni per le catene**: un account crea organizzazioni e sotto ognuna più fiorerie, gestite dall'organizzazione                                                                                                                                                                                                         | DECISO come direzione (founder, 23/11/2026), da progettare dopo la V1                                    | Oggi più fiorerie indipendenti per account; inventario per fioreria (ADR-060). Da progettare: ruoli, catalogo condiviso, trasferimenti, report (spec §8.6)                                                      |
-| D-29       | **Fase di prova senza piani** (founder, 24/11/2026): con poche fiorerie tester ognuna ha **tutte le funzioni** (`PLAN_FEATURES_ENFORCED`); le **anteprime con IA si pagano sempre**, con crediti assegnati dalla piattaforma dopo il pagamento, chiesti su WhatsApp. I livelli di D-23 tornano prima della produzione             | DECISO (founder, 24/11/2026)                                                                             | `PLAN_FEATURES_ENFORCED = false` in `packages/domain/src/plans.ts` (commit `91a6e92`); crediti AI con `grant-ai-credits`                                                                                        |
+| D-29       | **Fase di prova senza piani** (founder, 24/11/2026): con poche fiorerie tester ognuna ha **tutte le funzioni** (`PLAN_FEATURES_ENFORCED`); le **anteprime con IA si pagano sempre**, con crediti assegnati dalla piattaforma dopo il pagamento, chiesti su WhatsApp. I livelli di D-23 tornano prima della produzione             | DECISO (founder, 24/11/2026); per fioreria con ADR-102 (PROPOSTO)                                        | `PLAN_FEATURES_ENFORCED = false` in `packages/domain/src/plans.ts` (`91a6e92`); un livello «Attivo» vale già (ADR-102)                                                                                          |
 | D-30       | **Marketplace completo** (founder, 25/11/2026): tutto nell'app per chi compra e chi vende; servizi della fioreria in vetrina (Floral Care, eventi e matrimoni, decorazione di locali, fiori ogni settimana, più i suoi); Floral Care prenotabile col prezzo dalle piante dichiarate                                               | DECISO (founder, 25/11/2026)                                                                             | Studio e blocchi M0–M9 in `docs/MARKETPLACE_FLOWS.md` (ADR-086)                                                                                                                                                 |
 
 ---
@@ -189,6 +189,10 @@ React 19 azzera i campi dei `<form action={fn}>` anche quando l'action restituis
   piattaforma (`/piattaforma`, `@floral/core/admin`) legge e modifica dal web, solo per
   l'amministratore della piattaforma con la verifica in due passaggi e con il codice dell'app a ogni
   modifica. `@floral/core/platform` resta della sola CLI, che rimane come riserva.
+- **Aggiornato il 01/12 (ADR-102):** i piani sono i livelli di D-23 (`ESSENTIAL`, `PROFESSIONAL`,
+  `PREMIUM`; BASIC e PLUS rinominati); senza abbonamento valido, finita la fase di prova, vale
+  l'Esencial. `assign-plan` prende anche `--extra-users` (0–50) e si ferma se il livello nuovo
+  toglie Floral Care con contratti o abbonamenti attivi.
 - La quota mensile di anteprime AI è un entitlement (`aiPreviewsPerMonth`, 0 finché la pipeline AI
   non esiste); il conteggio dei consumi e i pacchetti extra arrivano con S1-12 (ADR-024).
 
@@ -5654,6 +5658,92 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
 - **Rilascio:** in locale lint, formato, tipi, 2554 test, build, E2E completo (158 su 158). CI run
   480 verde su `3d2de42` (E2E compreso); merge `ed9cb2e` su `staging`, CI run 481 verde. Nessuna
   migrazione e nessuna variabile nuova. La velocità vera dal telefono su staging resta DA VALIDARE.
+
+### ADR-102 — I livelli del piano: Esencial, Profesional e Premium, senza pagamenti — SUL RAMO DI LAVORO (01/12/2026)
+
+- **Contesto:** passo 8 di `docs/V1_SCOPE.md` §5, prima metà: i livelli di D-23 senza pagamenti (il
+  pagamento con Stripe in modalità di prova aspetta il conto del founder e le decisioni O-02, O-06,
+  O-12). Prima: due piani, `BASIC` e `PLUS`; nessuna riga di `SaasPlan` con `floralCare` (accesi i
+  livelli, nessuno avrebbe avuto Floral Care); l'interruttore della fase di prova uguale per tutte le
+  fiorerie; nessun limite di utenti; «Disegna il tuo ramo» legato al Designer; «Fiori ogni
+  settimana» pubblicabile senza Floral Care (poi preventivo e abbonamento lo rifiutavano); gli avvisi
+  dicevano «Gardelia Plus»; «Piano e funzioni» senza Floral Care e con 25 immagini scritte a mano; il
+  pannello con le funzioni scritte a mano.
+- **Decisione** (struttura DECISA da D-23; il resto PROPOSTO, da confermare in staging):
+  1. **Codici e nomi:** `ESSENTIAL`, `PROFESSIONAL`, `PREMIUM` (enum `PlanCode`: BASIC diventa
+     ESSENTIAL e PLUS diventa PROFESSIONAL, gli abbonamenti assegnati restano). I nomi «Esencial»,
+     «Profesional», «Premium» sono uguali nelle tre lingue (nomi del prodotto); le righe vecchie del
+     registro dicono ancora «Basic» e «Plus» (`isRecordedPlanCode`).
+  2. **Cosa c'è in ogni livello** (dati in `SaasPlan.entitlements`, nessun prezzo nel codice:
+     D-16/17, P-04):
+     - **Esencial:** clienti e import, catalogo, calendario e date speciali con la promo,
+       preventivi (anche per email), ordini, consegne e pagamenti registrati, negozio online e
+       ordini dei clienti, servizi in vetrina, opinioni, codici, report, riassunto del giorno;
+       **2 utenti**, nessuna immagine inclusa;
+     - **Profesional:** in più inventario e margini, Floral Care (con l'Asistente de plantas a
+       crediti) e «Fiori ogni settimana», il Designer con **15 immagini** al mese; **3 utenti**;
+     - **Premium:** in più «Disegna il tuo ramo» per i clienti (`storefrontDesigner`, vale solo con
+       il Designer), **30 immagini**; **5 utenti**.
+  3. **La fase di prova per fioreria** (affina D-29): senza un abbonamento valido o con «Pilota» la
+     fioreria ha tutte le funzioni (le immagini restano quelle del livello più i crediti); con
+     «Attivo» o «Prova» valgono le funzioni e gli utenti del livello già adesso
+     (`allFeaturesIncluded`). Quando la fase di prova finisce (`PLAN_FEATURES_ENFORCED = true`,
+     prima della produzione), senza abbonamento vale l'Esencial e «Pilota» resta per chi deve avere
+     tutto. Così il founder prova i livelli su staging senza toccare i tester.
+  4. **Utenti:** contano i membri attivi (il titolare compreso) e gli inviti in attesa non scaduti;
+     un membro sospeso no. Gli **utenti extra** (0–50, CHECK nel database) stanno sull'abbonamento,
+     si danno dal pannello o dalla riga di comando e valgono solo con l'abbonamento valido. Al
+     limite niente inviti nuovi né riattivazioni (`team_full`); chi è già dentro resta. Il conto si
+     fa sotto un lock della fioreria preso prima di leggere (`lockTeamSeatsTx`): due inviti insieme
+     non passano il limite. Un invito di nuovo alla stessa email (sostituisce quello in attesa) non
+     conta due volte. Nella fase di prova e con «Pilota» nessun limite.
+  5. **Scendere di livello:** i dati restano (inventario, disegni, «Disegna il tuo ramo» spento per
+     chi compra) e tornano con il livello giusto. Un livello senza Floral Care si ferma con contratti
+     di Floral Care attivi o in pausa o abbonamenti «Fiori ogni settimana» non finiti
+     (`plan_change_care_contracts`, `plan_change_delivery_subscriptions`, `planChangeBlockers`): i
+     lavori di ogni giorno li manderebbero avanti (visite, addebiti, ordini, email ai clienti)
+     mentre la fioreria non li vede più. Vale per il pannello e per la riga di comando.
+  6. **«Disegna il tuo ramo»** guarda `storefrontDesigner`: sceso al Profesional, chi compra non lo
+     vede né lo ordina, e la fioreria lo vede spento per i clienti e lo può solo spegnere (come ADR-092
+     con il Designer).
+  7. **«Fiori ogni settimana» in vetrina** solo con Floral Care nel livello: pubblicarlo dà
+     `service_weekly_not_included`, la vetrina lo nasconde (anche le sue foto) e una richiesta
+     arrivata comunque dà `service_unavailable`.
+  8. **Pagine:**
+     - «Piano e funzioni»: livello, stato e scadenza; le funzioni con «Incluso» o «Nel Profesional»
+       (il livello più basso che la include, `lowestPlanWith`); «Utenti: 2 su 3»; le immagini del
+       mese e i crediti; **«Confronta i livelli»** con le tre colonne, «Il tuo livello» e
+       «Scrivici su WhatsApp» (nessun prezzo finché non c'è il pagamento); nella fase di prova
+       «Tutto incluso» (o «Pilota») con il confronto per sapere cosa succede dopo;
+     - gli avvisi di Designer, inventario, Floral Care e «Disegna il tuo ramo» dicono il livello
+       giusto;
+     - Team: «Utenti: 2 su 3»; al limite il modulo d'invito lascia il posto a «Hai tutti gli utenti
+       del tuo livello» con «Vedi il mio piano»;
+     - pannello della piattaforma: «Cambia piano» con i tre livelli e «Utenti extra» (il valore di
+       oggi già scritto); la scheda con gli utenti usati e il limite («3 del livello + 2 extra») e le
+       quattro funzioni con il segno; nel registro il livello con gli utenti extra;
+     - «Operazioni di piattaforma» su GitHub: i livelli nuovi; gli utenti extra nel campo dei
+       crediti (un workflow avviato a mano ha al massimo 10 campi; vuoto = come prima).
+- **Database:** `plan_tiers_enum` (RENAME VALUE di BASIC e PLUS, ADD VALUE `PREMIUM`: Postgres vuole
+  il valore nuovo in una migrazione a parte) e `plan_tiers` (le tre righe di `SaasPlan` scritte fra
+  `app.bypass_rls` on e off; `TenantSubscription.extraUsers` INTEGER NOT NULL DEFAULT 0 con il CHECK
+  0–50). Nessuna tabella nuova.
+- **Domande al founder** (con il default di oggi): 1. il Premium si vede già al lancio? Default sì:
+  D-23 lo proponeva dopo, ma «Disegna il tuo ramo» c'è (in alternativa passa al Profesional e il
+  Premium aspetta); 2. Floral Care e «Fiori ogni settimana» nel Profesional, come D-23: confermi?
+- **DA VALIDARE:** i termini per le fiorerie (livelli, limiti di utenti, cosa succede scendendo di
+  livello), con quelli del pagamento (avvocato).
+- **Fuori da questo blocco:** pagamento con Stripe in modalità di prova, prezzi nell'app, prova
+  gratuita (O-12), precio de fundador, fatture, cambio di livello e disdetta da soli, acquisto dei
+  crediti nell'app (con il conto Stripe di prova del founder); Studio, sede extra, WhatsApp
+  automatico (dopo il lancio, D-23).
+- **Prove:** unit (livelli, codici di prima, fase di prova per fioreria, posti, `lowestPlanWith`,
+  blocchi, «Fiori ogni settimana», schema del pannello); RLS (le righe dei livelli, il CHECK degli
+  utenti extra); integrazione (`plan-tiers.test.ts`: posti dell'Esencial, extra e «Pilota», due
+  inviti insieme, l'attesa del lock, isolamento A↔B, blocchi con un contratto e un abbonamento,
+  «Fiori ogni settimana»; `billing.test.ts`; `storefront-designer-plan.test.ts` senza mock);
+  testi (`plan-tier-texts.test.ts`); E2E `plan-tiers.spec.ts` a 320 px e il pannello
+  (`platform-panel.spec.ts`).
 
 ## 3. Proposte da approvare
 

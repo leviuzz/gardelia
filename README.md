@@ -1,7 +1,7 @@
 # Floral OS
 
 Piattaforma SaaS multi-tenant per fioristi: gestionale (catalogo, ricette dei bouquet, team,
-clienti, preventivi…), AI Bouquet Builder nel piano Plus e, in seguito, il marketplace B2B
+clienti, preventivi…), AI Bouquet Builder dal livello Profesional e, in seguito, il marketplace B2B
 **Floral Network** e il configuratore di ambienti **Flora Studio**.
 
 > I nomi sono di lavoro (spec §19.1). Mercato pilota: Aguascalientes, Messico. UI in spagnolo messicano.
@@ -27,9 +27,9 @@ clienti, preventivi…), AI Bouquet Builder nel piano Plus e, in seguito, il mar
 - **Cotizaciones:** righe dal catalogo con snapshot di prezzo e distinta, righe libere, sconto,
   validità, stati (borrador → enviada → aceptada/rechazada, vencida, cancelada), stampa/PDF e invio
   via WhatsApp. Prezzi finali senza scorporo IVA finché il trattamento fiscale non è validato (O-06).
-- **Plan y funciones:** piano Basic/Plus della fioreria, assegnato manualmente durante il pilota
+- **Plan y funciones:** livelli Esencial, Profesional e Premium (ADR-102), assegnati dalla piattaforma
   (nessun pagamento online, nessun pagamento finto).
-- **Diseñador de ramos (Plus):** composizione con fiori, follaje, empaque e complementi del
+- **Diseñador de ramos (Profesional):** composizione con fiori, follaje, empaque e complementi del
   catalogo, prezzo calcolato all'istante (stessa formula sul server), avvisi di disponibilità,
   disegni salvati e creazione della cotización con la receta esatta.
 - **Foto del catalogo:** più foto per articolo (de frente, de lado, desde arriba, detalle) e, per
@@ -38,13 +38,13 @@ clienti, preventivi…), AI Bouquet Builder nel piano Plus e, in seguito, il mar
   locale un algoritmo per fondi lisi), con stato visibile e "Reintentar".
 - **Colore di carta e nastro:** nel Diseñador si sceglie il colore (con la sua foto); arriva nella
   cotización e nell'anteprima con IA.
-- **Mis ramos (Plus):** foto dei ramos della fioreria, caricate solo con consenso esplicito: il
+- **Mis ramos (Profesional):** foto dei ramos della fioreria, caricate solo con consenso esplicito: il
   loro stile, descritto a parole, accompagna le anteprime con IA (la foto non si copia); mai
   usate per addestrare modelli.
-- **Vista previa con IA (Plus):** 25 al mese + pacchetti extra, cache per fioreria, tetto di
+- **Vista previa con IA (Profesional):** 15 al mese (30 nel Premium) + pacchetti extra, cache per fioreria, tetto di
   spesa. Immagini reali con **fal.ai / Nano Banana 2** (~10 s, ~0,08 USD l'una; ADR-026); in
   locale, senza chiave, si usa un **provider simulato** dichiarato in UI.
-- **Anteprima esatta (Plus):** con la foto di ogni fiore, il Diseñador mostra subito un boceto
+- **Anteprima esatta (Profesional):** con la foto di ogni fiore, il Diseñador mostra subito un boceto
   con il numero esatto di fiori (gratis, senza IA); la foto realistica parte dal boceto e si
   mostra solo se un modello di visione ritrova gli stessi numeri ("Número de flores
   verificado"); se mancano foto, dice quali fiori fotografare (ADR-034).
@@ -106,8 +106,9 @@ Password: il valore di `SEED_DEMO_PASSWORD` nel tuo `.env`.
 Prova dell'isolamento: entra come `dueno@floresdelvalle.test` e apri
 `/app/las-camelias` → risposta 404.
 
-La fioreria demo ha il piano **Plus in pilota** (Bouquet Builder incluso); Flores del Valle è
-senza abbonamento, quindi **Basic**.
+La fioreria demo ha il livello **Profesional in «Pilota»** (tutte le funzioni, 15 immagini al
+mese); Flores del Valle è senza abbonamento: nella fase di prova ha tutte le funzioni, dopo
+l'**Esencial** (ADR-102).
 
 ### Assegnare un piano (pilota, senza pagamenti)
 
@@ -116,11 +117,13 @@ essere un utente con `platformRole = SUPER_ADMIN` (impostato direttamente nel da
 gestisce la piattaforma); ogni assegnazione è registrata nell'audit della fioreria.
 
 ```bash
-pnpm platform:assign-plan --operator tu@empresa.mx --tenant flores-del-valle --plan PLUS --status PILOT --until 2027-03-31
+pnpm platform:assign-plan --operator tu@empresa.mx --tenant flores-del-valle --plan PROFESSIONAL --status PILOT --until 2027-03-31
+# Un livello «Attivo» vale già nella fase di prova; gli utenti extra si sommano a quelli del livello
+pnpm platform:assign-plan --operator tu@empresa.mx --tenant flores-del-valle --plan ESSENTIAL --status ACTIVE --extra-users 1
 ```
 
 Dopo il pagamento di un pacchetto di anteprime (fuori dall'app nel pilota), si sbloccano così
-(gli extra non scadono e si usano dopo le 25 del mese):
+(gli extra non scadono e si usano dopo quelle incluse nel livello del mese):
 
 ```bash
 pnpm platform:grant-ai-credits --operator tu@empresa.mx --tenant las-camelias --units 50 --note "Paquete 50"

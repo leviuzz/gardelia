@@ -1771,6 +1771,37 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Livelli del piano (01/12, ADR-102) — sul ramo di lavoro
+
+- **Perché:** V1, passo 8 di `docs/V1_SCOPE.md` §5, prima metà: i livelli di D-23 senza pagamenti
+  (Stripe in modalità di prova aspetta il conto del founder). Prima c'erano solo Basic e Plus, nessun
+  livello con Floral Care, nessun limite di utenti e l'interruttore della fase di prova uguale per
+  tutte le fiorerie.
+- **Il founder e le fiorerie:**
+  - **i tre livelli:** Esencial (2 utenti), Profesional (inventario, Floral Care e «Fiori ogni
+    settimana», Designer con 15 immagini, 3 utenti), Premium (in più «Disegna il tuo ramo», 30
+    immagini, 5 utenti);
+  - **la fase di prova per fioreria:** senza piano o con «Pilota» tutto come oggi; con un livello
+    «Attivo» o «Prova» valgono già le sue funzioni e i suoi utenti, così si provano i livelli su
+    staging;
+  - **le pagine:** «Piano e funzioni» con «Confronta i livelli»; gli avvisi con il livello giusto
+    («Nel Profesional»); il Team con «Utenti: 2 su 3» e lo stop al limite; nel pannello «Cambia
+    piano» con «Utenti extra», la scheda con utenti e funzioni, e il blocco se il livello nuovo
+    toglie Floral Care con contratti o abbonamenti attivi.
+- **Sotto:** migrazioni `plan_tiers_enum` e `plan_tiers`; `packages/domain/src/plans.ts` (livelli,
+  `allFeaturesIncluded`, posti, `lowestPlanWith`, `planChangeBlockers`); `billing.ts`, `team.ts`
+  (posti sotto un lock della fioreria), `platform/plans.ts` e `admin/shops.ts` (utenti extra e
+  blocchi), «Disegna il tuo ramo» con `storefrontDesigner`, «Fiori ogni settimana» con Floral
+  Care; le pagine; «Operazioni di piattaforma» con i livelli nuovi.
+- **Prove:** unit, RLS, integrazione (`plan-tiers.test.ts`, `billing.test.ts`,
+  `storefront-designer-plan.test.ts`), testi (`plan-tier-texts.test.ts`), E2E `plan-tiers.spec.ts`
+  a 320 px e il pannello; le prove di mutazione del controllo dei posti, del lock, del blocco e del
+  filtro di «Fiori ogni settimana».
+- **PROPOSTO e DA VALIDARE:** in ADR-102, con le due domande al founder (il Premium al lancio;
+  Floral Care e «Fiori ogni settimana» nel Profesional).
+- **Prossimo:** revisione minuziosa, controlli completi ed E2E completo, CI, staging, nota del
+  rilascio e recap; poi Stripe in modalità di prova quando c'è il conto del founder.
+
 ### Rifinitura generale (01/12, ADR-101) — su staging
 
 - **Perché:** V1, passo 10 di `docs/V1_SCOPE.md` §5 (testi, accessibilità, prestazioni) e i criteri
