@@ -12,6 +12,7 @@ import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import { cn } from '@/lib/utils';
 import { ReportPeriodNav, ReportsTabs } from '@/components/reports/report-period-nav';
+import { ReportCsvLink } from '@/components/reports/report-parts';
 import { SalesChart } from './sales-chart';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -74,6 +75,13 @@ export default async function ReportsPage({
   });
   const { sales, margin } = report;
   const empty = sales.orders === 0;
+  // Il periodo di oggi (mese) non va nell'indirizzo, come nelle schede.
+  const periodQuery =
+    period.kind === 'year'
+      ? { ano: period.param }
+      : period.isCurrent
+        ? undefined
+        : { mes: period.param };
 
   return (
     <div className="space-y-6">
@@ -135,6 +143,13 @@ export default async function ReportsPage({
               valueLabel={t('kpi.sales')}
             />
           )}
+          <div className="mt-4">
+            <ReportCsvLink
+              href={routes.reportsExport('sales', periodQuery)}
+              label={t('export.sales')}
+              testId="report-sales-csv"
+            />
+          </div>
         </CardContent>
       </Card>
 
@@ -210,6 +225,14 @@ export default async function ReportsPage({
                 </p>
                 <p className="text-xs text-muted-foreground">{t('margin.note')}</p>
               </>
+            )}
+            {empty ? null : (
+              <Link
+                href={routes.reportsMargins(periodQuery)}
+                className="inline-block font-medium text-primary hover:underline"
+              >
+                {t('margin.byProduct')}
+              </Link>
             )}
           </CardContent>
         </Card>

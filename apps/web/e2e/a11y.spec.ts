@@ -31,6 +31,10 @@ const SHOP_PAGES = [
   `${SHOP}/subscriptions`,
   `${SHOP}/inventory`,
   `${SHOP}/reports`,
+  // Report P1 (ADR-103): margini, preventivi e clienti (con la tabella che scorre nella scheda).
+  `${SHOP}/reports/margins`,
+  `${SHOP}/reports/quotes`,
+  `${SHOP}/reports/customers`,
   `${SHOP}/settings`,
   // L'anteprima della vetrina dentro il menu della fioreria: una sola zona principale.
   `${SHOP}/settings/store/preview`,

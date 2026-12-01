@@ -244,6 +244,17 @@ describe('percorsi della fioreria (routes.ts)', () => {
     expect(routes.reportsSubscriptions({ ano: '2026' })).toBe(
       '/app/las-camelias/reports/subscriptions?ano=2026',
     );
+    // ADR-103: Margini, Preventivi, Clienti e i CSV dei Report.
+    expect(routes.reportsMargins({ mes: '2026-05' })).toBe(
+      '/app/las-camelias/reports/margins?mes=2026-05',
+    );
+    expect(routes.reportsQuotes()).toBe('/app/las-camelias/reports/quotes');
+    expect(routes.reportsCustomers({ ano: '2026' })).toBe(
+      '/app/las-camelias/reports/customers?ano=2026',
+    );
+    expect(routes.reportsExport('products', { mes: '2026-05' })).toBe(
+      '/app/las-camelias/reports/export/products?mes=2026-05',
+    );
     // M7-1: Ordini → «Abbonamenti», la pagina dell'abbonamento, «Trasforma in abbonamento».
     expect(routes.orders.subscriptions()).toBe('/app/las-camelias/orders/subscriptions');
     expect(routes.orders.subscriptions({ filter: 'ended', q: 'SUS-12', page: 2 })).toBe(

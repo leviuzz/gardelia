@@ -146,13 +146,22 @@ export interface ProductSales {
   readonly revenueMinor: number;
 }
 
+/**
+ * La chiave di un prodotto nei Report: il prodotto del catalogo, "builder" per i disegni del
+ * Designer (contano insieme), la descrizione per le voci libere (senza badare alle maiuscole).
+ */
+export function reportProductKey(line: ReportLine): string {
+  return (
+    line.catalogItemId ??
+    (line.kind === 'BUILDER' ? 'builder' : `custom:${line.description.trim().toLowerCase()}`)
+  );
+}
+
 /** I prodotti più venduti per importo (a parità, per quantità): i disegni contano insieme. */
 export function topProducts(lines: readonly ReportLine[], limit: number): ProductSales[] {
   const byKey = new Map<string, ProductSales>();
   for (const line of lines) {
-    const key =
-      line.catalogItemId ??
-      (line.kind === 'BUILDER' ? 'builder' : `custom:${line.description.trim().toLowerCase()}`);
+    const key = reportProductKey(line);
     const previous = byKey.get(key);
     byKey.set(key, {
       key,
@@ -166,6 +175,31 @@ export function topProducts(lines: readonly ReportLine[], limit: number): Produc
   return [...byKey.values()]
     .sort((a, b) => b.revenueMinor - a.revenueMinor || b.quantity - a.quantity)
     .slice(0, limit);
+}
+
+/** Subtotale e sconto di un pedido: lo sconto si ripartisce sulle righe in proporzione. */
+export interface ReportOrderTotals {
+  readonly subtotalMinor: number;
+  readonly discountMinor: number;
+}
+
+/**
+ * La parte di una riga dopo lo sconto del pedido, ripartito in proporzione all'importo della riga
+ * (uno sconto più grande del subtotale si ferma al subtotale). Senza il pedido, la riga intera.
+ */
+export function netLineMinor(line: ReportLine, order: ReportOrderTotals | undefined): number {
+  const share =
+    order && order.subtotalMinor > 0
+      ? 1 - Math.min(order.discountMinor, order.subtotalMinor) / order.subtotalMinor
+      : 1;
+  return Math.round(line.lineTotalMinor * share);
+}
+
+/** Il margine in percento intero sul venduto con il costo; null se non calcolabile. */
+function marginPercentOf(marginMinor: number | null, coveredSalesMinor: number): number | null {
+  return marginMinor !== null && coveredSalesMinor > 0
+    ? Math.round((marginMinor / coveredSalesMinor) * 100)
+    : null;
 }
 
 export interface MarginSummary {
@@ -189,19 +223,14 @@ export interface MarginSummary {
  */
 export function marginSummary(
   lines: readonly ReportLine[],
-  orders: ReadonlyMap<string, { readonly subtotalMinor: number; readonly discountMinor: number }>,
+  orders: ReadonlyMap<string, ReportOrderTotals>,
 ): MarginSummary {
   let productSalesMinor = 0;
   let coveredSalesMinor = 0;
   let costMinor = 0;
   let linesWithoutCost = 0;
   for (const line of lines) {
-    const order = orders.get(line.orderId);
-    const share =
-      order && order.subtotalMinor > 0
-        ? 1 - Math.min(order.discountMinor, order.subtotalMinor) / order.subtotalMinor
-        : 1;
-    const net = Math.round(line.lineTotalMinor * share);
+    const net = netLineMinor(line, orders.get(line.orderId));
     productSalesMinor += net;
     if (line.unitCostMinor === null) {
       if (line.lineTotalMinor > 0) linesWithoutCost += 1;
@@ -217,12 +246,130 @@ export function marginSummary(
     coveredSalesMinor,
     costMinor,
     marginMinor,
-    marginPercent:
-      marginMinor !== null && coveredSalesMinor > 0
-        ? Math.round((marginMinor / coveredSalesMinor) * 100)
-        : null,
+    marginPercent: marginPercentOf(marginMinor, coveredSalesMinor),
     coveragePercent:
       productSalesMinor > 0 ? Math.round((coveredSalesMinor / productSalesMinor) * 100) : 0,
     linesWithoutCost,
   };
+}
+
+// -----------------------------------------------------------------------------
+// Margini per prodotto e per ordine (Report → «Margini», BI-01 P1, ADR-103)
+// -----------------------------------------------------------------------------
+
+export interface ProductMargin {
+  /** La chiave di `reportProductKey`. */
+  readonly key: string;
+  readonly catalogItemId: string | null;
+  readonly kind: ReportLine['kind'];
+  /** Il nome più recente visto nelle righe (o la descrizione). */
+  readonly name: string;
+  /** Pezzi venduti. */
+  readonly quantity: number;
+  /** Vendite dopo lo sconto ripartito. */
+  readonly salesMinor: number;
+  /** Dei pezzi venduti, quanti hanno il costo (le righe con il costo fotografato all'ordine). */
+  readonly coveredQuantity: number;
+  /** Le vendite di quei pezzi. */
+  readonly coveredSalesMinor: number;
+  /** Il costo dei pezzi con il costo. */
+  readonly costMinor: number;
+  /** Vendite con il costo meno il costo; null se nessuna riga ha il costo («Manca il costo»). */
+  readonly marginMinor: number | null;
+  readonly marginPercent: number | null;
+}
+
+/**
+ * Il margine di ogni prodotto venduto (spec BI-01 P1 «profitto per bouquet»): solo sulle righe con
+ * il costo, e il prodotto dice su quanti pezzi (se mancano i costi non si mostra un margine che
+ * sembra esatto). In ordine di vendite, poi di quantità, poi di nome.
+ */
+export function marginByProduct(
+  lines: readonly ReportLine[],
+  orders: ReadonlyMap<string, ReportOrderTotals>,
+): ProductMargin[] {
+  const byKey = new Map<string, ProductMargin>();
+  for (const line of lines) {
+    const key = reportProductKey(line);
+    const net = netLineMinor(line, orders.get(line.orderId));
+    const covered = line.unitCostMinor !== null;
+    const previous = byKey.get(key);
+    const coveredSalesMinor = (previous?.coveredSalesMinor ?? 0) + (covered ? net : 0);
+    const costMinor =
+      (previous?.costMinor ?? 0) + (covered ? (line.unitCostMinor ?? 0) * line.quantity : 0);
+    const coveredQuantity = (previous?.coveredQuantity ?? 0) + (covered ? line.quantity : 0);
+    const anyCost = (previous !== undefined && previous.marginMinor !== null) || covered;
+    const marginMinor = anyCost ? coveredSalesMinor - costMinor : null;
+    byKey.set(key, {
+      key,
+      catalogItemId: line.catalogItemId,
+      kind: line.kind,
+      name: previous?.name ?? line.description,
+      quantity: (previous?.quantity ?? 0) + line.quantity,
+      salesMinor: (previous?.salesMinor ?? 0) + net,
+      coveredQuantity,
+      coveredSalesMinor,
+      costMinor,
+      marginMinor,
+      marginPercent: marginPercentOf(marginMinor, coveredSalesMinor),
+    });
+  }
+  return [...byKey.values()].sort(
+    (a, b) =>
+      b.salesMinor - a.salesMinor || b.quantity - a.quantity || a.name.localeCompare(b.name),
+  );
+}
+
+export interface OrderMargin {
+  readonly orderId: string;
+  /** I prodotti dell'ordine dopo lo sconto (la consegna no, come il margine del periodo). */
+  readonly productSalesMinor: number;
+  /** Il costo delle righe con il costo. */
+  readonly costMinor: number;
+  /** Righe con un importo e senza costo: con almeno una, niente margine. */
+  readonly linesWithoutCost: number;
+  /** null se manca anche un solo costo o se l'ordine non ha righe con il costo. */
+  readonly marginMinor: number | null;
+  readonly marginPercent: number | null;
+}
+
+/**
+ * Il margine di ogni ordine (la «commessa», spec BI-01 P1): i prodotti dopo lo sconto meno il loro
+ * costo, solo se ogni riga con un importo ha il costo. Un ordine con un costo mancante dice quante
+ * voci mancano e non mostra un margine (che sembrerebbe esatto). Lo stesso ordine delle righe:
+ * una voce per ordine che ha righe.
+ */
+export function marginByOrder(
+  lines: readonly ReportLine[],
+  orders: ReadonlyMap<string, ReportOrderTotals>,
+): Map<string, OrderMargin> {
+  const sums = new Map<
+    string,
+    { sales: number; cost: number; missing: number; withCost: number }
+  >();
+  for (const line of lines) {
+    const net = netLineMinor(line, orders.get(line.orderId));
+    const sum = sums.get(line.orderId) ?? { sales: 0, cost: 0, missing: 0, withCost: 0 };
+    sum.sales += net;
+    if (line.unitCostMinor === null) {
+      if (line.lineTotalMinor > 0) sum.missing += 1;
+    } else {
+      sum.cost += line.unitCostMinor * line.quantity;
+      sum.withCost += 1;
+    }
+    sums.set(line.orderId, sum);
+  }
+  const result = new Map<string, OrderMargin>();
+  for (const [orderId, sum] of sums) {
+    const marginMinor = sum.missing === 0 && sum.withCost > 0 ? sum.sales - sum.cost : null;
+    result.set(orderId, {
+      orderId,
+      productSalesMinor: sum.sales,
+      costMinor: sum.cost,
+      linesWithoutCost: sum.missing,
+      marginMinor,
+      marginPercent: marginPercentOf(marginMinor, sum.sales),
+    });
+  }
+  return result;
 }

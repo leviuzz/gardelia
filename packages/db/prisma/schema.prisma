@@ -1358,6 +1358,10 @@ model Quote {
   title             String?
   status            QuoteStatus       @default(DRAFT)
   statusChangedAt   DateTime?
+  /// La prima volta che il preventivo è stato inviato al cliente (Report → «Preventivi», ADR-103).
+  /// Un nuovo invio dopo il ritorno in bozza non la sposta; per i preventivi di prima è ricostruita
+  /// dal registro.
+  sentAt            DateTime?
   currency          String            @db.Char(3)
   /// Come sono trattate le imposte. PRICES_FINAL = prezzi finali senza scorporo (O-06 aperta).
   taxMode           QuoteTaxMode      @default(PRICES_FINAL)
@@ -1400,6 +1404,7 @@ model Quote {
   @@index([tenantId, status])
   @@index([tenantId, subscriptionId])
   @@index([tenantId, serviceRequestId])
+  @@index([tenantId, createdAt])
 }
 
 model QuoteLine {

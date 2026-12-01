@@ -156,3 +156,12 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **LCP e «pronta»:** due misure della velocità di una pagina sul telefono. L'LCP è il momento in cui
   compare la cosa più grande (di solito la foto o il titolo); «pronta» è quando si può già toccare
   tutto. Si misurano su una rete simulata, anche **4G lento** (il caso peggiore dei clienti).
+- **Funnel (dal preventivo all'ordine):** quanti preventivi fai, quanti arrivano al cliente, quanti
+  accetta e quanti diventano ordini (o abbonamenti, o visite di Floral Care), come un imbuto che si
+  stringe a ogni passo. Il **tasso di accettazione** è quanti sì su quanti preventivi inviati.
+- **Convertito:** un preventivo da cui è nato qualcosa: un ordine, un abbonamento o una visita.
+- **Coorte:** i clienti che hanno comprato la prima volta nello stesso mese. Seguendoli nel tempo si
+  vede quanti tornano a comprare (entro 90, 180 o 365 giorni).
+- **Margine per commessa:** quanto resta di un ordine (per esempio un evento) tolto il costo dei
+  prodotti; si mostra solo se tutti i prodotti dell'ordine hanno il costo.
+- **CSV:** un file di tabella semplice che si apre con Excel o Google Fogli.

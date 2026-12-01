@@ -1771,7 +1771,39 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Livelli del piano (01/12, ADR-102) — sul ramo di lavoro
+### Report P1 (01/12, ADR-103) — sul ramo di lavoro
+
+- **Perché:** riga 11 di `docs/V1_SCOPE.md`, i P1 di BI-01 che mancavano alla V1 (dal preventivo
+  all'ordine, clienti che tornano e il loro valore, profitto per ramo e per commessa) e l'export dei
+  report (ADR-080, «Non fatto»). Non aspetta nessuno.
+- **Il founder e le fiorerie (Report, solo proprietario e gerente):**
+  - **Margini:** per prodotto (vendite, costo, margine solo dove c'è il costo, «su 8 di 10 venduti»,
+    «Manca il costo») e per ordine (i 20 più grandi; niente margine se manca un costo);
+  - **Preventivi:** fatti, inviati, accettati, convertiti (in ordini, abbonamenti o visite di
+    Floral Care), con i valori; com'è andato ognuno, da dove arriva, «Il cliente decide in» e le
+    richieste del negozio online (anche le prenotazioni di Floral Care diventate contratto);
+  - **Clienti:** nuovi e tornati, «Quanti tornano» (90, 180, 365 giorni per mese del primo
+    acquisto), il valore di un cliente, i 10 migliori, come hanno conosciuto la fioreria i nuovi;
+  - «Scarica CSV» in ogni scheda, anche in Vendite.
+- **Sotto:** regole in `packages/domain/src/reports.ts`, `quote-report.ts`, `customer-report.ts`;
+  migrazione `quote_sent_at` (`Quote.sentAt` con il recupero dal registro); servizi
+  `report-internals.ts`, `margin-report.ts`, `quote-report.ts`, `customer-report.ts`,
+  `report-export.ts`; le pagine `reports/margins`, `reports/quotes`, `reports/customers` e la rotta
+  `reports/export/[kind]`.
+- **Prove:** unit (`report-insights.test.ts` del dominio, con le prove di mutazione della fine della
+  finestra), il recupero della data d'invio con il ruolo delle migrazioni
+  (`packages/db/test/quote-sent-at.test.ts`), il primo invio nel servizio (`quotes.test.ts`),
+  integrazione (`packages/core/test/report-insights.test.ts`: numeri esatti di maggio 2026, staff
+  no, CSV, A↔B), E2E `reports-insights.spec.ts` a 320 px e axe sulle tre pagine nuove.
+- **Revisione (01/12):** 9 punti (l'elenco in ADR-103): 7 corretti, ognuno con una prova (le coorti
+  dell'anno in corso senza i mesi futuri, le prenotazioni di Floral Care diventate contratto, «In
+  bozza» al posto di «Bozze (mai inviate)», i preventivi di Floral Care diventati visita, «da
+  sempre» con tutti gli ordini, il tempo del test del recupero, l'ordine per numero a parità di
+  totale); 2 scritti in ADR-103 senza cambiare il codice (l'ordine annullato resta convertito; il
+  preventivo inviato durante il deploy). In più il nome dei disegni nel CSV dei prodotti.
+- **Prossimo:** controlli completi ed E2E completo, CI, staging, nota del rilascio e recap.
+
+### Livelli del piano (01/12, ADR-102) — su staging
 
 - **Perché:** V1, passo 8 di `docs/V1_SCOPE.md` §5, prima metà: i livelli di D-23 senza pagamenti
   (Stripe in modalità di prova aspetta il conto del founder). Prima c'erano solo Basic e Plus, nessun
@@ -1804,8 +1836,13 @@ founder il 26/11, in cinque passi come M3-1.
   Care, due E2E che leggevano le righe sbagliate, una lettura in più nelle Impostazioni del
   negozio, il testo nascosto del selettore della fioreria che allargava la pagina a 320 px con un
   nome lungo, il messaggio dell'invito perso con l'ultimo posto.
-- **Prossimo:** controlli completi ed E2E completo, CI, staging, nota del rilascio e recap; poi
-  Stripe in modalità di prova quando c'è il conto del founder.
+- **Controlli e rilascio:** in locale lint, formato, tipi, test (tutti i progetti, integrazione
+  compresa), build, E2E completo (159 su 159). CI run 484 verde su `22b97bb` (E2E compreso). Merge
+  `af11bb0` su `staging`, CI run 485 verde su `staging`; le migrazioni `plan_tiers_enum` e
+  `plan_tiers` le applica il deploy di Vercel. Nessuna variabile nuova.
+- **Prossimo:** i Report P1 (riga 11 della V1: preventivi → ordini, clienti che tornano, margini per
+  prodotto e per ordine, «Scarica CSV»; piano di dettaglio scritto il 01/12, ADR-103), poi Stripe
+  in modalità di prova quando c'è il conto del founder.
 
 ### Rifinitura generale (01/12, ADR-101) — su staging
 
