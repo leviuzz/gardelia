@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PLATFORM_ALERTS,
   PLATFORM_STEP_UP,
   parsePlatformLogQuery,
   parsePlatformShopQuery,
@@ -9,7 +10,9 @@ import {
   platformPersonBlocker,
   platformPersonSearchSchema,
   platformPlanSchema,
+  platformQueueAlert,
   platformReactivationSchema,
+  platformSpendAlert,
   platformStepUpCode,
   platformSuspensionSchema,
   platformSwitchSchema,
@@ -218,5 +221,81 @@ describe('sospensioni', () => {
     expect(
       platformPersonBlocker({ actorUserId: 'a', targetUserId: 'b', targetIsPlatformAdmin: false }),
     ).toBeNull();
+  });
+});
+
+/** Avvisi della piattaforma (ADR-100): soglie della spesa IA e coda ferma. */
+describe('avvisi della piattaforma', () => {
+  const monthStart = new Date('2026-12-01T00:00:00Z');
+  const budget = 50_000_000; // 50 USD
+  const spend = (spentMicros: number, budgetMicros = budget) =>
+    platformSpendAlert({ kind: 'ai_images_spend', spentMicros, budgetMicros, monthStart });
+
+  it("sotto l'80% del tetto nessun avviso", () => {
+    expect(spend(0)).toBeNull();
+    expect(spend(39_999_999)).toBeNull();
+  });
+
+  it("all'80% esatto un avviso di attenzione, con la chiave del mese", () => {
+    expect(spend(40_000_000)).toEqual({
+      kind: 'ai_images_spend',
+      key: 'ai_images_spend:80:2026-12',
+      level: 'warning',
+      fields: { threshold: 80, percent: 80, spentUsd: 40, budgetUsd: 50, month: '2026-12' },
+    });
+  });
+
+  it('al 100% (e oltre) la soglia più alta, come errore', () => {
+    const full = spend(50_000_000);
+    expect(full?.key).toBe('ai_images_spend:100:2026-12');
+    expect(full?.level).toBe('error');
+    expect(spend(61_234_567)?.fields).toMatchObject({
+      threshold: 100,
+      percent: 122,
+      spentUsd: 61.23,
+    });
+  });
+
+  it('senza tetto (funzione spenta) nessun avviso', () => {
+    expect(spend(10_000_000, 0)).toBeNull();
+  });
+
+  it("l'assistente ha la sua chiave", () => {
+    expect(
+      platformSpendAlert({
+        kind: 'plant_assistant_spend',
+        spentMicros: 9_000_000,
+        budgetMicros: 10_000_000,
+        monthStart,
+      })?.key,
+    ).toBe('plant_assistant_spend:80:2026-12');
+  });
+
+  const queue = (input: Partial<Parameters<typeof platformQueueAlert>[0]>) =>
+    platformQueueAlert({
+      paused: false,
+      oldestQueuedMinutes: null,
+      stalledRunning: 0,
+      day: '2026-12-01',
+      ...input,
+    });
+
+  it('coda vuota o in attesa da poco: nessun avviso', () => {
+    expect(queue({})).toBeNull();
+    expect(queue({ oldestQueuedMinutes: PLATFORM_ALERTS.queueStaleMinutes - 1 })).toBeNull();
+  });
+
+  it("un'immagine in attesa da un'ora o un lavoro scaduto: un avviso al giorno", () => {
+    expect(queue({ oldestQueuedMinutes: 60 })).toEqual({
+      kind: 'ai_queue_stuck',
+      key: 'ai_queue_stuck:2026-12-01',
+      level: 'error',
+      fields: { oldestQueuedMinutes: 60, stalledRunning: 0, day: '2026-12-01' },
+    });
+    expect(queue({ stalledRunning: 2 })?.fields).toMatchObject({ stalledRunning: 2 });
+  });
+
+  it('con le immagini in pausa la coda aspetta apposta', () => {
+    expect(queue({ paused: true, oldestQueuedMinutes: 600, stalledRunning: 3 })).toBeNull();
   });
 });

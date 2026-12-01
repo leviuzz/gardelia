@@ -247,3 +247,92 @@ export function platformPersonBlocker(input: {
   if (input.actorUserId === input.targetUserId) return 'platform_person_self';
   return input.targetIsPlatformAdmin ? 'platform_person_admin' : null;
 }
+
+/**
+ * Avvisi della piattaforma (ADR-100): la manutenzione di ogni giorno guarda la spesa IA del mese
+ * (immagini e assistente, contro i tetti della piattaforma) e la coda delle immagini. Un avviso
+ * diventa un problema su Sentry, raggruppato per chiave: uno per soglia e mese per la spesa, uno al
+ * giorno per la coda. Qui solo le regole; i numeri li legge il lavoro.
+ */
+export const PLATFORM_ALERTS = {
+  /** Percentuali del tetto mensile che fanno scattare l'avviso (dalla più bassa). */
+  spendThresholds: [80, 100],
+  /** La coda è ferma con un'immagine in attesa o un lavoro scaduto da almeno 60 minuti. */
+  queueStaleMinutes: 60,
+} as const;
+
+export type PlatformSpendAlertKind = 'ai_images_spend' | 'plant_assistant_spend';
+export type PlatformAlertKind = PlatformSpendAlertKind | 'ai_queue_stuck';
+
+export interface PlatformAlert {
+  readonly kind: PlatformAlertKind;
+  /** Raggruppa gli eventi uguali: tipo, soglia e periodo (es. `ai_images_spend:80:2026-12`). */
+  readonly key: string;
+  readonly level: 'warning' | 'error';
+  /** Solo numeri e codici: niente nomi né fiorerie. */
+  readonly fields: Readonly<Record<string, string | number>>;
+}
+
+/** Il mese dei tetti (UTC) come `AAAA-MM`. */
+function alertMonth(monthStart: Date): string {
+  return monthStart.toISOString().slice(0, 7);
+}
+
+/**
+ * La soglia più alta superata dalla spesa del mese (in micro-USD), o nessun avviso. Senza tetto
+ * (0: la funzione è spenta) o senza spesa non c'è niente da dire. Il confronto è fra interi.
+ */
+export function platformSpendAlert(input: {
+  readonly kind: PlatformSpendAlertKind;
+  readonly spentMicros: number;
+  readonly budgetMicros: number;
+  readonly monthStart: Date;
+}): PlatformAlert | null {
+  const { spentMicros, budgetMicros } = input;
+  if (!(budgetMicros > 0) || !(spentMicros > 0)) return null;
+  let threshold: number | null = null;
+  for (const candidate of PLATFORM_ALERTS.spendThresholds) {
+    if (spentMicros * 100 >= candidate * budgetMicros) threshold = candidate;
+  }
+  if (threshold === null) return null;
+  const month = alertMonth(input.monthStart);
+  return {
+    kind: input.kind,
+    key: `${input.kind}:${threshold}:${month}`,
+    level: threshold >= 100 ? 'error' : 'warning',
+    fields: {
+      threshold,
+      percent: Math.floor((spentMicros * 100) / budgetMicros),
+      spentUsd: Math.round(spentMicros / 10_000) / 100,
+      budgetUsd: Math.round(budgetMicros / 10_000) / 100,
+      month,
+    },
+  };
+}
+
+/**
+ * La coda delle immagini ferma: un'immagine in attesa da almeno 60 minuti o un lavoro in corso con
+ * il turno scaduto da almeno 60 minuti. Con le immagini in pausa (interruttore del pannello) la coda
+ * aspetta apposta: nessun avviso.
+ */
+export function platformQueueAlert(input: {
+  readonly paused: boolean;
+  readonly oldestQueuedMinutes: number | null;
+  readonly stalledRunning: number;
+  /** Il giorno del controllo (UTC) come `AAAA-MM-GG`. */
+  readonly day: string;
+}): PlatformAlert | null {
+  if (input.paused) return null;
+  const oldest = input.oldestQueuedMinutes ?? 0;
+  if (oldest < PLATFORM_ALERTS.queueStaleMinutes && input.stalledRunning <= 0) return null;
+  return {
+    kind: 'ai_queue_stuck',
+    key: `ai_queue_stuck:${input.day}`,
+    level: 'error',
+    fields: {
+      oldestQueuedMinutes: Math.floor(oldest),
+      stalledRunning: input.stalledRunning,
+      day: input.day,
+    },
+  };
+}

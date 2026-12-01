@@ -1,5 +1,6 @@
 export * from './errors';
 export * from './logger';
+export * from './observability';
 export {
   ConfigurationError,
   isLocalAppUrl,
