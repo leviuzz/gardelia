@@ -778,13 +778,17 @@ Guida passo passo per l'ambiente online su Vercel + Neon: `docs/DEPLOY_VERCEL.md
    - **errori:** il logger del core passa a un «reporter» le righe `error`, `fatal` e gli avvisi
      (`warn` con `alert`); nel web il reporter è Sentry (`lib/sentry-server.ts`, solo con
      `SENTRY_DSN`), nel browser Sentry si carica solo con il DSN e dopo la pagina. Prima
-     dell'invio `scrubEvent` del dominio (`privacy-scrub.ts`) toglie i dati personali;
+     dell'invio `scrubEvent` del dominio (`privacy-scrub.ts`) toglie i dati personali. Il
+     reporter, l'SDK di Sentry e chi ascolta il contesto di sistema stanno su `globalThis`, come il
+     client del database e il segnale dei lavori IA: Next.js carica lo stesso modulo in più
+     pacchetti dello stesso processo;
    - **monitor:** la manutenzione manda i check-in di Sentry Crons (`withCronCheckIn`); il primo
      passo controlla spesa IA e coda delle immagini e scrive gli avvisi (`checkPlatformHealth`);
    - **backup:** `packages/db/scripts/backup.ts` (fotografia, `pg_dump` con il ruolo in sola
      lettura e `app.bypass_rls=on` nella connessione, ripristino in un database vuoto, confronto),
      ogni notte da `.github/workflows/backup.yml` (cifrato, archivio R2 a parte, 30 giorni) e a
-     ogni push nella CI dopo gli E2E;
+     ogni push nella CI dopo gli E2E, sempre con il client di Postgres della versione del database
+     (`packages/db/scripts/pg-client.sh`);
    - **dopo il deploy:** il test di fumo (`.github/workflows/smoke.yml`,
      `apps/web/scripts/smoke-test.mjs`); ogni lunedì il controllo delle dipendenze
-     (`.github/workflows/audit.yml`).
+     (`.github/workflows/audit.yml`, con l'avviso a Sentry se trova vulnerabilità).

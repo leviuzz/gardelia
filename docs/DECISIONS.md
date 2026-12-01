@@ -3307,7 +3307,9 @@ niente codice nuovo»):**
   revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097, con la
   revisione) su staging il 01/12; il Diseñador con vasi e misura nel boceto, copertina e «Tutte le
   versioni» (ADR-098, con la revisione) su staging il 01/12; il pannello della piattaforma (riga 14
-  della V1, ADR-099, con la revisione) su staging il 01/12.
+  della V1, ADR-099, con la revisione) su staging il 01/12; l'affidabilità (riga 16 della V1:
+  errori su Sentry, avvisi, backup con la prova di ripristino, test di fumo; ADR-100, con la
+  revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5323,7 +5325,7 @@ Corretti, ognuno con il suo test:
   `062e2b5` (correzioni della revisione). Su staging: merge `a66fbc2`, CI run 458 verde sul
   ramo e 459 su `staging`.
 
-### ADR-100 — Affidabilità: errori su Sentry, avvisi, backup con prova di ripristino, test di fumo — FATTO SUL RAMO DI LAVORO (01/12/2026)
+### ADR-100 — Affidabilità: errori su Sentry, avvisi, backup con prova di ripristino, test di fumo — SU STAGING (01/12/2026)
 
 - **Contesto:** riga 16 di `docs/V1_SCOPE.md` («Sentry e monitor, backup con prova di ripristino,
   scansione dei segreti e aggiornamenti»); `docs/PLATFORM_PLAN.md` §6.6, §7, §8 e la fase 0 (punti
@@ -5493,7 +5495,13 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   (Sentry nel web), `29e3d72` (righe di codice dello stack ripulite), `3345e6e` (avvisi, migrazione
   `platform_health`, «Controlli» nel pannello), `a51b168` (backup, test di fumo, controllo delle
   dipendenze), `133e3c6` (documenti), `7daf751` (backup con il client della versione del
-  database), `3cb8fe5` (correzioni della revisione).
+  database), `3cb8fe5` (correzioni della revisione), `5b30e8e` (documenti della revisione).
+- **Rilascio:** CI run 469 verde su `5b30e8e` (E2E 148 su 148; il backup con la prova di
+  ripristino con il client di Postgres 16); merge `941d226` su `staging`, CI run 470 verde. In
+  locale lint, formato, tipi, 2520 test, migrazioni uguali allo schema, build, E2E completo (148 su
+  148). La migrazione `platform_health` la applica il deploy di Vercel. Senza `SENTRY_DSN` e senza
+  i segreti del backup non cambia niente per nessuno: si accende con i passi del founder
+  (`docs/DEPLOY_VERCEL.md` §13).
 
 ## 3. Proposte da approvare
 

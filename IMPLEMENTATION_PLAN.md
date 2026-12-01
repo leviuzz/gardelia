@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Affidabilità (01/12, ADR-100) — sul ramo di lavoro
+### Affidabilità (01/12, ADR-100) — su staging
 
 - **Perché:** V1 riga 16 (`docs/V1_SCOPE.md`): «Sentry e monitor, backup con prova di ripristino,
   scansione dei segreti e aggiornamenti». Prima: errori solo nei log di Vercel (con Hobby poche ore),
@@ -1823,8 +1823,16 @@ founder il 26/11, in cinque passi come M3-1.
   rimette in un Postgres più vecchio: il backup ora usa il client della versione del database
   (`packages/db/scripts/pg-client.sh`) e si ferma prima della copia se le versioni non tornano
   (`7daf751`); correzioni in `3cb8fe5`.
-- **Prossimo:** i controlli completi con l'E2E completo, la CI, staging e il recap; poi Stripe in
-  modalità di prova quando c'è il conto del founder, e la rifinitura generale.
+- **Controlli e rilascio:** in locale lint, formato, tipi, 2520 test (dopo aver ricreato vuoto il
+  database dei test: con quasi 43 mila fiorerie accumulate dalle prove di prima i lavori di ogni
+  giorno superavano i 30 secondi), migrazioni uguali allo schema, build, E2E completo (148 su
+  148). CI run 469 verde su `5b30e8e` (E2E 148 su 148; il backup con la prova di ripristino con il
+  client di Postgres 16 installato da `pg-client.sh`). Merge `941d226` su `staging`, CI run 470
+  verde su `staging`. La migrazione `platform_health` la applica il deploy di Vercel; senza
+  `SENTRY_DSN` e senza i segreti del backup non cambia niente per nessuno.
+- **Prossimo:** i passi del founder (`docs/DEPLOY_VERCEL.md` §13); Stripe in modalità di prova
+  quando c'è il suo conto; intanto la rifinitura generale (V1, passo 10 di `docs/V1_SCOPE.md` §5),
+  con il suo piano di dettaglio.
 
 ### Pannello della piattaforma (01/12, ADR-099) — su staging
 
