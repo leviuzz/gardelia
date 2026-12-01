@@ -22,6 +22,7 @@ import {
   listFeaturedItems,
 } from '@floral/core';
 import {
+  BRAND,
   DESIGNER_STEPS,
   STORE_LIMITS,
   minorToDecimalString,
@@ -37,6 +38,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { serverEnv } from '@/lib/env';
 import { money } from '@/lib/format';
+import { upgradePlanCode } from '@/lib/plan-tiers';
 import { publicStoreRoutes, tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import {
@@ -81,6 +83,8 @@ export default async function StoreSettingsPage({
     getStorefrontServicesSettings(ctx),
     getStoreDesignerSettings(ctx),
   ]);
+  // Il livello da nominare solo se «Disegna il tuo ramo» manca (una lettura in meno, ADR-102).
+  const designerPlan = designer.included ? null : await upgradePlanCode(ctx, 'storefrontDesigner');
   const services = {
     published: [...serviceSettings.presets, ...serviceSettings.custom].filter(
       (service) => service.isPublished,
@@ -338,7 +342,11 @@ export default async function StoreSettingsPage({
             {designer.included ? null : (
               <Alert variant="warning" data-testid="store-designer-plan">
                 <CircleAlert aria-hidden="true" />
-                <AlertDescription>{t('store.designer.planMissing')}</AlertDescription>
+                <AlertDescription>
+                  {t('store.designer.planMissing', {
+                    plan: `${BRAND.productName} ${t(`plans.names.${designerPlan ?? 'PREMIUM'}`)}`,
+                  })}
+                </AlertDescription>
               </Alert>
             )}
             <StoreDesignerForm

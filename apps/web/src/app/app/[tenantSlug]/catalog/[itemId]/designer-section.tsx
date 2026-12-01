@@ -7,17 +7,19 @@ import {
   type CatalogItemDto,
   type TenantContext,
 } from '@floral/core';
-import { designerItemProblem, isDesignerItemType } from '@floral/domain';
+import { BRAND, designerItemAccess, designerItemProblem, isDesignerItemType } from '@floral/domain';
 import { ActionButton } from '@/components/form/action-button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { upgradePlanCode } from '@/lib/plan-tiers';
 import { tenantRoutes } from '@/lib/routes';
 import { setItemInDesignerAction } from '../actions';
 
 /**
  * «Disegna il tuo ramo» nella pagina di un fiore, verde, carta, vaso o accessorio (M9-1, ADR-092):
  * il consenso dell'articolo, con il prezzo per pezzo che chi compra vedrà. Se l'articolo non si può
- * offrire (senza foto, una misura, archiviato) lo dice. Solo con il Designer di bouquet nel piano.
+ * offrire (senza foto, una misura, archiviato) lo dice. Solo con il Designer di bouquet nel piano;
+ * senza «Disegna il tuo ramo» nel livello (ADR-102) un articolo già offerto si può solo togliere.
  */
 export async function DesignerSection({
   ctx,
@@ -27,8 +29,14 @@ export async function DesignerSection({
   readonly item: CatalogItemDto;
 }) {
   if (!isDesignerItemType(item.type)) return null;
-  if (!(await getEntitlements(ctx)).bouquetBuilder) return null;
+  const entitlements = await getEntitlements(ctx);
+  // Fuori dal livello: niente «Offri»; un articolo già offerto si toglie (come le Impostazioni).
+  const access = designerItemAccess({ ...entitlements, isDesignerOnline: item.isDesignerOnline });
+  if (access === 'none') return null;
   const t = await getTranslations('catalog.designer');
+  const tAll = await getTranslations();
+  const missingPlan =
+    access === 'withdrawOnly' ? await upgradePlanCode(ctx, 'storefrontDesigner') : null;
   const canWrite = hasPermission(ctx, 'catalog:write');
   const routes = tenantRoutes(ctx.tenantSlug);
   const problem = designerItemProblem({
@@ -53,6 +61,13 @@ export async function DesignerSection({
         <CardDescription>{t('subtitle')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {missingPlan ? (
+          <p className="text-sm text-muted-foreground" data-testid="catalog-designer-plan">
+            {t('planMissing', {
+              plan: `${BRAND.productName} ${tAll(`plans.names.${missingPlan}`)}`,
+            })}
+          </p>
+        ) : null}
         {!item.isDesignerOnline && problem ? (
           <p className="text-sm text-muted-foreground" data-testid="catalog-designer-problem">
             {t(`problem.${problem}`)}

@@ -84,7 +84,8 @@ export function UserMenu({
         ) : (
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{name}</span>
-            <span className="block truncate text-xs text-muted-foreground">
+            {/* `relative`: il testo nascosto resta dentro la riga troncata (niente scorrimento). */}
+            <span className="relative block truncate text-xs text-muted-foreground">
               {roleLabel}
               <span className="sr-only">{`, ${t('nav.account')}`}</span>
             </span>

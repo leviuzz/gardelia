@@ -78,7 +78,7 @@ describe('i lavori dell’IA di una fioreria sospesa', () => {
     await assignTenantPlan({
       operatorEmail: admin.email,
       tenantSlug: shop.tenant.slug,
-      planCode: 'PLUS',
+      planCode: 'PROFESSIONAL',
       status: 'PILOT',
     });
     const rose = await createCatalogItem(shop.owner, itemInput({ name: 'Rosa roja' }));

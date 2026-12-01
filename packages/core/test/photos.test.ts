@@ -60,7 +60,7 @@ async function securityEventsFor(entityId: string) {
   );
 }
 
-async function withPlan(shop: TestShop, planCode: 'PLUS' | 'BASIC') {
+async function withPlan(shop: TestShop, planCode: 'PROFESSIONAL' | 'ESSENTIAL') {
   await assignTenantPlan({
     operatorEmail,
     tenantSlug: shop.tenant.slug,
@@ -315,7 +315,7 @@ describe('file salvati fuori dalla transazione (fase 0)', () => {
   });
 
   it('Mis ramos: stessa regola se l’archivio fallisce', async () => {
-    await withPlan(shopA, 'PLUS');
+    await withPlan(shopA, 'PROFESSIONAL');
     const failing = new FailingSecondPut();
     const before = await listStyleReferences(shopA.owner);
     setObjectStorage(failing);
@@ -347,7 +347,7 @@ describe('file salvati fuori dalla transazione (fase 0)', () => {
 
 describe('Mis ramos (riferimenti di stile)', () => {
   it('fase di prova (D-29): Mis ramos anche senza abbonamento, sempre con il consenso', async () => {
-    await withPlan(shopB, 'BASIC');
+    await withPlan(shopB, 'ESSENTIAL');
     await expect(listStyleReferences(shopB.owner)).resolves.toEqual([]);
     await expect(addStyleReference(shopB.owner, await jpeg(800, 800), {})).rejects.toMatchObject({
       fieldErrors: { consent: 'consent_required' },
@@ -355,7 +355,7 @@ describe('Mis ramos (riferimenti di stile)', () => {
   });
 
   it('senza consenso non si salva nulla; con consenso si registra chi e quando', async () => {
-    await withPlan(shopA, 'PLUS');
+    await withPlan(shopA, 'PROFESSIONAL');
     const before = storage.objects.size;
     await expect(
       addStyleReference(shopA.owner, await jpeg(1200, 900), { style: 'GARDEN' }),
@@ -383,7 +383,7 @@ describe('Mis ramos (riferimenti di stile)', () => {
   });
 
   it('lo staff le vede ma non le carica né le toglie', async () => {
-    await withPlan(shopA, 'PLUS');
+    await withPlan(shopA, 'PROFESSIONAL');
     const reference = await addStyleReference(shopA.owner, await jpeg(900, 900), { consent: 'on' });
     await expect(
       addStyleReference(shopA.staff, await jpeg(900, 900), { consent: 'on' }),
@@ -399,8 +399,8 @@ describe('Mis ramos (riferimenti di stile)', () => {
   });
 
   it('isolamento A ↔ B: le foto di stile non passano mai fra fiorerie', async () => {
-    await withPlan(shopA, 'PLUS');
-    await withPlan(shopB, 'PLUS');
+    await withPlan(shopA, 'PROFESSIONAL');
+    await withPlan(shopB, 'PROFESSIONAL');
     const reference = await addStyleReference(shopA.owner, await jpeg(900, 900), { consent: 'on' });
     expect((await listStyleReferences(shopB.owner)).map((r) => r.id)).not.toContain(reference.id);
     await expect(getStyleReferenceImage(shopB.owner, reference.id, 'full')).rejects.toBeInstanceOf(

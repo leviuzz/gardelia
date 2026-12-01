@@ -302,7 +302,8 @@ ognuna.
     fioreria a Gardelia, quindi le tabelle nuove si chiamano `CustomerSubscription…`;
   - i piani nel codice sono BASIC e PLUS (Esencial e Profesional sono ancora sulla carta): la
     funzione `floralCare` si aggiunge ai piani esistenti e si accende per tutti nella fase di
-    prova (D-29).
+    prova (D-29). Dal 01/12 i livelli sono nel codice (ADR-102): `floralCare` nel Profesional
+    e nel Premium, non nell'Esencial.
 
 ## 6. Modello dati
 

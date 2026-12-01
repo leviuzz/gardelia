@@ -31,6 +31,7 @@ import {
   recipeLineShownOnline,
   resolveLocale,
   sizeGroupSummary,
+  storefrontServiceAvailable,
   toIsoDate,
   type Availability,
   type CartArrange,
@@ -61,7 +62,11 @@ import {
 } from './services/plant-assistant-internals';
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careFeesOf, loadCareSettings } from './services/care-internals';
-import { careOfferReadyTx } from './services/storefront-services';
+import {
+  careOfferReadyTx,
+  serviceNeedsReadiness,
+  serviceReadinessTx,
+} from './services/storefront-services';
 import { designCartSummaryTx, storeDesignerAvailableTx } from './storefront-designer';
 import {
   latestStoreReviewsTx,
@@ -811,8 +816,14 @@ export async function readPublishedServiceTx(
     },
   });
   if (!service) return null;
-  if (service.kind === 'CARE' && !(await careOfferReadyTx(tx, tenantId))) return null;
-  return { ...service, kind: service.kind as StorefrontServiceKind };
+  const kind = service.kind as StorefrontServiceKind;
+  if (
+    serviceNeedsReadiness(kind) &&
+    !storefrontServiceAvailable(kind, await serviceReadinessTx(tx, tenantId))
+  ) {
+    return null;
+  }
+  return { ...service, kind };
 }
 
 /** La sezione «Servicios» della vetrina (anche nell'anteprima della fioreria). */
@@ -825,11 +836,11 @@ export async function readStoreServicesTx(
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     select: { ...SERVICE_SELECT, photos: { ...SERVICE_PHOTOS, take: 1 } },
   });
-  const careReady = rows.some((row) => row.kind === 'CARE')
-    ? await careOfferReadyTx(tx, tenantId)
-    : false;
+  const readiness = rows.some((row) => serviceNeedsReadiness(row.kind as StorefrontServiceKind))
+    ? await serviceReadinessTx(tx, tenantId)
+    : { careReady: false, weeklyIncluded: false };
   return rows
-    .filter((row) => row.kind !== 'CARE' || careReady)
+    .filter((row) => storefrontServiceAvailable(row.kind as StorefrontServiceKind, readiness))
     .map(({ photos, ...row }) => ({
       ...row,
       kind: row.kind as StorefrontServiceKind,
@@ -1179,8 +1190,16 @@ export async function getPublicStoreServicePhoto(
         service: { select: { kind: true } },
       },
     });
-    // Floral Care resta fuori dalla vetrina finché l'offerta non è pronta: anche le sue foto.
-    if (row?.service.kind === 'CARE' && !(await careOfferReadyTx(tx, tenantId))) return null;
+    // Floral Care resta fuori dalla vetrina finché l'offerta non è pronta, «Fiori ogni settimana»
+    // finché il livello non lo comprende (ADR-102): anche le loro foto.
+    const kind = row?.service.kind as StorefrontServiceKind | undefined;
+    if (
+      kind &&
+      serviceNeedsReadiness(kind) &&
+      !storefrontServiceAvailable(kind, await serviceReadinessTx(tx, tenantId))
+    ) {
+      return null;
+    }
     return row;
   });
   if (!photo) return null;

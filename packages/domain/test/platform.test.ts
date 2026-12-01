@@ -93,26 +93,42 @@ describe('«fino al» di un piano', () => {
 describe('i moduli del pannello', () => {
   it('«Cambia piano»: piano, stato, giorno facoltativo e nota', () => {
     const ok = platformPlanSchema.safeParse({
-      planCode: 'PLUS',
+      planCode: 'PROFESSIONAL',
       status: 'ACTIVE',
       until: '2027-03-31',
+      extraUsers: ' 2 ',
       note: ' Pago de enero ',
     });
     expect(ok.success).toBe(true);
     expect(ok.data?.until?.toISOString()).toBe('2027-04-01T05:59:59.999Z');
+    expect(ok.data?.extraUsers).toBe(2);
     expect(ok.data?.note).toBe('Pago de enero');
-    const none = platformPlanSchema.safeParse({ planCode: 'BASIC', status: 'PILOT', until: '' });
-    expect(none.data).toMatchObject({ until: null, note: null });
+    const none = platformPlanSchema.safeParse({
+      planCode: 'ESSENTIAL',
+      status: 'PILOT',
+      until: '',
+      extraUsers: '0',
+    });
+    expect(none.data).toMatchObject({ until: null, extraUsers: 0, note: null });
     expect(
       issues(
         platformPlanSchema.safeParse({
-          planCode: 'GOLD',
+          planCode: 'PLUS',
           status: 'ACTIVE',
           until: '2027-02-30',
+          extraUsers: '51',
           note: 'x'.repeat(201),
         }),
       ),
-    ).toEqual({ planCode: 'invalid_option', until: 'invalid_date', note: 'too_long' });
+    ).toEqual({
+      planCode: 'invalid_option',
+      until: 'invalid_date',
+      extraUsers: 'out_of_range',
+      note: 'too_long',
+    });
+    expect(
+      platformPlanSchema.safeParse({ planCode: 'PREMIUM', status: 'ACTIVE', until: '' }).data,
+    ).toMatchObject({ planCode: 'PREMIUM', extraUsers: null });
   });
 
   it('«Aggiungi crediti»: immagini o assistente, da 1 a 10.000', () => {

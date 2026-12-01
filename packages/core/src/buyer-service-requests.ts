@@ -99,7 +99,7 @@ import {
   bookingPriceData,
   evaluateCareBookingTx,
 } from './services/care-booking-internals';
-import { careOfferReadyTx } from './services/storefront-services';
+import { serviceNeedsReadiness, serviceReadinessTx } from './services/storefront-services';
 import { nextTenantCounter, partsToDate } from './services/quote-internals';
 
 function assertBuyer(buyer: Pick<BuyerContext, 'userId'>): void {
@@ -501,7 +501,9 @@ export async function submitServiceRequest(
       const problem = serviceRequestProblem({
         available: current !== null,
         kind: service.kind,
-        careReady: service.kind === 'CARE' ? await careOfferReadyTx(tx, tenantId) : true,
+        ...(serviceNeedsReadiness(service.kind)
+          ? await serviceReadinessTx(tx, tenantId)
+          : { careReady: true, weeklyIncluded: true }),
         openRequests,
       });
       if (problem) throw new ConflictError(problem);

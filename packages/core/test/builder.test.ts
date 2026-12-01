@@ -32,7 +32,7 @@ async function withPlus(shop: TestShop): Promise<TestShop> {
   await assignTenantPlan({
     operatorEmail,
     tenantSlug: shop.tenant.slug,
-    planCode: 'PLUS',
+    planCode: 'PROFESSIONAL',
     status: 'PILOT',
   });
   return shop;
@@ -165,7 +165,7 @@ describe('piano (BILL-01)', () => {
     await assignTenantPlan({
       operatorEmail,
       tenantSlug: local.tenant.slug,
-      planCode: 'PLUS',
+      planCode: 'PROFESSIONAL',
       status: 'CANCELLED',
     });
     await expect(getBouquetConfiguration(local.owner, id)).resolves.toMatchObject({ id });

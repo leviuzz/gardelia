@@ -62,6 +62,24 @@ export function designerItemProblem(item: {
   return null;
 }
 
+/** Cosa può fare la fioreria con un articolo in «Disegna il tuo ramo» (catalogo, ADR-102). */
+export type DesignerItemAccess = 'manage' | 'withdrawOnly' | 'none';
+
+/**
+ * Offrire un articolo vuole «Disegna il tuo ramo» nel livello; senza (un livello «Attivo» più basso)
+ * un articolo già offerto si può solo togliere, come l'interruttore delle Impostazioni; senza il
+ * Designer nel livello non c'è niente da mostrare (la vetrina lo spegne da sola).
+ */
+export function designerItemAccess(input: {
+  readonly bouquetBuilder: boolean;
+  readonly storefrontDesigner: boolean;
+  readonly isDesignerOnline: boolean;
+}): DesignerItemAccess {
+  if (!input.bouquetBuilder) return 'none';
+  if (input.storefrontDesigner) return 'manage';
+  return input.isDesignerOnline ? 'withdrawOnly' : 'none';
+}
+
 /** I passi della pagina, nell'ordine: fiori, verde, carta o vaso, nastri e accessori. */
 export const DESIGNER_STEPS = [
   'FLOWER',

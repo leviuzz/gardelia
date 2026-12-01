@@ -116,13 +116,31 @@ export function storefrontServiceSchema(currency: CurrencyCode, kind: Storefront
 }
 export type StorefrontServiceInput = z.infer<ReturnType<typeof storefrontServiceSchema>>;
 
-/** Perché un servizio non si può pubblicare; null = si può. */
-export function storefrontServicePublishProblem(input: {
-  readonly kind: StorefrontServiceKind;
-  /** Per Floral Care: tariffe salvate e almeno una fascia di visita. */
+export interface StorefrontServiceReadiness {
+  /** Per Floral Care: nel piano, tariffe salvate e almeno una fascia di visita. */
   readonly careReady: boolean;
-}): 'service_care_not_ready' | null {
-  return input.kind === 'CARE' && !input.careReady ? 'service_care_not_ready' : null;
+  /**
+   * Per «Fiori ogni settimana»: Floral Care nel livello (ADR-102), che comprende gli abbonamenti dei
+   * clienti; senza, il preventivo settimanale e l'abbonamento non si possono fare.
+   */
+  readonly weeklyIncluded: boolean;
+}
+
+/** Perché un servizio non si può pubblicare; null = si può. */
+export function storefrontServicePublishProblem(
+  input: { readonly kind: StorefrontServiceKind } & StorefrontServiceReadiness,
+): 'service_care_not_ready' | 'service_weekly_not_included' | null {
+  if (input.kind === 'CARE' && !input.careReady) return 'service_care_not_ready';
+  if (input.kind === 'WEEKLY' && !input.weeklyIncluded) return 'service_weekly_not_included';
+  return null;
+}
+
+/** Un servizio pubblicato si mostra in vetrina solo se si può ancora chiedere (ADR-102). */
+export function storefrontServiceAvailable(
+  kind: StorefrontServiceKind,
+  readiness: StorefrontServiceReadiness,
+): boolean {
+  return storefrontServicePublishProblem({ kind, ...readiness }) === null;
 }
 
 // -----------------------------------------------------------------------------
@@ -445,16 +463,19 @@ export type ServiceRequestProblem =
   'service_unavailable' | 'service_care_not_ready' | 'service_requests_open_limit';
 
 /** Perché non si può mandare una richiesta adesso; null = si può. */
-export function serviceRequestProblem(input: {
-  /** Negozio pubblicato e servizio pubblicato e attivo. */
-  readonly available: boolean;
-  readonly kind: StorefrontServiceKind;
-  readonly careReady: boolean;
-  /** Richieste aperte della persona in questa fioreria. */
-  readonly openRequests: number;
-}): ServiceRequestProblem | null {
+export function serviceRequestProblem(
+  input: {
+    /** Negozio pubblicato e servizio pubblicato e attivo. */
+    readonly available: boolean;
+    readonly kind: StorefrontServiceKind;
+    /** Richieste aperte della persona in questa fioreria. */
+    readonly openRequests: number;
+  } & StorefrontServiceReadiness,
+): ServiceRequestProblem | null {
   if (!input.available) return 'service_unavailable';
   if (input.kind === 'CARE' && !input.careReady) return 'service_care_not_ready';
+  // «Fiori ogni settimana» fuori dal livello: per chi compra il servizio non c'è (ADR-102).
+  if (input.kind === 'WEEKLY' && !input.weeklyIncluded) return 'service_unavailable';
   if (input.openRequests >= SERVICE_REQUEST_LIMITS.openPerBuyer) {
     return 'service_requests_open_limit';
   }

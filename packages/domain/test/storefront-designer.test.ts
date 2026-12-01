@@ -6,6 +6,7 @@ import {
   designOrderField,
   designSeenTotalField,
   designerBouquetName,
+  designerItemAccess,
   designerItemProblem,
   designerLineDescription,
   designerStepOf,
@@ -324,5 +325,28 @@ describe('la riga dell’ordine e la scheda', () => {
   it('la scheda «Disegna il tuo ramo»: accesa o spenta', () => {
     expect(storeDesignerFormSchema.parse({ enabled: 'on' })).toEqual({ enabled: true });
     expect(storeDesignerFormSchema.parse({})).toEqual({ enabled: false });
+  });
+});
+
+describe('«Disegna il tuo ramo» nel catalogo secondo il livello (ADR-102)', () => {
+  const access = (
+    bouquetBuilder: boolean,
+    storefrontDesigner: boolean,
+    isDesignerOnline: boolean,
+  ) => designerItemAccess({ bouquetBuilder, storefrontDesigner, isDesignerOnline });
+
+  it('con il Premium (o tutto incluso) si offre e si toglie', () => {
+    expect(access(true, true, false)).toBe('manage');
+    expect(access(true, true, true)).toBe('manage');
+  });
+
+  it('nel Profesional un articolo già offerto si può solo togliere, gli altri niente', () => {
+    expect(access(true, false, true)).toBe('withdrawOnly');
+    expect(access(true, false, false)).toBe('none');
+  });
+
+  it('senza il Designer nel livello non c’è niente da mostrare', () => {
+    expect(access(false, false, true)).toBe('none');
+    expect(access(false, true, true)).toBe('none');
   });
 });

@@ -138,7 +138,8 @@ describe('un contesto costruito altrove', () => {
       ['getPlatformShop', () => getPlatformShop(forged, tenantId)],
       [
         'changePlatformShopPlan',
-        () => changePlatformShopPlan(forged, tenantId, { planCode: 'PLUS', status: 'PILOT' }),
+        () =>
+          changePlatformShopPlan(forged, tenantId, { planCode: 'PROFESSIONAL', status: 'PILOT' }),
       ],
       [
         'grantPlatformShopCredits',
@@ -191,7 +192,10 @@ describe('un contesto costruito altrove', () => {
     const shop = await createTestShop('Florería Rol Perdido');
     await db.user.update({ where: { id: admin.id }, data: { status: 'SUSPENDED' } });
     await expect(
-      changePlatformShopPlan(ctx, shop.tenant.tenantId, { planCode: 'PLUS', status: 'PILOT' }),
+      changePlatformShopPlan(ctx, shop.tenant.tenantId, {
+        planCode: 'PROFESSIONAL',
+        status: 'PILOT',
+      }),
     ).rejects.toMatchObject({ reason: 'platform_admin_required' });
     expect((await getTenantPlan(shop.owner)).subscription).toBeNull();
   });

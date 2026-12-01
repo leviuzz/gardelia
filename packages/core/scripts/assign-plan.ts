@@ -1,9 +1,12 @@
 /**
- * CLI di piattaforma: assegna il piano a una fioreria durante il pilota (C-03).
+ * CLI di piattaforma: assegna il livello a una fioreria (C-03, ADR-102).
  * Nessun pagamento: è un'assegnazione manuale, tracciata nell'audit del tenant.
  *
  *   pnpm platform:assign-plan --operator <email SUPER_ADMIN> --tenant <slug> \
- *     --plan PLUS --status PILOT [--until 2027-03-31] [--note "Piloto Aguascalientes"]
+ *     --plan PROFESSIONAL --status PILOT [--until 2027-03-31] [--extra-users 1] \
+ *     [--note "Piloto Aguascalientes"]
+ *
+ * Senza --extra-users restano gli utenti extra di prima.
  *
  * --until AAAA-MM-GG: l'accesso termina alla FINE di quel giorno (America/Mexico_City,
  * UTC−6 tutto l'anno). In alternativa un istante ISO 8601 completo.
@@ -18,9 +21,17 @@ import { AppError, ValidationError } from '../src/errors';
 import { assignTenantPlan } from '../src/platform';
 
 const USAGE = `Uso:
-  pnpm platform:assign-plan --operator <email> --tenant <slug> --plan <BASIC|PLUS>
+  pnpm platform:assign-plan --operator <email> --tenant <slug>
+                            --plan <ESSENTIAL|PROFESSIONAL|PREMIUM>
                             --status <PILOT|TRIALING|ACTIVE|CANCELLED>
-                            [--until AAAA-MM-GG | <ISO 8601>] [--note "testo"]`;
+                            [--until AAAA-MM-GG | <ISO 8601>] [--extra-users 0-50]
+                            [--note "testo"]`;
+
+function parseExtraUsers(value: string | undefined): number | null {
+  if (value === undefined) return null;
+  if (!/^\d{1,3}$/.test(value.trim())) throw new ValidationError({ extraUsers: 'invalid_number' });
+  return Number(value.trim());
+}
 
 function parseUntil(value: string | undefined): Date | null {
   if (!value) return null;
@@ -39,6 +50,7 @@ async function main(): Promise<void> {
       plan: { type: 'string' },
       status: { type: 'string' },
       until: { type: 'string' },
+      'extra-users': { type: 'string' },
       note: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -61,6 +73,7 @@ async function main(): Promise<void> {
     planCode: values.plan.toUpperCase(),
     status: values.status.toUpperCase(),
     currentPeriodEnd: parseUntil(values.until),
+    extraUsers: parseExtraUsers(values['extra-users']),
     note: values.note ?? null,
   });
   const previous = result.previous
@@ -68,7 +81,7 @@ async function main(): Promise<void> {
     : 'nessuno';
   const until = result.currentPeriodEnd ? result.currentPeriodEnd.toISOString() : 'senza scadenza';
   console.info(
-    `Piano assegnato a "${result.tenantSlug}": ${result.planCode}/${result.status} (${until}). Precedente: ${previous}.`,
+    `Piano assegnato a "${result.tenantSlug}": ${result.planCode}/${result.status} (${until}), utenti extra ${result.extraUsers}. Precedente: ${previous}.`,
   );
 }
 

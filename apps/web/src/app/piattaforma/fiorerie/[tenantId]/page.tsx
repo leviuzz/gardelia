@@ -1,9 +1,11 @@
 import {
   ArrowLeft,
   Ban,
+  Check,
   Coins,
   History,
   RotateCcw,
+  Minus,
   ShieldCheck,
   Sparkles,
   Store,
@@ -15,7 +17,9 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { getPlatformShop } from '@floral/core/admin';
 import {
   AI_CREDIT_GRANT_LIMITS,
+  FEATURE_ENTITLEMENTS,
   PLAN_CODES,
+  PLAN_EXTRA_USERS_MAX,
   PLATFORM_CREDIT_FEATURES,
   PLATFORM_NOTE_MAX_LENGTH,
   SUBSCRIPTION_STATUSES,
@@ -73,6 +77,8 @@ export default async function PlatformShopPage({
   const yesNo = (value: boolean) => (value ? tAll('common.yes') : tAll('common.no'));
   const deletionPending = shop.status === 'ARCHIVED' && shop.deleteAfter !== null;
   const images = shop.imageCredits;
+  // Utenti extra: valgono solo con un abbonamento ancora valido (ADR-102).
+  const extraUsers = subscription?.grantsAccess ? subscription.extraUsers : 0;
   const noteField = (required: boolean, hint: string) => (
     <StepUpTextarea
       name="note"
@@ -147,6 +153,16 @@ export default async function PlatformShopPage({
                 ? platformDateInputValue(subscription.currentPeriodEnd)
                 : undefined
             }
+          />
+          <StepUpTextField
+            name="extraUsers"
+            type="number"
+            inputMode="numeric"
+            label={t('shop.plan.extraUsersLabel')}
+            hint={t('shop.plan.extraUsersHint')}
+            min={0}
+            max={PLAN_EXTRA_USERS_MAX}
+            defaultValue={String(subscription?.extraUsers ?? 0)}
           />
           {noteField(false, t('shop.noteHint'))}
         </StepUpDialog>
@@ -277,14 +293,34 @@ export default async function PlatformShopPage({
             ) : (
               <p className="text-muted-foreground">{t('shop.plan.none')}</p>
             )}
+            <p data-testid="platform-shop-seats">
+              {shop.seats.limit === null
+                ? t('shop.plan.seatsUnlimited', { used: shop.seats.used })
+                : t('shop.plan.seats', {
+                    used: shop.seats.used,
+                    limit: shop.seats.limit,
+                    included: shop.plan.planEntitlements.includedUsers,
+                    extra: extraUsers,
+                  })}
+            </p>
             <ul className="flex flex-wrap gap-1.5">
-              {(['bouquetBuilder', 'inventory', 'floralCare'] as const).map((feature) => (
-                <li key={feature}>
-                  <Badge variant={shop.plan.entitlements[feature] ? 'success' : 'muted'}>
-                    {t(`shop.plan.features.${feature}`)}
-                  </Badge>
-                </li>
-              ))}
+              {FEATURE_ENTITLEMENTS.map((feature) => {
+                const included = shop.plan.entitlements[feature];
+                return (
+                  <li key={feature}>
+                    <Badge variant={included ? 'success' : 'muted'}>
+                      {included ? <Check aria-hidden="true" /> : <Minus aria-hidden="true" />}
+                      {t(`shop.plan.features.${feature}`)}
+                      <span className="sr-only">
+                        {' · '}
+                        {included
+                          ? tAll('plans.compare.included')
+                          : tAll('plans.compare.notIncluded')}
+                      </span>
+                    </Badge>
+                  </li>
+                );
+              })}
               <li>
                 <Badge variant="outline">
                   {t('shop.plan.aiPerMonth', { count: shop.plan.entitlements.aiPreviewsPerMonth })}

@@ -18,8 +18,16 @@ Dal «Glossario rapido» della specifica (`docs/FLORAL_OS_MASTER_SPEC.md` §21),
 - **GMV:** il valore di tutto quello che le fiorerie vendono tramite il marketplace. Non è un ricavo
   della piattaforma.
 - **Take rate:** la percentuale del GMV che va alla piattaforma.
-- **Livelli del piano:** Esencial, Profesional e Premium; al lancio solo Esencial e Profesional
-  (D-23). Prima c'erano Basic e Plus: «Floral OS Plus» era il piano con il Bouquet Builder.
+- **Livelli del piano:** Esencial, Profesional e Premium (D-23, nel codice con ADR-102). Ogni
+  livello ha le sue funzioni e i suoi utenti: per esempio l'inventario e Floral Care sono dal
+  Profesional, «Disegna il tuo ramo» nel Premium. Prima c'erano Basic e Plus: «Floral OS Plus» era
+  il piano con il Bouquet Builder; le righe vecchie del registro dicono ancora «Plus».
+- **Stato del piano:** «Pilota» (tutte le funzioni, per i tester e chi deve avere tutto), «Prova» e
+  «Attivo» (valgono le funzioni e gli utenti del livello, anche nella fase di prova), «Annullato».
+  Senza un piano, nella fase di prova una fioreria ha tutto; dopo vale l'Esencial.
+- **Utenti del livello e utenti extra:** quante persone può avere la squadra di una fioreria
+  (titolare compreso; gli inviti in attesa contano). Gli utenti extra si aggiungono dal pannello
+  della piattaforma, oltre a quelli del livello.
 - **Gardelia Network:** il canale per trovare clienti aziendali, con l'abbinamento alle fiorerie e i
   contratti.
 - **Gardelia Studio:** l'editor con l'IA per gli allestimenti degli ambienti.

@@ -51,7 +51,7 @@ async function createKit(name?: string): Promise<Kit> {
   await assignTenantPlan({
     operatorEmail,
     tenantSlug: shop.tenant.slug,
-    planCode: 'PLUS',
+    planCode: 'PROFESSIONAL',
     status: 'PILOT',
   });
   return { shop, rose: await createCatalogItem(shop.owner, itemInput({ name: 'Rosa roja' })) };

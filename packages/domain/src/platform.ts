@@ -6,11 +6,12 @@
  */
 import { z } from 'zod';
 import { AI_CREDIT_GRANT_LIMITS } from './ai';
-import { PLAN_CODES, SUBSCRIPTION_STATUSES } from './plans';
+import { PLAN_CODES, PLAN_EXTRA_USERS_MAX, SUBSCRIPTION_STATUSES } from './plans';
 import { isValidSlug } from './slug';
 import { normalizeTotpCode } from './two-factor';
 import {
   checkboxField,
+  optionalInteger,
   optionalText,
   requiredInteger,
   requiredText,
@@ -113,7 +114,7 @@ function isCalendarDay(day: string): boolean {
 
 const noteField = optionalText(PLATFORM_NOTE_MAX_LENGTH);
 
-/** «Cambia piano»: piano, stato, «fino al» facoltativo (un giorno) e una nota. */
+/** «Cambia piano»: livello, stato, «fino al» facoltativo (un giorno), utenti extra e una nota. */
 export const platformPlanSchema = z.object({
   planCode: z.preprocess(toTrimmedString, z.enum(PLAN_CODES, { error: 'invalid_option' })),
   status: z.preprocess(toTrimmedString, z.enum(SUBSCRIPTION_STATUSES, { error: 'invalid_option' })),
@@ -129,6 +130,8 @@ export const platformPlanSchema = z.object({
       return end;
     }),
   ),
+  /** Utenti oltre quelli del livello (add-on, D-23): li assegna solo la piattaforma; vuoto = 0. */
+  extraUsers: optionalInteger({ min: 0, max: PLAN_EXTRA_USERS_MAX }),
   note: noteField,
 });
 export type PlatformPlanInput = z.infer<typeof platformPlanSchema>;

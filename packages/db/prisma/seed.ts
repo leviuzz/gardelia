@@ -248,15 +248,25 @@ export async function runSeed(db: DbClient, options: { password: string }): Prom
         });
       }
 
-      // La fioreria demo ha Plus (anteprime AI incluse) assegnato dalla piattaforma; la seconda
-      // resta senza abbonamento: nella fase di prova (D-29) ha tutte le funzioni ma nessuna
-      // anteprima inclusa, solo i crediti assegnati dalla piattaforma.
-      const plus = await tx.saasPlan.findUnique({ where: { code: 'PLUS' }, select: { id: true } });
-      if (!plus) throw new Error('Piano PLUS mancante: esegui le migrazioni (pnpm db:deploy).');
+      // La fioreria demo ha il Profesional «Pilota» (tutte le funzioni, 15 immagini incluse)
+      // assegnato dalla piattaforma; la seconda resta senza abbonamento: nella fase di prova (D-29)
+      // ha tutte le funzioni ma nessuna immagine inclusa, solo i crediti della piattaforma.
+      const professional = await tx.saasPlan.findUnique({
+        where: { code: 'PROFESSIONAL' },
+        select: { id: true },
+      });
+      if (!professional) {
+        throw new Error('Livello PROFESSIONAL mancante: esegui le migrazioni (pnpm db:deploy).');
+      }
       await tx.tenantSubscription.upsert({
         where: { tenantId: tenantIds.demo },
         update: {},
-        create: { tenantId: tenantIds.demo, planId: plus.id, status: 'PILOT', source: 'MANUAL' },
+        create: {
+          tenantId: tenantIds.demo,
+          planId: professional.id,
+          status: 'PILOT',
+          source: 'MANUAL',
+        },
       });
 
       // Asistente de plantas (ADR-085): la fioreria demo ha crediti da dare ai suoi servizi, come se

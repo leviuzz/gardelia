@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { hasPermission, type BuilderCatalogDto, type TenantContext } from '@floral/core';
 import { BRAND } from '@floral/domain';
 import { PlanUpsell } from '@/components/plan-upsell';
+import { upgradePlanCode } from '@/lib/plan-tiers';
 import type { BuilderOptionView } from './bouquet-editor';
 import { tenantRoutes } from '@/lib/routes';
 
@@ -10,9 +11,12 @@ import { tenantRoutes } from '@/lib/routes';
 export async function BuilderUpsell({ ctx }: { ctx: TenantContext }) {
   const t = await getTranslations();
   const canSeePlan = hasPermission(ctx, 'billing:read');
+  const plan = await upgradePlanCode(ctx, 'bouquetBuilder');
   return (
     <PlanUpsell
-      title={t('builder.upsell.title', { plan: `${BRAND.productName} ${t('plans.names.PLUS')}` })}
+      title={t('builder.upsell.title', {
+        plan: `${BRAND.productName} ${t(`plans.names.${plan}`)}`,
+      })}
       body={t('builder.upsell.body')}
       hint={canSeePlan ? t('builder.upsell.ownerHint') : t('builder.upsell.teamHint')}
       planHref={canSeePlan ? tenantRoutes(ctx.tenantSlug).settings.plan : undefined}

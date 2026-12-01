@@ -262,7 +262,11 @@
       "ai_paused": "Las imágenes con IA están en pausa: inténtalo más tarde.",
       "tenant_not_active": "Solo se suspende una florería activa.",
       "tenant_not_suspended": "La florería no está suspendida.",
-      "tenant_owner_suspended": "Una florería tuya está suspendida: mientras tanto no puedes abrir otra."
+      "tenant_owner_suspended": "Una florería tuya está suspendida: mientras tanto no puedes abrir otra.",
+      "team_full": "Ya tienes todos los usuarios de tu nivel (las invitaciones pendientes cuentan): para agregar otro cambia a un nivel más alto o pide un usuario extra.",
+      "plan_change_care_contracts": "El nivel nuevo no incluye Floral Care y esta florería tiene contratos de Floral Care activos: primero hay que terminarlos.",
+      "plan_change_delivery_subscriptions": "El nivel nuevo no incluye «Flores cada semana» y esta florería tiene suscripciones activas: primero hay que terminarlas.",
+      "service_weekly_not_included": "«Flores cada semana» viene desde el nivel Profesional, con Floral Care."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -1291,7 +1295,7 @@
       "offerFlowers": "Elegir flores en el Catálogo",
       "withoutPhoto": "{count, plural, one {# artículo ofrecido no tiene foto: tus clientes no lo ven.} other {# artículos ofrecidos no tienen foto: tus clientes no los ven.}}",
       "withoutCutout": "{count, plural, one {# flor ofrecida aún no tiene una foto sin fondo: con ella el boceto no se dibuja (el cliente pide con la receta).} other {# flores ofrecidas aún no tienen una foto sin fondo: con ellas el boceto no se dibuja (el cliente pide con la receta).}}",
-      "planMissing": "Tu plan no incluye el Diseñador de ramos: tus clientes no ven «Diseña tu ramo». Aquí solo puedes apagarlo."
+      "planMissing": "Tu nivel no incluye «Diseña tu ramo» (viene en {plan}): tus clientes no lo ven. Aquí solo puedes apagarlo."
     }
   },
   "publicStore": {
@@ -1941,7 +1945,7 @@
       "readOnly": "Tu rol permite consultar el catálogo, no modificarlo.",
       "archivedNotice": "Este producto está archivado.",
       "builderEnabled": "Disponible en el diseñador de ramos",
-      "builderEnabledHint": "Se podrá elegir al armar ramos a la medida en el diseñador (plan Plus).",
+      "builderEnabledHint": "Se podrá elegir al armar ramos a la medida en el diseñador.",
       "online": "Mostrar en mi tienda en línea",
       "onlineHint": "Aparece en tu página pública con su foto y su precio.",
       "prepMinutesHint": "Sirve para estimar el trabajo del día en Producción del día.",
@@ -2120,6 +2124,7 @@
       "offeredBadge": "Ofrecido",
       "notOfferedBadge": "No ofrecido",
       "subtitle": "Tus clientes pueden elegirlo al armar su propio ramo en tu tienda en línea.",
+      "planMissing": "Tu nivel no incluye «Diseña tu ramo» (viene en {plan}): tus clientes no ven este artículo ahí. Aquí solo puedes quitarlo.",
       "problem": {
         "designer_item_type": "Solo se ofrecen flores, follaje, papel, floreros y accesorios.",
         "designer_item_archived": "Está archivado: restáuralo para ofrecerlo.",
@@ -2366,7 +2371,10 @@
     "deactivated": "Miembro desactivado",
     "reactivated": "Miembro reactivado",
     "rolesHelp": "Qué puede hacer cada rol",
-    "memberActions": "Acciones para {name}"
+    "memberActions": "Acciones para {name}",
+    "seats": "Usuarios: {used} de {limit} (las invitaciones pendientes cuentan).",
+    "seatsFull": "Ya tienes todos los usuarios de tu nivel: para agregar otro cambia a un nivel más alto o pide un usuario extra.",
+    "seePlan": "Ver mi plan"
   },
   "invite": {
     "title": "Invitación a {shop}",
@@ -3773,11 +3781,14 @@
   },
   "plans": {
     "title": "Plan y funciones",
-    "subtitle": "Qué incluye el plan de tu florería.",
-    "current": "Tu plan",
+    "subtitle": "Lo que incluye el nivel de tu florería.",
+    "current": "Tu nivel",
     "names": {
       "BASIC": "Basic",
-      "PLUS": "Plus"
+      "PLUS": "Plus",
+      "ESSENTIAL": "Esencial",
+      "PROFESSIONAL": "Profesional",
+      "PREMIUM": "Premium"
     },
     "statuses": {
       "PILOT": "Piloto",
@@ -3787,8 +3798,8 @@
     },
     "validUntil": "Vigente hasta el {date}.",
     "noEndDate": "Sin fecha de término.",
-    "defaultPlan": "Plan base de todas las florerías.",
-    "lapsed": "Tu plan {plan} ya no está vigente: ahora tienes las funciones de {fallback}.",
+    "defaultPlan": "Nivel básico de todas las florerías.",
+    "lapsed": "Tu nivel {plan} ya no está vigente: ahora tienes las funciones de {fallback}.",
     "features": {
       "catalog": {
         "title": "Catálogo, recetas y costos",
@@ -3812,11 +3823,29 @@
       },
       "aiPreviewsSoon": {
         "body": "Imágenes ilustrativas del ramo para compartir con tu cliente."
+      },
+      "orders": {
+        "title": "Pedidos, entregas y tienda en línea",
+        "body": "Pedidos de mostrador y de tu tienda en línea, calendario de entregas, pagos registrados, servicios en la tienda y opiniones."
+      },
+      "floralCare": {
+        "title": "Floral Care y «Flores cada semana»",
+        "body": "Contratos de cuidado de plantas con sus visitas y las suscripciones de tus clientes con el pedido de cada semana. El Asistente de plantas va con créditos."
+      },
+      "storefrontDesigner": {
+        "title": "«Diseña tu ramo» para tus clientes",
+        "body": "Tus clientes arman su ramo en tu tienda en línea con las flores que ofreces y lo piden."
+      },
+      "teamLimit": {
+        "body": "{limit, plural, one {# usuario, contando a la persona propietaria} other {Hasta # usuarios, contando a la persona propietaria}}: usas {used} (las invitaciones pendientes cuentan)."
+      },
+      "teamUnlimited": {
+        "body": "Invita a tu equipo con permisos de propietario, gerente o staff: en la prueba, sin límite de usuarios."
       }
     },
     "featureStates": {
       "included": "Incluido",
-      "upgrade": "Disponible en Plus",
+      "upgrade": "En {plan}",
       "soon": "Próximamente",
       "credits": "Con créditos"
     },
@@ -3834,7 +3863,22 @@
     "credits": "{count, plural, =0 {No tienes créditos para vistas previas con IA.} one {Te queda # crédito para vistas previas con IA.} other {Te quedan # créditos para vistas previas con IA.}}",
     "creditsWhatsapp": "Comprar créditos por WhatsApp",
     "creditsWhatsappText": "Hola, quiero comprar créditos para las vistas previas con IA de {shop}.",
-    "creditsNoContact": "Para comprar créditos, escribe al equipo de {product}."
+    "creditsNoContact": "Para comprar créditos, escribe al equipo de {product}.",
+    "pilotLabel": "Piloto",
+    "compare": {
+      "title": "Compara los niveles",
+      "description": "Lo que trae cada nivel. Para cambiar de nivel o agregar usuarios escribe al equipo de {product}.",
+      "current": "Tu nivel",
+      "users": "{count, plural, one {# usuario} other {# usuarios}}",
+      "images": "{count, plural, =0 {Sin imágenes con IA incluidas} one {# imagen con IA al mes} other {# imágenes con IA al mes}}",
+      "all": "Clientes, catálogo, cotizaciones, pedidos, entregas y tienda en línea",
+      "included": "Incluido",
+      "notIncluded": "No incluido",
+      "whatsapp": "Escríbenos por WhatsApp",
+      "whatsappText": "Hola, quiero cambiar el nivel de {shop} (o agregar usuarios).",
+      "noContact": "Para cambiar de nivel escribe al equipo de {product}.",
+      "extraUsers": "{count, plural, one {+ # usuario extra} other {+ # usuarios extra}}"
+    }
   },
   "builder": {
     "title": "Diseñador de ramos",
@@ -3853,7 +3897,7 @@
       "title": "El diseñador de ramos está incluido en {plan}",
       "body": "Arma ramos a la medida con el precio calculado al instante y conviértelos en cotización con la receta exacta.",
       "ownerHint": "Consulta tu plan para ver cómo activarlo.",
-      "teamHint": "Pídele a la persona propietaria de la florería que active el plan Plus.",
+      "teamHint": "Pídele a la persona propietaria de la florería que cambie de nivel.",
       "seePlan": "Ver mi plan"
     },
     "editor": {
@@ -7163,6 +7207,8 @@
     "noDescription": "Sin descripción",
     "careNotReady": "Para ponerlo en tu tienda, primero guarda tus tarifas y al menos un horario de visita.",
     "goToCare": "Ir a Floral Care",
+    "weeklyNotIncluded": "«Flores cada semana» viene con {plan}, junto con Floral Care: con tu nivel tus clientes no lo ven.",
+    "seePlan": "Ver mi plan",
     "edit": "Editar",
     "publish": "Poner en la tienda",
     "unpublish": "Quitar de la tienda",
@@ -7813,19 +7859,24 @@
         "untilHint": "Opcional: déjalo vacío para un plan sin fecha de término.",
         "changed": "Plan cambiado",
         "cardTitle": "Plan y funciones",
-        "allIncluded": "Fase de prueba: todas las funciones incluidas, salvo las imágenes con IA (con créditos).",
+        "allIncluded": "Todas las funciones incluidas (fase de prueba o «Piloto»), salvo las imágenes con IA: con las del nivel y los créditos.",
         "effective": "Plan en uso: {plan}",
         "subscription": "Asignado: {plan} · {status},",
         "until": "hasta el {date}",
         "noEnd": "sin fecha de término",
         "lapsed": "ya no vigente",
-        "none": "Nunca asignado: vale el plan base.",
+        "none": "Nunca asignado: en la fase de prueba tiene todas las funciones; después vale Esencial.",
         "features": {
           "bouquetBuilder": "Diseñador",
           "inventory": "Inventario",
-          "floralCare": "Floral Care"
+          "floralCare": "Floral Care",
+          "storefrontDesigner": "«Diseña tu ramo»"
         },
-        "aiPerMonth": "{count, plural, =0 {Sin imágenes con IA incluidas} one {# imagen con IA al mes} other {# imágenes con IA al mes}}"
+        "aiPerMonth": "{count, plural, =0 {Sin imágenes con IA incluidas} one {# imagen con IA al mes} other {# imágenes con IA al mes}}",
+        "extraUsersLabel": "Usuarios extra",
+        "extraUsersHint": "Además de los usuarios del nivel (0–50); vacío vale 0.",
+        "seats": "Usuarios: {used} de {limit} ({included} del nivel + {extra} extra)",
+        "seatsUnlimited": "Usuarios: {used}, sin límite (todas las funciones incluidas)."
       },
       "credits": {
         "add": "Agregar créditos",

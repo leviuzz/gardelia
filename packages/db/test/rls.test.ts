@@ -342,19 +342,19 @@ describe('registro di audit e dati globali', () => {
 describe('piani e abbonamenti', () => {
   it('i piani sono leggibili da tutti ma modificabili solo dalla piattaforma', async () => {
     const plans = await db.saasPlan.findMany({ select: { code: true }, orderBy: { code: 'asc' } });
-    expect(plans.map((plan) => plan.code)).toEqual(['BASIC', 'PLUS']);
+    expect(plans.map((plan) => plan.code)).toEqual(['ESSENTIAL', 'PROFESSIONAL', 'PREMIUM']);
 
     const scope = { tenantId: tenantA.tenantId, userId: null };
     const result = await withTenantContext(db, scope, async (tx) => ({
       updated: await tx.saasPlan.updateMany({
-        where: { code: 'BASIC' },
+        where: { code: 'ESSENTIAL' },
         data: { entitlements: { bouquetBuilder: true, aiPreviewsPerMonth: 999 } },
       }),
-      deleted: await tx.saasPlan.deleteMany({ where: { code: 'PLUS' } }),
+      deleted: await tx.saasPlan.deleteMany({ where: { code: 'PROFESSIONAL' } }),
     }));
     expect(result).toEqual({ updated: { count: 0 }, deleted: { count: 0 } });
     const forged = withTenantContext(db, scope, (tx) =>
-      tx.saasPlan.create({ data: { code: 'PLUS', entitlements: {} } }),
+      tx.saasPlan.create({ data: { code: 'PREMIUM', entitlements: {} } }),
     );
     await expect(forged).rejects.toThrow();
   });
@@ -362,7 +362,7 @@ describe('piani e abbonamenti', () => {
   it('il tenant legge solo il proprio abbonamento e non può crearlo né modificarlo', async () => {
     const tenantC = await createTestTenant(db, { displayName: 'Florería C' });
     const tenantD = await createTestTenant(db, { displayName: 'Florería D' });
-    const plus = await db.saasPlan.findUniqueOrThrow({ where: { code: 'PLUS' } });
+    const plus = await db.saasPlan.findUniqueOrThrow({ where: { code: 'PROFESSIONAL' } });
     await withSystemContext(db, { reason: 'test: assegna piano' }, async (tx) => {
       await tx.tenantSubscription.create({
         data: { tenantId: tenantC.tenantId, planId: plus.id, status: 'PILOT' },
@@ -391,6 +391,54 @@ describe('piani e abbonamenti', () => {
     );
     await expect(selfAssigned).rejects.toSatisfy(isRlsViolation);
     expect(await db.tenantSubscription.count()).toBe(0);
+  });
+
+  it('i livelli (ADR-102): funzioni e utenti di ognuno, e gli utenti extra fra 0 e 50', async () => {
+    const plans = await db.saasPlan.findMany({ orderBy: { code: 'asc' } });
+    expect(Object.fromEntries(plans.map((plan) => [plan.code, plan.entitlements]))).toEqual({
+      ESSENTIAL: {
+        bouquetBuilder: false,
+        inventory: false,
+        floralCare: false,
+        storefrontDesigner: false,
+        aiPreviewsPerMonth: 0,
+        includedUsers: 2,
+      },
+      PROFESSIONAL: {
+        bouquetBuilder: true,
+        inventory: true,
+        floralCare: true,
+        storefrontDesigner: false,
+        aiPreviewsPerMonth: 15,
+        includedUsers: 3,
+      },
+      PREMIUM: {
+        bouquetBuilder: true,
+        inventory: true,
+        floralCare: true,
+        storefrontDesigner: true,
+        aiPreviewsPerMonth: 30,
+        includedUsers: 5,
+      },
+    });
+
+    const tenantE = await createTestTenant(db, { displayName: 'Florería E' });
+    const premium = plans.find((plan) => plan.code === 'PREMIUM')!;
+    const assign = (extraUsers: number) =>
+      withSystemContext(db, { reason: 'test: utenti extra' }, (tx) =>
+        tx.tenantSubscription.upsert({
+          where: { tenantId: tenantE.tenantId },
+          create: { tenantId: tenantE.tenantId, planId: premium.id, status: 'ACTIVE', extraUsers },
+          update: { extraUsers },
+        }),
+      );
+    await expect(assign(51)).rejects.toThrow(/TenantSubscription_extraUsers_check/);
+    await expect(assign(-1)).rejects.toThrow(/TenantSubscription_extraUsers_check/);
+    expect((await assign(50)).extraUsers).toBe(50);
+    expect((await assign(0)).extraUsers).toBe(0);
+    await withSystemContext(db, { reason: 'test: pulizia' }, (tx) =>
+      tx.tenantSubscription.deleteMany({ where: { tenantId: tenantE.tenantId } }),
+    );
   });
 });
 

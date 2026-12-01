@@ -1,12 +1,17 @@
+import { Users } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getTeam, hasPermission } from '@floral/core';
-import { MEMBERSHIP_ROLES, invitableRoles } from '@floral/domain';
+import { MEMBERSHIP_ROLES, invitableRoles, seatsFull } from '@floral/domain';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { initials } from '@/lib/format';
+import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import {
   changeRoleAction,
@@ -37,12 +42,24 @@ export default async function TeamPage({ params }: PageProps<'/app/[tenantSlug]/
   const slug = ctx.tenantSlug;
   const canManage = hasPermission(ctx, 'members:manage');
   const roles = invitableRoles(ctx.role);
+  // Utenti del livello (D-23, ADR-102): al limite niente inviti nuovi né riattivazioni.
+  const full = seatsFull(team.seats.limit, team.seats.used);
   const date = (value: Date) =>
     format.dateTime(value, { dateStyle: 'medium', timeZone: ctx.timezone });
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader title={t('team.title')} description={t('team.subtitle')} />
+
+      {team.seats.limit !== null ? (
+        <p
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+          data-testid="team-seats"
+        >
+          <Users className="size-4 shrink-0" aria-hidden="true" />
+          {t('team.seats', { used: team.seats.used, limit: team.seats.limit })}
+        </p>
+      ) : null}
 
       {roles.length > 0 ? (
         <Card>
@@ -51,7 +68,21 @@ export default async function TeamPage({ params }: PageProps<'/app/[tenantSlug]/
             <CardDescription>{t('team.inviteSubtitle')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <InviteForm action={inviteMemberAction.bind(null, slug)} roles={roles} />
+            {full ? (
+              <Alert variant="info" data-testid="team-full">
+                <Users aria-hidden="true" />
+                <AlertDescription className="space-y-3">
+                  <p>{t('team.seatsFull')}</p>
+                  {hasPermission(ctx, 'billing:read') ? (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={tenantRoutes(slug).settings.plan}>{t('team.seePlan')}</Link>
+                    </Button>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <InviteForm action={inviteMemberAction.bind(null, slug)} roles={roles} />
+            )}
           </CardContent>
         </Card>
       ) : null}

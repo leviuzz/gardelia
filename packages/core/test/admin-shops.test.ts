@@ -119,14 +119,17 @@ describe('l’elenco delle fiorerie', () => {
     });
 
     // Il piano registrato compare nell'elenco.
-    await changePlatformShopPlan(ctx, created[1]!.tenantId, { planCode: 'PLUS', status: 'PILOT' });
+    await changePlatformShopPlan(ctx, created[1]!.tenantId, {
+      planCode: 'PROFESSIONAL',
+      status: 'PILOT',
+    });
     const withPlan = await listPlatformShops(ctx, {
       q: created[1]!.slug,
       status: null,
       mode: null,
       page: 1,
     });
-    expect(withPlan.items[0]?.plan).toEqual({ code: 'PLUS', status: 'PILOT', until: null });
+    expect(withPlan.items[0]?.plan).toEqual({ code: 'PROFESSIONAL', status: 'PILOT', until: null });
   });
 });
 
@@ -141,7 +144,7 @@ describe('la scheda di una fioreria', () => {
     await createCatalogItem(b.owner, itemInput({ name: 'Rosa de B' }));
     await createCatalogItem(b.owner, itemInput({ name: 'Tulipán de B' }));
     await changePlatformShopPlan(ctx, a.tenant.tenantId, {
-      planCode: 'PLUS',
+      planCode: 'PROFESSIONAL',
       status: 'PILOT',
       until: '',
       note: 'Piloto Aguascalientes',
@@ -169,8 +172,11 @@ describe('la scheda di una fioreria', () => {
       status: 'ACTIVE',
       mode: 'DEMO',
       deleteAfter: null,
-      plan: { planCode: 'PLUS', subscription: { planCode: 'PLUS', status: 'PILOT' } },
-      imageCredits: { includedLimit: 25, includedUsed: 0, extraGranted: 7, extraRemaining: 7 },
+      plan: {
+        planCode: 'PROFESSIONAL',
+        subscription: { planCode: 'PROFESSIONAL', status: 'PILOT' },
+      },
+      imageCredits: { includedLimit: 15, includedUsed: 0, extraGranted: 7, extraRemaining: 7 },
       assistantCredits: { purchased: 4, allocated: 0, available: 4 },
       counts: {
         ordersLast30Days: 0,
@@ -201,7 +207,7 @@ describe('la scheda di una fioreria', () => {
       });
     }
     expect(shop.history[2]?.metadata).toMatchObject({
-      planCode: 'PLUS',
+      planCode: 'PROFESSIONAL',
       note: 'Piloto Aguascalientes',
     });
 
@@ -245,7 +251,7 @@ describe('la scheda di una fioreria', () => {
     await expect(getPlatformShop(ctx, missing)).rejects.toBeInstanceOf(NotFoundError);
     await expect(getPlatformShop(ctx, 'no-es-un-id')).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      changePlatformShopPlan(ctx, missing, { planCode: 'PLUS', status: 'PILOT' }),
+      changePlatformShopPlan(ctx, missing, { planCode: 'PROFESSIONAL', status: 'PILOT' }),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
       grantPlatformShopCredits(ctx, missing, { feature: 'BOUQUET_PREVIEW', units: '1' }),
@@ -263,7 +269,7 @@ describe('piano e crediti dal pannello', () => {
     ).rejects.toMatchObject({ fieldErrors: { planCode: 'invalid_option' } });
     await expect(
       changePlatformShopPlan(ctx, tenantId, {
-        planCode: 'PLUS',
+        planCode: 'PROFESSIONAL',
         status: 'PILOT',
         until: '2020-01-01',
       }),
@@ -273,12 +279,12 @@ describe('piano e crediti dal pannello', () => {
     ).rejects.toBeInstanceOf(ValidationError);
 
     const result = await changePlatformShopPlan(ctx, tenantId, {
-      planCode: 'PLUS',
+      planCode: 'PROFESSIONAL',
       status: 'ACTIVE',
       until: '2099-03-31',
       note: 'Pagado en transferencia',
     });
-    expect(result).toMatchObject({ planCode: 'PLUS', status: 'ACTIVE', previous: null });
+    expect(result).toMatchObject({ planCode: 'PROFESSIONAL', status: 'ACTIVE', previous: null });
     // «Fino al» finisce alle 23:59:59 di Città del Messico.
     expect(result.currentPeriodEnd?.toISOString()).toBe('2099-04-01T05:59:59.999Z');
     const credits = await grantPlatformShopCredits(ctx, tenantId, {
@@ -299,7 +305,7 @@ describe('piano e crediti dal pannello', () => {
       ipAddress: '203.0.113.7',
       metadata: {
         via: 'platform-panel',
-        planCode: 'PLUS',
+        planCode: 'PROFESSIONAL',
         status: 'ACTIVE',
         note: 'Pagado en transferencia',
         previousPlanCode: null,

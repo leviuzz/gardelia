@@ -28,7 +28,8 @@ Prodotto, nell'ordine di `docs/V1_SCOPE.md` §5:
 5. Abbonamenti dei clienti e Floral Care.
 6. Report.
 7. Impostazioni della fioreria ed email ai clienti e al team.
-8. Abbonamento a pagamento **sui livelli Esencial e Profesional** (D-23) e pannello della piattaforma.
+8. Abbonamento a pagamento **sui livelli** (D-23; i livelli sono nel codice dal 01/12, ADR-102) e
+   pannello della piattaforma (fatto, ADR-099).
 9. Privacy nell'app.
 10. Rifinitura, prova con i tester, Diseñador con foto vere.
 
@@ -110,8 +111,9 @@ dipendenze nella CI. Le quattro cose da aggiungere (le prime due fatte):
 
 **Prodotto e regole:**
 
-- **Piani:** livelli Esencial e Profesional riaccesi (`PLAN_FEATURES_ENFORCED`, D-23 e D-29) e
-  pagamento con carta in modalità reale, dopo aver deciso chi incassa (O-02).
+- **Piani:** fase di prova spenta (`PLAN_FEATURES_ENFORCED = true`: senza piano vale l'Esencial,
+  «Pilota» resta per chi deve avere tutto; D-29, ADR-102) e pagamento con carta in modalità reale,
+  dopo aver deciso chi incassa (O-02).
 - **Testi legali** definitivi dopo l'avvocato (O-07):
   - via il riquadro "BORRADOR";
   - nuova versione registrata con ogni ordine;
@@ -130,7 +132,8 @@ dipendenze nella CI. Le quattro cose da aggiungere (le prime due fatte):
 
 ## Tappa 1 — Lancio ad Aguascalientes
 
-- Livelli **Esencial** e **Profesional**, crediti AI, utenti extra.
+- Livelli **Esencial** e **Profesional** (e il **Premium**, se il founder lo conferma: ADR-102),
+  crediti AI, utenti extra.
 - Precio de fundador per i primi 20 fioristi (PROPOSTO).
 - Si misura: quanti provano e restano, quale livello scelgono, quanto usano l'AI.
 
@@ -138,7 +141,7 @@ dipendenze nella CI. Le quattro cose da aggiungere (le prime due fatte):
 
 ## Tappa 2 — Primi add-on
 
-- **Studio** (foto degli ambienti): con lui apre il livello **Premium**.
+- **Studio** (foto degli ambienti): nel livello **Premium** (che oggi ha «Disegna il tuo ramo»).
 - **Diseñador pubblico**: il cliente compone il ramo sul sito del fiorista.
 - **Pagamenti online** dei clienti delle fiorerie, con fee dell'1–2% (D-24).
 - **WhatsApp automatico** a consumo, **più sedi**, notifiche sul telefono.

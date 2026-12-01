@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /**
  * Fase di prova (D-29): ogni fioreria ha tutte le funzioni; le anteprime con IA si generano con
- * quelle incluse nel piano assegnato (la demo ha Plus) o con i crediti, che si comprano su WhatsApp.
+ * quelle incluse nel piano assegnato (la demo ha il Profesional in «Pilota») o con i crediti, che si comprano su WhatsApp.
  */
 test.describe('piano (fioreria demo in pilota)', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });
@@ -12,9 +12,12 @@ test.describe('piano (fioreria demo in pilota)', () => {
     await page.getByRole('link', { name: /Plan y funciones/ }).click();
     await expect(page).toHaveURL(/\/settings\/plan$/);
     await expect(page.getByTestId('current-plan')).toHaveText('Todo incluido');
-    const builder = page.getByRole('listitem').filter({ hasText: 'Diseñador de ramos' });
-    await expect(builder.getByText('Incluido')).toBeVisible();
-    const ai = page.getByRole('listitem').filter({ hasText: 'Vistas previas con IA' });
+    // Le righe delle funzioni (il confronto dei livelli ha le sue liste con gli stessi nomi).
+    const builder = page.getByTestId('plan-feature-bouquetBuilder');
+    await expect(builder).toContainText('Diseñador de ramos');
+    await expect(builder.getByText('Incluido', { exact: true })).toBeVisible();
+    const ai = page.getByTestId('plan-feature-aiPreviews');
+    await expect(ai).toContainText('Vistas previas con IA');
     await expect(ai.getByText('Con créditos')).toBeVisible();
     await expect(page.getByTestId('ai-usage')).toContainText('Vistas previas con IA este mes');
     await expect(page.getByRole('link', { name: 'Comprar créditos por WhatsApp' })).toHaveAttribute(
@@ -32,11 +35,16 @@ test.describe('piano (fioreria senza abbonamento)', () => {
   }) => {
     await page.goto('/app/flores-del-valle/settings/plan');
     await expect(page.getByTestId('current-plan')).toHaveText('Todo incluido');
-    for (const feature of ['Diseñador de ramos', 'Inventario']) {
+    for (const feature of ['bouquetBuilder', 'inventory', 'floralCare', 'storefrontDesigner']) {
       await expect(
-        page.getByRole('listitem').filter({ hasText: feature }).getByText('Incluido'),
+        page.getByTestId(`plan-feature-${feature}`).getByText('Incluido', { exact: true }),
       ).toBeVisible();
     }
+    // Il confronto dice cosa succede dopo la fase di prova, senza «Tu nivel».
+    await expect(page.getByTestId('plan-compare').getByRole('heading', { level: 3 })).toHaveCount(
+      3,
+    );
+    await expect(page.getByTestId('plan-compare')).not.toContainText('Tu nivel');
     await expect(page.getByTestId('ai-usage')).toContainText(
       'No tienes créditos para vistas previas con IA.',
     );

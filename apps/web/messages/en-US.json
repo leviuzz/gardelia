@@ -262,7 +262,11 @@
       "ai_paused": "AI images are paused: try again later.",
       "tenant_not_active": "Only an active shop can be suspended.",
       "tenant_not_suspended": "The shop isn’t suspended.",
-      "tenant_owner_suspended": "One of your shops is suspended: meanwhile you can’t open another one."
+      "tenant_owner_suspended": "One of your shops is suspended: meanwhile you can’t open another one.",
+      "team_full": "You already have all the users of your tier (pending invitations count): to add one, move to a higher tier or ask for an extra user.",
+      "plan_change_care_contracts": "The new tier doesn’t include Floral Care and this shop has active Floral Care contracts: end them first.",
+      "plan_change_delivery_subscriptions": "The new tier doesn’t include «Flowers every week» and this shop has active subscriptions: end them first.",
+      "service_weekly_not_included": "«Flowers every week» comes with the Profesional tier, together with Floral Care."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -1291,7 +1295,7 @@
       "offerFlowers": "Choose flowers in the Catalog",
       "withoutPhoto": "{count, plural, one {# offered item has no photo: customers don't see it.} other {# offered items have no photo: customers don't see them.}}",
       "withoutCutout": "{count, plural, one {# offered flower has no photo with the background removed yet: with it the sketch isn't drawn (the customer orders from the recipe).} other {# offered flowers have no photo with the background removed yet: with them the sketch isn't drawn (the customer orders from the recipe).}}",
-      "planMissing": "Your plan doesn't include the Bouquet designer: your customers don't see «Design your bouquet». Here you can only turn it off."
+      "planMissing": "Your tier doesn’t include «Design your bouquet» (it comes with {plan}): your customers don’t see it. Here you can only turn it off."
     }
   },
   "publicStore": {
@@ -1941,7 +1945,7 @@
       "readOnly": "Your role lets you view the catalog, not change it.",
       "archivedNotice": "This product is archived.",
       "builderEnabled": "Available in the bouquet designer",
-      "builderEnabledHint": "It can be chosen when building custom bouquets in the designer (Plus plan).",
+      "builderEnabledHint": "It can be chosen when building custom bouquets in the designer.",
       "online": "Show in my online shop",
       "onlineHint": "It appears on your public page with its photo and price.",
       "prepMinutesHint": "Used to estimate the day's work in Today's production.",
@@ -2120,6 +2124,7 @@
       "offeredBadge": "Offered",
       "notOfferedBadge": "Not offered",
       "subtitle": "Your customers can choose it when they put together their own bouquet in your online store.",
+      "planMissing": "Your tier doesn’t include «Design your bouquet» (it comes with {plan}): your customers don’t see this item there. Here you can only remove it.",
       "problem": {
         "designer_item_type": "Only flowers, foliage, paper, vases and accessories can be offered.",
         "designer_item_archived": "It's archived: restore it to offer it.",
@@ -2366,7 +2371,10 @@
     "deactivated": "Member deactivated",
     "reactivated": "Member reactivated",
     "rolesHelp": "What each role can do",
-    "memberActions": "Actions for {name}"
+    "memberActions": "Actions for {name}",
+    "seats": "Users: {used} of {limit} (pending invitations count).",
+    "seatsFull": "You already have all the users of your tier: to add one, move to a higher tier or ask for an extra user.",
+    "seePlan": "See my plan"
   },
   "invite": {
     "title": "Invitation to {shop}",
@@ -3773,11 +3781,14 @@
   },
   "plans": {
     "title": "Plan and features",
-    "subtitle": "What your shop’s plan includes.",
-    "current": "Your plan",
+    "subtitle": "What your shop’s tier includes.",
+    "current": "Your tier",
     "names": {
       "BASIC": "Basic",
-      "PLUS": "Plus"
+      "PLUS": "Plus",
+      "ESSENTIAL": "Esencial",
+      "PROFESSIONAL": "Profesional",
+      "PREMIUM": "Premium"
     },
     "statuses": {
       "PILOT": "Pilot",
@@ -3787,8 +3798,8 @@
     },
     "validUntil": "Valid until {date}.",
     "noEndDate": "No end date.",
-    "defaultPlan": "The base plan for every shop.",
-    "lapsed": "Your {plan} plan is no longer active: you now have the {fallback} features.",
+    "defaultPlan": "Base tier for every shop.",
+    "lapsed": "Your {plan} tier is no longer active: you now have the features of {fallback}.",
     "features": {
       "catalog": {
         "title": "Catalog, recipes, and costs",
@@ -3812,11 +3823,29 @@
       },
       "aiPreviewsSoon": {
         "body": "Illustrative bouquet images to share with your customer."
+      },
+      "orders": {
+        "title": "Orders, deliveries and online store",
+        "body": "Counter orders and orders from your online store, delivery calendar, recorded payments, services in the store and reviews."
+      },
+      "floralCare": {
+        "title": "Floral Care and «Flowers every week»",
+        "body": "Plant care contracts with their visits and your customers’ subscriptions with each week’s order. The Plant assistant uses credits."
+      },
+      "storefrontDesigner": {
+        "title": "«Design your bouquet» for your customers",
+        "body": "Your customers build their bouquet in your online store with the flowers you offer and order it."
+      },
+      "teamLimit": {
+        "body": "{limit, plural, one {# user, owner included} other {Up to # users, owner included}}: you use {used} (pending invitations count)."
+      },
+      "teamUnlimited": {
+        "body": "Invite your team with owner, manager, or staff permissions: no user limit during the trial."
       }
     },
     "featureStates": {
       "included": "Included",
-      "upgrade": "Available in Plus",
+      "upgrade": "In {plan}",
       "soon": "Coming soon",
       "credits": "With credits"
     },
@@ -3834,7 +3863,22 @@
     "credits": "{count, plural, =0 {You have no credits for AI previews.} one {You have # credit left for AI previews.} other {You have # credits left for AI previews.}}",
     "creditsWhatsapp": "Buy credits on WhatsApp",
     "creditsWhatsappText": "Hi, I would like to buy credits for the AI previews of {shop}.",
-    "creditsNoContact": "To buy credits, write to the {product} team."
+    "creditsNoContact": "To buy credits, write to the {product} team.",
+    "pilotLabel": "Pilot",
+    "compare": {
+      "title": "Compare tiers",
+      "description": "What each tier includes. To change tier or add users, write to the {product} team.",
+      "current": "Your tier",
+      "users": "{count, plural, one {# user} other {# users}}",
+      "images": "{count, plural, =0 {No AI images included} one {# AI image per month} other {# AI images per month}}",
+      "all": "Customers, catalog, quotes, orders, deliveries and online store",
+      "included": "Included",
+      "notIncluded": "Not included",
+      "whatsapp": "Write to us on WhatsApp",
+      "whatsappText": "Hi, I’d like to change the tier of {shop} (or add users).",
+      "noContact": "To change tier, write to the {product} team.",
+      "extraUsers": "{count, plural, one {+ # extra user} other {+ # extra users}}"
+    }
   },
   "builder": {
     "title": "Bouquet designer",
@@ -3853,7 +3897,7 @@
       "title": "The bouquet designer is included in {plan}",
       "body": "Build custom bouquets with the price calculated instantly and turn them into quotes with the exact recipe.",
       "ownerHint": "Check your plan to see how to activate it.",
-      "teamHint": "Ask the shop’s owner to activate the Plus plan.",
+      "teamHint": "Ask the shop’s owner to change tier.",
       "seePlan": "See my plan"
     },
     "editor": {
@@ -7163,6 +7207,8 @@
     "noDescription": "No description",
     "careNotReady": "To add it to your store, first save your rates and at least one visit slot.",
     "goToCare": "Go to Floral Care",
+    "weeklyNotIncluded": "«Weekly flowers» comes with {plan}, together with Floral Care: with your tier your customers don’t see it.",
+    "seePlan": "See my plan",
     "edit": "Edit",
     "publish": "Add to store",
     "unpublish": "Remove from store",
@@ -7813,19 +7859,24 @@
         "untilHint": "Optional: leave it empty for a plan with no end date.",
         "changed": "Plan changed",
         "cardTitle": "Plan and features",
-        "allIncluded": "Trial phase: every feature included except AI images (with credits).",
+        "allIncluded": "All features included (trial phase or «Pilot»), except AI images: the tier’s and the credits.",
         "effective": "Plan in use: {plan}",
         "subscription": "Assigned: {plan} · {status},",
         "until": "until {date}",
         "noEnd": "no end date",
         "lapsed": "no longer valid",
-        "none": "Never assigned: the base plan applies.",
+        "none": "Never assigned: during the trial phase it has every feature; afterwards Esencial applies.",
         "features": {
           "bouquetBuilder": "Designer",
           "inventory": "Inventory",
-          "floralCare": "Floral Care"
+          "floralCare": "Floral Care",
+          "storefrontDesigner": "«Design your bouquet»"
         },
-        "aiPerMonth": "{count, plural, =0 {No AI images included} one {# AI image a month} other {# AI images a month}}"
+        "aiPerMonth": "{count, plural, =0 {No AI images included} one {# AI image a month} other {# AI images a month}}",
+        "extraUsersLabel": "Extra users",
+        "extraUsersHint": "On top of the tier’s users (0–50); empty means 0.",
+        "seats": "Users: {used} of {limit} ({included} in the tier + {extra} extra)",
+        "seatsUnlimited": "Users: {used}, no limit (all features included)."
       },
       "credits": {
         "add": "Add credits",

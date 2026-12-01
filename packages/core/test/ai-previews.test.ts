@@ -99,7 +99,7 @@ async function withPlus(shop: TestShop): Promise<TestShop> {
   await assignTenantPlan({
     operatorEmail,
     tenantSlug: shop.tenant.slug,
-    planCode: 'PLUS',
+    planCode: 'PROFESSIONAL',
     status: 'PILOT',
   });
   return shop;
@@ -216,7 +216,7 @@ describe('generazione, cache e consumo', () => {
     const kit = await createKit();
     const first = await save(kit, 12);
     const before = await getAiQuota(kit.shop.owner);
-    expect(before).toMatchObject({ includedLimit: 25, includedUsed: 0, remaining: 25 });
+    expect(before).toMatchObject({ includedLimit: 15, includedUsed: 0, remaining: 15 });
 
     const queued = await requestBouquetPreview(kit.shop.owner, first.id);
     expect(queued).toMatchObject({ status: 'QUEUED', reused: false, simulated: false });
@@ -230,7 +230,7 @@ describe('generazione, cache e consumo', () => {
     expect(await runOnce(kit)).toBe('succeeded');
     const state = await getBouquetPreview(kit.shop.owner, first.id);
     expect(state.preview).toMatchObject({ jobId: queued.jobId, status: 'SUCCEEDED' });
-    expect(state.quota).toMatchObject({ includedUsed: 1, includedRemaining: 24 });
+    expect(state.quota).toMatchObject({ includedUsed: 1, includedRemaining: 14 });
     const image = await getAiPreviewImage(kit.shop.owner, queued.jobId);
     expect(image.contentType).toBe('image/png');
     expect(image.bytes.length).toBeGreaterThan(0);
@@ -625,7 +625,7 @@ describe('quota, pacchetti e tetto di spesa', () => {
     const kit = await createKit();
     await withSystemContext(db, { reason: 'test: consuma la quota del mese' }, (tx) =>
       tx.aiJob.createMany({
-        data: Array.from({ length: 25 }, (_, index) => ({
+        data: Array.from({ length: 15 }, (_, index) => ({
           tenantId: kit.shop.tenant.tenantId,
           feature: 'BOUQUET_PREVIEW' as const,
           status: 'SUCCEEDED' as const,

@@ -191,7 +191,7 @@ ricomponi `DATABASE_URL`.
 Se qualcosa manca o è sbagliato, l'app non parte e i log di Vercel (**Logs**) elencano le
 variabili da sistemare.
 
-## 8. Il tuo account e il piano Plus
+## 8. Il tuo account e il piano
 
 1. **Registrati e crea la fioreria:** apri l'app, registrati con **la stessa email del tuo account
    Resend**, conferma l'email e crea la tua fioreria. L'indirizzo diventa
@@ -201,8 +201,12 @@ variabili da sistemare.
 3. **Diventa amministratore della piattaforma:** su GitHub **Actions → Operazioni di
    piattaforma → Run workflow**, operazione `bootstrap-admin`, la tua email. Funziona una volta
    sola.
-4. **Attiva il piano Plus:** lo stesso workflow, operazione `assign-plan`, la tua email,
-   l'indirizzo della fioreria, piano `PLUS`, stato `PILOT`.
+4. **Attiva il piano:** lo stesso workflow, operazione `assign-plan`, la tua email, l'indirizzo
+   della fioreria, livello `PROFESSIONAL` (o `PREMIUM` per «Disegna il tuo ramo»), stato `PILOT`
+   (tutte le funzioni). Per vedere un livello come lo vedranno le fiorerie scegli lo stato `ACTIVE`:
+   valgono le sue funzioni e i suoi utenti anche nella fase di prova (ADR-102). Gli utenti extra
+   (0–50) vanno nel campo «Quanti crediti»; vuoto, restano quelli di prima. Lo stesso si fa dal
+   pannello: Fiorerie → la fioreria → «Cambia piano».
 5. **Prova il Diseñador:** aggiungi le foto dei fiori (scontorno automatico), crea un ramo e genera
    la foto realistica.
 6. **Dati di prova (facoltativo):** per provare con un negozio pieno: 23 clienti con le loro date

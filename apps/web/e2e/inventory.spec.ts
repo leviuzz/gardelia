@@ -5,7 +5,7 @@ import { createProduct } from './support/catalog';
  * Inventario (ADR-060): si comincia a controllare un fiore dalla sua scheda del catalogo, si
  * registrano uso, merma (con la conferma quando non basta), conteggio e un'anulación; il clic
  * proposto cambia la disponibilità nel catalogo. Lo staff vede le quantità senza costi né azioni;
- * una fioreria senza Plus vede l'invito all'upgrade. Apartados (ADR-062): la merce apartada esce
+ * una fioreria senza l'inventario nel livello vede l'invito all'upgrade. Apartados (ADR-062): la merce apartada esce
  * dal disponibile, "Usar" scarica quanto si è usato davvero, "Liberar" la restituisce. Ramos
  * (ADR-063): quanti se ne possono fare, "Registrar ramos hechos", avvisi nel pannello e riepilogo.
  */
@@ -318,7 +318,7 @@ test.describe.serial('inventario', () => {
     test('l’inventario si usa anche senza abbonamento', async ({ page }) => {
       await page.goto('/app/flores-del-valle/inventory');
       await expect(page.getByRole('heading', { name: 'Inventario', level: 1 })).toBeVisible();
-      await expect(page.getByText('El inventario está incluido en Gardelia Plus')).toHaveCount(0);
+      await expect(page.getByText(/^El inventario está incluido en Gardelia/)).toHaveCount(0);
     });
   });
 });

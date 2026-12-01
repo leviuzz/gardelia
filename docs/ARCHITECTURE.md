@@ -491,23 +491,32 @@ principi a livello di servizi e ruoli (TEN-01).
 
 ## 6. Dati (Sprint 0 + Sprint 1)
 
-| Area       | Modelli                                                               | Stato                                                       |
-| ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Identità   | User, Session, Account, Verification, RateLimit, TwoFactor            | completo; verifica in due passaggi (ADR-077)                |
-| Tenancy    | Tenant, Location, Membership, Invitation, AuditLog                    | completo                                                    |
-| Catalogo   | CanonicalFlower, CatalogItem, BouquetRecipe, BouquetRecipeLine        | completo; foto con scontorno automatico (ADR-029, ADR-033)  |
-| CRM        | Customer, CustomerAddress, CustomerOccasion, CustomerImport           | completo; import da CSV con bozza e anteprima (ADR-070)     |
-| Preventivi | Quote, QuoteLine (`CATALOG_ITEM`, `CUSTOM`, `BUILDER`), TenantCounter | completo (ordini nello Sprint 3)                            |
-| Piani      | SaasPlan (globale), TenantSubscription                                | v0: assegnazione manuale da CLI, nessun pagamento (ADR-021) |
-| Builder    | BouquetConfiguration, BouquetConfigurationLine                        | deterministico (ADR-023); anteprime AI nello Sprint 2       |
-| AI         | AiJob (coda di anteprime e scontorni), AiCreditGrant                  | pipeline completa; provider fal.ai/Nano Banana 2 (ADR-026)  |
-| Inventario | InventoryItem, InventoryEntry, InventoryMovement, Reservation         | giacenze, movimenti, apartados (ADR-060…062)                |
+| Area       | Modelli                                                               | Stato                                                      |
+| ---------- | --------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Identità   | User, Session, Account, Verification, RateLimit, TwoFactor            | completo; verifica in due passaggi (ADR-077)               |
+| Tenancy    | Tenant, Location, Membership, Invitation, AuditLog                    | completo                                                   |
+| Catalogo   | CanonicalFlower, CatalogItem, BouquetRecipe, BouquetRecipeLine        | completo; foto con scontorno automatico (ADR-029, ADR-033) |
+| CRM        | Customer, CustomerAddress, CustomerOccasion, CustomerImport           | completo; import da CSV con bozza e anteprima (ADR-070)    |
+| Preventivi | Quote, QuoteLine (`CATALOG_ITEM`, `CUSTOM`, `BUILDER`), TenantCounter | completo (ordini nello Sprint 3)                           |
+| Piani      | SaasPlan (globale), TenantSubscription                                | livelli e utenti extra, dal pannello o dalla CLI (ADR-102) |
+| Builder    | BouquetConfiguration, BouquetConfigurationLine                        | deterministico (ADR-023); anteprime AI nello Sprint 2      |
+| AI         | AiJob (coda di anteprime e scontorni), AiCreditGrant                  | pipeline completa; provider fal.ai/Nano Banana 2 (ADR-026) |
+| Inventario | InventoryItem, InventoryEntry, InventoryMovement, Reservation         | giacenze, movimenti, apartados (ADR-060…062)               |
 
 Flusso del valore (Sprint 1): **catalogo** (prezzi, costi, disponibilità, flag Builder) →
 **Builder** (`priceBouquet`, stessa funzione in browser e server) → **preventivo** (riga `BUILDER`
 con distinta esatta e prezzi del momento) → stampa/PDF o WhatsApp; il cliente del **CRM** è
 obbligatorio per il preventivo. I servizi delle funzioni a pagamento chiamano `requireEntitlement`
 dopo `requirePermission`.
+
+Livelli del piano (ADR-102): `resolvePlan` (`core/src/services/billing.ts`) legge l'abbonamento e
+decide per fioreria con `allFeaturesIncluded` (senza abbonamento valido o con «Pilota» tutto, finché
+dura la fase di prova; con «Attivo» o «Prova» le funzioni del livello); gli entitlements effettivi
+servono a `requireEntitlement`, il limite degli utenti (`seatLimit`: livello più extra) a
+`inviteMember` e alla riattivazione, che contano sotto `lockTeamSeatsTx` (lock della fioreria). Un
+cambio di livello che toglie Floral Care si ferma con contratti o abbonamenti attivi
+(`planChangeBlockers`, nel pannello e nella CLI). Il catalogo dei livelli (`getPlanCatalog`) serve
+alla pagina «Piano e funzioni» e agli avvisi (`lowestPlanWith`).
 
 Anteprime AI (Sprint 2, ADR-024/025): il Diseñador chiede l'anteprima del disegno **salvato** →
 il servizio calcola la descrizione del ramo (solo composizione) e la sua impronta → se la stessa

@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getStorefrontServicesSettings, hasPermission } from '@floral/core';
-import { STOREFRONT_SERVICE_LIMITS, minorToDecimalString, type CurrencyCode } from '@floral/domain';
+import {
+  BRAND,
+  STOREFRONT_SERVICE_LIMITS,
+  minorToDecimalString,
+  type CurrencyCode,
+} from '@floral/domain';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import { PrivateImage } from '@/components/common/private-image';
 import { ActionButton } from '@/components/form/action-button';
@@ -14,6 +19,7 @@ import { RemovePhotoButton } from '@/components/photos/photo-upload-parts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { upgradePlanCode } from '@/lib/plan-tiers';
 import { publicStoreRoutes, tenantRoutes } from '@/lib/routes';
 import { storefrontServiceKey, storefrontServiceTarget } from '@/lib/storefront-services';
 import { getTenantContext } from '@/lib/tenant';
@@ -56,6 +62,10 @@ export default async function StoreServicePage({
   const custom = service.kind === 'CUSTOM';
   const name = service.name ?? t(`serviceNames.${service.kind}`);
   const careBlocked = service.kind === 'CARE' && !settings.careReady && !service.isPublished;
+  // «Fiori ogni settimana» vuole Floral Care nel livello (ADR-102): fuori, si può solo togliere.
+  const weeklyBlocked = service.kind === 'WEEKLY' && !settings.weeklyIncluded;
+  const weeklyPlan = weeklyBlocked ? await upgradePlanCode(ctx, 'floralCare') : null;
+  const publishBlocked = careBlocked || (weeklyBlocked && !service.isPublished);
   const remaining = STOREFRONT_SERVICE_LIMITS.photos - service.photos.length;
 
   return (
@@ -98,6 +108,21 @@ export default async function StoreServicePage({
               </Link>
             </p>
           ) : null}
+          {weeklyBlocked ? (
+            <p className="w-full text-sm text-muted-foreground" data-testid="service-weekly-plan">
+              {t('storeServices.weeklyNotIncluded', {
+                plan: `${BRAND.productName} ${t(`plans.names.${weeklyPlan ?? 'PROFESSIONAL'}`)}`,
+              })}{' '}
+              {hasPermission(ctx, 'billing:read') ? (
+                <Link
+                  href={routes.settings.plan}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {t('storeServices.seePlan')}
+                </Link>
+              ) : null}
+            </p>
+          ) : null}
           <ActionButton
             action={setStorefrontServicePublishedAction.bind(
               null,
@@ -106,7 +131,7 @@ export default async function StoreServicePage({
               !service.isPublished,
             )}
             variant={service.isPublished ? 'outline' : 'default'}
-            disabled={careBlocked}
+            disabled={publishBlocked}
             icon={service.isPublished ? <EyeOff /> : <Eye />}
             data-testid="service-publish"
           >

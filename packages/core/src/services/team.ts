@@ -5,7 +5,10 @@
  *  - solo OWNER/MANAGER vedono il team e invitano; il MANAGER può invitare solo STAFF;
  *  - solo l'OWNER cambia ruoli e disattiva membri, mai su sé stesso;
  *  - deve restare sempre almeno un OWNER attivo (lock sulle righe per evitare race);
- *  - un invito vale 7 giorni, è legato all'email e il token in chiaro esiste solo nell'email.
+ *  - un invito vale 7 giorni, è legato all'email e il token in chiaro esiste solo nell'email;
+ *  - gli utenti del livello (ADR-102): membri attivi e inviti in attesa non superano il limite
+ *    (livello più utenti extra; nessun limite con tutto incluso). Un invito già mandato resta
+ *    valido; un membro sospeso libera il posto e per riattivarlo serve un posto.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -25,11 +28,14 @@ import {
   inviteMemberSchema,
   isUuid,
   normalizeEmail,
+  seatsFull,
+  seatsUsed,
   toFieldErrors,
 } from '@floral/domain';
 import { notFound, recordAudit } from '../audit';
 import { requirePermission } from '../authorization';
 import type { RequestMeta, TenantContext } from '../context';
+import { tenantPlanTx } from './billing';
 import { invitationEmail } from '../email-templates';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { logger } from '../logger';
@@ -59,9 +65,55 @@ export interface PendingInvitation {
   readonly createdAt: Date;
 }
 
+/** I posti della squadra: usati (membri attivi e inviti in attesa) e limite (null = nessuno). */
+export interface TeamSeats {
+  readonly used: number;
+  readonly limit: number | null;
+}
+
 export interface TeamOverview {
   readonly members: readonly TeamMember[];
   readonly invitations: readonly PendingInvitation[];
+  readonly seats: TeamSeats;
+}
+
+/**
+ * Lock dei posti della squadra, per fioreria: due inviti (o un invito e una riattivazione) insieme
+ * non passano il limite. Si prende per primo, prima dei lock sulle righe dei membri.
+ */
+async function lockTeamSeatsTx(tx: TransactionClient, tenantId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('floral:team-seats'), hashtext(${tenantId}))`;
+}
+
+async function teamSeatsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  now: Date,
+  exceptInvitationEmail?: string,
+): Promise<TeamSeats> {
+  const plan = await tenantPlanTx(tx, tenantId, now);
+  const activeMembers = await tx.membership.count({ where: { tenantId, status: 'ACTIVE' } });
+  const pendingInvitations = await tx.invitation.count({
+    where: {
+      tenantId,
+      status: 'PENDING',
+      expiresAt: { gt: now },
+      // Un invito nuovo alla stessa email sostituisce quello in attesa: non conta due volte.
+      ...(exceptInvitationEmail ? { email: { not: exceptInvitationEmail } } : {}),
+    },
+  });
+  return { used: seatsUsed({ activeMembers, pendingInvitations }), limit: plan.seatLimit };
+}
+
+/** Un posto in più per un invito o una riattivazione, dentro il lock dei posti. */
+async function assertSeatAvailableTx(
+  tx: TransactionClient,
+  tenantId: string,
+  now: Date,
+  exceptInvitationEmail?: string,
+): Promise<void> {
+  const seats = await teamSeatsTx(tx, tenantId, now, exceptInvitationEmail);
+  if (seatsFull(seats.limit, seats.used)) throw new ConflictError('team_full');
 }
 
 export async function getTeam(ctx: TenantContext): Promise<TeamOverview> {
@@ -80,7 +132,9 @@ export async function getTeam(ctx: TenantContext): Promise<TeamOverview> {
       include: { invitedBy: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
     });
+    const seats = await teamSeatsTx(tx, ctx.tenantId, new Date());
     return {
+      seats,
       members: members.map((m) => ({
         membershipId: m.id,
         userId: m.user.id,
@@ -101,6 +155,12 @@ export async function getTeam(ctx: TenantContext): Promise<TeamOverview> {
       })),
     };
   });
+}
+
+/** I posti della squadra contro il limite del livello (pagina «Piano e funzioni», ADR-102). */
+export async function getTeamSeats(ctx: TenantContext): Promise<TeamSeats> {
+  requirePermission(ctx, 'members:read');
+  return withTenantContext(getDb(), ctx, (tx) => teamSeatsTx(tx, ctx.tenantId, new Date()));
 }
 
 export interface InviteDeps {
@@ -139,6 +199,8 @@ export async function inviteMember(
       });
       if (membership?.status === 'ACTIVE') throw new ConflictError('already_member');
     }
+    await lockTeamSeatsTx(tx, ctx.tenantId);
+    await assertSeatAvailableTx(tx, ctx.tenantId, new Date(), email);
 
     // Un nuovo invito sostituisce quello eventualmente in attesa (indice univoco parziale).
     await tx.invitation.updateMany({
@@ -271,6 +333,7 @@ export async function setMemberActive(
   if (membershipId === ctx.membershipId) throw new ConflictError('self_change');
 
   const found = await withTenantContext(getDb(), ctx, async (tx) => {
+    await lockTeamSeatsTx(tx, ctx.tenantId);
     const owners = await lockActiveOwners(tx, ctx.tenantId);
     const membership = await loadMembershipForUpdate(tx, ctx, membershipId);
     if (!membership) return false;
@@ -279,6 +342,7 @@ export async function setMemberActive(
     if (!active && membership.role === 'OWNER' && owners.length <= 1) {
       throw new ConflictError('last_owner');
     }
+    if (active) await assertSeatAvailableTx(tx, ctx.tenantId, new Date());
     await tx.membership.update({
       where: { id: membership.id },
       data: { status: targetStatus, deactivatedAt: active ? null : new Date() },

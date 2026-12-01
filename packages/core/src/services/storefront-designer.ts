@@ -97,7 +97,7 @@ export async function getStoreDesignerSettings(
     }
     return {
       enabled: store?.designerEnabled ?? false,
-      included: entitlements.bouquetBuilder,
+      included: entitlements.storefrontDesigner,
       ordersEnabled: store?.ordersEnabled ?? false,
       laborFeeMinor: tenant.builderLaborFeeMinor,
       currency: ctx.currency,
@@ -120,7 +120,7 @@ export async function updateStoreDesigner(ctx: TenantContext, rawInput: unknown)
   if (!parsed.success) throw new ValidationError(toFieldErrors(parsed.error));
   const input = parsed.data;
   await withTenantContext(getDb(), ctx, async (tx) => {
-    if (input.enabled) await requireEntitlement(ctx, 'bouquetBuilder', tx);
+    if (input.enabled) await requireEntitlement(ctx, 'storefrontDesigner', tx);
     const rows = await tx.$queryRaw<{ designerEnabled: boolean; ordersEnabled: boolean }[]>`
       SELECT "designerEnabled", "ordersEnabled" FROM "OnlineStore"
       WHERE "tenantId" = ${ctx.tenantId}::uuid FOR UPDATE`;
@@ -173,7 +173,7 @@ export async function setCatalogItemsInDesigner(
   const result = await withTenantContext(getDb(), ctx, async (tx) => {
     // Il tetto dei 150: un'accensione alla volta per fioreria.
     if (offered) {
-      await requireEntitlement(ctx, 'bouquetBuilder', tx);
+      await requireEntitlement(ctx, 'storefrontDesigner', tx);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('floral:designer-items'), hashtext(${ctx.tenantId}))`;
     }
     const items = await tx.catalogItem.findMany({

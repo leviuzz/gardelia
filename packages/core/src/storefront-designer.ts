@@ -93,7 +93,9 @@ export async function readStoreDesignerStateTx(
     tenantEntitlementsTx(tx, tenantId),
   ]);
   return {
-    enabled: Boolean(store?.designerEnabled && store.ordersEnabled && entitlements.bouquetBuilder),
+    enabled: Boolean(
+      store?.designerEnabled && store.ordersEnabled && entitlements.storefrontDesigner,
+    ),
     ordersEnabled: Boolean(store?.ordersEnabled),
     laborFeeMinor: tenant.builderLaborFeeMinor,
   };

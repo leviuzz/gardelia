@@ -14,7 +14,7 @@ import {
   ORDER_STATUSES,
   QUOTE_STATUSES,
   isMembershipRole,
-  isPlanCode,
+  isRecordedPlanCode,
   type OrderStatus,
   type QuoteStatus,
 } from '@floral/domain';
@@ -97,7 +97,7 @@ export default async function DashboardPage({ params }: PageProps<'/app/[tenantS
           : isQuoteStatus(statusValue)
             ? t(`quotes.statuses.${statusValue}`)
             : '—',
-      plan: planValue && isPlanCode(planValue) ? t(`plans.names.${planValue}`) : '—',
+      plan: planValue && isRecordedPlanCode(planValue) ? t(`plans.names.${planValue}`) : '—',
       units: metadataNumber(entry.metadata, 'units') ?? 0,
       lines: metadataNumber(entry.metadata, 'lines') ?? 1,
       count: metadataNumber(entry.metadata, 'count') ?? 0,

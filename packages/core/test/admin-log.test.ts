@@ -48,12 +48,15 @@ beforeAll(async () => {
   shop = await createTestShop('Florería Registro');
   // Una scheda aperta, una modifica dal pannello, un codice sbagliato, una modifica da GitHub.
   await getPlatformShop(ctx, shop.tenant.tenantId);
-  await changePlatformShopPlan(ctx, shop.tenant.tenantId, { planCode: 'PLUS', status: 'PILOT' });
+  await changePlatformShopPlan(ctx, shop.tenant.tenantId, {
+    planCode: 'PROFESSIONAL',
+    status: 'PILOT',
+  });
   await checkPlatformStepUp(ctx, '000000', async () => false);
   await assignTenantPlan({
     operatorEmail: admin.email,
     tenantSlug: shop.tenant.slug,
-    planCode: 'PLUS',
+    planCode: 'PROFESSIONAL',
     status: 'ACTIVE',
   });
 });
@@ -74,7 +77,7 @@ describe('il registro della piattaforma', () => {
     for (const row of rows) expect(row.actor).toEqual({ userId: admin.id, email: admin.email });
     const shopRef = { id: shop.tenant.tenantId, slug: shop.tenant.slug, name: 'Florería Registro' };
     expect(rows[0]?.shop).toEqual(shopRef);
-    expect(rows[0]?.metadata).toMatchObject({ planCode: 'PLUS', status: 'ACTIVE' });
+    expect(rows[0]?.metadata).toMatchObject({ planCode: 'PROFESSIONAL', status: 'ACTIVE' });
     // L'evento di sicurezza non parla di una fioreria; la scheda aperta sì (senza esserne una riga).
     expect(rows[1]?.shop).toBeNull();
     expect(rows[3]).toMatchObject({ entityType: 'Tenant', shop: shopRef });

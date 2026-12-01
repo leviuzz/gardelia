@@ -161,7 +161,7 @@ test.describe('Mis ramos (fioreria senza abbonamento)', () => {
     await page.goto('/app/flores-del-valle/builder/references');
     await expect(page.getByRole('button', { name: 'Subir fotos' })).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'El diseñador de ramos está incluido en Gardelia Plus' }),
+      page.getByRole('heading', { name: /^El diseñador de ramos está incluido en Gardelia/ }),
     ).toHaveCount(0);
   });
 });

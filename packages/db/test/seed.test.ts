@@ -43,7 +43,7 @@ describe('seed demo', () => {
       tenants: 2,
       lines: 9,
       owners: 1,
-      subscriptions: ['las-camelias:PLUS:PILOT'],
+      subscriptions: ['las-camelias:PROFESSIONAL:PILOT'],
     });
   });
 });

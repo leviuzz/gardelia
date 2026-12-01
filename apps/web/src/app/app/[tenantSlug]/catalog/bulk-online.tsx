@@ -33,8 +33,11 @@ export function CatalogBulkSelection({
   children,
 }: {
   readonly action: Action;
-  /** «Offri» e «Togli» in «Disegna il tuo ramo» (M9-1): un'azione per pulsante. */
-  readonly designerActions?: { readonly offer: Action; readonly withdraw: Action };
+  /**
+   * «Offri» e «Togli» in «Disegna il tuo ramo» (M9-1): un'azione per pulsante. Senza «Disegna il tuo
+   * ramo» nel livello (ADR-102) c'è solo «Togli».
+   */
+  readonly designerActions?: { readonly offer?: Action; readonly withdraw: Action };
   readonly children: React.ReactNode;
 }) {
   const t = useTranslations('catalog.bulk');
@@ -106,16 +109,18 @@ export function CatalogBulkSelection({
             </Button>
             {designerActions ? (
               <>
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="outline"
-                  formAction={offerAction}
-                  disabled={pending}
-                >
-                  <Flower2 />
-                  {t('offer')}
-                </Button>
+                {designerActions.offer ? (
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="outline"
+                    formAction={offerAction}
+                    disabled={pending}
+                  >
+                    <Flower2 />
+                    {t('offer')}
+                  </Button>
+                ) : null}
                 <Button
                   type="submit"
                   size="sm"
