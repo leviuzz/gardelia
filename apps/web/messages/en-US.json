@@ -6726,7 +6726,7 @@
       "since": "Since {date}",
       "lastSeen": "last used {date}",
       "revoke": "Sign out",
-      "revokeNamed": "Sign out {device}",
+      "revokeNamed": "Sign out of {device}",
       "revokeOthers": "Sign out of other devices",
       "revokeOthersTitle": "Sign out of other devices?",
       "revokeOthersBody": "Only this device stays signed in. The others will need to sign in again.",

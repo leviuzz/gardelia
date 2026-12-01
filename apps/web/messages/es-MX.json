@@ -6726,7 +6726,7 @@
       "since": "Desde el {date}",
       "lastSeen": "último uso el {date}",
       "revoke": "Cerrar sesión",
-      "revokeNamed": "Cerrar la sesión de {device}",
+      "revokeNamed": "Cerrar sesión en {device}",
       "revokeOthers": "Cerrar sesión en los demás dispositivos",
       "revokeOthersTitle": "¿Cerrar sesión en los demás dispositivos?",
       "revokeOthersBody": "Solo este dispositivo sigue conectado. En los demás habrá que volver a entrar.",

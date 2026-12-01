@@ -52,9 +52,12 @@ export default async function PromotionsPage({
   const ctx = await getTenantContext(tenantSlug);
   if (!hasPermission(ctx, 'promotions:manage')) return <Forbidden />;
 
-  const view = await getOccasionPromo(ctx);
-  const preview = await previewOccasionPromoEmail(ctx);
-  const discounts = await listPromoDiscounts(ctx, {});
+  // Tre letture indipendenti: insieme (R3, ADR-101).
+  const [view, preview, discounts] = await Promise.all([
+    getOccasionPromo(ctx),
+    previewOccasionPromoEmail(ctx),
+    listPromoDiscounts(ctx, {}),
+  ]);
   const t = await getTranslations('promotions');
   const tOccasions = await getTranslations('customers.occasions');
   const format = await getFormatter();

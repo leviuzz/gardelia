@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { ArrowLeft, TriangleExclamationPoint } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -43,14 +44,15 @@ import { PhotosSection } from './photos-section';
 import { SizesSection } from './sizes-section';
 import { AddIngredientForm, RecipeDetailsForm, RecipeLineRow } from './recipe-editor';
 
-async function loadItem(ctx: TenantContext, itemId: string): Promise<CatalogItemDto> {
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadItem = cache(async (ctx: TenantContext, itemId: string): Promise<CatalogItemDto> => {
   try {
     return await getCatalogItem(ctx, itemId);
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
-}
+});
 
 export async function generateMetadata({
   params,

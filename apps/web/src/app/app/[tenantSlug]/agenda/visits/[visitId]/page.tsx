@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import {
   ArrowLeft,
   CalendarPlus,
@@ -93,15 +94,18 @@ import {
 } from '../../actions';
 import { createCareExtraVisitAction } from '../../../subscriptions/actions';
 
-async function loadSheet(ctx: TenantContext, visitId: string): Promise<CareVisitSheetDto | null> {
-  try {
-    return await getCareVisitSheet(ctx, visitId);
-  } catch (error) {
-    if (error instanceof NotFoundError) notFound();
-    if (error instanceof PlanRequiredError) return null;
-    throw error;
-  }
-}
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadSheet = cache(
+  async (ctx: TenantContext, visitId: string): Promise<CareVisitSheetDto | null> => {
+    try {
+      return await getCareVisitSheet(ctx, visitId);
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      if (error instanceof PlanRequiredError) return null;
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,

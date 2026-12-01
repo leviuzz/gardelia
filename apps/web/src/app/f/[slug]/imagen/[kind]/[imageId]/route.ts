@@ -3,7 +3,7 @@
  * una tienda pubblicata e solo con l'ID attuale. Niente sessione: il servizio ricontrolla tutto.
  */
 import { getPublicStoreImage } from '@floral/core';
-import { privateImageResponse } from '@/lib/image-response';
+import { publicStoreImageResponse } from '@/lib/image-response';
 
 const KINDS: Readonly<Record<string, 'LOGO' | 'COVER'>> = { logo: 'LOGO', portada: 'COVER' };
 
@@ -14,5 +14,5 @@ export async function GET(
   const { slug, kind, imageId } = await params;
   const image = await getPublicStoreImage(slug, KINDS[kind], imageId);
   if (!image) return new Response(null, { status: 404 });
-  return privateImageResponse(image);
+  return publicStoreImageResponse(image);
 }

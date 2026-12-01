@@ -14,6 +14,7 @@ import { loadPublicStore, readDesignCookie, storeShellProps } from '@/lib/public
 import { accountRoutes, publicStoreRoutes, withQuery } from '@/lib/routes';
 import { getSession } from '@/lib/session';
 import { designVersion } from '@/lib/storefront-design';
+import { pickClientMessages } from '@/i18n/client-messages';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -156,7 +157,7 @@ export default async function DesignReviewPage({ params }: PageProps<'/f/[slug]/
             ) : null}
             <NextIntlClientProvider
               locale={locale}
-              messages={{ storeDesigner: messages.storeDesigner }}
+              messages={pickClientMessages(messages, 'storefront')}
             >
               <DesignReviewActions
                 slug={store.slug}

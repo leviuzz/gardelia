@@ -82,6 +82,30 @@ describe('convenzioni del web', () => {
     expect(read(join(src, 'components', 'common', 'main.tsx'))).toContain('id={MAIN_CONTENT_ID}');
   });
 
+  it('solo le foto pubbliche della vetrina vanno nella cache di Vercel, mai una risposta personale (ADR-101)', () => {
+    // `publicStoreImageResponse` fa tenere la risposta un'ora alla rete di Vercel, uguale per tutti:
+    // vale solo per le rotte della vetrina che non leggono la sessione né i cookie.
+    const users = sourceFiles(src).filter(
+      (file) =>
+        !file.endsWith(join('lib', 'image-response.ts')) &&
+        read(file).includes('publicStoreImageResponse'),
+    );
+    expect(users.map((file) => relative(src, file)).sort()).toEqual(
+      [
+        'app/f/[slug]/disena/foto/[itemId]/[photoId]/route.ts',
+        'app/f/[slug]/imagen/[kind]/[imageId]/route.ts',
+        'app/f/[slug]/p/[itemId]/foto/[photoId]/route.ts',
+        'app/f/[slug]/servicios/[serviceId]/foto/[photoId]/route.ts',
+      ].map((path) => join(...path.split('/'))),
+    );
+    for (const file of users) {
+      const text = read(file);
+      expect(text, relative(src, file)).not.toMatch(
+        /getSession|cookies\(|headers\(|readCartCookie|readDesignCookie|requestWindow/,
+      );
+    }
+  });
+
   it('ogni server action della fioreria passa da runTenantAction (contesto per primo)', () => {
     const actionFiles = sourceFiles(join(src, 'app/app/[tenantSlug]')).filter((file) =>
       read(file).startsWith("'use server';"),

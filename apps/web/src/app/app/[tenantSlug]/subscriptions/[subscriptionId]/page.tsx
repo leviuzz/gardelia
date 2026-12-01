@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -94,18 +95,18 @@ import {
 } from '../actions';
 import { contractFormOptions, siteContactFor, weekdayNamer } from '../care-form-data';
 
-async function loadContract(
-  ctx: TenantContext,
-  subscriptionId: string,
-): Promise<CareContractDetailDto | null> {
-  try {
-    return await getCareContract(ctx, subscriptionId);
-  } catch (error) {
-    if (error instanceof NotFoundError) notFound();
-    if (error instanceof PlanRequiredError) return null;
-    throw error;
-  }
-}
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadContract = cache(
+  async (ctx: TenantContext, subscriptionId: string): Promise<CareContractDetailDto | null> => {
+    try {
+      return await getCareContract(ctx, subscriptionId);
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      if (error instanceof PlanRequiredError) return null;
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,

@@ -32,6 +32,7 @@ const SHOP_PAGES = [
   `${SHOP}/reports`,
   `${SHOP}/settings`,
   '/cuenta',
+  '/seguridad',
 ];
 
 /** Il primo link della pagina che va dove dice `pattern` (un prodotto, un ordine). */
@@ -44,7 +45,28 @@ async function firstLink(page: Page, pattern: RegExp): Promise<string> {
   return href!;
 }
 
+/**
+ * I testi che mancano nel browser (R3, ADR-101): ogni zona manda al browser solo i suoi elenchi, e
+ * un testo fuori elenco compare come errore della console (next-intl) e come chiave sulla pagina.
+ */
+const intlErrors = new WeakMap<Page, string[]>();
+
+function watchIntlErrors(page: Page): string[] {
+  const known = intlErrors.get(page);
+  if (known) return known;
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /MISSING_MESSAGE|INSUFFICIENT_PATH/.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
+  intlErrors.set(page, errors);
+  return errors;
+}
+
 async function audit(page: Page, path: string): Promise<void> {
+  const intl = watchIntlErrors(page);
+  const intlBefore = intl.length;
   await page.goto(path);
   await expect(page.locator('h1').first()).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags([...WCAG, 'best-practice']).analyze();
@@ -64,6 +86,7 @@ async function audit(page: Page, path: string): Promise<void> {
   }
   // Tutte le pagine si controllano anche se una fallisce: il rapporto le elenca tutte insieme.
   expect.soft(blocking.map(describe), path).toEqual([]);
+  expect.soft(intl.slice(intlBefore), `${path}: testi che mancano nel browser`).toEqual([]);
 }
 
 for (const viewport of VIEWPORTS) {

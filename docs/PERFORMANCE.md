@@ -94,6 +94,84 @@ PERF_BASE_URL=http://localhost:3200 PERF_SHOP=las-camelias PERF_STORAGE_STATE=ap
   lettori di schermo diverso dal testo che si vede); l'ordine dei titoli (h1 poi h3); un pezzo
   della barra in alto fuori dalle zone della pagina (`region`).
 
-## Dopo la rifinitura
+## Dopo la rifinitura (01/12/2026, parte «velocità», R3)
 
-Da misurare alla fine del blocco, con lo stesso strumento e le stesse pagine.
+Stesso strumento, stesse pagine, stessa macchina.
+
+### 4G
+
+| Pagina            | Stato | KB totali | HTML | JS  | Dati | Immagini | TTFB s | FCP s | LCP s | Pronta s |
+| ----------------- | ----- | --------- | ---- | --- | ---- | -------- | ------ | ----- | ----- | -------- |
+| Home (chi compra) | 200   | 303       | 18   | 225 | 3    | 0        | 0.15   | 0.51  | 0.51  | 0.83     |
+| Ricerca           | 200   | 269       | 15   | 187 | 9    | 0        | 0.15   | 0.48  | 0.48  | 0.77     |
+| Accesso           | 200   | 296       | 15   | 216 | 6    | 0        | 0.15   | 0.48  | 0.48  | 0.85     |
+| Vetrina           | 200   | 358       | 32   | 251 | 14   | 4        | 0.15   | 0.52  | 0.52  | 0.92     |
+| Prodotto          | 200   | 347       | 29   | 251 | 7    | 4        | 0.15   | 0.48  | 0.48  | 0.90     |
+| Fioreria: Home    | 200   | 443       | 84   | 281 | 21   | 0        | 0.15   | 0.54  | 0.54  | 1.00     |
+| Ordini            | 200   | 454       | 85   | 281 | 31   | 0        | 0.15   | 0.59  | 0.59  | 0.99     |
+| Un ordine         | 200   | 475       | 84   | 314 | 16   | 4        | 0.15   | 0.55  | 0.55  | 1.08     |
+| Catalogo          | 200   | 447       | 90   | 285 | 15   | 0        | 0.15   | 0.61  | 0.61  | 1.00     |
+| Clienti           | 200   | 443       | 85   | 287 | 13   | 0        | 0.15   | 0.55  | 0.55  | 1.00     |
+| Agenda            | 200   | 465       | 97   | 283 | 27   | 0        | 0.15   | 0.59  | 0.59  | 1.01     |
+
+### 4G lenta
+
+| Pagina            | Stato | KB totali | HTML | JS  | Dati | Immagini | TTFB s | FCP s | LCP s | Pronta s |
+| ----------------- | ----- | --------- | ---- | --- | ---- | -------- | ------ | ----- | ----- | -------- |
+| Home (chi compra) | 200   | 303       | 18   | 225 | 3    | 0        | 0.15   | 0.88  | 0.88  | 1.87     |
+| Ricerca           | 200   | 269       | 15   | 187 | 9    | 0        | 0.15   | 0.91  | 0.91  | 1.72     |
+| Accesso           | 200   | 296       | 15   | 216 | 6    | 0        | 0.15   | 0.91  | 0.91  | 1.89     |
+| Vetrina           | 200   | 358       | 32   | 251 | 14   | 4        | 0.15   | 0.80  | 0.80  | 1.99     |
+| Prodotto          | 200   | 347       | 29   | 251 | 7    | 4        | 0.15   | 0.84  | 0.84  | 1.97     |
+| Fioreria: Home    | 200   | 443       | 84   | 281 | 21   | 0        | 0.15   | 0.97  | 0.97  | 2.31     |
+| Ordini            | 200   | 454       | 85   | 281 | 31   | 0        | 0.15   | 0.98  | 0.98  | 2.32     |
+| Un ordine         | 200   | 476       | 84   | 314 | 16   | 5        | 0.15   | 0.93  | 0.93  | 2.50     |
+| Catalogo          | 200   | 447       | 90   | 285 | 15   | 0        | 0.15   | 0.99  | 0.99  | 2.38     |
+| Clienti           | 200   | 443       | 85   | 287 | 13   | 0        | 0.15   | 0.96  | 0.96  | 2.37     |
+| Agenda            | 200   | 465       | 97   | 283 | 27   | 0        | 0.15   | 1.04  | 1.04  | 2.41     |
+
+### Accessibilità (axe)
+
+| Pagina            | Critiche | Serie | Moderate | Minori | Regole (gravità, elementi) |
+| ----------------- | -------- | ----- | -------- | ------ | -------------------------- |
+| Home (chi compra) | 0        | 0     | 0        | 0      | —                          |
+| Ricerca           | 0        | 0     | 0        | 0      | —                          |
+| Accesso           | 0        | 0     | 0        | 0      | —                          |
+| Vetrina           | 0        | 0     | 0        | 0      | —                          |
+| Prodotto          | 0        | 0     | 0        | 0      | —                          |
+| Fioreria: Home    | 0        | 0     | 0        | 0      | —                          |
+| Ordini            | 0        | 0     | 0        | 0      | —                          |
+| Un ordine         | 0        | 0     | 0        | 0      | —                          |
+| Catalogo          | 0        | 0     | 0        | 0      | —                          |
+| Clienti           | 0        | 0     | 0        | 0      | —                          |
+| Agenda            | 0        | 0     | 0        | 0      | —                          |
+
+### Cosa è cambiato
+
+- **L'HTML delle pagine di chi compra passa da circa 120 KB a 15–32 KB compressi:** ogni zona
+  manda al browser solo i testi dei suoi componenti (`apps/web/src/i18n/client-messages.json`,
+  scritto dal codice con `pnpm --filter @floral/web i18n:client`). Le pagine della fioreria
+  passano da circa 130 a 84–97 KB: i suoi testi pesano ancora 61 KB compressi.
+- **Il totale:** home 397 → 303 KB; vetrina 439 → 358 KB; ordini 491 → 454 KB.
+- **Sulla 4G lenta, «pronta»:** chi compra passa da 2,1–2,4 s a 1,7–2,0 s, sotto i 2 secondi; la
+  fioreria da 2,6–2,7 s a 2,3–2,5 s.
+- **Sulla 4G** quasi niente cambia (era già sotto 1,1 s). Il JavaScript cresce di circa 7 KB: la
+  barra di avanzamento e il link «Salta al contenuto».
+- **Accessibilità:** nessuna violazione sulle pagine misurate. Prima: due serie su ogni pagina della
+  fioreria, l'ordine dei titoli, un pezzo fuori dalle zone della pagina.
+- **Foto della vetrina:** la copertina e la foto principale del prodotto si chiedono per prime
+  (`fetchpriority="high"`). Niente `srcset`: con due misure (480 e 1600 px) i telefoni con lo
+  schermo denso sceglierebbero quasi sempre la grande, mentre oggi la griglia usa la miniatura e il
+  prodotto la grande, cioè già le misure giuste.
+- **Non si vede in locale:** le letture in parallelo (qui il database risponde in meno di un
+  millisecondo) e la rete di Vercel che tiene le foto pubbliche della vetrina per un'ora. Si vedono
+  su staging.
+
+### Prossimi passi possibili (fuori da questo blocco)
+
+- **I testi della fioreria per sezione:** oggi ogni pagina riceve interi namespace come `orders`
+  (12 KB), `inventory` (6), `catalog` (5). Un elenco per ordini, inventario, catalogo e gli altri
+  toglierebbe circa 30–40 KB compressi a ogni pagina.
+- **Una misura intermedia delle foto** (circa 960 px) per la griglia e la pagina del prodotto, sui
+  telefoni con lo schermo denso.
+- **La velocità vera** si misura su staging, dal telefono (DA VALIDARE).

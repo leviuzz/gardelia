@@ -47,8 +47,14 @@ export function ProductGallery({
         className="block aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
         data-testid="gallery-main"
       >
+        {/* La foto principale della pagina del prodotto (R3): il browser la chiede prima delle altre. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- foto servite dall'app. */}
-        <img src={current.src} alt={t('photoAlt', { name })} className="size-full object-cover" />
+        <img
+          src={current.src}
+          alt={t('photoAlt', { name })}
+          fetchPriority="high"
+          className="size-full object-cover"
+        />
       </button>
       {count > 1 ? (
         <ul className="grid grid-cols-5 gap-2">

@@ -6726,7 +6726,7 @@
       "since": "Dal {date}",
       "lastSeen": "ultimo uso il {date}",
       "revoke": "Esci",
-      "revokeNamed": "Chiudi la sessione di {device}",
+      "revokeNamed": "Esci da {device}",
       "revokeOthers": "Esci dagli altri dispositivi",
       "revokeOthersTitle": "Uscire dagli altri dispositivi?",
       "revokeOthersBody": "Resta collegato solo questo dispositivo. Sugli altri bisognerà entrare di nuovo.",

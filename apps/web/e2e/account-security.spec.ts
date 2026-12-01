@@ -78,7 +78,7 @@ test('verificación en dos pasos: activar, entrar con el código y cerrar otro d
   const sessions = page.getByTestId('sessions');
   await expect(sessions.getByRole('listitem')).toHaveCount(2);
   await expect(sessions.getByText('Este dispositivo')).toBeVisible();
-  await sessions.getByRole('button', { name: /^Cerrar la sesión de / }).click();
+  await sessions.getByRole('button', { name: /^Cerrar sesión en / }).click();
   await expect(page.getByText('Sesión cerrada')).toBeVisible();
   await expect(sessions.getByRole('listitem')).toHaveCount(1);
   await phone.close();

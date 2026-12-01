@@ -13,7 +13,8 @@
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "test:e2e": "playwright test",
     "mail-sink": "tsx e2e/support/run-mail-sink.ts",
-    "legal:sync": "node scripts/sync-legal.mjs"
+    "legal:sync": "node scripts/sync-legal.mjs",
+    "i18n:client": "node scripts/client-messages.mjs"
   },
   "dependencies": {
     "@floral/core": "workspace:*",

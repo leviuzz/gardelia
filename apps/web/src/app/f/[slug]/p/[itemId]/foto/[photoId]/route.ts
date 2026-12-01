@@ -3,7 +3,7 @@
  * "Visible en línea" di una tienda pubblicata. Niente sessione: il servizio ricontrolla tutto.
  */
 import { getPublicStoreItemPhoto } from '@floral/core';
-import { photoVariant, privateImageResponse } from '@/lib/image-response';
+import { photoVariant, publicStoreImageResponse } from '@/lib/image-response';
 
 export async function GET(
   request: Request,
@@ -12,5 +12,5 @@ export async function GET(
   const { slug, itemId, photoId } = await params;
   const image = await getPublicStoreItemPhoto(slug, itemId, photoId, photoVariant(request));
   if (!image) return new Response(null, { status: 404 });
-  return privateImageResponse(image);
+  return publicStoreImageResponse(image);
 }

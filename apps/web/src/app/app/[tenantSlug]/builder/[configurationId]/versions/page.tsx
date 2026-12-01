@@ -8,7 +8,9 @@ import {
   getBouquetConfiguration,
   getEntitlements,
   listDesignVersions,
+  type BouquetConfigurationDto,
   type DesignVersionDto,
+  type DesignVersionsDto,
 } from '@floral/core';
 import { PrivateImage } from '@/components/common/private-image';
 import { EmptyState, PageHeader } from '@/components/page-header';
@@ -56,11 +58,14 @@ export default async function DesignVersionsPage({
     );
   }
 
-  let design;
-  let listed;
+  let design: BouquetConfigurationDto;
+  let listed: DesignVersionsDto;
   try {
-    design = await getBouquetConfiguration(ctx, configurationId);
-    listed = await listDesignVersions(ctx, configurationId);
+    // Il disegno e le sue immagini insieme (R3, ADR-101): un ID sbagliato è 404 per tutte e due.
+    [design, listed] = await Promise.all([
+      getBouquetConfiguration(ctx, configurationId),
+      listDesignVersions(ctx, configurationId),
+    ]);
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;

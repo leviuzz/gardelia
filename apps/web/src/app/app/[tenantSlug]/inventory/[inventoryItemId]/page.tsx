@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { ArrowLeft, Ban, CalendarClock, TriangleExclamationPoint } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -61,15 +62,18 @@ function signedPercent(bps: number, locale: string): string {
   }).format(bps / 10_000);
 }
 
-async function loadItem(ctx: TenantContext, id: string): Promise<InventoryItemDetailDto | null> {
-  try {
-    return await getInventoryItem(ctx, id);
-  } catch (error) {
-    if (error instanceof NotFoundError) notFound();
-    if (error instanceof PlanRequiredError) return null;
-    throw error;
-  }
-}
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadItem = cache(
+  async (ctx: TenantContext, id: string): Promise<InventoryItemDetailDto | null> => {
+    try {
+      return await getInventoryItem(ctx, id);
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      if (error instanceof PlanRequiredError) return null;
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { BRAND } from '@floral/domain';
 import { MAIN_CONTENT_ID } from '@/components/common/main';
@@ -9,6 +9,7 @@ import { NavigationProgress } from '@/components/common/navigation-progress';
 import { Toaster } from '@/components/ui/toaster';
 import { roboto } from './fonts';
 import './globals.css';
+import { pickClientMessages } from '@/i18n/client-messages';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('meta');
@@ -30,6 +31,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await headers();
   const locale = await getLocale();
   const t = await getTranslations('common');
+  // Le pagine senza un'area loro (home, ricerca, link pubblici, vetrina fuori dai suoi testi):
+  // solo i testi che usano i loro componenti del browser (R3, ADR-101).
+  const messages = pickClientMessages(await getMessages(), 'root');
   return (
     <html lang={locale} className={roboto.variable}>
       <body className="min-h-dvh">
@@ -40,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {t('skipToContent')}
         </a>
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={messages}>
           {/* Il confine contiene solo la barra (legge l'indirizzo), mai la pagina: un notFound()
               della pagina risponde sempre 404 (ADR-101). */}
           <Suspense fallback={null}>
