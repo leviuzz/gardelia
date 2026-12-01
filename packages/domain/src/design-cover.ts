@@ -9,6 +9,7 @@
  *   senza scrivere niente (si decide leggendo).
  */
 import { z } from 'zod';
+import type { BouquetPreviewSpec } from './ai';
 import { toTrimmedString } from './validation';
 
 export const DESIGN_COVER_KINDS = ['PHOTO', 'AI'] as const;
@@ -34,6 +35,26 @@ export interface DesignCoverCandidates {
 export type DesignCover =
   | { readonly kind: 'PHOTO'; readonly photoId: string; readonly automatic: boolean }
   | { readonly kind: 'AI'; readonly jobId: string; readonly automatic: boolean };
+
+/**
+ * Cosa rende un'immagine «della composizione di oggi»: gli articoli con le quantità e i colori,
+ * lo stile e la misura. Non il generatore, la versione del prompt, lo stile di «Mis ramos», i
+ * ritagli o i nomi: cambiandoli i fiori sono gli stessi, quindi la copertina scelta resta. Uguale
+ * per la descrizione salvata in un'immagine e per quella del disegno di adesso.
+ */
+export function designCompositionKey(
+  spec: Pick<BouquetPreviewSpec, 'components' | 'style' | 'size'>,
+): string {
+  const components = spec.components
+    .map((component) => [
+      component.catalogItemId,
+      component.role,
+      component.quantity,
+      [...component.colors].sort(),
+    ])
+    .sort((a, b) => `${a[0]}:${a[1]}`.localeCompare(`${b[0]}:${b[1]}`));
+  return JSON.stringify({ style: spec.style ?? null, size: spec.size ?? null, components });
+}
 
 /** La scelta salvata (testo del database) se è `PHOTO` o `AI`, se no null (automatica). */
 export function toDesignCoverKind(value: unknown): DesignCoverKind | null {

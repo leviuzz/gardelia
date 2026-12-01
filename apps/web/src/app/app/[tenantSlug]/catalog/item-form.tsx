@@ -194,6 +194,8 @@ export function ItemForm({
   const [type, setType] = useState<CatalogItemType>(defaults.type);
   const [saleUnit, setSaleUnit] = useState<SaleUnit>(defaults.saleUnit);
   const [productName, setProductName] = useState(defaults.name);
+  // La forma di un contenitore si legge da nome e varietà, come nel boceto (ADR-098).
+  const [productVariety, setProductVariety] = useState(defaults.variety);
   const err = (field: string) => fieldError(state, field);
 
   const wizard = mode === 'create';
@@ -367,6 +369,7 @@ export function ItemForm({
           {...controlProps('variety', err('variety'))}
           name="variety"
           defaultValue={defaults.variety}
+          onChange={(event) => setProductVariety(event.target.value)}
           placeholder={t('form.varietyPlaceholder')}
           maxLength={80}
         />
@@ -678,7 +681,9 @@ export function ItemForm({
             {/* Vuota: la forma la dice il nome («Caja redonda» → Caja), se no florero. */}
             <option value="">
               {t('form.containerShapeAuto', {
-                shape: t(`containerShapes.${containerShapeOf({ name: productName })}`),
+                shape: t(
+                  `containerShapes.${containerShapeOf({ name: productName, variety: productVariety })}`,
+                ),
               })}
             </option>
             {CONTAINER_SHAPES.map((shape) => (

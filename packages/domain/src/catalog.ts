@@ -118,7 +118,10 @@ export type ContainerShape = (typeof CONTAINER_SHAPES)[number];
  * maceta prima di florero: «Caja con florero» è una caja.
  */
 const CONTAINER_SHAPE_WORDS: readonly (readonly [RegExp, ContainerShape])[] = [
-  [/\b(cajas?|cajitas?|sombrereras?|cofres?|box(es)?|scatol[ae]|cappelliere?)\b/, 'BOX'],
+  [
+    /\b(cajas?|cajitas?|cajon(es)?|sombrereras?|cofres?|(hat ?)?box(es)?|scatol[ae]|cappellier[ae])\b/,
+    'BOX',
+  ],
   [/\b(canast(a|o|illa)s?|cest(a|o)s?|huacal(es)?|baskets?|cestin[oi])\b/, 'BASKET'],
   [/\b(macet(a|ero|ita)s?|tiestos?|pots?|planters?)\b/, 'POT'],
   [/\b(floreros?|jarron(es)?|jarras?|vasos?|vases?|vasi)\b/, 'VASE'],

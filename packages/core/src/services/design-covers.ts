@@ -130,7 +130,6 @@ async function coverStateTx(
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
   const images = (await currentDesignImagesTx(tx, ctx, [design])).get(design.id) ?? {
-    inputHash: null,
     jobIds: [],
   };
   const photoId = photo?.id ?? null;
@@ -271,24 +270,35 @@ export async function listDesignVersions(
     if (!design) return null;
     const state = await coverStateTx(tx, ctx, design);
     const current = new Set(state.images.jobIds);
-    const jobs = await tx.aiJob.findMany({
-      where: {
-        tenantId: ctx.tenantId,
-        feature: 'BOUQUET_PREVIEW',
-        status: 'SUCCEEDED',
-        outputKey: { not: null },
-        OR: [
-          { bouquetConfigurationId: design.id },
-          ...(state.images.jobIds.length > 0 ? [{ id: { in: [...state.images.jobIds] } }] : []),
-        ],
-      },
-      select: { id: true, createdAt: true, provider: true, input: true, output: true },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: DESIGN_VERSIONS_LIMIT + 1,
+    const where = {
+      tenantId: ctx.tenantId,
+      feature: 'BOUQUET_PREVIEW' as const,
+      status: 'SUCCEEDED' as const,
+      outputKey: { not: null },
+    };
+    const select = { id: true, createdAt: true, provider: true, input: true, output: true };
+    const order = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+    // Quelle dei fiori di oggi ci sono sempre (si possono scegliere come copertina); il resto sono
+    // le più nuove del disegno, fino a 30 in tutto.
+    const today = await tx.aiJob.findMany({
+      where: { ...where, id: { in: [...current] } },
+      select,
+      orderBy: order,
+      take: DESIGN_VERSIONS_LIMIT,
     });
+    const room = DESIGN_VERSIONS_LIMIT - today.length;
+    const before = await tx.aiJob.findMany({
+      where: { ...where, bouquetConfigurationId: design.id, id: { notIn: [...current] } },
+      select,
+      orderBy: order,
+      take: room + 1,
+    });
+    const jobs = [...today, ...before.slice(0, room)].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id),
+    );
     const coverJobId = state.cover?.kind === 'AI' ? state.cover.jobId : null;
     return {
-      versions: jobs.slice(0, DESIGN_VERSIONS_LIMIT).map((job) => {
+      versions: jobs.map((job) => {
         const facts = previewImageFacts(job);
         return {
           jobId: job.id,
@@ -300,7 +310,7 @@ export async function listDesignVersions(
           isCover: job.id === coverJobId,
         };
       }),
-      more: jobs.length > DESIGN_VERSIONS_LIMIT,
+      more: before.length > room || current.size > today.length,
       cover: state.cover,
     };
   });

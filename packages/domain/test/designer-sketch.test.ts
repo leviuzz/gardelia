@@ -101,6 +101,12 @@ describe('la forma dei contenitori', () => {
     expect(containerShapeFromName('Planter')).toBe('POT');
     // Una caja con il florero dentro è una caja; un nome senza parole non dice niente.
     expect(containerShapeFromName('Caja con florero')).toBe('BOX');
+    // Revisione del blocco: anche cajón, hatbox e la cappelliera al singolare.
+    expect(containerShapeFromName('Cajón de madera')).toBe('BOX');
+    expect(containerShapeFromName('Hatbox negra')).toBe('BOX');
+    expect(containerShapeFromName('Hat box')).toBe('BOX');
+    expect(containerShapeFromName('Cappelliera rosa')).toBe('BOX');
+    expect(containerShapeFromName('Cappelliere')).toBe('BOX');
     expect(containerShapeFromName('Contenedor 3')).toBeNull();
     // «Potos» (una pianta) non è una maceta.
     expect(containerShapeFromName('Potos dorado')).toBeNull();
@@ -208,6 +214,10 @@ describe('forma e proporzioni nella descrizione del ramo', () => {
     expect(canonicalSketchInput(spec([rose, vase], 'SMALL'))).not.toBe(canonicalSketchInput(plain));
     expect(canonicalSketchInput(plain)).toContain(SKETCH_LAYOUT_VERSION);
     expect(SKETCH_LAYOUT_VERSION).toBe('sketch-v5');
+    // La specie scelta cambia la grandezza delle corolle: anche il `?v=` (revisione del blocco).
+    expect(
+      canonicalSketchInput(spec([{ ...rose, commonName: 'Sunflower' }, vase], 'LARGE')),
+    ).not.toBe(canonicalSketchInput(plain));
   });
 });
 

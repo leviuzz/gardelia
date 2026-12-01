@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { designCover, designCoverSchema, toDesignCoverKind } from '../src';
+import {
+  buildPreviewSpec,
+  designCompositionKey,
+  designCover,
+  designCoverSchema,
+  toDesignCoverKind,
+  type PreviewComponentInput,
+} from '../src';
 
 /** La copertina di un disegno (ADR-098): automatica o scelta, mai un'immagine di prima. */
 
@@ -69,5 +76,63 @@ describe('la scelta salvata', () => {
     expect(toDesignCoverKind(null)).toBeNull();
     expect(toDesignCoverKind('AUTO')).toBeNull();
     expect(toDesignCoverKind('ai')).toBeNull();
+  });
+});
+
+describe('la composizione di un’immagine', () => {
+  const rose: PreviewComponentInput = {
+    catalogItemId: '0190a0c0-0000-7000-8000-0000000000b1',
+    role: 'FLOWER',
+    quantity: 6,
+    name: 'Rosa roja',
+    variety: null,
+    saleUnit: 'STEM',
+    colors: ['red', 'white'],
+    commonName: 'Rose',
+    itemType: 'CUT_FLOWER',
+    cutoutPhotoId: PHOTO,
+  };
+  const paper: PreviewComponentInput = {
+    catalogItemId: '0190a0c0-0000-7000-8000-0000000000b2',
+    role: 'PACKAGING',
+    quantity: 1,
+    name: 'Papel coreano',
+    variety: null,
+    saleUnit: 'PIECE',
+    colors: ['pink'],
+    itemType: 'PACKAGING',
+  };
+  const key = (
+    components: PreviewComponentInput[],
+    extra: { style?: 'ROMANTIC' | 'MODERN'; size?: 'MEDIUM' | 'LARGE' } = {},
+  ) =>
+    designCompositionKey(
+      buildPreviewSpec({
+        components,
+        style: extra.style ?? 'ROMANTIC',
+        size: extra.size ?? 'MEDIUM',
+      }),
+    );
+
+  it('sono gli stessi fiori anche con un altro nome, ritaglio, specie o stile di «Mis ramos»', () => {
+    const base = key([rose, paper]);
+    expect(key([paper, rose])).toBe(base);
+    expect(
+      key([{ ...rose, name: 'Rosa Freedom', commonName: null, cutoutPhotoId: null }, paper]),
+    ).toBe(base);
+    expect(key([{ ...rose, colors: ['white', 'red'] }, paper])).toBe(base);
+    // Lo stile di «Mis ramos», il generatore e la versione del prompt non sono nella descrizione.
+    const spec = buildPreviewSpec({ components: [rose, paper], style: 'ROMANTIC', size: 'MEDIUM' });
+    const withExtras = { ...spec, styleReferenceId: OLD, mode: 'EXACT' as const };
+    expect(designCompositionKey(withExtras)).toBe(base);
+  });
+
+  it('cambiano con le quantità, i colori, gli articoli, lo stile e la misura', () => {
+    const base = key([rose, paper]);
+    expect(key([{ ...rose, quantity: 7 }, paper])).not.toBe(base);
+    expect(key([rose, { ...paper, colors: ['red'] }])).not.toBe(base);
+    expect(key([rose])).not.toBe(base);
+    expect(key([rose, paper], { style: 'MODERN' })).not.toBe(base);
+    expect(key([rose, paper], { size: 'LARGE' })).not.toBe(base);
   });
 });

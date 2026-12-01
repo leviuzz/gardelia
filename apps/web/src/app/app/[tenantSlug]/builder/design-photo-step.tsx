@@ -95,6 +95,13 @@ export function DesignPhotoStep({
           <OwnPhotoPanel photo={photo} />
         )}
       </div>
+      {/* Sempre, anche dopo aver cambiato i fiori: lì ci sono le immagini di prima (ADR-098). */}
+      <Link
+        href={photo.versionsHref}
+        className="inline-flex text-sm font-medium text-primary hover:underline"
+      >
+        {t('allVersions')}
+      </Link>
     </div>
   );
 }
@@ -113,7 +120,10 @@ function OwnPhotoPanel({ photo }: { photo: DesignPhotoData }) {
             className="mx-auto max-h-[28rem] w-auto rounded-2xl border object-contain"
           />
           {photo.cover ? <CoverControl data={photo.cover} /> : null}
-          <p className="text-sm text-muted-foreground">{t('inQuotes')}</p>
+          {/* Nei preventivi nuovi va la copertina (ADR-098): questa foto solo se lo è. */}
+          <p className="text-sm text-muted-foreground">
+            {photo.cover?.isCover ? t('inQuotes') : t('notCover')}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => setChanging(true)}>
               <RefreshCw />
@@ -132,12 +142,6 @@ function OwnPhotoPanel({ photo }: { photo: DesignPhotoData }) {
               confirmLabel={t('remove')}
             />
           </div>
-          <Link
-            href={photo.versionsHref}
-            className="inline-flex text-sm font-medium text-primary hover:underline"
-          >
-            {t('allVersions')}
-          </Link>
         </CardContent>
       </Card>
     );

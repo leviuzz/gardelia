@@ -1,7 +1,8 @@
 import { strFromU8, unzipSync } from 'fflate';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { disconnectDb, getDb, withSystemContext } from '@floral/db';
+import { randomUUID } from 'node:crypto';
+import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
 import {
   AUDIT_ACTIONS,
@@ -21,6 +22,7 @@ import {
   exportTenantData,
   getAiPreviewImage,
   getBouquetConfiguration,
+  insertStyleReference,
   listBouquetConfigurations,
   listDesignVersions,
   requestBouquetPreview,
@@ -52,7 +54,7 @@ let generatedPng: Uint8Array;
 /** Un generatore vero ma finto: immagini PNG di 1024 px, una per richiesta. */
 class StubProvider implements AiImageProvider {
   readonly id = 'stub';
-  readonly model = 'stub-cover-v1';
+  constructor(readonly model = 'stub-cover-v1') {}
   readonly simulated = false;
   readonly acceptsImages = false;
   readonly estimatedCostMicros = 40_000;
@@ -386,7 +388,95 @@ describe('la copertina di un disegno', () => {
   });
 });
 
+describe('la copertina resta se i fiori non cambiano (revisione del blocco)', () => {
+  it('con una foto nuova in «Mis ramos», un altro modello e l’IA spenta', async () => {
+    const kit = await createKit('Florería Portada estable');
+    const design = await save(kit, 11);
+    const first = await imageFor(kit, design.id);
+    const second = await imageFor(kit, design.id, true);
+    await setDesignCover(kit.shop.owner, design.id, { kind: 'AI', jobId: first });
+    const chosen = { kind: 'AI', jobId: first, automatic: false };
+
+    // Lo stile di «Mis ramos» entra nella chiave dell'IA, non nei fiori.
+    const referenceId = randomUUID();
+    await withTenantContext(db, kit.shop.owner, (tx) =>
+      insertStyleReference(tx, kit.shop.owner, {
+        id: referenceId,
+        style: 'ROMANTIC',
+        caption: null,
+        storageKey: `tenants/${kit.shop.tenant.tenantId}/style-references/${referenceId}.jpg`,
+        thumbKey: `tenants/${kit.shop.tenant.tenantId}/style-references/${referenceId}-thumb.jpg`,
+        image: { bytes: new Uint8Array([1]), width: 10, height: 10, contentType: 'image/jpeg' },
+      }),
+    );
+    expect(await coverOf(kit.shop.owner, design.id)).toEqual(chosen);
+    const listed = await listBouquetConfigurations(kit.shop.owner);
+    expect(listed.items.find((item) => item.id === design.id)?.cover).toEqual(chosen);
+
+    // Un altro modello (o un prompt nuovo): le immagini restano dei fiori di oggi.
+    setAiProvider(new StubProvider('stub-cover-v2'));
+    expect(await coverOf(kit.shop.owner, design.id)).toEqual(chosen);
+    expect(
+      (await listDesignVersions(kit.shop.owner, design.id)).versions.map((version) => [
+        version.jobId,
+        version.current,
+      ]),
+    ).toEqual([
+      [second, true],
+      [first, true],
+    ]);
+
+    // Con l'IA spenta la copertina resta, anche nel preventivo nuovo.
+    setAiProvider(null);
+    try {
+      expect(await coverOf(kit.shop.owner, design.id)).toEqual(chosen);
+      const quote = await createQuoteFromConfiguration(kit.shop.owner, {
+        configurationId: design.id,
+        customerId: (await customerFor(kit)).id,
+      });
+      const line = await withSystemContext(db, { reason: 'test: riga' }, (tx) =>
+        tx.quoteLine.findFirstOrThrow({
+          where: { quoteId: quote.id },
+          select: { previewJobId: true, bouquetPhotoId: true },
+        }),
+      );
+      expect(line).toEqual({ previewJobId: first, bouquetPhotoId: null });
+    } finally {
+      setAiProvider(new StubProvider());
+    }
+  });
+});
+
 describe('«Tutte le versioni»', () => {
+  it('quelle dei fiori di oggi ci sono sempre, anche dopo 30 immagini più nuove', async () => {
+    const kit = await createKit('Florería Versiones de hoy');
+    const design = await save(kit, 13);
+    const today = await imageFor(kit, design.id);
+    await withSystemContext(db, { reason: 'test: immagini più nuove di prima' }, async (tx) => {
+      for (let index = 0; index < DESIGN_VERSIONS_LIMIT + 2; index++) {
+        await tx.aiJob.create({
+          data: {
+            tenantId: kit.shop.tenant.tenantId,
+            feature: 'BOUQUET_PREVIEW',
+            status: 'SUCCEEDED',
+            requestedById: kit.shop.owner.userId,
+            bouquetConfigurationId: design.id,
+            inputHash: `hash-nueva-${index}`,
+            input: {},
+            outputKey: `tenants/${kit.shop.tenant.tenantId}/ai-previews/nueva-${index}.png`,
+            estimatedCostMicros: 40_000,
+            createdAt: new Date(Date.now() + (index + 1) * 60_000),
+          },
+        });
+      }
+    });
+    const listed = await listDesignVersions(kit.shop.owner, design.id);
+    expect(listed.versions).toHaveLength(DESIGN_VERSIONS_LIMIT);
+    expect(listed.more).toBe(true);
+    expect(listed.versions.at(-1)).toMatchObject({ jobId: today, current: true, isCover: true });
+    expect(listed.versions.filter((version) => version.current)).toHaveLength(1);
+  });
+
   it('le immagini del disegno dalla più nuova, con quelle di una composizione di prima', async () => {
     const kit = await createKit('Florería Versiones');
     const design = await save(kit, 9);

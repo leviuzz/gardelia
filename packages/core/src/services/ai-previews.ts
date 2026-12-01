@@ -29,6 +29,7 @@ import {
   canonicalPreviewInput,
   canonicalSketchInput,
   computeAiQuota,
+  designCompositionKey,
   countMismatchSummary,
   isBouquetPreviewSpec,
   isUuid,
@@ -459,6 +460,8 @@ export interface DesignForImages {
   readonly id: string;
   readonly style: BouquetPreviewSpec['style'];
   readonly size: BouquetPreviewSpec['size'];
+  /** L'immagine scelta come copertina, se c'è: resta candidata anche dopo un cambio del modello. */
+  readonly coverJobId?: string | null;
   readonly lines: readonly {
     readonly catalogItemId: string;
     readonly quantity: number;
@@ -468,19 +471,19 @@ export interface DesignForImages {
 }
 
 export interface DesignImages {
-  /** La chiave della composizione di oggi (stesso ramo, stesso modello); null se superata. */
-  readonly inputHash: string | null;
-  /** Le immagini RIUSCITE di quella composizione, dalla più nuova (anche di disegni uguali). */
+  /** Le immagini RIUSCITE dei fiori di oggi (stessa composizione), dalla più nuova. */
   readonly jobIds: readonly string[];
 }
 
-const NO_IMAGES: DesignImages = { inputHash: null, jobIds: [] };
+const NO_IMAGES: DesignImages = { jobIds: [] };
 
 /**
  * Le immagini della composizione di oggi di ogni disegno (ADR-098): quelle che possono fare da
- * copertina, e l'ultima che il Diseñador mostra. Poche letture anche per una pagina intera
- * dell'elenco, con le stesse regole dell'anteprima (stessa chiave). Senza generatore configurato
- * nessuna, come l'anteprima.
+ * copertina. Candidate: le immagini del disegno, quelle con la stessa chiave dell'anteprima di
+ * adesso (la cache è per contenuto: anche di un disegno uguale) e la copertina scelta; valgono se
+ * descrivono gli stessi fiori (`designCompositionKey`: articoli, quantità, colori, stile e misura).
+ * Così un'altra foto di «Mis ramos», un modello o un prompt nuovi, o il generatore spento non
+ * tolgono la copertina. Poche letture anche per una pagina intera dell'elenco.
  */
 export async function currentDesignImagesTx(
   tx: TransactionClient,
@@ -488,8 +491,6 @@ export async function currentDesignImagesTx(
   designs: readonly DesignForImages[],
 ): Promise<ReadonlyMap<string, DesignImages>> {
   const result = new Map<string, DesignImages>(designs.map((design) => [design.id, NO_IMAGES]));
-  const provider = getAiProvider();
-  if (!provider || designs.length === 0) return result;
   const prepared: { design: DesignForImages; components: PricedComponent[] }[] = [];
   for (const design of designs) {
     try {
@@ -506,28 +507,53 @@ export async function currentDesignImagesTx(
     ctx.tenantId,
     prepared.flatMap((entry) => entry.components),
   );
-  const references = await loadStyleReferencesTx(tx, ctx);
-  const hashes = new Map<string, string>();
+  const provider = getAiProvider();
+  const references = provider ? await loadStyleReferencesTx(tx, ctx) : [];
+  const keys = new Map<string, { composition: string; hash: string | null }>();
   for (const { design, components } of prepared) {
     const spec = specFromLookups(components, lookups, { style: design.style, size: design.size });
     const styled = { ...spec, styleReferenceId: pickStyleReference(references, spec.style) };
-    hashes.set(design.id, previewHash(withMode(styled, provider), provider));
+    keys.set(design.id, {
+      composition: designCompositionKey(spec),
+      hash: provider ? previewHash(withMode(styled, provider), provider) : null,
+    });
   }
+  const hashes = [...new Set([...keys.values()].flatMap((key) => (key.hash ? [key.hash] : [])))];
+  const covers = prepared.flatMap(({ design }) => (design.coverJobId ? [design.coverJobId] : []));
   const jobs = await tx.aiJob.findMany({
     where: {
       tenantId: ctx.tenantId,
       feature: FEATURE,
       status: 'SUCCEEDED',
       outputKey: { not: null },
-      inputHash: { in: [...new Set(hashes.values())] },
+      OR: [
+        { bouquetConfigurationId: { in: [...keys.keys()] } },
+        ...(hashes.length > 0 ? [{ inputHash: { in: hashes } }] : []),
+        ...(covers.length > 0 ? [{ id: { in: covers } }] : []),
+      ],
     },
-    select: { id: true, inputHash: true },
+    select: { id: true, bouquetConfigurationId: true, inputHash: true, input: true },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
-  for (const [designId, inputHash] of hashes) {
-    result.set(designId, {
-      inputHash,
-      jobIds: jobs.filter((job) => job.inputHash === inputHash).map((job) => job.id),
+  const compositionOf = new Map(
+    jobs.map((job) => [
+      job.id,
+      isBouquetPreviewSpec(job.input) ? designCompositionKey(job.input) : null,
+    ]),
+  );
+  for (const { design } of prepared) {
+    const key = keys.get(design.id);
+    if (!key) continue;
+    result.set(design.id, {
+      jobIds: jobs
+        .filter(
+          (job) =>
+            (job.bouquetConfigurationId === design.id ||
+              (key.hash !== null && job.inputHash === key.hash) ||
+              job.id === design.coverJobId) &&
+            compositionOf.get(job.id) === key.composition,
+        )
+        .map((job) => job.id),
     });
   }
   return result;
@@ -869,9 +895,39 @@ export async function getAiPreviewImage(
 // Boceto esatto (ADR-034): gratis, immediato, esatto per costruzione
 // -----------------------------------------------------------------------------
 
-/** Il `?v=` del boceto: cambia con il disegno (anche la sua versione), mai con le foto dell'IA. */
-function sketchVersion(spec: BouquetPreviewSpec): string {
-  return createHash('sha256').update(canonicalSketchInput(spec)).digest('hex').slice(0, 16);
+/**
+ * Il `?v=` del boceto: cambia con il disegno (anche la sua versione) e con i ritagli rifatti (una
+ * foto tiene il suo ID quando si riprova lo scontorno: conta quando è cambiata), mai con le foto
+ * dell'IA.
+ */
+async function sketchVersionTx(
+  tx: TransactionClient,
+  ctx: TenantContext,
+  spec: BouquetPreviewSpec,
+): Promise<string> {
+  const photoIds = [
+    ...new Set(
+      spec.components.flatMap((component) => [
+        ...(component.cutoutPhotoId ? [component.cutoutPhotoId] : []),
+        ...component.altCutoutPhotoIds,
+      ]),
+    ),
+  ].sort();
+  const photos =
+    photoIds.length > 0
+      ? await tx.catalogItemPhoto.findMany({
+          where: { tenantId: ctx.tenantId, id: { in: photoIds } },
+          select: { id: true, updatedAt: true },
+        })
+      : [];
+  const revisions = Object.fromEntries(
+    photos.map((photo) => [photo.id, photo.updatedAt.toISOString()]),
+  );
+  return createHash('sha256')
+    .update(canonicalSketchInput(spec))
+    .update(JSON.stringify(photoIds.map((id) => [id, revisions[id] ?? null])))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 /** Si può disegnare il boceto del disegno salvato? Se no, perché e quali foto mancano. */
@@ -908,7 +964,7 @@ export async function getBouquetSketchPlan(
       maxStems: SKETCH_LIMITS.maxStems,
       missing: plan.missing.map((id) => ({ id, name: names.get(id) ?? '' })),
       withoutSpecies: flowersWithoutSpecies(spec).map((id) => ({ id, name: names.get(id) ?? '' })),
-      version: plan.eligible ? sketchVersion(spec) : null,
+      version: plan.eligible ? await sketchVersionTx(tx, ctx, spec) : null,
     };
   });
   if (!result) return notFound(ctx, 'BouquetConfiguration', configurationId);

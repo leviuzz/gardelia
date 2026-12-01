@@ -76,8 +76,6 @@ export interface PreviewPanelData {
   readonly heightCm: number | null;
   /** L'immagine mostrata come copertina del disegno (ADR-098); null se non è pronta. */
   readonly cover: CoverControlData | null;
-  /** «Tutte le versioni» del disegno. */
-  readonly versionsHref: string;
   readonly productName: string;
   /** WhatsApp della piattaforma per comprare crediti (fase di prova, D-29), se configurato. */
   readonly creditsLink: string | null;
@@ -170,12 +168,6 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
               {data.preview.reused ? <span className="block">{t('reused')}</span> : null}
             </figcaption>
             {data.cover ? <CoverControl data={data.cover} /> : null}
-            <Link
-              href={data.versionsHref}
-              className="inline-flex text-sm font-medium text-primary hover:underline"
-            >
-              {t('allVersions')}
-            </Link>
             {sketchUrl ? (
               <a
                 href={sketchUrl}

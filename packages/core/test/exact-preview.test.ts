@@ -280,6 +280,23 @@ describe('boceto esatto', () => {
     expect(large.version).not.toBe(box.version);
   });
 
+  it('un ritaglio rifatto cambia il ?v= del boceto (la foto tiene il suo ID)', async () => {
+    const kit = await createKit('Florería Ritaglio rifatto');
+    const design = await rosesWithWrap(kit);
+    const before = (await getBouquetSketchPlan(kit.shop.owner, design.id)).version;
+    expect(before).toMatch(/^[0-9a-f]{16}$/);
+    // Come il worker quando il ritaglio rifatto è pronto: stesso ID, stesso file, riga aggiornata.
+    await withSystemContext(db, { reason: 'test: ritaglio rifatto' }, (tx) =>
+      tx.catalogItemPhoto.updateMany({
+        where: { id: kit.rosePhotoId, tenantId: kit.shop.tenant.tenantId },
+        data: { cutoutStatus: 'READY', cutoutError: null },
+      }),
+    );
+    const after = (await getBouquetSketchPlan(kit.shop.owner, design.id)).version;
+    expect(after).toMatch(/^[0-9a-f]{16}$/);
+    expect(after).not.toBe(before);
+  });
+
   it('avvisa dei fiori di cui la foto realistica non saprebbe la specie', async () => {
     const kit = await createKit('Florería Sin especie');
     const generic = await createCatalogItem(

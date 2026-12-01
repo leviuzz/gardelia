@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleCheck, TriangleExclamationPoint } from 'lucide-react';
+import { ArrowLeft, CircleCheck, Images, TriangleExclamationPoint } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -26,6 +26,7 @@ import {
 import { ArchiveControl } from '@/components/archive-control';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { kickAiDrainWhileWaiting } from '@/lib/ai-kick';
 import { aiCreditsWhatsappLink } from '@/lib/platform-contact';
 import { tenantRoutes } from '@/lib/routes';
@@ -189,7 +190,6 @@ export default async function DesignPage({
             previewState.preview?.status === 'SUCCEEDED'
               ? coverFor({ kind: 'AI', jobId: previewState.preview.jobId })
               : null,
-          versionsHref,
           productName: BRAND.productName,
           creditsLink: aiCreditsWhatsappLink(
             t('plans.creditsWhatsappText', { shop: ctx.tenantName }),
@@ -223,6 +223,13 @@ export default async function DesignPage({
         description={t('builder.subtitle')}
         actions={
           <div className="flex flex-wrap gap-2">
+            {/* Le immagini del disegno, anche archiviato o dopo aver cambiato i fiori (ADR-098). */}
+            <Button asChild variant="outline">
+              <Link href={versionsHref}>
+                <Images aria-hidden="true" />
+                {t('builder.versions.title')}
+              </Link>
+            </Button>
             <ArchiveControl
               archived={archived}
               archiveAction={setDesignArchivedAction.bind(null, ctx.tenantSlug, design.id, true)}

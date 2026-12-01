@@ -55,6 +55,20 @@ async function boxContainer(page: Page) {
 test.describe('copertina e versioni del disegno (ADR-098)', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });
 
+  test('la forma proposta del contenitore legge anche la varietà', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/app/las-camelias/catalog/new');
+    await page.getByLabel('Tipo de producto').selectOption('CONTAINER');
+    await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Recipiente E2E');
+    await page.getByRole('textbox', { name: 'Variedad' }).fill('Canasta de mimbre');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByText('Más detalles (opcional)').click();
+    await expect(page.getByLabel('Forma', { exact: true }).locator('option').first()).toHaveText(
+      'Según el nombre: Canasta',
+    );
+  });
+
   test('caja e misura nel boceto, copertina scelta, versioni, miniatura e preventivo', async ({
     page,
   }) => {
@@ -93,15 +107,26 @@ test.describe('copertina e versioni del disegno (ADR-098)', () => {
     await expect(page.getByText('Se subió 1 foto')).toBeVisible();
     await expect(page.getByRole('img', { name: `Foto del ramo «${name}»` })).toBeVisible();
     await expect(page.getByText('Portada automática')).toBeVisible();
+    await expect(
+      page.getByText('Es la portada: aparece en las cotizaciones nuevas de este diseño.'),
+    ).toBeVisible();
 
     // «Usar como portada» sulla foto con l'IA.
     await page.getByRole('tab', { name: 'Foto con IA' }).click();
     await page.getByRole('button', { name: 'Usar como portada' }).click();
     await expect(page.getByText('Portada elegida')).toBeVisible();
     await expect(page.getByText('Portada', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Tu foto' }).click();
+    await expect(
+      page.getByText(/^Las cotizaciones nuevas llevan la portada elegida\./),
+    ).toBeVisible();
+    await expect(page.getByText('Es la portada: aparece en las cotizaciones nuevas')).toHaveCount(
+      0,
+    );
 
-    // «Todas las versiones»: la foto vera e l'immagine scelta.
-    await page.getByRole('link', { name: 'Todas las versiones' }).click();
+    // «Todas las versiones» (nella testata e sotto le foto): la foto vera e l'immagine scelta.
+    await expect(page.getByRole('link', { name: 'Todas las versiones' })).toHaveCount(2);
+    await page.getByRole('link', { name: 'Todas las versiones' }).first().click();
     await expect(page.getByRole('heading', { name: 'Todas las versiones' })).toBeVisible();
     await expect(page.getByText('Exacta · conteo verificado').first()).toBeVisible();
     await expect(page.getByText('Portada', { exact: true })).toBeVisible();

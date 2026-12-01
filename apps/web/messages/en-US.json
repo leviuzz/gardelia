@@ -4015,27 +4015,27 @@
       "credits": "{count, plural, one {# credit left} other {# credits left}}",
       "creditsEmpty": "You have no credits to generate previews.",
       "creditsWhatsapp": "Buy credits on WhatsApp",
-      "allVersions": "All versions",
       "sketchHeight": "About {cm} cm tall"
     },
     "photo": {
       "choose": "How do you want the bouquet photo?",
       "tabAi": "AI photo",
       "tabOwn": "Your photo",
-      "ownIntro": "Upload a photo of this bouquet made by your shop: it appears in quotes instead of the AI photo.",
+      "ownIntro": "Upload a photo of this bouquet made by your shop: it becomes the design’s cover in quotes, unless you choose another.",
       "file": "Bouquet photo",
       "fileHint": "JPG, PNG or WEBP. It’s reduced before sending.",
       "addToReferences": "Also add it to “My bouquets”. I confirm it’s a bouquet made by my shop and I allow it to be used as a style reference for AI previews.",
       "upload": "Upload photo",
       "cancel": "Cancel",
       "alt": "Photo of the bouquet “{name}”",
-      "inQuotes": "This photo appears in new quotes for this design, instead of the AI photo.",
+      "inQuotes": "It’s the cover: it appears in new quotes for this design.",
       "change": "Change photo",
       "remove": "Remove photo",
       "removeTitle": "Remove the photo from this design?",
       "removeBody": "Quotes that already have it keep it.",
       "removed": "Photo removed",
-      "allVersions": "All versions"
+      "allVersions": "All versions",
+      "notCover": "New quotes use the chosen cover. To use this photo, tap “Use as cover”."
     },
     "cover": {
       "badge": "Cover",

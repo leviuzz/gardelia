@@ -4015,27 +4015,27 @@
       "credits": "{count, plural, one {Ti resta # credito} other {Ti restano # crediti}}",
       "creditsEmpty": "Non hai crediti per generare anteprime.",
       "creditsWhatsapp": "Compra crediti su WhatsApp",
-      "allVersions": "Tutte le versioni",
       "sketchHeight": "Alto circa {cm} cm"
     },
     "photo": {
       "choose": "Come vuoi la foto del bouquet?",
       "tabAi": "Foto con l’IA",
       "tabOwn": "La tua foto",
-      "ownIntro": "Carica una foto di questo bouquet fatto dal tuo negozio: compare nei preventivi al posto della foto con l’IA.",
+      "ownIntro": "Carica una foto di questo bouquet fatto dal tuo negozio: sarà la copertina della composizione nei preventivi, se non ne scegli un’altra.",
       "file": "Foto del bouquet",
       "fileHint": "JPG, PNG o WEBP. Viene ridotta prima dell’invio.",
       "addToReferences": "Aggiungila anche a «I miei bouquet». Confermo che è un bouquet fatto dal mio negozio e autorizzo a usarla come riferimento di stile per le anteprime con l’IA.",
       "upload": "Carica foto",
       "cancel": "Annulla",
       "alt": "Foto del bouquet «{name}»",
-      "inQuotes": "Questa foto compare nei nuovi preventivi di questa composizione, al posto della foto con l’IA.",
+      "inQuotes": "È la copertina: compare nei nuovi preventivi di questa composizione.",
       "change": "Cambia foto",
       "remove": "Togli foto",
       "removeTitle": "Togliere la foto da questa composizione?",
       "removeBody": "I preventivi che ce l’hanno già la conservano.",
       "removed": "Foto tolta",
-      "allVersions": "Tutte le versioni"
+      "allVersions": "Tutte le versioni",
+      "notCover": "I nuovi preventivi usano la copertina scelta. Per usare questa foto, tocca «Usa come copertina»."
     },
     "cover": {
       "badge": "Copertina",

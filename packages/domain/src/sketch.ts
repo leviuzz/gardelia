@@ -821,6 +821,8 @@ export function canonicalSketchInput(spec: BouquetPreviewSpec): string {
       component.variety,
       component.saleUnit,
       component.colors,
+      // Il nome comune della specie dà la grandezza delle corolle (`typicalBloomCm`).
+      component.commonName ?? null,
       component.itemType ?? null,
       component.cutoutPhotoId ?? null,
       component.altCutoutPhotoIds ?? [],
