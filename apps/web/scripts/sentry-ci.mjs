@@ -10,6 +10,8 @@
  * Uso dal lavoro del backup, alla fine (un solo check-in, «a battito»: se manca all'ora prevista
  * più il margine, Sentry lo segna come saltato):
  *   node apps/web/scripts/sentry-ci.mjs checkin <monitor> ok|error
+ * Uso dagli altri lavori, quando falliscono (un avviso tra quelli di CI_ALERTS, mai testi liberi):
+ *   node apps/web/scripts/sentry-ci.mjs alert <avviso>
  */
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +19,19 @@ import { pathToFileURL } from 'node:url';
 /** I monitor dei lavori di GitHub: il programma è in UTC, come nei file dei lavori. */
 export const CI_MONITORS = {
   'nightly-backup': { schedule: '23 7 * * *', checkinMarginMinutes: 60, maxRuntimeMinutes: 30 },
+};
+
+/**
+ * Gli avvisi dei lavori di GitHub, con il testo e il raggruppamento fissi: dalla riga di comando
+ * arriva solo il nome. Lo stesso avviso finisce sempre nello stesso problema di Sentry: un'email la
+ * prima volta, e di nuovo se torna dopo che il founder l'ha chiuso.
+ */
+export const CI_ALERTS = {
+  'dependency-audit': {
+    message:
+      'Il controllo settimanale delle dipendenze ha trovato vulnerabilità alte o critiche (pnpm audit --prod)',
+    fingerprint: ['dependency-audit'],
+  },
 };
 
 /** Le parti del DSN (`https://<chiave>@<host>/<progetto>`), o null se non è un DSN. */
@@ -130,18 +145,33 @@ export async function sendEvent({
 }
 
 async function main(argv) {
-  const [command, monitor, status] = argv;
+  const [command, name, status] = argv;
   const dsn = process.env.SENTRY_DSN ?? '';
   const environment = process.env.SENTRY_ENVIRONMENT || 'staging';
-  if (command !== 'checkin' || !CI_MONITORS[monitor] || !['ok', 'error'].includes(status)) {
-    console.error('Uso: sentry-ci.mjs checkin <monitor> ok|error');
+  const checkIn = command === 'checkin' && CI_MONITORS[name] && ['ok', 'error'].includes(status);
+  const alert = command === 'alert' ? CI_ALERTS[name] : undefined;
+  if (!checkIn && !alert) {
+    console.error(
+      'Uso: sentry-ci.mjs checkin <monitor> ok|error  oppure  sentry-ci.mjs alert <avviso>',
+    );
     return;
   }
   if (!parseDsn(dsn)) {
-    console.info('Sentry non configurato (variabile SENTRY_DSN): nessun check-in.');
+    console.info('Sentry non configurato (variabile SENTRY_DSN): niente da mandare.');
     return;
   }
-  const sent = await sendCheckIn({ dsn, monitor, status, environment });
+  if (alert) {
+    const sent = await sendEvent({
+      dsn,
+      environment,
+      message: alert.message,
+      tags: { source: name, commit: (process.env.GITHUB_SHA ?? '').slice(0, 7) },
+      fingerprint: alert.fingerprint,
+    });
+    console.info(sent ? 'Avviso mandato a Sentry.' : 'Avviso a Sentry non riuscito.');
+    return;
+  }
+  const sent = await sendCheckIn({ dsn, monitor: name, status, environment });
   console.info(
     sent ? `Check-in «${status}» mandato a Sentry.` : 'Check-in di Sentry non riuscito.',
   );

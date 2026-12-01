@@ -8,6 +8,13 @@ export interface CiMonitor {
 
 export const CI_MONITORS: Readonly<Record<'nightly-backup', CiMonitor>>;
 
+export interface CiAlert {
+  readonly message: string;
+  readonly fingerprint: readonly string[];
+}
+
+export const CI_ALERTS: Readonly<Record<'dependency-audit', CiAlert>>;
+
 export interface DsnParts {
   readonly origin: string;
   readonly projectId: string;

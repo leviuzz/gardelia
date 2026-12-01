@@ -13,5 +13,9 @@ export function healthIsOk(status: number, body: unknown): boolean;
 
 export function runSmokeTest(
   baseUrl: string,
-  options?: { readonly expectIndexing?: boolean; readonly healthAttempts?: number },
+  options?: {
+    readonly expectIndexing?: boolean;
+    readonly healthAttempts?: number;
+    readonly healthDelayMs?: number;
+  },
 ): Promise<string[]>;

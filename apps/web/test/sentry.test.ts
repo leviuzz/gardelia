@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setErrorReporter, type ErrorReport } from '@floral/core';
 import { DAILY_MAINTENANCE_MONITOR } from '@/lib/cron-monitors';
 import { buildCsp, sentryIngestOrigin } from '@/lib/csp';
 import { serverEnvSchema } from '@/lib/env';
-import { sentryOptions } from '@/lib/sentry-options';
+import { sentryOptions, stripSelectorAttributes } from '@/lib/sentry-options';
 
 /**
  * Errori su Sentry (ADR-100): parte solo con il DSN, non manda dati personali e non pesa sulle
@@ -97,6 +97,44 @@ describe('opzioni di Sentry', () => {
   it('con il commit, la versione', () => {
     expect(sentryOptions({ dsn: DSN, environment: 'staging', release: 'abc' }).release).toBe('abc');
   });
+
+  it('niente sessioni: partirebbero a ogni pagina senza passare dalla pulizia', () => {
+    const options = sentryOptions({ dsn: DSN, environment: 'staging', release: undefined });
+    const defaults = [
+      'Breadcrumbs',
+      'BrowserSession',
+      'BrowserApiErrors',
+      'ProcessSession',
+      'Http',
+    ];
+    expect(options.integrations(defaults.map((name) => ({ name }))).map((i) => i.name)).toEqual([
+      'Breadcrumbs',
+      'BrowserApiErrors',
+      'Http',
+    ]);
+  });
+
+  it('i clic e i campi senza gli attributi del selettore, che possono avere nomi', () => {
+    const options = sentryOptions({ dsn: DSN, environment: 'staging', release: undefined });
+    expect(
+      options.beforeBreadcrumb({
+        category: 'ui.click',
+        message: 'div.card > button.btn[aria-label="Llamar a Lucía López"][type="button"]',
+      }),
+    ).toEqual({ category: 'ui.click', message: 'div.card > button.btn' });
+    expect(
+      options.beforeBreadcrumb({
+        category: 'ui.input',
+        message: 'form > input.field[name="nota"][title="Para Lucía: te quiero ] mucho"]',
+      }),
+    ).toEqual({ category: 'ui.input', message: 'form > input.field' });
+    expect(stripSelectorAttributes('li > img[alt="Foto de "Lupita""]')).toBe('li > img');
+    // Le altre tracce passano solo dalla pulizia di sempre.
+    expect(options.beforeBreadcrumb({ category: 'console', message: 'lista[0] vuota' })).toEqual({
+      category: 'console',
+      message: 'lista[0] vuota',
+    });
+  });
 });
 
 describe('variabili di Sentry', () => {
@@ -120,6 +158,14 @@ describe('variabili di Sentry', () => {
     });
     expect(env.SENTRY_DSN).toBe(DSN);
     expect(env.SENTRY_ENVIRONMENT).toBe('staging');
+  });
+
+  it('la versione è il commit che imposta Vercel; in locale non c’è', () => {
+    expect(
+      serverEnvSchema.parse({ ...BASE_ENV, VERCEL_GIT_COMMIT_SHA: ' c0ffee ' })
+        .VERCEL_GIT_COMMIT_SHA,
+    ).toBe('c0ffee');
+    expect(serverEnvSchema.parse(BASE_ENV).VERCEL_GIT_COMMIT_SHA).toBeUndefined();
   });
 
   it.each([
@@ -146,14 +192,40 @@ describe('monitor della manutenzione', () => {
 });
 
 describe('Sentry sul server', () => {
-  // Ogni prova parte da moduli nuovi (Sentry acceso o spento è uno stato del modulo): il reporter
-  // si legge dalla stessa copia del core che usa il modulo del server.
+  // Sentry acceso e il reporter stanno su globalThis, perché Next.js carica gli stessi moduli in più
+  // pacchetti dello stesso processo: ogni prova li azzera e parte da moduli nuovi.
+  function resetProcessState() {
+    const holder = globalThis as { __floralSentry?: unknown; __floralErrorReporter?: unknown };
+    delete holder.__floralSentry;
+    delete holder.__floralErrorReporter;
+  }
+
   async function freshServer() {
+    resetProcessState();
     vi.resetModules();
     const server = await import('@/lib/sentry-server');
     const core = await import('@floral/core');
     return Object.assign(server, { hasReporter: core.hasErrorReporter });
   }
+
+  afterAll(resetProcessState);
+
+  it('due copie dei moduli nello stesso processo vedono lo stesso Sentry e lo stesso reporter', async () => {
+    const boot = await freshServer();
+    await boot.initServerSentry({ SENTRY_DSN: DSN, SENTRY_ENVIRONMENT: 'staging' });
+    // Come l'avvio e una rotta di Next.js: un'altra copia del modulo del server e del core.
+    vi.resetModules();
+    const route = await import('@/lib/sentry-server');
+    const core = await import('@floral/core');
+    expect(route.isServerSentryEnabled).not.toBe(boot.isServerSentryEnabled);
+    expect(route.isServerSentryEnabled()).toBe(true);
+    expect(core.hasErrorReporter()).toBe(true);
+    core.reportError({ level: 'error', message: 'errore nella rotta', fields: {} });
+    expect(sentry.captureMessage).toHaveBeenCalledWith('errore nella rotta');
+    await route.withCronCheckIn(DAILY_MAINTENANCE_MONITOR, async () => ({ ok: true, result: 1 }));
+    expect(sentry.captureCheckIn).toHaveBeenCalledTimes(2);
+    expect(sentry.init).toHaveBeenCalledTimes(1);
+  });
 
   it('senza DSN non parte e nessun reporter è registrato', async () => {
     const server = await freshServer();
@@ -166,9 +238,12 @@ describe('Sentry sul server', () => {
 
   it('con il DSN parte una volta e registra il reporter', async () => {
     const server = await freshServer();
-    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'c0ffee');
     await expect(
-      server.initServerSentry({ SENTRY_DSN: DSN, SENTRY_ENVIRONMENT: 'staging' }),
+      server.initServerSentry({
+        SENTRY_DSN: DSN,
+        SENTRY_ENVIRONMENT: 'staging',
+        VERCEL_GIT_COMMIT_SHA: 'c0ffee',
+      }),
     ).resolves.toBe(true);
     await expect(
       server.initServerSentry({ SENTRY_DSN: DSN, SENTRY_ENVIRONMENT: 'staging' }),

@@ -224,3 +224,63 @@ describe('scrubEvent', () => {
     expect((scrubbed.extra as Record<string, unknown>).self).toBe('[…]');
   });
 });
+
+describe('i casi trovati nella revisione del blocco (ADR-100)', () => {
+  it('telefoni a fine frase, vicino ad altri numeri o a una data', () => {
+    expect(scrubText('Llamar al 5512345678.')).toBe('Llamar al [phone].');
+    expect(scrubText('Tel: +52 55 1234 5678. Gracias')).toBe('Tel: [phone]. Gracias');
+    expect(scrubText('pedido 1234567 5512345678')).toBe('pedido 1234567 [phone]');
+    expect(scrubText('2026-12-01 5512345678')).toBe('2026-12-01 [phone]');
+    expect(scrubText('+1 (415) 555-0100')).toBe('[phone]');
+    // Date, orari, numeri dei documenti e numeri corti restano.
+    expect(scrubText('2026-12-01 10:00:00 e 2026-12-01T10:00:00.000Z')).toBe(
+      '2026-12-01 10:00:00 e 2026-12-01T10:00:00.000Z',
+    );
+    expect(scrubText('COT-0012 PED-0042 orden 12345 a $1,234.56')).toBe(
+      'COT-0012 PED-0042 orden 12345 a $1,234.56',
+    );
+  });
+
+  it('i valori delle righe di Postgres, anche con parentesi e colonne con funzioni', () => {
+    expect(scrubText('Failing row contains (a, Lucía López, x) and more')).toBe(
+      'Failing row contains ([…])',
+    );
+    expect(scrubText('Key (name)=(Lucía (Lu) López) already exists.')).toBe(
+      'Key (name)=([…]) already exists.',
+    );
+    expect(scrubText('Key (lower(email))=(lucia@example.com) already exists.')).toBe(
+      'Key (lower(email))=([…]) already exists.',
+    );
+    expect(scrubText('Key ("tenantId", id)=(abc, def) is not present in table "Customer".')).toBe(
+      'Key ("tenantId", id)=([…]) is not present in table "Customer".',
+    );
+  });
+
+  it('email con lettere accentate e IPv6 compressi; orari, cast e righe del codice restano', () => {
+    expect(scrubText('josé@example.com y ñandú@correo.mx')).toBe('[email] y [email]');
+    expect(scrubText('desde 2001:db8::1 y fe80::1ff:fe23:4567:890a')).toBe('desde [ip] y [ip]');
+    expect(scrubText('hora 07:23:11, app.js:10:20, foo::bar, 1::integer')).toBe(
+      'hora 07:23:11, app.js:10:20, foo::bar, 1::integer',
+    );
+  });
+
+  it('i dati interni dell’SDK passano com’erano (la chiave pubblica della busta)', () => {
+    const metadata = {
+      dynamicSamplingContext: { public_key: 'abcdef0123456789abcdef0123456789' },
+    };
+    const scrubbed = scrubEvent({ sdkProcessingMetadata: metadata, message: 'x@y.co' });
+    expect(scrubbed.sdkProcessingMetadata).toBe(metadata);
+    expect(scrubbed.message).toBe('[email]');
+  });
+
+  it('ripulire due volte dà lo stesso risultato', () => {
+    for (const text of [
+      'Tel: +52 55 1234 5678. Gracias',
+      'Key (name)=(Lucía (Lu) López) already exists.',
+      'Failing row contains (a, b)',
+      'desde 2001:db8::1',
+    ]) {
+      expect(scrubText(scrubText(text))).toBe(scrubText(text));
+    }
+  });
+});

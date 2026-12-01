@@ -51,11 +51,20 @@ const DEFAULT_TX: Required<Pick<TransactionOptions, 'maxWait' | 'timeout'>> = {
 };
 
 type SystemContextListener = (event: { reason: string }) => void;
-let systemContextListener: SystemContextListener | null = null;
+
+/**
+ * Chi ascolta gli usi del contesto di sistema sta su `globalThis`: Next.js carica questo modulo in
+ * più pacchetti dello stesso processo, e il listener registrato all'avvio (`instrumentation-node.ts`)
+ * deve valere anche per pagine, azioni e rotte, come il client del database (`__floralDb`).
+ */
+const listenerHolder = globalThis as typeof globalThis & {
+  __floralSystemContext?: { listener: SystemContextListener | null };
+};
+const systemContextState = (listenerHolder.__floralSystemContext ??= { listener: null });
 
 /** Permette al livello applicativo di registrare (log/metriche) ogni uso del contesto di sistema. */
 export function onSystemContext(listener: SystemContextListener | null): void {
-  systemContextListener = listener;
+  systemContextState.listener = listener;
 }
 
 export async function withTenantContext<T>(
@@ -163,7 +172,7 @@ export async function withSystemContext<T>(
   if (context.reason.trim().length < 5) {
     throw new TypeError('withSystemContext richiede una motivazione esplicita');
   }
-  systemContextListener?.({ reason: context.reason });
+  systemContextState.listener?.({ reason: context.reason });
   return db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true)`;

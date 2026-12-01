@@ -79,6 +79,9 @@ export const serverEnvSchema = z
         .regex(/^[a-z][a-z0-9-]{1,31}$/, 'minuscole, cifre e trattini, es. staging')
         .default('development'),
     ),
+    // Impostata da Vercel: il commit del deploy, la versione degli errori su Sentry (nel browser
+    // arriva con NEXT_PUBLIC_SENTRY_RELEASE, scritta alla build da next.config.ts). In locale vuota.
+    VERCEL_GIT_COMMIT_SHA: optionalText,
   })
   .superRefine((env, ctx) => {
     // Una sola delle due chiavi Google è quasi sempre un errore di configurazione: meglio

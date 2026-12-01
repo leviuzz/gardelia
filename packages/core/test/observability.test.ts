@@ -19,6 +19,25 @@ afterEach(() => {
   setErrorReporter(null);
 });
 
+describe('il reporter nello stesso processo', () => {
+  it('vale per tutte le copie del modulo (Next.js le carica in più pacchetti)', async () => {
+    vi.resetModules();
+    const boot = await import('../src/observability');
+    vi.resetModules();
+    const route = await import('../src/observability');
+    expect(route.reportError).not.toBe(boot.reportError);
+
+    const seen: string[] = [];
+    boot.setErrorReporter((report) => seen.push(report.message));
+    expect(route.hasErrorReporter()).toBe(true);
+    route.reportError({ level: 'error', message: 'dalla rotta', fields: {} });
+    route.forwardLogToReporter(50, [{ jobId: 'j-1' }, 'dal lavoro']);
+    expect(seen).toEqual(['dalla rotta', 'dal lavoro']);
+    route.setErrorReporter(null);
+    expect(boot.hasErrorReporter()).toBe(false);
+  });
+});
+
 describe('reportFieldsOf', () => {
   it('tiene ID, numeri, date e il «Referencia»; toglie contatti, testi e oggetti', () => {
     expect(

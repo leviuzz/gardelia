@@ -31,17 +31,28 @@ export interface ErrorReport {
 
 export type ErrorReporter = (report: ErrorReport) => void;
 
-let reporter: ErrorReporter | null = null;
-let reporting = false;
+interface ReporterState {
+  reporter: ErrorReporter | null;
+  reporting: boolean;
+}
+
+/**
+ * Il reporter sta su `globalThis`: Next.js carica questo modulo in più pacchetti dello stesso
+ * processo (l'avvio, le pagine, le azioni, le rotte) e il reporter registrato all'avvio deve valere
+ * per tutti, come il segnale dei lavori IA (`ai/signal.ts`). In un modulo e basta lo vedrebbe solo
+ * la copia dell'avvio: gli errori delle pagine e dei lavori non arriverebbero.
+ */
+const holder = globalThis as typeof globalThis & { __floralErrorReporter?: ReporterState };
+const state = (holder.__floralErrorReporter ??= { reporter: null, reporting: false });
 
 /** Registra (o toglie, con `null`) chi riceve gli errori. Lo chiama l'avvio del web. */
 export function setErrorReporter(next: ErrorReporter | null): void {
-  reporter = next;
+  state.reporter = next;
 }
 
 /** C'è qualcuno che riceve gli errori? */
 export function hasErrorReporter(): boolean {
-  return reporter !== null;
+  return state.reporter !== null;
 }
 
 /**
@@ -49,14 +60,15 @@ export function hasErrorReporter(): boolean {
  * scrive il log. Un rapporto partito mentre se ne manda un altro (il reporter che logga) si salta.
  */
 export function reportError(report: ErrorReport): void {
-  if (!reporter || reporting) return;
-  reporting = true;
+  const reporter = state.reporter;
+  if (!reporter || state.reporting) return;
+  state.reporting = true;
   try {
     reporter(report);
   } catch {
     // Il reporter non deve mai far fallire l'app: l'errore resta comunque nella riga di log.
   } finally {
-    reporting = false;
+    state.reporting = false;
   }
 }
 
@@ -150,7 +162,7 @@ export function reportFromLogCall(level: number, args: readonly unknown[]): Erro
 
 /** Il ponte del logger: se c'è un reporter, la chiamata diventa un rapporto. */
 export function forwardLogToReporter(level: number, args: readonly unknown[]): void {
-  if (!reporter || reporting) return;
+  if (!state.reporter || state.reporting) return;
   let report: ErrorReport | null = null;
   try {
     report = reportFromLogCall(level, args);

@@ -76,42 +76,64 @@ async function waitForHealth(baseUrl, attempts, delayMs) {
   return '/api/health non risponde';
 }
 
+/**
+ * Una richiesta che non può fermare il test: un errore di rete o un tempo scaduto (anche a metà
+ * della pagina) diventa un problema come gli altri, così l'avviso a Sentry parte comunque.
+ */
+async function probe(baseUrl, path, problems, inspect) {
+  try {
+    await inspect(await get(baseUrl, path));
+  } catch {
+    problems.push(`${path} non risponde`);
+  }
+}
+
 /** Tutti i controlli; restituisce i problemi (vuoto = tutto bene). */
-export async function runSmokeTest(baseUrl, { expectIndexing = false, healthAttempts = 6 } = {}) {
+export async function runSmokeTest(
+  baseUrl,
+  { expectIndexing = false, healthAttempts = 6, healthDelayMs = 10_000 } = {},
+) {
   const problems = [];
   const https = new URL(baseUrl).protocol === 'https:';
 
-  const health = await waitForHealth(baseUrl, healthAttempts, 10_000);
+  const health = await waitForHealth(baseUrl, healthAttempts, healthDelayMs);
   if (health) return [health];
 
-  const home = await get(baseUrl, '/');
-  if (home.status !== 200) {
-    problems.push(`la home risponde ${home.status}`);
-  } else {
+  await probe(baseUrl, '/', problems, async (home) => {
+    if (home.status !== 200) {
+      problems.push(`la home risponde ${home.status}`);
+      return;
+    }
     problems.push(...securityHeaderProblems(home.headers, { https }).map((p) => `home: ${p}`));
     const html = await home.text();
     if (!expectIndexing && !hasNoindexMeta(html)) problems.push('la home non ha il noindex');
-  }
+  });
 
-  const robots = await get(baseUrl, '/robots.txt');
-  const robotsText = robots.status === 200 ? await robots.text() : '';
-  if (robots.status !== 200) problems.push(`robots.txt risponde ${robots.status}`);
-  else if (!expectIndexing && !robotsDisallowsAll(robotsText)) {
-    problems.push('robots.txt non chiude il sito a Google');
-  } else if (expectIndexing && robotsDisallowsAll(robotsText)) {
-    problems.push('robots.txt chiude il sito a Google');
-  }
+  await probe(baseUrl, '/robots.txt', problems, async (robots) => {
+    if (robots.status !== 200) {
+      problems.push(`robots.txt risponde ${robots.status}`);
+      return;
+    }
+    const closed = robotsDisallowsAll(await robots.text());
+    if (!expectIndexing && !closed) problems.push('robots.txt non chiude il sito a Google');
+    else if (expectIndexing && closed) problems.push('robots.txt chiude il sito a Google');
+  });
 
-  const login = await get(baseUrl, '/login');
-  if (login.status !== 200) problems.push(`la pagina d’accesso risponde ${login.status}`);
+  await probe(baseUrl, '/login', problems, async (login) => {
+    if (login.status !== 200) problems.push(`la pagina d’accesso risponde ${login.status}`);
+  });
 
-  const missing = await get(baseUrl, '/pagina-che-non-esiste-smoke-test');
-  if (missing.status !== 404) problems.push(`una pagina che non esiste risponde ${missing.status}`);
+  await probe(baseUrl, '/pagina-che-non-esiste-smoke-test', problems, async (missing) => {
+    if (missing.status !== 404) {
+      problems.push(`una pagina che non esiste risponde ${missing.status}`);
+    }
+  });
 
-  const maintenance = await get(baseUrl, '/api/internal/maintenance');
-  if (maintenance.status !== 404) {
-    problems.push(`la manutenzione senza il segreto risponde ${maintenance.status}`);
-  }
+  await probe(baseUrl, '/api/internal/maintenance', problems, async (maintenance) => {
+    if (maintenance.status !== 404) {
+      problems.push(`la manutenzione senza il segreto risponde ${maintenance.status}`);
+    }
+  });
   return problems;
 }
 
@@ -123,7 +145,13 @@ async function main() {
     return;
   }
   const expectIndexing = process.env.SMOKE_EXPECT_INDEXING === 'on';
-  const problems = await runSmokeTest(baseUrl, { expectIndexing });
+  let problems;
+  try {
+    problems = await runSmokeTest(baseUrl, { expectIndexing });
+  } catch {
+    // Solo un indirizzo rotto arriva qui: le richieste hanno già il loro controllo.
+    problems = ['il test di fumo non è partito: SMOKE_URL è un indirizzo valido?'];
+  }
   if (problems.length === 0) {
     console.info('Test di fumo superato: salute, intestazioni, Google, accesso, 404.');
     return;

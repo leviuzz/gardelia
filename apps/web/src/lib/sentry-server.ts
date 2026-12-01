@@ -13,7 +13,12 @@ import { sentryOptions } from './sentry-options';
 
 type SentrySdk = typeof SentryNextjs;
 
-let sdk: SentrySdk | null = null;
+/**
+ * L'SDK caricato all'avvio sta su `globalThis`: Next.js carica questo modulo in più pacchetti dello
+ * stesso processo e la manutenzione (una rotta) deve vedere Sentry acceso come l'avvio.
+ */
+const holder = globalThis as typeof globalThis & { __floralSentry?: { sdk: SentrySdk | null } };
+const sentryState = (holder.__floralSentry ??= { sdk: null });
 
 /** Campi della riga di log che diventano etichette cercabili su Sentry. */
 const TAG_FIELDS = ['requestId', 'digest', 'route', 'routeType', 'alert'] as const;
@@ -21,31 +26,32 @@ const TAG_FIELDS = ['requestId', 'digest', 'route', 'routeType', 'alert'] as con
 export async function initServerSentry(env: {
   readonly SENTRY_DSN?: string | undefined;
   readonly SENTRY_ENVIRONMENT: string;
+  readonly VERCEL_GIT_COMMIT_SHA?: string | undefined;
 }): Promise<boolean> {
-  if (sdk) return true;
+  if (sentryState.sdk) return true;
   if (!env.SENTRY_DSN) return false;
   const Sentry = await import('@sentry/nextjs');
-  if (sdk) return true;
+  if (sentryState.sdk) return true;
   Sentry.init(
     sentryOptions({
       dsn: env.SENTRY_DSN,
       environment: env.SENTRY_ENVIRONMENT,
-      release: process.env.VERCEL_GIT_COMMIT_SHA,
+      release: env.VERCEL_GIT_COMMIT_SHA,
     }),
   );
-  sdk = Sentry;
+  sentryState.sdk = Sentry;
   setErrorReporter(reportToSentry);
   logger.info({ environment: env.SENTRY_ENVIRONMENT }, 'errori su Sentry');
   return true;
 }
 
 export function isServerSentryEnabled(): boolean {
-  return sdk !== null;
+  return sentryState.sdk !== null;
 }
 
 /** Un rapporto del logger diventa un evento di Sentry: l'eccezione se c'è, se no un messaggio. */
 export function reportToSentry(report: ErrorReport): void {
-  const Sentry = sdk;
+  const Sentry = sentryState.sdk;
   if (!Sentry) return;
   Sentry.withScope((scope) => {
     scope.setLevel(report.level);
@@ -70,7 +76,7 @@ export async function withCronCheckIn<T>(
   monitor: CronMonitor,
   run: () => Promise<{ readonly ok: boolean; readonly result: T }>,
 ): Promise<T> {
-  const Sentry = sdk;
+  const Sentry = sentryState.sdk;
   if (!Sentry) return (await run()).result;
   const started = Date.now();
   const checkInId = Sentry.captureCheckIn(
