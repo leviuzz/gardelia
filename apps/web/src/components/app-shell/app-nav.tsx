@@ -181,8 +181,19 @@ export function SidebarNav({ items, label }: { items: readonly NavItem[]; label:
   );
 }
 
+/** Il fuoco da tastiera è un anello dentro la voce (le voci si toccano, fuori sarebbe tagliato). */
 const bottomItemClass =
-  'flex w-full min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-[10px] font-medium outline-none focus-visible:bg-muted/60 min-[400px]:text-[11px]';
+  'relative flex w-full min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-2.5 text-[10px] font-medium outline-none focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset min-[400px]:text-[11px]';
+
+/** La voce attiva non si riconosce solo dal colore (WCAG 1.4.1): una lineetta in alto. */
+function ActiveMark({ active }: { readonly active: boolean }) {
+  return active ? (
+    <span
+      aria-hidden="true"
+      className="absolute top-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-primary"
+    />
+  ) : null;
+}
 
 /**
  * Barra di navigazione inferiore (mobile): raggiungibile con il pollice. Le voci
@@ -219,6 +230,7 @@ export function BottomNav({
                 aria-current={active ? 'page' : undefined}
                 className={cn(bottomItemClass, active ? 'text-primary' : 'text-muted-foreground')}
               >
+                <ActiveMark active={active} />
                 <span className="relative">
                   <NavItemIcon icon={Icon} className="size-5" />
                   <NavBadge badge={item.badge} className="absolute -top-1.5 -right-2.5" />
@@ -237,6 +249,7 @@ export function BottomNav({
                   secondaryActive ? 'text-primary' : 'text-muted-foreground',
                 )}
               >
+                <ActiveMark active={secondaryActive} />
                 <Ellipsis className="size-5" aria-hidden="true" />
                 <span className="max-w-full truncate">{moreLabel}</span>
               </DropdownMenuTrigger>

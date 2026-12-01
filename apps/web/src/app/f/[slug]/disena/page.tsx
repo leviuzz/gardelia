@@ -10,6 +10,7 @@ import { StoreShell } from '@/components/public/store-shell';
 import { loadPublicStore, readDesignCookie, storeShellProps } from '@/lib/public-store';
 import { accountRoutes, publicStoreRoutes, withQuery } from '@/lib/routes';
 import { getSession } from '@/lib/session';
+import { pickClientMessages } from '@/i18n/client-messages';
 
 // Dipende dal cookie del disegno: fuori da Google, come il modulo d'ordine.
 export const metadata: Metadata = {
@@ -52,10 +53,7 @@ export default async function StoreDesignerPage({ params }: PageProps<'/f/[slug]
         <h1 className="font-display text-3xl font-semibold tracking-tight">{t('title')}</h1>
         <p className="mt-2 text-muted-foreground">{t('intro', { shop: store.name })}</p>
       </div>
-      <NextIntlClientProvider
-        locale={locale}
-        messages={{ storeDesigner: messages.storeDesigner, publicStore: messages.publicStore }}
-      >
+      <NextIntlClientProvider locale={locale} messages={pickClientMessages(messages, 'storefront')}>
         <DesignerBuilder
           slug={store.slug}
           locale={locale}

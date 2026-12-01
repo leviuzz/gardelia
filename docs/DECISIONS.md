@@ -3307,7 +3307,9 @@ niente codice nuovo»):**
   revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097, con la
   revisione) su staging il 01/12; il Diseñador con vasi e misura nel boceto, copertina e «Tutte le
   versioni» (ADR-098, con la revisione) su staging il 01/12; il pannello della piattaforma (riga 14
-  della V1, ADR-099, con la revisione) su staging il 01/12.
+  della V1, ADR-099, con la revisione) su staging il 01/12; l'affidabilità (riga 16 della V1:
+  errori su Sentry, avvisi, backup con la prova di ripristino, test di fumo; ADR-100, con la
+  revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5323,7 +5325,7 @@ Corretti, ognuno con il suo test:
   `062e2b5` (correzioni della revisione). Su staging: merge `a66fbc2`, CI run 458 verde sul
   ramo e 459 su `staging`.
 
-### ADR-100 — Affidabilità: errori su Sentry, avvisi, backup con prova di ripristino, test di fumo — FATTO SUL RAMO DI LAVORO (01/12/2026)
+### ADR-100 — Affidabilità: errori su Sentry, avvisi, backup con prova di ripristino, test di fumo — SU STAGING (01/12/2026)
 
 - **Contesto:** riga 16 di `docs/V1_SCOPE.md` («Sentry e monitor, backup con prova di ripristino,
   scansione dei segreti e aggiornamenti»); `docs/PLATFORM_PLAN.md` §6.6, §7, §8 e la fase 0 (punti
@@ -5493,7 +5495,161 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   (Sentry nel web), `29e3d72` (righe di codice dello stack ripulite), `3345e6e` (avvisi, migrazione
   `platform_health`, «Controlli» nel pannello), `a51b168` (backup, test di fumo, controllo delle
   dipendenze), `133e3c6` (documenti), `7daf751` (backup con il client della versione del
-  database), `3cb8fe5` (correzioni della revisione).
+  database), `3cb8fe5` (correzioni della revisione), `5b30e8e` (documenti della revisione).
+- **Rilascio:** CI run 469 verde su `5b30e8e` (E2E 148 su 148; il backup con la prova di
+  ripristino con il client di Postgres 16); merge `941d226` su `staging`, CI run 470 verde. In
+  locale lint, formato, tipi, 2520 test, migrazioni uguali allo schema, build, E2E completo (148 su
+  148). La migrazione `platform_health` la applica il deploy di Vercel. Senza `SENTRY_DSN` e senza
+  i segreti del backup non cambia niente per nessuno: si accende con i passi del founder
+  (`docs/DEPLOY_VERCEL.md` §13).
+
+### ADR-101 — Rifinitura generale: stati, accessibilità, velocità, stampa e testi — SUL RAMO DI LAVORO (01/12/2026)
+
+- **Contesto:** passo 10 di `docs/V1_SCOPE.md` §5 (testi, accessibilità, prestazioni) e i criteri
+  di «finito» di §3: stati di caricamento ed errore (n.2), velocità su 4G (n.6), stampa (n.7). Lo
+  studio del 01/12 (piano in `IMPLEMENTATION_PLAN.md`): nessuno stato di caricamento, pagine
+  d'errore solo alla radice e nella fioreria, tutto il catalogo dei testi mandato al browser a ogni
+  primo caricamento (circa 120 KB compressi), letture una dopo l'altra, titoli delle schede che
+  saltavano da h1 a h3, nessun controllo automatico dell'accessibilità, contratto di Floral Care e
+  visita senza stampa, pulsanti sul foglio stampato.
+- **Misura (R0):** `apps/web/scripts/perf-check.mjs` (strumento, fuori dalla CI) apre le pagine
+  chiave sulla build di produzione con un telefono emulato (4G o 4G lento, CPU 4 volte più lenta,
+  cache vuota) e stampa i byte per tipo, TTFB, FCP, LCP e il momento in cui la pagina è pronta; con
+  `--axe` anche le violazioni di accessibilità. Metodo e numeri prima e dopo in
+  `docs/PERFORMANCE.md`.
+- **Stati (R1):**
+  - **niente `loading.tsx`:** una frontiera di caricamento fa partire la risposta prima della
+    pagina, così ogni `notFound()` (anche quello del layout) rispondeva 200 invece di 404
+    (CLAUDE.md §4.7): 9 prove rosse. Al suo posto una barra sottile in alto
+    (`NavigationProgress` nel layout principale) che segue i clic sui link e sparisce quando cambia
+    l'indirizzo; i lettori di schermo sentono «Cargando…». Un test delle convenzioni vieta i
+    `loading.tsx`;
+  - **un `error.tsx` per area,** dentro il suo layout (vetrina, «Mi cuenta», pannello della
+    piattaforma, accesso, sicurezza, oltre alla fioreria e alla radice), tutti con `ErrorState`:
+    intestazione e menu restano, «Reintentar» chiede di nuovo al server (`router.refresh()`), si
+    vede il «Referencia». Il test delle convenzioni vuole un `error.tsx` in ogni area;
+  - la 404 della radice porta a `/` (anche chi compra), non a `/app`.
+- **Accessibilità (R2):**
+  - i titoli delle schede (`CardTitle`) sono h2, sotto l'h1 della pagina; `as` dove la scheda è il
+    titolo della pagina;
+  - «Saltar al contenido» è il primo punto del tasto Tab di ogni pagina; ogni pagina ha un solo
+    `Main` (con `id` e `tabIndex={-1}`) come arrivo; un test delle convenzioni vieta `<main>`
+    scritto a mano;
+  - il nome accessibile comincia con il testo visibile (WCAG 2.5.3): menu del conto, scelta della
+    fioreria, sessioni di «Seguridad» («Cerrar sesión en {device}»);
+  - fuoco visibile nella barra in basso del telefono e nelle voci dei menu; la voce attiva della
+    barra ha un segno che non è solo un colore; gli avvisi della fioreria stanno in una regione con
+    il nome; il contenuto della vetrina dichiara la lingua del negozio (`lang`); le foto della
+    visita hanno l'alt con la pianta e il numero;
+  - i testi di avviso usano `--warning-foreground` (contrasto almeno 4,5:1); icone e stelle tengono
+    `--warning`;
+  - `e2e/a11y.spec.ts` con `@axe-core/playwright` (dipendenza di sviluppo): pagine pubbliche,
+    vetrina e prodotto come li vede chi compra, pagine della fioreria, «Mi cuenta» e «Seguridad», a
+    320 px e da computer. Le violazioni «serious» e «critical» di WCAG 2.0 e 2.1 (A e AA) fanno
+    fallire; le altre vanno nelle note del rapporto. Lo stesso spec controlla che nessun testo
+    manchi nel browser.
+- **Velocità (R3):**
+  - **testi al browser per zona:** ogni zona con il suo `NextIntlClientProvider` (radice, fioreria,
+    «Mi cuenta», accesso, sicurezza, pannello, vetrina) manda al browser solo i percorsi dei testi
+    che usano i suoi componenti del browser (`src/i18n/client-messages.json`, scritto dal codice con
+    `pnpm --filter @floral/web i18n:client`). Una chiave che cambia tiene il namespace scritto
+    (``t(`roles.${role}`)`` → `roles`); una chiave senza namespace scritto è un errore.
+    `test/client-messages.test.ts` fallisce con un testo che la zona non manda, con l'elenco non
+    aggiornato o con una zona oltre il suo tetto di KB compressi;
+  - **`e2e/client-texts.spec.ts`** apre tutte le pagine senza parti variabili della fioreria, di
+    «Mi cuenta» e di «Seguridad» (lette dalle cartelle di `src/app`: una pagina nuova entra da sola)
+    e fallisce con un testo che manca nel browser. Ha trovato i nomi dei ruoli che mancavano in
+    Impostazioni → Squadra;
+  - `cache()` di React per il record letto sia da `generateMetadata` sia dalla pagina; letture
+    indipendenti in parallelo (ordine, cliente, Agenda, promozioni, dal preventivo all'ordine,
+    versioni del disegno);
+  - vetrina: priorità alta per la copertina e per la foto principale del prodotto;
+  - **PROPOSTO, le foto pubbliche della vetrina nella rete di Vercel per un'ora:** logo, copertina,
+    prodotti, servizi e «Diseña tu ramo» rispondono con `Vercel-CDN-Cache-Control: max-age=3600`
+    (`publicStoreImageResponse` di `src/lib/image-response.ts`), che vale sopra il
+    `Cache-Control: private` del browser. Le foto private restano solo nel browser di chi le vede.
+    Una foto tolta o un negozio ritirato restano raggiungibili al massimo un'ora; per toglierle
+    subito si svuota la cache di Vercel (`docs/RUNBOOK.md` §12). Un test delle convenzioni tiene
+    l'aiuto solo sulle quattro rotte della vetrina, che non leggono né sessione né cookie;
+  - **numeri** (4G lento, `docs/PERFORMANCE.md`): la pagina è pronta in 1,7–2,0 s per chi compra
+    (prima 2,1–2,4) e in 2,3–2,5 s per la fioreria (prima 2,6–2,7); zero violazioni di axe.
+- **Stampa (R4):**
+  - **un solo pulsante di stampa** (`components/common/print-button.tsx`, `print:hidden`): tolti
+    `PrintOrderButton` e il doppione dei preventivi; un test delle convenzioni vieta
+    `window.print()` in altri file;
+  - **sul foglio i contenuti, mai i comandi:** le azioni di `PageHeader` (stampa, WhatsApp, azioni)
+    hanno `print:hidden`; in stampa ogni `Button` (`[data-slot='button']`, anche un link con
+    l'aspetto di un pulsante) sparisce (`globals.css`);
+  - **si stampano anche** il contratto di Floral Care, con l'intestazione della fioreria nella
+    lingua del mercato (cliente e sede, calendario e prossime visite, piante con le cure, servizi e
+    prezzi che la pagina mostra a chi stampa; fuori messaggi, accesso del cliente, assistente,
+    prezzo nuovo, pausa, pulsanti e dialoghi), e la visita nella fioreria (sede, contatto, piante
+    con le cure, lavori; fuori pulsanti, moduli e foto da caricare);
+  - le foto del resoconto della visita si caricano subito (`loading="eager"`): «lazy» mancavano sul
+    foglio quelle mai viste sullo schermo;
+  - **PROPOSTO:** il preventivo pubblico ha «Imprimir o guardar PDF», e sul foglio non c'è il
+    modulo «Aceptar cotización»; la pagina pubblica dell'ordine stampa senza l'avviso «enviado», il
+    link al conto e l'offerta di Floral Care;
+  - **E2E:** `e2e/support/print.ts` (`expectPrintSheet`) mette il mezzo «print» e controlla che
+    nella zona principale non resti visibile nessun pulsante, campo o menu: comanda, biglietto,
+    produzione, comande e biglietti del giorno, preventivo della fioreria e pubblico, ordine
+    pubblico, contratto, visita e resoconto pubblico.
+- **Testi (R5):** in es-MX «Enlace de pago» al posto di «Link de pago» (forme di pagamento nel
+  negozio, nella vetrina, negli ordini, nelle email e nell'esportazione) e «correo» al posto di
+  «Email» nell'import dei clienti (il riconoscimento delle colonne accettava già «correo»). Il resto
+  dei testi es-MX era già pulito: nessuna parola italiana o inglese, «pedido», «cotización»,
+  «florería» e il «tú» coerenti.
+- **PROPOSTO (da confermare in staging):**
+  1. la barra in alto al posto degli scheletri di caricamento;
+  2. le pagine d'errore dentro il guscio di ogni area;
+  3. la 404 generale porta all'inizio (`/`);
+  4. i titoli delle schede sono h2;
+  5. i testi al browser per zona;
+  6. le foto pubbliche della vetrina un'ora nella rete di Vercel;
+  7. «correo» ed «enlace» anche dove c'era «Email» e «Link»;
+  8. gli E2E falliscono per le violazioni di accessibilità «serious» e «critical»;
+  9. «Imprimir o guardar PDF» nel preventivo pubblico.
+- **DA VALIDARE:** la velocità vera su 4G si misura su staging, dal telefono del founder (i numeri
+  locali sono una stima con la rete emulata).
+- **Scartato:** gli scheletri `loading.tsx` (le 404 diventavano 200); la cache nella rete di
+  Vercel per le foto private o con la sessione (passerebbero da una persona all'altra); un tetto di
+  KB per pagina nella CI (i numeri cambiano con la macchina: la misura resta uno strumento).
+- **Prossimi passi possibili (fuori da questo blocco):** i testi della fioreria per sezione (circa
+  30–40 KB compressi in meno a ogni pagina), una misura intermedia delle foto della vetrina per i
+  telefoni con lo schermo denso (`docs/PERFORMANCE.md`).
+- **Revisione (01/12, la CI su un database nuovo, `/code-review xhigh` e l'elenco fisso): 9 punti
+  corretti, ognuno con un test:**
+  1. (CI run 475) nel Catalogo il numero delle righe della ricetta sotto il tipo di un ramo era
+     scritto con `text-muted-foreground/80`, sotto il contrasto di 4,5:1 (axe «serious»): ora con il
+     colore pieno, e un test delle convenzioni vieta i testi più chiari di `text-muted-foreground`
+     (fanno eccezione le stelle vuote, icone, e i giorni spenti del calendario, pulsanti inattivi);
+  2. (CI) la prova di accessibilità apriva il primo ordine dell'elenco, ancora vuoto in un database
+     nuovo: ora conferma un suo ordine del banco e non dipende dalle altre prove;
+  3. l'anteprima della vetrina aveva due zone principali una dentro l'altra (la cornice della
+     vetrina dentro il menu della fioreria): `StoreShell` con `embedded` usa un `div`; l'E2E di
+     accessibilità conta una sola zona principale in ogni pagina e controlla l'anteprima;
+  4. la barra in alto restava fino a 15 secondi quando il server rimandava alla stessa pagina: ora
+     si chiude anche quando il router di Next scrive nella cronologia la pagina arrivata (lo fa a
+     ogni navigazione finita, anche con lo stesso indirizzo; `onRouterHistoryWrite`);
+  5. le versioni di un disegno leggevano in parallelo disegno e immagini con l'ID dell'indirizzo:
+     un ID di un'altra fioreria lasciava due eventi di sicurezza invece di uno. Ora prima il
+     disegno; un test delle convenzioni vieta due letture in parallelo dello stesso ID
+     dell'indirizzo nelle pagine della fioreria;
+  6. la pagina «non trovata» portava alla home di chi compra anche dentro `/app` (una fioreria che
+     non c'è più o scritta male): ora a `/app` lì e a `/` altrove (`notFoundHomeHref`);
+  7. lo script dei testi al browser leggeva import e 'use client' con le espressioni regolari: un
+     commento con un apostrofo dentro un import su più righe lo nascondeva, un commento prima di
+     'use client' faceva sembrare del server un modulo del browser, e i componenti che un modulo
+     mette fuori dal suo provider andavano alla zona di quel provider. Ora legge con il parser di
+     TypeScript e manda alla zona di sopra ciò che sta fuori; un test con i tre casi (lo script
+     vecchio li sbagliava tutti). Gli elenchi di oggi non cambiano: nessun testo mancava davvero;
+  8. l'addebito di Floral Care e l'estado de cuenta si stampano ma non avevano la prova del foglio
+     (la regola nuova di CLAUDE.md): aggiunte;
+  9. le variabili `PERF_*` dello strumento di misura in `.env.example`.
+- **Commit:** `469f20f` (misura prima), `c8ad691` (stati), `cc56cc5` (accessibilità), `c7b36d4`
+  (velocità e misura dopo), `dc5c323` (stampa), `c413da0` (testi), `9962732` (i crediti
+  dell'assistente ricaricati negli E2E in locale), `1619e28` (documenti), `d913ee1` e `e7bc58e`
+  (correzioni della revisione).
 
 ## 3. Proposte da approvare
 

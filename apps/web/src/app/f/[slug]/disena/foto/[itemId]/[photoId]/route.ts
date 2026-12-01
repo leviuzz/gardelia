@@ -4,7 +4,7 @@
  * sessione: il servizio ricontrolla tutto.
  */
 import { getStoreDesignerItemPhoto } from '@floral/core';
-import { photoVariant, privateImageResponse } from '@/lib/image-response';
+import { photoVariant, publicStoreImageResponse } from '@/lib/image-response';
 
 export async function GET(
   request: Request,
@@ -13,5 +13,5 @@ export async function GET(
   const { slug, itemId, photoId } = await params;
   const image = await getStoreDesignerItemPhoto(slug, itemId, photoId, photoVariant(request));
   if (!image) return new Response(null, { status: 404 });
-  return privateImageResponse(image);
+  return publicStoreImageResponse(image);
 }

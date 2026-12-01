@@ -73,10 +73,13 @@ export default async function AgendaDayPage({
   const slug = ctx.tenantSlug;
   const routes = tenantRoutes(slug);
   const requested = single((await searchParams).date);
-  const care: CareAgendaDayDto | null = hasPermission(ctx, 'subscriptions:read')
-    ? await loadCareDay(ctx, requested)
-    : null;
-  const orders = hasPermission(ctx, 'orders:read') ? await getOrdersDay(ctx, requested) : null;
+  // Visite e ordini del giorno non dipendono l'uno dagli altri: insieme (R3, ADR-101).
+  const [care, orders] = await Promise.all([
+    hasPermission(ctx, 'subscriptions:read')
+      ? loadCareDay(ctx, requested)
+      : Promise.resolve<CareAgendaDayDto | null>(null),
+    hasPermission(ctx, 'orders:read') ? getOrdersDay(ctx, requested) : Promise.resolve(null),
+  ]);
   const date = care?.date ?? orders?.date ?? toIsoDate(todayInTimeZone(ctx.timezone));
   const isToday = date === toIsoDate(todayInTimeZone(ctx.timezone));
   const current = parseIsoDate(date);

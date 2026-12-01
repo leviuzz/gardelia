@@ -30,6 +30,8 @@
   --success: oklch(0.52 0.12 152);
   --success-soft: oklch(0.95 0.04 152);
   --warning: oklch(0.6 0.13 70);
+  /* Il testo d'avviso: `--warning` va per icone e stelle (3:1), un testo vuole 4.5:1 (ADR-101). */
+  --warning-foreground: oklch(0.45 0.1 65);
   --warning-soft: oklch(0.96 0.05 85);
   --danger-soft: oklch(0.95 0.03 25);
   --info-soft: oklch(0.95 0.025 240);
@@ -64,6 +66,7 @@
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-warning-soft: var(--warning-soft);
   --color-danger-soft: var(--danger-soft);
   --color-info-soft: var(--info-soft);
@@ -83,6 +86,23 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
+}
+
+/*
+ * La barra della navigazione (ADR-101): cresce piano fino all'85% e resta lì finché la pagina
+ * nuova arriva, poi sparisce con lei.
+ */
+@theme {
+  --animate-nav-progress: nav-progress 8s cubic-bezier(0.1, 0.65, 0.25, 1) forwards;
+
+  @keyframes nav-progress {
+    from {
+      transform: scaleX(0.08);
+    }
+    to {
+      transform: scaleX(0.85);
+    }
+  }
 }
 
 @layer base {
@@ -115,4 +135,14 @@
     transparent 0
   );
   background-size: 16px 16px;
+}
+
+/*
+ * Sul foglio i contenuti, mai i comandi (R4, ADR-101): ogni `Button` (anche un link con l'aspetto
+ * di un pulsante) sparisce in stampa e nel PDF.
+ */
+@media print {
+  [data-slot='button'] {
+    display: none !important;
+  }
 }

@@ -8,7 +8,9 @@ import {
   getBouquetConfiguration,
   getEntitlements,
   listDesignVersions,
+  type BouquetConfigurationDto,
   type DesignVersionDto,
+  type DesignVersionsDto,
 } from '@floral/core';
 import { PrivateImage } from '@/components/common/private-image';
 import { EmptyState, PageHeader } from '@/components/page-header';
@@ -56,11 +58,13 @@ export default async function DesignVersionsPage({
     );
   }
 
-  let design;
-  let listed;
+  let design: BouquetConfigurationDto;
+  let listed: DesignVersionsDto;
   try {
+    // Prima il disegno, poi le sue immagini: un ID di un'altra fioreria lascia un solo evento di
+    // sicurezza (in parallelo ogni lettura ne scriverebbe uno, ADR-101).
     design = await getBouquetConfiguration(ctx, configurationId);
-    listed = await listDesignVersions(ctx, configurationId);
+    listed = await listDesignVersions(ctx, design.id);
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;

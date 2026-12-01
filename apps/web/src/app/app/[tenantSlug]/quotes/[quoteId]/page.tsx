@@ -28,6 +28,7 @@ import {
   whatsappLink,
 } from '@floral/domain';
 import { QuoteStatusBadge } from '@/components/common/status-badges';
+import { PrintButton } from '@/components/common/print-button';
 import { PrintLetterhead } from '@/components/common/print-letterhead';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -57,12 +58,7 @@ import {
   updateDetailsAction,
   updateLineQuantityAction,
 } from '../actions';
-import {
-  MarkSentDialog,
-  PrintButton,
-  QuoteDetailsForm,
-  QuoteStatusActions,
-} from './quote-controls';
+import { MarkSentDialog, QuoteDetailsForm, QuoteStatusActions } from './quote-controls';
 import { QuoteLineComposer, QuoteLineList, type QuoteLineView } from './quote-lines';
 import { WeeklyPlanForm } from './weekly-plan-form';
 

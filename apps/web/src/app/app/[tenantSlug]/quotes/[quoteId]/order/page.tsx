@@ -58,15 +58,19 @@ export default async function QuoteToOrderPage({
   if (!hasPermission(ctx, 'orders:write')) redirect(routes.quotes.detail(quote.id));
 
   const t = await getTranslations();
-  const customer = await getCustomer(ctx, quote.customer.id);
+  // Cliente, consegne e richiesta non dipendono l'una dalle altre: insieme (R3, ADR-101).
+  const serviceRequestId =
+    quote.serviceRequest && hasPermission(ctx, 'requests:read') ? quote.serviceRequest.id : null;
+  const [customer, delivery, fromRequest] = await Promise.all([
+    getCustomer(ctx, quote.customer.id),
+    deliveryFormOptions(ctx),
+    serviceRequestId
+      ? getServiceRequest(ctx, serviceRequestId).then((detail) => detail.request)
+      : Promise.resolve(null),
+  ]);
   const defaultAddress =
     customer.addresses.find((address) => address.isDefault) ?? customer.addresses[0];
   const today = isoDate(todayInTimeZone(ctx.timezone));
-  const delivery = await deliveryFormOptions(ctx);
-  const fromRequest =
-    quote.serviceRequest && hasPermission(ctx, 'requests:read')
-      ? (await getServiceRequest(ctx, quote.serviceRequest.id)).request
-      : null;
   const requestDate =
     fromRequest?.preferredDate && fromRequest.preferredDate >= today
       ? fromRequest.preferredDate

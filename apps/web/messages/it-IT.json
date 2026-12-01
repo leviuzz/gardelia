@@ -3,6 +3,9 @@
     "description": "Software per fiorerie: catalogo, ricette dei bouquet, clienti e ordini in un unico posto."
   },
   "common": {
+    "loading": "Caricamento…",
+    "skipToContent": "Salta al contenuto",
+    "noticesLabel": "Avvisi",
     "save": "Salva",
     "saving": "Salvataggio…",
     "saveChanges": "Salva modifiche",
@@ -4340,7 +4343,8 @@
       "unavailable": "Questo preventivo non è più disponibile. Scrivi al negozio se hai dubbi.",
       "contactText": "Ciao, ho una domanda sul preventivo {number}.",
       "weeklyTitle": "Si ripete ogni settimana",
-      "weeklyAccept": "Accettando, ogni settimana il tuo ordine si crea da solo. Paghi ogni consegna direttamente a {shop}; niente in anticipo."
+      "weeklyAccept": "Accettando, ogni settimana il tuo ordine si crea da solo. Paghi ogni consegna direttamente a {shop}; niente in anticipo.",
+      "print": "Stampa o salva PDF"
     },
     "order": {
       "title": "Ordine {number}",
@@ -5668,7 +5672,8 @@
       "fromTo": "Dal {from} al {to}",
       "from": "Dal {from}",
       "noServices": "Nessun servizio.",
-      "monthByDates": "Secondo le visite del mese"
+      "monthByDates": "Secondo le visite del mese",
+      "print": "Stampa"
     },
     "customerCard": {
       "title": "Floral Care",
@@ -5771,7 +5776,8 @@
       "noCharge": "Non farla pagare questa volta",
       "noChargeHint": "Per esempio, se ti ha avvisato in tempo e lo registri tardi.",
       "cancelCharged": "si paga",
-      "cancelNotCharged": "non si paga"
+      "cancelNotCharged": "non si paga",
+      "print": "Stampa"
     },
     "visitWork": {
       "start": "Inizia visita",
@@ -5811,7 +5817,8 @@
       "photoOffline": "{count, plural, one {Una foto non è stata caricata per mancanza di segnale} other {# foto non sono state caricate per mancanza di segnale}}: riprova quando c’è segnale.",
       "photoHint": "{count} di {max} foto.",
       "photoLimit": "Al massimo {max} foto per visita.",
-      "photoAlt": "Foto della visita",
+      "photoAltPlant": "{plant}: foto {index} di {count}",
+      "photoAltNumbered": "Foto {index} di {count} della visita",
       "photoRemove": "Togli foto",
       "photoRemoved": "Foto tolta",
       "materialsTitle": "Materiali",
@@ -5877,7 +5884,8 @@
       "skippedWhy": "non fatto: {note}",
       "plantsTitle": "Le tue piante",
       "photosTitle": "Foto",
-      "photoAlt": "Foto della visita",
+      "photoAltPlant": "{plant}: foto {index} di {count}",
+      "photoAltNumbered": "Foto {index} di {count} della visita",
       "photosDeleted": "Le foto di questa visita sono già state cancellate.",
       "photosDeleteOn": "Le foto si cancelleranno il {date}.",
       "photosDeleteLater": "Le foto si cancellano 30 giorni dopo la fine del servizio.",
@@ -6721,7 +6729,7 @@
       "since": "Dal {date}",
       "lastSeen": "ultimo uso il {date}",
       "revoke": "Esci",
-      "revokeNamed": "Chiudi la sessione di {device}",
+      "revokeNamed": "Esci da {device}",
       "revokeOthers": "Esci dagli altri dispositivi",
       "revokeOthersTitle": "Uscire dagli altri dispositivi?",
       "revokeOthersBody": "Resta collegato solo questo dispositivo. Sugli altri bisognerà entrare di nuovo.",

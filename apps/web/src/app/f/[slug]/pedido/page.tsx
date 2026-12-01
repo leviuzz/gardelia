@@ -30,6 +30,7 @@ import { designVersion } from '@/lib/storefront-design';
 import { checkoutView, storePolicies } from '@/lib/storefront-ui';
 import { placeOrderAction, previewPromoCodeAction } from './actions';
 import { CheckoutForm, type CheckoutPrefill } from './checkout-form';
+import { pickClientMessages } from '@/i18n/client-messages';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -145,7 +146,10 @@ export default async function CheckoutPage({
         <p className="mt-6 text-muted-foreground">{t('noDates')}</p>
       ) : (
         // I componenti del modulo parlano la lingua della fioreria, come la pagina.
-        <NextIntlClientProvider locale={locale} messages={await getMessages({ locale })}>
+        <NextIntlClientProvider
+          locale={locale}
+          messages={pickClientMessages(await getMessages({ locale }), 'storefront')}
+        >
           {/* «Pedir de nuevo» dal conto (M3): i prodotti dell'ordine sono nel carrello. */}
           {query.repetido === '1' ? (
             <Alert variant="success" className="mt-6 max-w-3xl" data-testid="cart-reordered">

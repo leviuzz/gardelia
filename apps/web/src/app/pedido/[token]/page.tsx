@@ -85,7 +85,7 @@ export default async function PublicOrderPage({
       </header>
 
       {justSent && !cancelled ? (
-        <Alert variant="success">
+        <Alert variant="success" className="print:hidden">
           <CircleCheck aria-hidden="true" />
           <AlertDescription>{t('order.sent', { shop: order.shop.name })}</AlertDescription>
         </Alert>
@@ -93,7 +93,10 @@ export default async function PublicOrderPage({
 
       {/* «¿Tienes plantas?» (M2-2): Floral Care della fioreria, solo appena inviato l'ordine. */}
       {justSent && !cancelled && order.online?.careUpsell ? (
-        <div className="rounded-2xl border bg-secondary/40 p-4" data-testid="order-care-upsell">
+        <div
+          className="rounded-2xl border bg-secondary/40 p-4 print:hidden"
+          data-testid="order-care-upsell"
+        >
           <p className="flex items-center gap-2 font-medium">
             <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
             {t('order.careUpsellTitle')}
@@ -150,7 +153,7 @@ export default async function PublicOrderPage({
       {/* Ordine online (M3): chi l'ha fatto scrive alla fioreria dal suo conto. */}
       {order.online ? (
         <p
-          className="flex items-start gap-2 rounded-2xl border bg-card p-4 text-sm"
+          className="flex items-start gap-2 rounded-2xl border bg-card p-4 text-sm print:hidden"
           data-testid="write-from-account"
         >
           <MessageSquare className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />

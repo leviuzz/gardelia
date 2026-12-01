@@ -103,7 +103,7 @@ import { HandoverPanel } from './handover-panel';
 import { SubstitutionPanel, type SubstitutionLineView } from './substitution-panel';
 import { OrderChangeList } from '@/components/orders/order-change-list';
 import { OrderLinesEditor } from './order-lines';
-import { PrintOrderButton } from './print-button';
+import { PrintButton } from '@/components/common/print-button';
 import { repeatOrderAction } from './review-actions';
 
 const loadOrder = cache(async (ctx: TenantContext, orderId: string): Promise<OrderDetailDto> => {
@@ -236,12 +236,16 @@ export default async function OrderPage({
       ].join('\n')
     : null;
 
-  // Materiali dell'inventario (ADR-071): null senza il piano o se l'ordine non tocca prodotti controllati.
-  const inventory = await getOrderInventory(ctx, order.id);
-  // M3-3: prove di pagamento (solo chi gestisce i soldi) e contanti di chi consegna.
-  const moneyView = await getOrderMoney(ctx, order.id);
-  // "Faltan flores" (ADR-081): null se non manca niente o il ramo è già fatto.
-  const substitutions = await getOrderSubstitutions(ctx, order.id);
+  // Tre letture indipendenti insieme (R3): ognuna nella sua transazione, il pool ne regge di più.
+  // - Materiali dell'inventario (ADR-071): null senza il piano o se l'ordine non tocca prodotti
+  //   controllati.
+  // - M3-3: prove di pagamento (solo chi gestisce i soldi) e contanti di chi consegna.
+  // - "Faltan flores" (ADR-081): null se non manca niente o il ramo è già fatto.
+  const [inventory, moneyView, substitutions] = await Promise.all([
+    getOrderInventory(ctx, order.id),
+    getOrderMoney(ctx, order.id),
+    getOrderSubstitutions(ctx, order.id),
+  ]);
   const ingredientLabel = (item: { name: string; variety: string | null }) =>
     item.variety ? `${item.name} ${item.variety}` : item.name;
   const substitutionLines: SubstitutionLineView[] = (substitutions?.lines ?? []).map((line) => ({
@@ -370,7 +374,7 @@ export default async function OrderPage({
         }
         actions={
           <>
-            <PrintOrderButton label={t('orders.detail.print')} icon={<Printer />} />
+            <PrintButton label={t('orders.detail.print')} />
             {/* M8-2: una bozza per lo stesso cliente, ai prezzi di oggi (chi scrive gli ordini). */}
             {canShare ? (
               <ConfirmActionDialog

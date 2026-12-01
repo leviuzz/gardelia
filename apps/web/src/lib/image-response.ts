@@ -36,6 +36,27 @@ export function privateImageResponse(
   });
 }
 
+/** Secondi in cui la rete di Vercel tiene una foto pubblica della vetrina (R3, ADR-101, PROPOSTO). */
+export const PUBLIC_STORE_IMAGE_CDN_SECONDS = 3600;
+
+/**
+ * Foto pubbliche della vetrina (logo, copertina, prodotti, servizi, «Diseña tu ramo»): come le altre
+ * per il browser, e in più la rete di Vercel le tiene un'ora (R3, ADR-101), così chi apre la
+ * vetrina le riceve da vicino e senza passare dal database. `Vercel-CDN-Cache-Control` vale solo
+ * per Vercel e prevale su `private` (che resta per tutte le altre cache). Il prezzo: una foto tolta
+ * o una tienda ritirata o sospesa restano raggiungibili al più un'ora per chi ha già l'indirizzo
+ * (`docs/RUNBOOK.md`: svuotare la cache di Vercel). Solo per rotte senza sessione né cookie: la
+ * stessa risposta per tutti (lo controlla `test/conventions.test.ts`).
+ */
+export function publicStoreImageResponse(image: {
+  bytes: Uint8Array;
+  contentType: string;
+}): Response {
+  const response = privateImageResponse(image);
+  response.headers.set('Vercel-CDN-Cache-Control', `max-age=${PUBLIC_STORE_IMAGE_CDN_SECONDS}`);
+  return response;
+}
+
 /** `?size=thumb` → miniatura; qualsiasi altro valore → versione grande. */
 export function photoVariant(request: Request): 'thumb' | 'full' {
   return new URL(request.url).searchParams.get('size') === 'thumb' ? 'thumb' : 'full';

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { ArrowLeft, CircleOff } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -38,18 +39,18 @@ import {
   releaseReservationAction,
 } from '../../actions';
 
-async function loadReservation(
-  ctx: TenantContext,
-  reservationId: string,
-): Promise<ReservationDetailDto | null> {
-  try {
-    return await getReservation(ctx, reservationId);
-  } catch (error) {
-    if (error instanceof NotFoundError) notFound();
-    if (error instanceof PlanRequiredError) return null;
-    throw error;
-  }
-}
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadReservation = cache(
+  async (ctx: TenantContext, reservationId: string): Promise<ReservationDetailDto | null> => {
+    try {
+      return await getReservation(ctx, reservationId);
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      if (error instanceof PlanRequiredError) return null;
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,

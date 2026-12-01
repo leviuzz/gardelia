@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expectPrintSheet } from './support/print';
 
 /**
  * Link pubblici (ADR-056): il cliente apre preventivo e ordine senza account, accetta il
@@ -51,6 +52,8 @@ test.describe('link pubblici (propietaria)', () => {
     browser,
   }) => {
     await sentQuote(page);
+    // Il preventivo stampato dalla fioreria: sul foglio niente pulsanti né moduli (R4, ADR-101).
+    await expectPrintSheet(page);
     const quoteUrl = page.url();
     const path = await createLink(page);
 
@@ -59,6 +62,9 @@ test.describe('link pubblici (propietaria)', () => {
     await expect(customer.getByRole('heading', { level: 1 })).toContainText('Cotización COT-');
     await expect(customer.getByText('Para Hotel Casa Fuentes')).toBeVisible();
     await expect(customer.getByTestId('public-total')).toHaveText('$690.00');
+    // Il cliente lo stampa o lo salva in PDF, senza il modulo «Aceptar cotización» sul foglio.
+    await expect(customer.getByRole('button', { name: 'Imprimir o guardar PDF' })).toBeVisible();
+    await expectPrintSheet(customer);
     await customer.getByRole('button', { name: 'Aceptar cotización' }).click();
     await expect(customer.getByText(/Aceptaste esta cotización el/)).toBeVisible();
     await expect(customer.getByRole('button', { name: 'Aceptar cotización' })).toHaveCount(0);
@@ -101,6 +107,7 @@ test.describe('link pubblici (propietaria)', () => {
     const progress = customer.getByRole('list', { name: 'Avance del pedido' });
     await expect(progress.getByText('Confirmado')).toBeVisible();
     await expect(progress.getByText('Recogido')).toBeVisible();
+    await expectPrintSheet(customer);
 
     await page.getByRole('button', { name: 'Empezar a preparar' }).click();
     await expect(page.getByText('Pedido marcado como «En preparación»')).toBeVisible();
@@ -131,10 +138,14 @@ test.describe('link pubblici (propietaria)', () => {
     await customer.context().close();
 
     await page.goto(orderUrl);
+    // La comanda è la pagina dell'ordine stampata: sul foglio nessun pulsante (R4, ADR-101).
+    await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeVisible();
+    await expectPrintSheet(page);
     await page.getByRole('link', { name: 'Imprimir tarjeta' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Imprimir tarjeta' })).toBeVisible();
     await expect(page.getByTestId('printed-card')).toContainText('¡Gracias por todo, equipo!');
     await expect(page.getByTestId('printed-card')).toContainText('— Hotel Casa Fuentes');
+    await expectPrintSheet(page);
   });
 
   test('un link inventato non apre nulla', async ({ browser }) => {

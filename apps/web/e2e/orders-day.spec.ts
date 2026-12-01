@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { pickOrderCustomer } from './support/customers';
+import { expectPrintSheet } from './support/print';
 
 /** Agenda dei pedidos (ADR-057): giorno per fascia con passi rapidi, produzione e mese. */
 test.describe('agenda de pedidos (propietaria)', () => {
@@ -52,6 +53,8 @@ test.describe('agenda de pedidos (propietaria)', () => {
     await page.getByRole('link', { name: 'Imprimir', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Producción del día' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Rosa roja Freedom/ })).toBeVisible();
+    // Sul foglio della produzione la tabella, non i pulsanti (R4, ADR-101).
+    await expectPrintSheet(page);
 
     await page.goto(`/app/las-camelias/orders/calendar?month=${iso.slice(0, 7)}`);
     const dayLink = page.locator(`a[href$="/orders/day?date=${iso}"]`);

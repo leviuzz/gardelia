@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { ArrowLeft, Receipt } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -32,18 +33,21 @@ import {
   reverseCarePaymentAction,
 } from '../../../charges/actions';
 
-async function loadCharge(
-  ctx: TenantContext,
-  subscriptionId: string,
-  chargeId: string,
-): Promise<CareChargeDetailDto> {
-  try {
-    return await getCareCharge(ctx, subscriptionId, chargeId);
-  } catch (error) {
-    if (error instanceof NotFoundError) notFound();
-    throw error;
-  }
-}
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadCharge = cache(
+  async (
+    ctx: TenantContext,
+    subscriptionId: string,
+    chargeId: string,
+  ): Promise<CareChargeDetailDto> => {
+    try {
+      return await getCareCharge(ctx, subscriptionId, chargeId);
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,

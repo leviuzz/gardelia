@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import {
   ArrowLeft,
   CalendarPlus,
@@ -62,6 +63,7 @@ import {
 import { ShareLinkPanel } from '@/components/common/share-link-card';
 import { ActionButton } from '@/components/form/action-button';
 import { Forbidden } from '@/components/forbidden';
+import { PrintButton } from '@/components/common/print-button';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -93,15 +95,18 @@ import {
 } from '../../actions';
 import { createCareExtraVisitAction } from '../../../subscriptions/actions';
 
-async function loadSheet(ctx: TenantContext, visitId: string): Promise<CareVisitSheetDto | null> {
-  try {
-    return await getCareVisitSheet(ctx, visitId);
-  } catch (error) {
-    if (error instanceof NotFoundError) notFound();
-    if (error instanceof PlanRequiredError) return null;
-    throw error;
-  }
-}
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadSheet = cache(
+  async (ctx: TenantContext, visitId: string): Promise<CareVisitSheetDto | null> => {
+    try {
+      return await getCareVisitSheet(ctx, visitId);
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      if (error instanceof PlanRequiredError) return null;
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,
@@ -270,6 +275,7 @@ export default async function CareVisitPage({
               ) : null}
             </span>
           }
+          actions={<PrintButton label={t('care.visit.print')} />}
         />
         {visit.recoveryOf ? (
           <p className="text-sm">
@@ -359,7 +365,7 @@ export default async function CareVisitPage({
       </div>
 
       {visit.canStart || (visit.canMarkNotDone && !working) ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row print:hidden">
           {visit.canStart ? (
             <ActionButton
               action={startCareVisitAction.bind(null, slug, visit.id)}
@@ -444,8 +450,10 @@ export default async function CareVisitPage({
         </CardContent>
       </Card>
 
+      {/* Sul foglio (R4): sede, piante prima della visita e resoconto dopo; il lavoro in corso,
+          i materiali, la nota, gli avvisi, l'incasso e la gestione restano sullo schermo. */}
       {working ? (
-        <>
+        <div className="space-y-6 print:hidden">
           <Card>
             <CardHeader>
               <CardTitle>{t('care.visitWork.servicesTitle')}</CardTitle>
@@ -507,11 +515,11 @@ export default async function CareVisitPage({
               </ul>
             </CardContent>
           </Card>
-        </>
+        </div>
       ) : null}
 
       {working || sheet.photos.length > 0 ? (
-        <Card>
+        <Card className="print:hidden">
           <CardHeader>
             <CardTitle>{t('care.visitWork.photosTitle')}</CardTitle>
             {working ? <CardDescription>{t('care.visitWork.photosHint')}</CardDescription> : null}
@@ -537,7 +545,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {working && sheet.inventoryEnabled ? (
-        <Card>
+        <Card className="print:hidden">
           <CardHeader>
             <CardTitle>{t('care.visitWork.materialsTitle')}</CardTitle>
             <CardDescription>{t('care.visitWork.materialsHint')}</CardDescription>
@@ -559,7 +567,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {working ? (
-        <Card>
+        <Card className="print:hidden">
           <CardHeader>
             <CardTitle>{t('care.visitWork.noteTitle')}</CardTitle>
           </CardHeader>
@@ -573,7 +581,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {working || sheet.followUps.length > 0 ? (
-        <Card>
+        <Card className="print:hidden">
           <CardHeader>
             <CardTitle>{t('care.followUps.visitTitle')}</CardTitle>
             {working ? <CardDescription>{t('care.followUps.visitHint')}</CardDescription> : null}
@@ -629,7 +637,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {working ? (
-        <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
+        <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start print:hidden">
           <FinishVisitDialog
             action={finishCareVisitAction.bind(null, slug, visit.id)}
             allOkAction={markAllCarePlantsOkAction.bind(null, slug, visit.id)}
@@ -651,7 +659,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {canCollect && (collectable || collections.length > 0) ? (
-        <Card>
+        <Card className="print:hidden">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <CardTitle>{t('care.collection.title')}</CardTitle>
             {collectable && !pendingCollection ? (
@@ -722,7 +730,7 @@ export default async function CareVisitPage({
           </Card>
 
           {sheet.can.share ? (
-            <Card>
+            <Card className="print:hidden">
               <CardHeader>
                 <CardTitle>{t('care.report.shareTitle')}</CardTitle>
                 <CardDescription>{t('care.report.shareHint')}</CardDescription>
@@ -760,7 +768,7 @@ export default async function CareVisitPage({
             </Card>
           ) : null}
 
-          <Card>
+          <Card className="print:hidden">
             <CardHeader>
               <CardTitle>{t('care.report.emailTitle')}</CardTitle>
             </CardHeader>
@@ -851,7 +859,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {visit.canManage && moveOptions ? (
-        <Card>
+        <Card className="print:hidden">
           <CardHeader>
             <CardTitle>
               {visit.status === 'TO_RESCHEDULE'
@@ -886,7 +894,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {visit.canManage && assignees && visit.status === 'SCHEDULED' ? (
-        <Card>
+        <Card className="print:hidden">
           <CardHeader>
             <CardTitle>{t('care.visit.assignTitle')}</CardTitle>
           </CardHeader>
@@ -901,7 +909,7 @@ export default async function CareVisitPage({
       ) : null}
 
       {visit.canManage ? (
-        <div className="flex justify-end">
+        <div className="flex justify-end print:hidden">
           <VisitCancelDialog
             action={cancelCareVisitAction.bind(null, slug, visit.id)}
             lateCancel={

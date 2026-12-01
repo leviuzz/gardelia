@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { serverEnv } from '@/lib/env';
 import { accountRoutes } from '@/lib/routes';
 import { turnOffReminderAction } from './actions';
+import { Main } from '@/components/common/main';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -84,13 +85,13 @@ export default async function ReminderOffPage({ params }: PageProps<'/recordator
 
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_at_top,oklch(0.95_0.025_150),transparent_60%)]">
-      <main className="mx-auto w-full max-w-md px-4 pt-12 pb-16">
+      <Main className="mx-auto w-full max-w-md px-4 pt-12 pb-16">
         <p className="mb-6 flex items-center gap-2 text-sm font-medium tracking-wide text-primary uppercase">
           <Flower2 className="size-4" aria-hidden="true" />
           {BRAND.productName}
         </p>
         <div className="space-y-5 rounded-2xl border bg-card p-6 shadow-sm sm:p-8">{content}</div>
-      </main>
+      </Main>
     </div>
   );
 }

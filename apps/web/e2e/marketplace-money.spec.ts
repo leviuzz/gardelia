@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectFitsAt320 } from './support/floral-care';
 import { linkFrom, waitForEmail } from './support/mailbox';
+import { expectPrintSheet } from './support/print';
 import { runSystemSql } from './support/sql';
 import { closeStore, ensurePublishedWithOrders, newBuyer, sendOrder } from './support/store';
 
@@ -261,10 +262,12 @@ test.describe('dinero y equipo de un pedido en línea (M3-3)', () => {
       await expect(ticket).toContainText('Ana Torres');
       await expect(page.getByRole('button', { name: 'Imprimir' })).toBeVisible();
       await expectFitsAt320(page, 'day-tickets');
+      await expectPrintSheet(page);
       await page.goto(`/app/las-camelias/orders/day?date=${date}`);
       await page.getByRole('link', { name: 'Imprimir tarjetas' }).click();
       await expect(page).toHaveURL(/\/orders\/day\/cards\?date=/);
       await expect(page.getByRole('heading', { level: 1 })).toContainText('Tarjetas del');
+      await expectPrintSheet(page);
       await visitor.close();
     } finally {
       await staffContext.close();

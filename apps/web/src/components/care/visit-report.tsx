@@ -64,15 +64,23 @@ export async function VisitReportView({
         })
       : t('photosDeleteLater');
 
-  const thumbnails = (ids: readonly string[]) =>
+  // Ogni foto ha un testo suo (pianta e numero): dieci «Foto de la visita» uguali non aiutano chi
+  // usa il lettore di schermo (ADR-101).
+  const thumbnails = (ids: readonly string[], plant?: string) =>
     ids.length > 0 ? (
       <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
-        {ids.map((id) => (
+        {ids.map((id, index) => (
           <li key={id} className="overflow-hidden rounded-lg border bg-muted">
             <a href={photoSrc(id, false)} target="_blank" rel="noreferrer" className="block">
+              {/* Subito, non «lazy»: sul foglio stampato ci devono essere tutte (R4). */}
               <PrivateImage
                 src={photoSrc(id, true)}
-                alt={t('photoAlt')}
+                loading="eager"
+                alt={
+                  plant
+                    ? t('photoAltPlant', { plant, index: index + 1, count: ids.length })
+                    : t('photoAltNumbered', { index: index + 1, count: ids.length })
+                }
                 className="aspect-square w-full object-cover"
               />
             </a>
@@ -151,7 +159,7 @@ export async function VisitReportView({
                   </Badge>
                 </div>
                 {plant.note ? <p className="text-muted-foreground">{plant.note}</p> : null}
-                {thumbnails(plant.photoIds)}
+                {thumbnails(plant.photoIds, plant.name)}
               </li>
             ))}
           </ul>

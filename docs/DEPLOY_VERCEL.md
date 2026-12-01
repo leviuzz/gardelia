@@ -452,7 +452,7 @@ Funzionano solo dopo che il blocco «Affidabilità» è su staging.
    `SENTRY_DSN` = il DSN; `SENTRY_ENVIRONMENT` = `staging`. Poi **Deployments → ⋯ → Redeploy**.
 6. GitHub → il repository → **Settings → Secrets and variables → Actions → Variables** → **New
    repository variable**: `SENTRY_DSN` (lo stesso DSN) e `SENTRY_ENVIRONMENT` = `staging`. Servono
-   al backup e al test di fumo.
+   al backup, al test di fumo e al controllo delle dipendenze del lunedì.
 7. **La prova:** pannello della piattaforma → **Panoramica** → **Manda un errore di prova**. Fra un
    minuto su Sentry, in **Issues**, c'è «Errore di prova dal pannello della piattaforma» con
    `[email]` e `[phone]` al posto dell'email e del telefono finti.

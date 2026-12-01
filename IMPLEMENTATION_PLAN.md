@@ -1771,7 +1771,51 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Affidabilità (01/12, ADR-100) — sul ramo di lavoro
+### Rifinitura generale (01/12, ADR-101) — sul ramo di lavoro
+
+- **Perché:** V1, passo 10 di `docs/V1_SCOPE.md` §5 (testi, accessibilità, prestazioni) e i criteri
+  di «finito» di §3 (stati, velocità su 4G, stampa). Lo studio del 01/12: nessuno stato di
+  caricamento, pagine d'errore solo alla radice e nella fioreria, tutto il catalogo dei testi
+  mandato al browser a ogni primo caricamento, titoli delle schede da h1 a h3, nessun controllo
+  automatico dell'accessibilità, contratto di Floral Care e visita senza stampa, pulsanti sul
+  foglio.
+- **Il founder, i fioristi e chi compra:** dopo un clic una barra in alto; un errore lascia
+  intestazione e menu, e «Reintentar» funziona; la 404 porta all'inizio; da tastiera «Saltar al
+  contenido» e il punto in cui si è sempre visibile; pagine più leggere sul telefono (su 4G lenta
+  chi compra sotto i 2 secondi); si stampano anche il contratto di Floral Care e la visita, e sul
+  foglio non escono più pulsanti; il preventivo pubblico si stampa o si salva in PDF; in spagnolo
+  «Enlace de pago» e «Correo».
+- **Sotto:**
+  - R0 `469f20f`: lo strumento di misura `apps/web/scripts/perf-check.mjs` e i numeri prima in
+    `docs/PERFORMANCE.md`;
+  - R1 `c8ad691`: `error.tsx` per area con `ErrorState`, `NavigationProgress`, niente
+    `loading.tsx` (le 404 diventavano 200), la 404 verso `/`;
+  - R2 `cc56cc5`: `CardTitle` h2, `Main` unico con «Saltar al contenido», nomi accessibili, fuoco
+    visibile, `--warning-foreground`, `e2e/a11y.spec.ts` con axe;
+  - R3 `c7b36d4`: i testi al browser per zona (`client-messages.json`, `i18n:client`,
+    `client-messages.test.ts`, `e2e/client-texts.spec.ts`), `cache()` e letture in parallelo,
+    priorità delle foto della vetrina, le foto pubbliche un'ora nella rete di Vercel (PROPOSTO),
+    la misura dopo;
+  - R4 `dc5c323`: un solo `PrintButton`, niente comandi sul foglio, la scheda del contratto e la
+    visita, le foto del resoconto subito, il preventivo pubblico stampabile, `expectPrintSheet`;
+  - R5 `c413da0`: «Enlace de pago» e «Correo» in es-MX;
+  - `9962732`: negli E2E in locale i crediti dell'assistente della fioreria demo si ricaricano;
+  - R6: questi documenti (ADR-101, CLAUDE.md §5, ARCHITECTURE §7 bis, V1_SCOPE §3 e §5,
+    RUNBOOK §12, GLOSSARIO).
+- **Prove fatte a ogni passo:** lint, formato, tipi, test (1274 di domain e web dopo R4), build,
+  gli E2E toccati (R4: Floral Care, link pubblici, giorno degli ordini, soldi, testi del browser,
+  accessibilità: 25 su 25), una controprova del controllo di stampa (senza le regole di stampa il
+  pulsante torna sul foglio e la prova se ne accorge).
+- **PROPOSTO e DA VALIDARE:** in ADR-101 (la velocità vera dal telefono su staging).
+- **Revisione (01/12):** la CI su un database nuovo (run 475 e 479) e `/code-review xhigh` con
+  l'elenco fisso: 9 punti corretti, ognuno con un test (`d913ee1`, `e7bc58e`; l'elenco in ADR-101).
+- **Controlli dopo la revisione:** lint, formato, tipi, 2554 test (tutti i progetti, integrazione
+  compresa), build.
+- **Prossimo:** E2E completo e CI verde, poi staging, nota del rilascio e recap; poi i livelli del
+  piano (D-23, senza pagamenti), Stripe in modalità di prova quando c'è il conto del founder, e la
+  prova con i tester.
+
+### Affidabilità (01/12, ADR-100) — su staging
 
 - **Perché:** V1 riga 16 (`docs/V1_SCOPE.md`): «Sentry e monitor, backup con prova di ripristino,
   scansione dei segreti e aggiornamenti». Prima: errori solo nei log di Vercel (con Hobby poche ore),
@@ -1823,8 +1867,16 @@ founder il 26/11, in cinque passi come M3-1.
   rimette in un Postgres più vecchio: il backup ora usa il client della versione del database
   (`packages/db/scripts/pg-client.sh`) e si ferma prima della copia se le versioni non tornano
   (`7daf751`); correzioni in `3cb8fe5`.
-- **Prossimo:** i controlli completi con l'E2E completo, la CI, staging e il recap; poi Stripe in
-  modalità di prova quando c'è il conto del founder, e la rifinitura generale.
+- **Controlli e rilascio:** in locale lint, formato, tipi, 2520 test (dopo aver ricreato vuoto il
+  database dei test: con quasi 43 mila fiorerie accumulate dalle prove di prima i lavori di ogni
+  giorno superavano i 30 secondi), migrazioni uguali allo schema, build, E2E completo (148 su
+  148). CI run 469 verde su `5b30e8e` (E2E 148 su 148; il backup con la prova di ripristino con il
+  client di Postgres 16 installato da `pg-client.sh`). Merge `941d226` su `staging`, CI run 470
+  verde su `staging`. La migrazione `platform_health` la applica il deploy di Vercel; senza
+  `SENTRY_DSN` e senza i segreti del backup non cambia niente per nessuno.
+- **Prossimo:** i passi del founder (`docs/DEPLOY_VERCEL.md` §13); Stripe in modalità di prova
+  quando c'è il suo conto; intanto la rifinitura generale (V1, passo 10 di `docs/V1_SCOPE.md` §5),
+  con il suo piano di dettaglio.
 
 ### Pannello della piattaforma (01/12, ADR-099) — su staging
 

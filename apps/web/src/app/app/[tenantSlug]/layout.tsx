@@ -1,6 +1,6 @@
 import { ShieldCheck, TriangleExclamationPoint } from 'lucide-react';
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getMessages, getTranslations } from 'next-intl/server';
 import {
   countPendingOnlineOrders,
   getAddressSearchSettings,
@@ -18,6 +18,9 @@ import { LogoMark } from '@/components/brand/logo';
 import { platformRoutes, securityRoutes, tenantRoutes } from '@/lib/routes';
 import { requireUser } from '@/lib/session';
 import { getTenantContext, getTwoFactorStatus } from '@/lib/tenant';
+import { Main } from '@/components/common/main';
+import { NextIntlClientProvider } from 'next-intl';
+import { pickClientMessages } from '@/i18n/client-messages';
 
 export default async function TenantLayout({ children, params }: LayoutProps<'/app/[tenantSlug]'>) {
   const { tenantSlug } = await params;
@@ -148,86 +151,96 @@ export default async function TenantLayout({ children, params }: LayoutProps<'/a
   ];
   const current = { slug: ctx.tenantSlug, displayName: ctx.tenantName };
   const roleLabel = t(`roles.${ctx.role}`);
+  const showTwoFactorBanner = Boolean(twoFactor?.deadline && !twoFactor.blocking);
 
+  // I testi che servono al browser in questa zona, non tutto il catalogo (R3, ADR-101).
+  const messages = pickClientMessages(await getMessages(), 'shop');
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-sidebar-border bg-sidebar px-4 py-5 lg:flex print:hidden!">
-        <Link href={routes.home} className="flex items-center gap-2.5 px-1">
-          <LogoMark />
-          <span className="font-display text-lg font-semibold tracking-tight">
-            {BRAND.productName}
-          </span>
-        </Link>
-        <TenantSwitcher current={current} shops={shops} />
-        {/* Su schermi bassi il menu scorre: il conto (lingua, sicurezza, uscita) resta sempre in vista. */}
-        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-          <SidebarNav items={items} label={t('nav.mainNavigation')} />
-        </div>
-        <div className="border-t border-sidebar-border pt-3">
-          <UserMenu
-            name={user.name}
-            email={user.email}
-            roleLabel={roleLabel}
-            notificationsHref={routes.notifications}
-            platformHref={platformHref}
-          />
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-background/90 px-4 py-3 backdrop-blur lg:hidden print:hidden">
-          <Link href={routes.home} aria-label={t('nav.dashboard')}>
-            <LogoMark className="size-7" />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <TenantSwitcher current={current} shops={shops} />
-          </div>
-          <UserMenu
-            name={user.name}
-            email={user.email}
-            roleLabel={roleLabel}
-            notificationsHref={routes.notifications}
-            platformHref={platformHref}
-            compact
-          />
-        </header>
-
-        {ctx.mode === 'DEMO' ? (
-          <div className="flex items-center gap-2 border-b bg-warning-soft px-4 py-2 text-sm text-[oklch(0.38_0.09_65)] lg:px-10 print:hidden">
-            <TriangleExclamationPoint className="size-4 shrink-0" aria-hidden="true" />
-            <span>{t('common.demoBanner')}</span>
-          </div>
-        ) : null}
-
-        {twoFactor?.deadline && !twoFactor.blocking ? (
-          <div
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-info-soft px-4 py-2 text-sm text-[oklch(0.35_0.07_245)] lg:px-10 print:hidden"
-            data-testid="two-factor-banner"
-          >
-            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1">
-              {t('security.banner', {
-                date: format.dateTime(twoFactor.deadline, { dateStyle: 'long' }),
-              })}
+    <NextIntlClientProvider messages={messages}>
+      <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block">
+        <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-sidebar-border bg-sidebar px-4 py-5 lg:flex print:hidden!">
+          <Link href={routes.home} className="flex items-center gap-2.5 px-1">
+            <LogoMark />
+            <span className="font-display text-lg font-semibold tracking-tight">
+              {BRAND.productName}
             </span>
-            <Link
-              href={securityRoutes.home({ volver: routes.home })}
-              className="font-medium underline underline-offset-2"
-            >
-              {t('security.bannerAction')}
-            </Link>
+          </Link>
+          <TenantSwitcher current={current} shops={shops} />
+          {/* Su schermi bassi il menu scorre: il conto (lingua, sicurezza, uscita) resta sempre in vista. */}
+          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+            <SidebarNav items={items} label={t('nav.mainNavigation')} />
           </div>
-        ) : null}
+          <div className="border-t border-sidebar-border pt-3">
+            <UserMenu
+              name={user.name}
+              email={user.email}
+              roleLabel={roleLabel}
+              notificationsHref={routes.notifications}
+              platformHref={platformHref}
+            />
+          </div>
+        </aside>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 print:max-w-none print:p-0">
-          {/* "Buscar dirección" nei form degli indirizzi, se c'è la chiave di Google (ADR-059). */}
-          <PlacesConfigProvider enabled={addressSearch.enabled} near={addressSearch.near}>
-            {children}
-          </PlacesConfigProvider>
-        </main>
+        <div className="flex min-w-0 flex-col">
+          <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-background/90 px-4 py-3 backdrop-blur lg:hidden print:hidden">
+            <Link href={routes.home} aria-label={t('nav.dashboard')}>
+              <LogoMark className="size-7" />
+            </Link>
+            <div className="min-w-0 flex-1">
+              <TenantSwitcher current={current} shops={shops} />
+            </div>
+            <UserMenu
+              name={user.name}
+              email={user.email}
+              roleLabel={roleLabel}
+              notificationsHref={routes.notifications}
+              platformHref={platformHref}
+              compact
+            />
+          </header>
+
+          {/* Gli avvisi stanno in una zona con il nome (ADR-101): niente fuori dalle zone della pagina. */}
+          {ctx.mode === 'DEMO' || showTwoFactorBanner ? (
+            <section aria-label={t('common.noticesLabel')} className="print:hidden">
+              {ctx.mode === 'DEMO' ? (
+                <div className="flex items-center gap-2 border-b bg-warning-soft px-4 py-2 text-sm text-[oklch(0.38_0.09_65)] lg:px-10 print:hidden">
+                  <TriangleExclamationPoint className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{t('common.demoBanner')}</span>
+                </div>
+              ) : null}
+
+              {showTwoFactorBanner && twoFactor?.deadline ? (
+                <div
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-info-soft px-4 py-2 text-sm text-[oklch(0.35_0.07_245)] lg:px-10 print:hidden"
+                  data-testid="two-factor-banner"
+                >
+                  <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    {t('security.banner', {
+                      date: format.dateTime(twoFactor.deadline, { dateStyle: 'long' }),
+                    })}
+                  </span>
+                  <Link
+                    href={securityRoutes.home({ volver: routes.home })}
+                    className="font-medium underline underline-offset-2"
+                  >
+                    {t('security.bannerAction')}
+                  </Link>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          <Main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 print:max-w-none print:p-0">
+            {/* "Buscar dirección" nei form degli indirizzi, se c'è la chiave di Google (ADR-059). */}
+            <PlacesConfigProvider enabled={addressSearch.enabled} near={addressSearch.near}>
+              {children}
+            </PlacesConfigProvider>
+          </Main>
+        </div>
+
+        <BottomNav items={items} label={t('nav.mainNavigation')} moreLabel={t('nav.more')} />
       </div>
-
-      <BottomNav items={items} label={t('nav.mainNavigation')} moreLabel={t('nav.more')} />
-    </div>
+    </NextIntlClientProvider>
   );
 }

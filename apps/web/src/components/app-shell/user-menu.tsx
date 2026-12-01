@@ -67,18 +67,27 @@ export function UserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'flex items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+          'flex items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
           compact ? 'p-1' : 'w-full p-2 hover:bg-sidebar-accent/60',
         )}
-        aria-label={t('nav.account')}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+        {/* Il nome per i lettori di schermo comincia con quello che si vede (ADR-101, WCAG 2.5.3):
+            nel menu compatto le iniziali non dicono niente, quindi il nome intero. */}
+        <span
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground"
+          aria-hidden="true"
+        >
           {initials(name)}
         </span>
-        {compact ? null : (
+        {compact ? (
+          <span className="sr-only">{`${name}, ${t('nav.account')}`}</span>
+        ) : (
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{name}</span>
-            <span className="block truncate text-xs text-muted-foreground">{roleLabel}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {roleLabel}
+              <span className="sr-only">{`, ${t('nav.account')}`}</span>
+            </span>
           </span>
         )}
       </DropdownMenuTrigger>

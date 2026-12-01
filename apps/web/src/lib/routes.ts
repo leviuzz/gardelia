@@ -593,6 +593,17 @@ export function isAccountPath(path: string): boolean {
 }
 
 /**
+ * «Ir al inicio» della pagina che non c'è (ADR-101): dentro l'area delle fiorerie (`/app/…`, anche
+ * una fioreria che non c'è più o scritta male) si torna alle proprie fiorerie, altrove alla home di
+ * chi compra.
+ */
+export function notFoundHomeHref(path: string): string {
+  return path === appRoutes.home || path.startsWith(`${appRoutes.home}/`)
+    ? appRoutes.home
+    : buyerRoutes.home;
+}
+
+/**
  * Pagina pubblica della fioreria (marketplace, ADR-065): per chi compra, senza sessione. Vive fuori
  * da `/app`, quindi non sta in `tenantRoutes`.
  */

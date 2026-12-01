@@ -10,7 +10,7 @@ import { money, phoneForInput } from '@/lib/format';
 import { calendarDate } from '@/lib/quote-ui';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
-import { PrintOrderButton } from '../../[orderId]/print-button';
+import { PrintButton } from '@/components/common/print-button';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('orders.dayPrint');
@@ -68,9 +68,7 @@ export default async function DayTicketsPage({
           }
           description={t('orders.dayPrint.ticketsSubtitle', { count: printout.orders.length })}
           actions={
-            printout.orders.length > 0 ? (
-              <PrintOrderButton label={t('orders.dayPrint.print')} icon={<Printer />} />
-            ) : null
+            printout.orders.length > 0 ? <PrintButton label={t('orders.dayPrint.print')} /> : null
           }
         />
       </div>

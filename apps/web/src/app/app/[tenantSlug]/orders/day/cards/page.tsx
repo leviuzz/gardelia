@@ -1,4 +1,4 @@
-import { ArrowLeft, Printer, Scissors } from 'lucide-react';
+import { ArrowLeft, Scissors } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -7,7 +7,7 @@ import { EmptyState, PageHeader } from '@/components/page-header';
 import { calendarDate } from '@/lib/quote-ui';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
-import { PrintOrderButton } from '../../[orderId]/print-button';
+import { PrintButton } from '@/components/common/print-button';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('orders.dayPrint');
@@ -70,11 +70,7 @@ export default async function DayCardsPage({
             </span>
           }
           description={t('orders.dayPrint.cardsSubtitle', { count: cards.length })}
-          actions={
-            cards.length > 0 ? (
-              <PrintOrderButton label={t('orders.dayPrint.print')} icon={<Printer />} />
-            ) : null
-          }
+          actions={cards.length > 0 ? <PrintButton label={t('orders.dayPrint.print')} /> : null}
         />
       </div>
 

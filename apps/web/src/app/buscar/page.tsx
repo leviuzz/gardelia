@@ -17,6 +17,7 @@ import { money } from '@/lib/format';
 import { buyerRoutes, publicStoreRoutes, type QueryValues } from '@/lib/routes';
 import { getSession } from '@/lib/session';
 import { feeSummaryLabel, firstDayLabel } from '@/lib/storefront-ui';
+import { Main } from '@/components/common/main';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('search');
@@ -116,7 +117,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_at_top,oklch(0.95_0.03_12),transparent_60%)]">
       <BuyerHeader />
-      <main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-16">
+      <Main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-16">
         <Link
           href={buyerRoutes.home}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -221,7 +222,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/buscar'>)
             <StoreList stores={result.sameCity} t={t} facts={facts} occasion={occasionSlug} />
           </section>
         ) : null}
-      </main>
+      </Main>
       <footer className="pb-8">
         <LegalLinks audience="buyer" />
       </footer>

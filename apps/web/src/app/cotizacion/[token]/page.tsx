@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getPublicQuote, type PublicQuoteDto } from '@floral/core';
 import { BRAND, DEFAULT_LOCALE } from '@floral/domain';
+import { PrintButton } from '@/components/common/print-button';
 import { SubmitButton } from '@/components/form/submit-button';
 import { PublicLines, PublicTotals } from '@/components/public/public-lines';
 import { PublicInvalidLink, PublicShell } from '@/components/public/public-shell';
@@ -79,10 +80,14 @@ export default async function PublicQuotePage({ params }: PageProps<'/cotizacion
             {t('quote.validUntil', { date: longDate(quote.validUntil) })}
           </p>
         ) : null}
+        {/* R4 (PROPOSTO): il cliente stampa o salva il preventivo in PDF; sul foglio niente pulsanti. */}
+        <div className="pt-2">
+          <PrintButton label={t('quote.print')} />
+        </div>
       </header>
 
       {state ? (
-        <Alert variant={state.variant}>
+        <Alert variant={state.variant} className="print:hidden">
           {state.variant === 'success' ? (
             <CircleCheck aria-hidden="true" />
           ) : (
@@ -185,7 +190,10 @@ export default async function PublicQuotePage({ params }: PageProps<'/cotizacion
       ) : null}
 
       {quote.canAccept ? (
-        <form action={acceptQuoteAction.bind(null, token)} className="space-y-3 border-t pt-5">
+        <form
+          action={acceptQuoteAction.bind(null, token)}
+          className="space-y-3 border-t pt-5 print:hidden"
+        >
           <p className="text-sm text-muted-foreground">
             {weekly ? t('quote.weeklyAccept', { shop: quote.shop.name }) : t('quote.acceptHint')}
           </p>

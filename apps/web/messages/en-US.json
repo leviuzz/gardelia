@@ -3,6 +3,9 @@
     "description": "Software for flower shops: catalog, bouquet recipes, customers, and orders in one place."
   },
   "common": {
+    "loading": "Loading…",
+    "skipToContent": "Skip to content",
+    "noticesLabel": "Notices",
     "save": "Save",
     "saving": "Saving…",
     "saveChanges": "Save changes",
@@ -4340,7 +4343,8 @@
       "unavailable": "This quote is no longer available. Message the shop if you have questions.",
       "contactText": "Hi, I have a question about quote {number}.",
       "weeklyTitle": "Repeats every week",
-      "weeklyAccept": "Once you accept, your order is created on its own every week. You pay each delivery directly to {shop}; nothing is charged upfront."
+      "weeklyAccept": "Once you accept, your order is created on its own every week. You pay each delivery directly to {shop}; nothing is charged upfront.",
+      "print": "Print or save as PDF"
     },
     "order": {
       "title": "Order {number}",
@@ -5668,7 +5672,8 @@
       "fromTo": "From {from} to {to}",
       "from": "From {from}",
       "noServices": "No services.",
-      "monthByDates": "Based on the month's visits"
+      "monthByDates": "Based on the month's visits",
+      "print": "Print"
     },
     "customerCard": {
       "title": "Floral Care",
@@ -5771,7 +5776,8 @@
       "noCharge": "Don't charge this time",
       "noChargeHint": "For example, if they told you in time and you're recording it late.",
       "cancelCharged": "charged",
-      "cancelNotCharged": "not charged"
+      "cancelNotCharged": "not charged",
+      "print": "Print"
     },
     "visitWork": {
       "start": "Start visit",
@@ -5811,7 +5817,8 @@
       "photoOffline": "{count, plural, one {One photo didn’t upload because of the signal} other {# photos didn’t upload because of the signal}}: retry when you have signal.",
       "photoHint": "{count} of {max} photos.",
       "photoLimit": "Up to {max} photos per visit.",
-      "photoAlt": "Visit photo",
+      "photoAltPlant": "{plant}: photo {index} of {count}",
+      "photoAltNumbered": "Visit photo {index} of {count}",
       "photoRemove": "Remove photo",
       "photoRemoved": "Photo removed",
       "materialsTitle": "Materials",
@@ -5877,7 +5884,8 @@
       "skippedWhy": "not done: {note}",
       "plantsTitle": "Your plants",
       "photosTitle": "Photos",
-      "photoAlt": "Visit photo",
+      "photoAltPlant": "{plant}: photo {index} of {count}",
+      "photoAltNumbered": "Visit photo {index} of {count}",
       "photosDeleted": "The photos of this visit have been deleted.",
       "photosDeleteOn": "The photos will be deleted on {date}.",
       "photosDeleteLater": "Photos are deleted 30 days after the service ends.",
@@ -6721,7 +6729,7 @@
       "since": "Since {date}",
       "lastSeen": "last used {date}",
       "revoke": "Sign out",
-      "revokeNamed": "Sign out {device}",
+      "revokeNamed": "Sign out of {device}",
       "revokeOthers": "Sign out of other devices",
       "revokeOthersTitle": "Sign out of other devices?",
       "revokeOthersBody": "Only this device stays signed in. The others will need to sign in again.",

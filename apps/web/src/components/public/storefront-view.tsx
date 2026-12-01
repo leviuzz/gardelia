@@ -69,6 +69,7 @@ import {
   storeStructuredData,
 } from '@/lib/structured-data';
 import { cn } from '@/lib/utils';
+import { pickClientMessages } from '@/i18n/client-messages';
 
 /**
  * «Mis pedidos» per chi ha il conto, «Entrar» per gli altri (M1-2): dopo l'accesso si torna alla
@@ -206,14 +207,16 @@ export async function StorefrontView({
     storeItemCard(item, { slug: store.slug, links, t, fmt, canOrder, preview, featuredBadge });
 
   return (
-    <StoreShell {...shell} account={account}>
-      <NextIntlClientProvider locale={locale} messages={{ publicStore: messages.publicStore }}>
+    <StoreShell {...shell} account={account} embedded={preview}>
+      <NextIntlClientProvider locale={locale} messages={pickClientMessages(messages, 'storefront')}>
         {store.coverId ? (
           <div className="mb-6 aspect-[2/1] overflow-hidden rounded-2xl border bg-muted sm:aspect-[3/1]">
             {/* eslint-disable-next-line @next/next/no-img-element -- copertina servita dall'app. */}
             <img
               src={links.image('COVER', store.coverId)}
               alt={t('coverAlt', { name: store.name })}
+              // La prima immagine grande della vetrina (R3): il browser la chiede prima delle altre.
+              fetchPriority="high"
               className="size-full object-cover"
             />
           </div>
@@ -813,8 +816,8 @@ export async function ProductView({
   const messages = await getMessages({ locale });
 
   return (
-    <StoreShell {...shell} account={account}>
-      <NextIntlClientProvider locale={locale} messages={{ publicStore: messages.publicStore }}>
+    <StoreShell {...shell} account={account} embedded={preview}>
+      <NextIntlClientProvider locale={locale} messages={pickClientMessages(messages, 'storefront')}>
         <Link
           href={links.home}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

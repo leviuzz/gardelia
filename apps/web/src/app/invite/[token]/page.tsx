@@ -17,6 +17,7 @@ import { tenantRoutes } from '@/lib/routes';
 import { getSession } from '@/lib/session';
 import { acceptInvitationAction } from './actions';
 import { AcceptInvitationForm } from './accept-form';
+import { Main } from '@/components/common/main';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -146,7 +147,7 @@ export default async function InvitePage({ params }: PageProps<'/invite/[token]'
         <Logo />
         <LanguageSwitcher />
       </header>
-      <main className="mx-auto w-full max-w-md px-4 pb-16">{content}</main>
+      <Main className="mx-auto w-full max-w-md px-4 pb-16">{content}</Main>
     </div>
   );
 }

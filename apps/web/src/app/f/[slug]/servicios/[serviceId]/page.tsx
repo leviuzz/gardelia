@@ -18,6 +18,7 @@ import { readCartCookie, readDesignCookie, storeShellProps } from '@/lib/public-
 import { accountRoutes, publicStoreLinks, publicStoreRoutes, withQuery } from '@/lib/routes';
 import { getSession } from '@/lib/session';
 import { previewCareBookingAction, submitServiceRequestAction } from './actions';
+import { pickClientMessages } from '@/i18n/client-messages';
 
 const REGIONS = MX_REGIONS.map(({ code, name }) => ({ code, name }));
 
@@ -64,7 +65,10 @@ export default async function PublicServicePage({
         {tStore('backToStore')}
       </Link>
 
-      <NextIntlClientProvider locale={locale} messages={await getMessages({ locale })}>
+      <NextIntlClientProvider
+        locale={locale}
+        messages={pickClientMessages(await getMessages({ locale }), 'storefront')}
+      >
         <div className="mt-4 grid gap-6 md:grid-cols-2">
           <ProductGallery
             name={name}

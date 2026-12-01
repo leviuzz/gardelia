@@ -734,9 +734,10 @@ l'attribuzione delle fee future.
   mai con dettagli tecnici. Gli errori non gestiti di pagine, route e server action passano da
   `onRequestError` (`instrumentation.ts` → `lib/request-errors.ts`): una riga con `requestId`
   (anche per le API), `digest` (= "Referencia" mostrata all'utente) e il percorso della route,
-  mai quello reale. Confini d'errore: dentro il menu della fioreria (`app/[tenantSlug]/error.tsx`,
-  `not-found.tsx`, che conserva il 404) e globale (`global-error.tsx`). Nei form, un errore di
-  validazione su un campo che la pagina non mostra diventa un toast (`lib/use-action-toast.ts`).
+  mai quello reale. Confini d'errore: uno per area, dentro il suo layout (fioreria con
+  `not-found.tsx`, che conserva il 404; vetrina, «Mi cuenta», pannello, accesso, sicurezza; ADR-101),
+  tutti con `ErrorState`, e globale (`global-error.tsx`). Nei form, un errore di validazione su un
+  campo che la pagina non mostra diventa un toast (`lib/use-action-toast.ts`).
 - All'avvio, se il database non risponde, il controllo della RLS e l'avvio del worker AI si
   ritentano in background con attesa crescente (`instrumentation-node.ts`).
 - Segreti solo da variabili d'ambiente. All'avvio si controlla tutta la configurazione: schema del
@@ -744,14 +745,42 @@ l'attribuzione delle fee future.
   ed email; ogni adattatore legge solo la sua parte, già validata). Se qualcosa non va l'app non
   parte ed elenca tutti i problemi (`src/lib/config-check.ts`, `docs/CONFIGURATION.md`).
 
+## 7 bis. Interfaccia: stati, accessibilità, velocità, stampa (ADR-101)
+
+- **Stati:** nessun `loading.tsx` (una frontiera di caricamento fa partire la risposta prima della
+  pagina e ogni `notFound()` risponderebbe 200); dopo un clic la barra `NavigationProgress` del
+  layout principale. Un `error.tsx` per area con `ErrorState` («Reintentar» = `router.refresh()`).
+- **Accessibilità:** un solo `Main` per pagina, arrivo di «Saltar al contenido»; `CardTitle` h2;
+  nomi accessibili che cominciano con il testo visibile; `--warning-foreground` per i testi di
+  avviso. `e2e/a11y.spec.ts` (axe, WCAG 2.0/2.1 A e AA, «serious» e «critical» fanno fallire) a
+  320 px e da computer.
+- **Testi al browser per zona:** ogni zona (radice, fioreria, «Mi cuenta», accesso, sicurezza,
+  pannello, vetrina) ha il suo `NextIntlClientProvider` con `pickClientMessages` e manda solo i
+  percorsi di `src/i18n/client-messages.json`, scritto dal codice (`scripts/client-messages.mjs`,
+  `pnpm --filter @floral/web i18n:client`) seguendo gli import dei componenti del browser di ogni
+  zona. `test/client-messages.test.ts` (elenco aggiornato, tetto di KB compressi per zona) ed
+  `e2e/client-texts.spec.ts` (tutte le pagine senza parti variabili, nessun `MISSING_MESSAGE`).
+- **Letture:** `cache()` di React per il record letto da `generateMetadata` e dalla pagina; letture
+  indipendenti in `Promise.all`.
+- **Foto:** private con `privateImageResponse` (`Cache-Control: private`, solo il browser); quelle
+  pubbliche della vetrina con `publicStoreImageResponse`, che aggiunge
+  `Vercel-CDN-Cache-Control: max-age=3600` (un'ora nella rete di Vercel, solo rotte senza sessione
+  né cookie; per toglierle prima `docs/RUNBOOK.md` §12). Copertina e foto principale del prodotto
+  con `fetchPriority="high"`.
+- **Stampa:** un solo `PrintButton`; in stampa le azioni di `PageHeader` e ogni `Button`
+  (`[data-slot='button']`, `globals.css`) spariscono, il resto con `print:hidden`;
+  `PrintLetterhead` nella lingua del mercato; `expectPrintSheet` (`e2e/support/print.ts`) negli
+  E2E delle pagine che si stampano.
+- **Misura:** `apps/web/scripts/perf-check.mjs` (fuori dalla CI) e `docs/PERFORMANCE.md`.
+
 ## 8. Test
 
-| Livello      | Strumento                 | Dove                                     | Cosa                                                                                                                    |
-| ------------ | ------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Unit         | Vitest                    | `packages/domain/test`                   | denaro, permessi, slug/ID, mercati, catalogo, ricette, clienti e ricorrenze, preventivi, piani, Builder (BQ-01)         |
-| Unit del web | Vitest (+ happy-dom)      | `apps/web/test`                          | configurazione, percorsi, convenzioni, testi; hook client con React vero in happy-dom (`*.test.tsx`, es. i toast)       |
-| Integrazione | Vitest + PostgreSQL reale | `packages/db/test`, `packages/core/test` | RLS (anche piani/abbonamenti), seed, isolamento A↔B per ogni entità, ruoli, CRM, preventivi, piani, Builder             |
-| End-to-end   | Playwright + pozzo SMTP   | `apps/web/e2e`                           | registrazione e inviti con email reali, catalogo, preventivi, piano, Builder → preventivo, permessi, isolamento, mobile |
+| Livello      | Strumento                 | Dove                                     | Cosa                                                                                                                                                                                       |
+| ------------ | ------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit         | Vitest                    | `packages/domain/test`                   | denaro, permessi, slug/ID, mercati, catalogo, ricette, clienti e ricorrenze, preventivi, piani, Builder (BQ-01)                                                                            |
+| Unit del web | Vitest (+ happy-dom)      | `apps/web/test`                          | configurazione, percorsi, convenzioni, testi; hook client con React vero in happy-dom (`*.test.tsx`, es. i toast)                                                                          |
+| Integrazione | Vitest + PostgreSQL reale | `packages/db/test`, `packages/core/test` | RLS (anche piani/abbonamenti), seed, isolamento A↔B per ogni entità, ruoli, CRM, preventivi, piani, Builder                                                                                |
+| End-to-end   | Playwright + pozzo SMTP   | `apps/web/e2e`                           | registrazione e inviti con email reali, catalogo, preventivi, piano, Builder → preventivo, permessi, isolamento, mobile; accessibilità (axe), testi del browser, fogli di stampa (ADR-101) |
 
 ## 9. Note di deploy
 
@@ -778,13 +807,17 @@ Guida passo passo per l'ambiente online su Vercel + Neon: `docs/DEPLOY_VERCEL.md
    - **errori:** il logger del core passa a un «reporter» le righe `error`, `fatal` e gli avvisi
      (`warn` con `alert`); nel web il reporter è Sentry (`lib/sentry-server.ts`, solo con
      `SENTRY_DSN`), nel browser Sentry si carica solo con il DSN e dopo la pagina. Prima
-     dell'invio `scrubEvent` del dominio (`privacy-scrub.ts`) toglie i dati personali;
+     dell'invio `scrubEvent` del dominio (`privacy-scrub.ts`) toglie i dati personali. Il
+     reporter, l'SDK di Sentry e chi ascolta il contesto di sistema stanno su `globalThis`, come il
+     client del database e il segnale dei lavori IA: Next.js carica lo stesso modulo in più
+     pacchetti dello stesso processo;
    - **monitor:** la manutenzione manda i check-in di Sentry Crons (`withCronCheckIn`); il primo
      passo controlla spesa IA e coda delle immagini e scrive gli avvisi (`checkPlatformHealth`);
    - **backup:** `packages/db/scripts/backup.ts` (fotografia, `pg_dump` con il ruolo in sola
      lettura e `app.bypass_rls=on` nella connessione, ripristino in un database vuoto, confronto),
      ogni notte da `.github/workflows/backup.yml` (cifrato, archivio R2 a parte, 30 giorni) e a
-     ogni push nella CI dopo gli E2E;
+     ogni push nella CI dopo gli E2E, sempre con il client di Postgres della versione del database
+     (`packages/db/scripts/pg-client.sh`);
    - **dopo il deploy:** il test di fumo (`.github/workflows/smoke.yml`,
      `apps/web/scripts/smoke-test.mjs`); ogni lunedì il controllo delle dipendenze
-     (`.github/workflows/audit.yml`).
+     (`.github/workflows/audit.yml`, con l'avviso a Sentry se trova vulnerabilità).

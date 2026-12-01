@@ -379,17 +379,14 @@ export default async function CatalogPage({
                   <tr key={item.id} className="group transition-colors hover:bg-muted/30">
                     {result.canWrite ? <td className="w-10 py-3 pl-4">{select(item)}</td> : null}
                     <td className="px-4 py-3">
-                      <Link
-                        href={routes.catalog.item(item.id)}
-                        className="block focus-visible:outline-none"
-                      >
+                      <Link href={routes.catalog.item(item.id)} className="block rounded-sm">
                         <ItemName item={item} routes={routes} />
                       </Link>
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-muted-foreground">{t(`types.${item.type}`)}</span>
                       {item.type === 'BOUQUET' && item.recipeLineCount !== null ? (
-                        <span className="block text-xs text-muted-foreground/80">
+                        <span className="block text-xs text-muted-foreground">
                           {t('recipeLines', { count: item.recipeLineCount })}
                         </span>
                       ) : null}

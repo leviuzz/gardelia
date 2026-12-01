@@ -29,15 +29,16 @@ export function TenantSwitcher({
   const tOnboarding = useTranslations('onboarding');
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className="flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left shadow-xs outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/40"
-        aria-label={t('switchShop')}
-      >
+      <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left shadow-xs outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-          <Store className="size-4" />
+          <Store className="size-4" aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{current.displayName}</span>
-        <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+        {/* Il nome per i lettori di schermo comincia con quello che si vede (ADR-101, WCAG 2.5.3). */}
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {current.displayName}
+          <span className="sr-only">{`, ${t('switchShop')}`}</span>
+        </span>
+        <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel className="text-xs text-muted-foreground">

@@ -13,7 +13,8 @@
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "test:e2e": "playwright test",
     "mail-sink": "tsx e2e/support/run-mail-sink.ts",
-    "legal:sync": "node scripts/sync-legal.mjs"
+    "legal:sync": "node scripts/sync-legal.mjs",
+    "i18n:client": "node scripts/client-messages.mjs"
   },
   "dependencies": {
     "@floral/core": "workspace:*",
@@ -38,6 +39,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@formatjs/icu-messageformat-parser": "3.5.23",
     "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "4.3.5",

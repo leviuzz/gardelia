@@ -23,6 +23,25 @@ test.describe('errori nelle pagine della fioreria', () => {
     await page.getByRole('main').getByRole('link', { name: 'Ir al inicio' }).click();
     await expect(page).toHaveURL(/\/app\/las-camelias$/);
   });
+
+  test('una fioreria che non c’è riporta alle proprie fiorerie, non alla home di chi compra', async ({
+    page,
+  }) => {
+    const response = await page.goto('/app/fioreria-che-non-esiste');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/app');
+  });
+});
+
+test('una pagina che non esiste fuori dalla fioreria porta all’inizio di tutti (ADR-101)', async ({
+  page,
+}) => {
+  const response = await page.goto('/pagina-che-non-esiste');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+  // Prima portava a /app, l'area dei fioristi, anche chi compra.
+  await expect(page.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/');
 });
 
 test('ogni risposta, API comprese, porta l’ID della richiesta', async ({ request }) => {

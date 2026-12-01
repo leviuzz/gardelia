@@ -10,6 +10,7 @@ import { serverEnv } from '@/lib/env';
 import { publicPageIndexing } from '@/lib/indexing';
 import { buyerRoutes } from '@/lib/routes';
 import { getSession } from '@/lib/session';
+import { Main } from '@/components/common/main';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('landing');
@@ -76,7 +77,7 @@ export default async function LandingPage() {
         </nav>
       </header>
 
-      <main className="relative mx-auto max-w-6xl px-4 pt-12 pb-20 sm:px-6 sm:pt-20">
+      <Main className="relative mx-auto max-w-6xl px-4 pt-12 pb-20 sm:px-6 sm:pt-20">
         <section className="max-w-3xl">
           <p className="text-sm font-semibold tracking-wide text-primary uppercase">
             {t('eyebrow')}
@@ -113,7 +114,7 @@ export default async function LandingPage() {
           ))}
         </section>
         <p className="mt-8 text-sm text-muted-foreground">{t('roadmapNote')}</p>
-      </main>
+      </Main>
       <footer className="pb-8">
         <LegalLinks audience="florist" />
       </footer>

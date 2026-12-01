@@ -23,4 +23,20 @@ export default async function globalSetup(): Promise<void> {
     stdio: 'inherit',
   });
   runSystemSql('DELETE FROM "PlatformSettings"');
+  // Ogni esecuzione dà crediti dell'Asistente de plantas ai contratti di prova: in locale il saldo
+  // della fioreria demo scende di giro in giro e, finito, le prove dei pacchetti fallirebbero (in CI
+  // il database è nuovo e il seed basta). Sotto i 100 crediti se ne aggiungono 200, come farebbe
+  // l'operazione di piattaforma.
+  runSystemSql(`
+    INSERT INTO "AiCreditGrant" ("id", "tenantId", "feature", "units", "note", "grantedById")
+    SELECT gen_random_uuid(), t.id, 'PLANT_ASSISTANT', 200, 'e2e: ricarica locale', m."userId"
+    FROM "Tenant" t
+    JOIN "Membership" m ON m."tenantId" = t.id AND m.role = 'OWNER'
+    WHERE t.slug = 'las-camelias'
+      AND (SELECT COALESCE(SUM(g.units), 0) FROM "AiCreditGrant" g
+           WHERE g."tenantId" = t.id AND g.feature = 'PLANT_ASSISTANT')
+        - (SELECT COALESCE(SUM(a.credits), 0) FROM "AssistantCreditAllocation" a
+           WHERE a."tenantId" = t.id) < 100
+    LIMIT 1;
+  `);
 }

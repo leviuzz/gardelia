@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import {
   ArrowLeft,
   CircleCheck,
@@ -59,14 +60,17 @@ import { CustomerForm } from '../customer-form';
 import { OccasionSection } from './occasion-section';
 import { redeemPromoDiscountAction, undoPromoRedemptionAction } from '../../promotions/actions';
 
-async function loadCustomer(ctx: TenantContext, customerId: string): Promise<CustomerDetailDto> {
-  try {
-    return await getCustomer(ctx, customerId);
-  } catch (error) {
-    if (error instanceof NotFoundError) notFound();
-    throw error;
-  }
-}
+// Una lettura sola per richiesta: la usano il titolo (generateMetadata) e la pagina (R3).
+const loadCustomer = cache(
+  async (ctx: TenantContext, customerId: string): Promise<CustomerDetailDto> => {
+    try {
+      return await getCustomer(ctx, customerId);
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,
@@ -100,15 +104,20 @@ export default async function CustomerPage({
   const { tenantSlug, customerId } = await params;
   const ctx = await getTenantContext(tenantSlug);
   const customer = await loadCustomer(ctx, customerId);
-  const quotes = await listCustomerQuotes(ctx, customer.id);
-  const orders = await listCustomerOrders(ctx, customer.id);
+  // Letture indipendenti a gruppi di tre al più (R3): ognuna nella sua transazione.
   // Floral Care (ADR-075): i contratti del cliente (null = funzione non nel piano).
-  const careContracts = await loadCareContracts(ctx, customer.id);
+  const [quotes, orders, careContracts] = await Promise.all([
+    listCustomerQuotes(ctx, customer.id),
+    listCustomerOrders(ctx, customer.id),
+    loadCareContracts(ctx, customer.id),
+  ]);
   // "Mi Floral Care" (ADR-084): quante persone seguono i contratti del cliente (chi gestisce).
-  const portalSummary = careContracts ? await getCustomerCarePortalSummary(ctx, customer.id) : null;
-  const canCare = hasPermission(ctx, 'subscriptions:write') && customer.status === 'ACTIVE';
   // Sconti della promo ricevuti dal cliente (ADR-048): quando scrive con un codice, si vede qui.
-  const discounts = await listCustomerPromoDiscounts(ctx, customer.id);
+  const [portalSummary, discounts] = await Promise.all([
+    careContracts ? getCustomerCarePortalSummary(ctx, customer.id) : null,
+    listCustomerPromoDiscounts(ctx, customer.id),
+  ]);
+  const canCare = hasPermission(ctx, 'subscriptions:write') && customer.status === 'ACTIVE';
   const canRedeem = canRedeemPromoDiscounts(ctx);
   const discountText = await discountTextBuilder(ctx.timezone);
   const canQuote = hasPermission(ctx, 'quotes:write') && customer.status === 'ACTIVE';

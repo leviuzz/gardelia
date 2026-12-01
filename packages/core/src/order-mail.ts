@@ -100,7 +100,7 @@ const PAYMENT_LABELS: Record<StorePaymentMethod, string> = {
   TRANSFER: 'Transferencia',
   CASH: 'Efectivo',
   CARD_IN_STORE: 'Tarjeta en tienda',
-  PAYMENT_LINK: 'Link de pago',
+  PAYMENT_LINK: 'Enlace de pago',
 };
 
 interface OrderFactsRow {
