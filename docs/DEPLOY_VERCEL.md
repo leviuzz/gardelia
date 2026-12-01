@@ -469,7 +469,8 @@ Funzionano solo dopo che il blocco «Affidabilità» è su staging.
    non la vedo mai.
 2. **Il ruolo del backup su Neon:** genera una password (sezione 6). Neon → **SQL Editor** →
    incolla `packages/db/scripts/setup-backup-role.sql`, con la password al posto di
-   `SOSTITUISCI-CON-LA-PASSWORD-GENERATA` → **Run**. È un ruolo che legge e basta.
+   `SOSTITUISCI-CON-LA-PASSWORD-GENERATA` → **Run**. È un ruolo che non scrive nelle tabelle ma
+   legge tutti i dati: il suo indirizzo è un segreto come la password del database.
 3. **L'indirizzo:** Neon → **Connect** → ruolo `gardelia_backup`, con **Connection pooling**
    spento: l'host **non** deve avere `-pooler`. Copialo.
 4. **L'archivio:** Cloudflare → **R2** → **Create bucket** → `gardelia-backups` (un archivio a

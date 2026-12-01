@@ -126,8 +126,14 @@ jobs:
       # ADR-100: il backup di ogni notte, con la prova di ripristino, sul database appena usato dagli
       # E2E (righe in quasi tutte le tabelle) e con il ruolo in sola lettura, come su Neon: una
       # migrazione che non si lascia copiare o ripristinare si scopre qui, non di notte.
+      # Il client di Postgres della versione del database (come il backup di ogni notte): quello già
+      # installato sulla macchina di GitHub può essere più nuovo, e la sua copia non si rimetterebbe.
       - name: Backup con la prova di ripristino
         run: |
+          set -euo pipefail
+          num=$(psql -h localhost -U postgres -XtAc "SELECT current_setting('server_version_num')")
+          bin=$(bash packages/db/scripts/pg-client.sh "$(( num / 10000 ))")
+          export BACKUP_PG_BIN="${bin}"
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -c "CREATE DATABASE floral_backup_check"
           pnpm -s db:backup
         env:

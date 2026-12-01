@@ -31,7 +31,8 @@ BEGIN
 END
 $$;
 
--- Il ruolo del backup legge e basta, anche se qualcuno sbaglia.
+-- Il ruolo del backup non scrive nelle tabelle (solo SELECT) e, contro gli errori, di default
+-- anche le sue transazioni sono in sola lettura.
 ALTER ROLE floral_backup SET default_transaction_read_only = on;
 
 SELECT 'CREATE DATABASE floral_dev OWNER floral_owner'

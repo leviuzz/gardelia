@@ -31,6 +31,7 @@ import {
   describeWarning,
   latestMigrationName,
   pgToolMajor,
+  pgVersionProblem,
   quoteIdent,
   safeErrorLine,
   serverMajor,
@@ -213,6 +214,22 @@ async function backup(sourceUrl: string, restoreUrl: string, file: string): Prom
   const dumpMajor = toolMajor('pg_dump');
   const restoreMajor = toolMajor('pg_restore');
 
+  // 0. Il database di prova, prima della copia (che può durare minuti): la versione, e vuoto.
+  const target = await connect(restoreUrl);
+  let targetMajor: number;
+  try {
+    targetMajor = await serverMajorOf(target);
+    const existing = await target.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')`,
+    );
+    if ((existing.rows[0]?.n ?? 0) > 0) {
+      fail('Il database di prova non è vuoto: il ripristino va provato in un database nuovo.');
+    }
+  } finally {
+    await target.end().catch(() => undefined);
+  }
+
   // 1. La fotografia, e i conteggi nella stessa fotografia.
   const source = await connect(sourceUrl);
   let sourceInventory: BackupInventory;
@@ -234,11 +251,13 @@ async function backup(sourceUrl: string, restoreUrl: string, file: string): Prom
       }
     }
     sourceMajor = await serverMajorOf(source);
-    if (dumpMajor < sourceMajor) {
-      fail(
-        `pg_dump ${dumpMajor} non può copiare Postgres ${sourceMajor}: serve il client ${sourceMajor}.`,
-      );
-    }
+    const versionProblem = pgVersionProblem({
+      source: sourceMajor,
+      dump: dumpMajor,
+      restore: restoreMajor,
+      target: targetMajor,
+    });
+    if (versionProblem) fail(versionProblem);
     await source.query('BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const snapshot = await source.query<{ id: string }>('SELECT pg_export_snapshot() AS id');
     const snapshotId = snapshot.rows[0]?.id;
@@ -266,26 +285,7 @@ async function backup(sourceUrl: string, restoreUrl: string, file: string): Prom
     await source.end().catch(() => undefined);
   }
 
-  // 3. Il ripristino in un database vuoto, poi il confronto.
-  const target = await connect(restoreUrl);
-  try {
-    const targetMajor = await serverMajorOf(target);
-    if (targetMajor < sourceMajor) {
-      fail(`Il database di prova è Postgres ${targetMajor}, la copia viene da ${sourceMajor}.`);
-    }
-    if (restoreMajor < dumpMajor) {
-      fail(`pg_restore ${restoreMajor} non legge una copia di pg_dump ${dumpMajor}.`);
-    }
-    const existing = await target.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')`,
-    );
-    if ((existing.rows[0]?.n ?? 0) > 0) {
-      fail('Il database di prova non è vuoto: il ripristino va provato in un database nuovo.');
-    }
-  } finally {
-    await target.end().catch(() => undefined);
-  }
+  // 3. Il ripristino nel database di prova (vuoto, controllato al passo 0), poi il confronto.
   await runTool(
     'pg_restore',
     [
@@ -314,6 +314,7 @@ async function backup(sourceUrl: string, restoreUrl: string, file: string): Prom
   const problems = compareInventories(sourceInventory, restoredInventory);
   const warnings = backupWarnings(sourceInventory, repositoryMigration());
   const result = {
+    postgresMajor: sourceMajor,
     tables: Object.keys(sourceInventory.rows).length,
     policies: sourceInventory.policies,
     forcedRlsTables: sourceInventory.forcedRlsTables,
@@ -333,7 +334,7 @@ async function backup(sourceUrl: string, restoreUrl: string, file: string): Prom
   }
   report(
     'info',
-    `Ripristino verificato: ${result.tables} tabelle con le stesse righe, ${result.policies} regole ` +
+    `Ripristino verificato (Postgres ${result.postgresMajor}): ${result.tables} tabelle con le stesse righe, ${result.policies} regole ` +
       `di accesso, ${result.forcedRlsTables} tabelle con la RLS forzata, ${result.functions} funzioni, ` +
       `ultima migrazione ${result.lastMigration ?? 'nessuna'} (${result.seconds} s).`,
   );

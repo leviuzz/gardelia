@@ -174,6 +174,42 @@ export function serverMajor(versionNum: string | number): number | null {
   return Number.isInteger(value) && value >= 100000 ? Math.floor(value / 10000) : null;
 }
 
+/** Le versioni principali in gioco in un backup con la prova di ripristino. */
+export interface PgVersions {
+  /** Il database copiato. */
+  readonly source: number;
+  readonly dump: number;
+  readonly restore: number;
+  /** Il database in cui si rimette la copia. */
+  readonly target: number;
+}
+
+/**
+ * Perché con queste versioni la copia non si fa o non si rimette (null se va bene). pg_dump copia
+ * un Postgres della sua versione o più vecchio; pg_restore legge le copie della sua versione o più
+ * vecchie; il database in cui si rimette dev'essere almeno della versione degli strumenti, perché
+ * pg_restore gli manda i comandi della sua versione (dalla 17 `SET transaction_timeout`, che un
+ * Postgres 16 rifiuta) e Postgres non garantisce che una copia si carichi in una versione più
+ * vecchia. Per questo i lavori di GitHub usano il client della versione del database
+ * (`scripts/pg-client.sh`).
+ */
+export function pgVersionProblem(v: PgVersions): string | null {
+  if (v.dump < v.source) {
+    return `pg_dump ${v.dump} non può copiare Postgres ${v.source}: serve il client ${v.source} (BACKUP_PG_BIN).`;
+  }
+  if (v.restore < v.dump) {
+    return `pg_restore ${v.restore} non legge una copia di pg_dump ${v.dump}: usa pg_dump e pg_restore della stessa versione (BACKUP_PG_BIN).`;
+  }
+  if (v.target < v.source) {
+    return `Il database di prova è Postgres ${v.target}, più vecchio di quello copiato (${v.source}): serve un Postgres ${v.source} o più nuovo.`;
+  }
+  const tools = Math.max(v.dump, v.restore);
+  if (v.target < tools) {
+    return `Con il client ${tools} la copia non si rimette in Postgres ${v.target}: usa il client ${v.target} (BACKUP_PG_BIN).`;
+  }
+  return null;
+}
+
 /** Le opzioni di connessione che fanno vedere tutte le righe nonostante la RLS (ADR-021). */
 export const BYPASS_RLS_OPTION = '-c app.bypass_rls=on';
 
@@ -306,6 +342,8 @@ export function quoteIdent(name: string): string {
 }
 
 export interface BackupReport {
+  /** La versione principale del database copiato: per rimettere la copia serve quel pg_restore. */
+  readonly postgresMajor: number;
   readonly tables: number;
   readonly policies: number;
   readonly forcedRlsTables: number;
@@ -326,6 +364,7 @@ export function backupSummaryMarkdown(report: BackupReport): string {
     `- Regole di accesso (RLS): ${report.policies}; tabelle con la RLS forzata: ${report.forcedRlsTables}`,
     `- Funzioni: ${report.functions}`,
     `- Ultima migrazione: ${report.lastMigration ?? 'nessuna'}`,
+    `- Postgres ${report.postgresMajor}: la copia si rimette con pg_restore ${report.postgresMajor}`,
     `- Tempo: ${report.seconds} s`,
   ];
   if (!ok) {

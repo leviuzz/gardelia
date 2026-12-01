@@ -8,6 +8,7 @@ import {
   describeProblem,
   latestMigrationName,
   pgToolMajor,
+  pgVersionProblem,
   quoteIdent,
   safeErrorLine,
   sanitizeBackupText,
@@ -78,6 +79,7 @@ describe('il confronto fra il database e la copia ripristinata', () => {
 
   it('il riassunto dice quante tabelle e regole, mai quante righe', () => {
     const summary = backupSummaryMarkdown({
+      postgresMajor: 16,
       tables: 4,
       policies: 186,
       forcedRlsTables: 108,
@@ -89,6 +91,7 @@ describe('il confronto fra il database e la copia ripristinata', () => {
     });
     expect(summary).toContain('✅');
     expect(summary).toContain('Tabelle confrontate: 4');
+    expect(summary).toContain('Postgres 16: la copia si rimette con pg_restore 16');
     expect(summary).not.toMatch(/3637|1137|771/);
   });
 });
@@ -129,6 +132,25 @@ describe('le versioni di Postgres', () => {
     expect(serverMajor('170004')).toBe(17);
     expect(serverMajor(160015)).toBe(16);
     expect(serverMajor('16.15')).toBeNull();
+  });
+
+  it('la copia si fa con un client almeno della versione del database e si rimette in un Postgres almeno della versione del client', () => {
+    expect(pgVersionProblem({ source: 16, dump: 16, restore: 16, target: 16 })).toBeNull();
+    // Un client più nuovo copia un Postgres più vecchio, e la copia va in un Postgres nuovo.
+    expect(pgVersionProblem({ source: 16, dump: 17, restore: 17, target: 17 })).toBeNull();
+    // Il caso della CI del 01/12: client 17 della macchina di GitHub, database 16.
+    expect(pgVersionProblem({ source: 16, dump: 17, restore: 17, target: 16 })).toBe(
+      'Con il client 17 la copia non si rimette in Postgres 16: usa il client 16 (BACKUP_PG_BIN).',
+    );
+    expect(pgVersionProblem({ source: 17, dump: 16, restore: 16, target: 17 })).toMatch(
+      /^pg_dump 16 non può copiare Postgres 17/,
+    );
+    expect(pgVersionProblem({ source: 16, dump: 17, restore: 16, target: 17 })).toMatch(
+      /^pg_restore 16 non legge una copia di pg_dump 17/,
+    );
+    expect(pgVersionProblem({ source: 17, dump: 17, restore: 17, target: 16 })).toMatch(
+      /^Il database di prova è Postgres 16, più vecchio di quello copiato \(17\)/,
+    );
   });
 });
 

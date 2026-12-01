@@ -96,12 +96,10 @@ jobs:
             exit 1
           fi
           major=$(( num / 10000 ))
-          if [ ! -x "/usr/lib/postgresql/${major}/bin/pg_dump" ]; then
-            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null 2>&1
-            sudo apt-get install -y -qq "postgresql-client-${major}" > /dev/null
-          fi
+          # Lo stesso aiuto del controllo del backup nella CI (ci.yml), che così lo prova a ogni push.
+          bin=$(bash packages/db/scripts/pg-client.sh "${major}")
           echo "PG_MAJOR=${major}" >> "${GITHUB_ENV}"
-          echo "BACKUP_PG_BIN=/usr/lib/postgresql/${major}/bin" >> "${GITHUB_ENV}"
+          echo "BACKUP_PG_BIN=${bin}" >> "${GITHUB_ENV}"
           echo "Database su Postgres ${major}: client ${major} pronto."
 
       - name: Postgres per la prova di ripristino

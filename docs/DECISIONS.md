@@ -5387,8 +5387,13 @@ Corretti, ognuno con il suo test:
      copia vedrebbero tutte e due zero righe e il confronto tornerebbe lo stesso);
   2. `pg_dump --snapshot --enable-row-security --format=custom` con `options=-c app.bypass_rls=on`
      nella connessione (la password in `PGPASSWORD`, mai sulla riga di comando);
-  3. `pg_restore --no-owner --no-acl --exit-on-error` in un database vuoto: nel lavoro un Postgres
-     della stessa versione principale del database, con il client della stessa versione. Poi lo
+  3. `pg_restore --no-owner --no-acl --exit-on-error` in un database vuoto (controllato prima della
+     copia): nel lavoro un Postgres della stessa versione principale del database, con il client
+     della stessa versione (`packages/db/scripts/pg-client.sh`, lo stesso nella CI). Lo script si
+     ferma se le versioni non tornano, cioè se non vale database copiato ≤ client ≤ database di
+     prova: un client più nuovo manda comandi che un Postgres più vecchio rifiuta (la CI run 466:
+     `pg_restore` 17 della macchina di GitHub, `SET transaction_timeout` rifiutato da Postgres 16).
+     La versione va nel riepilogo, perché anche il ripristino vero vuole quel `pg_restore`. Poi lo
      stesso inventario e il confronto: tabelle, righe, policy, RLS forzata, funzioni, ultima
      migrazione. Se non torna è rosso; è solo un avviso se il database non è all'ultima migrazione
      del repository (un deploy in corso o fallito) o ne ha una a metà;
@@ -5397,9 +5402,15 @@ Corretti, ognuno con il suo test:
   5. un archivio R2 a parte (non quello delle foto), una cartella per ambiente (`BACKUP_NAME`), un
      file per notte; le copie oltre 30 giorni si tolgono, le ultime 7 restano sempre.
   - **Ruolo in sola lettura:** `gardelia_backup` su Neon (`packages/db/scripts/setup-backup-role.sql`,
-    lo lancia il founder una volta): solo SELECT, transazioni in sola lettura, niente BYPASSRLS;
-    vede tutte le righe solo con l'opzione della connessione. Se il suo indirizzo uscisse, con lui
-    non si cambia niente. In locale e in CI `floral_backup`.
+    lo lancia il founder una volta): solo SELECT, transazioni in sola lettura di default, niente
+    BYPASSRLS; vede tutte le righe con l'opzione della connessione. In locale e in CI
+    `floral_backup`. Non scrive nelle tabelle, ma non è una barriera completa (correzione della
+    revisione): la sola lettura di default il ruolo la può cambiare, l'opzione della connessione la
+    può mettere chiunque si colleghi con lui e, come ogni ruolo, può chiamare le funzioni DEFINER
+    dell'app, alcune delle quali scrivono. Il suo indirizzo è quindi un segreto come la password
+    del database (`docs/RUNBOOK.md` §6). Togliere a PUBLIC l'EXECUTE delle funzioni lo renderebbe
+    davvero in sola lettura, ma vuole i GRANT per ruolo, con nomi diversi fra gli ambienti: da
+    rivedere con il passaggio a produzione.
   - **Log pubblici:** il repository è pubblico e i log di GitHub li legge chiunque. Lo script stampa
     solo quante tabelle, policy e funzioni ha confrontato, i nomi delle tabelle che non tornano e
     l'ultima migrazione; mai indirizzi, host, utenti, database, righe contate (direbbero quanti

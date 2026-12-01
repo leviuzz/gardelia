@@ -81,9 +81,11 @@ successo dopo non c'è.
 3. Neon → **SQL Editor**, collegato come `neondb_owner`: crea un database nuovo, per esempio
    `CREATE DATABASE ripristino_20261215;`.
 4. Ripristina la copia nel database nuovo, con l'indirizzo diretto (senza `-pooler`) del
-   proprietario e il client di Postgres della stessa versione del database (su Mac
-   `brew install libpq`):
-   `pg_restore --exit-on-error --dbname "<indirizzo del database nuovo>" gardelia.dump`
+   proprietario e il `pg_restore` della **stessa versione** del database: è scritta nel riepilogo
+   del backup su GitHub («Postgres 17: la copia si rimette con pg_restore 17») e in Neon, nella
+   pagina del progetto. Un `pg_restore` più nuovo manda comandi che un Postgres più vecchio
+   rifiuta. Su Mac, con il numero giusto al posto di 17: `brew install postgresql@17`, poi
+   `"$(brew --prefix postgresql@17)/bin/pg_restore" --exit-on-error --dbname "<indirizzo del database nuovo>" gardelia.dump`
    I ruoli (`gardelia_app`, `gardelia_backup`) ci sono già nel progetto, quindi permessi e regole di
    accesso tornano come erano.
 5. Controlliamo insieme che i dati siano quelli giusti; poi Vercel → **Settings → Environment
@@ -123,13 +125,15 @@ subito**, poi guardiamo insieme su Sentry e nel registro del pannello se qualcun
 | `BETTER_AUTH_SECRET`                                     | un valore nuovo (`docs/DEPLOY_VERCEL.md` §6) su Vercel → **Redeploy**                                                                              | tutti devono rientrare                           |
 | password del database (`gardelia_app`)                   | Neon → **SQL Editor** → `ALTER ROLE gardelia_app WITH PASSWORD '…';` → `DATABASE_URL` su Vercel e `PLATFORM_DATABASE_URL` su GitHub → **Redeploy** | niente, dopo il Redeploy                         |
 | password del proprietario (`neondb_owner`)               | Neon → **Roles** → reset → `DATABASE_MIGRATION_URL` su Vercel                                                                                      | niente                                           |
-| password del backup (`gardelia_backup`)                  | Neon → **SQL Editor** → `ALTER ROLE gardelia_backup WITH PASSWORD '…';` → `BACKUP_DATABASE_URL` su GitHub                                          | niente (il ruolo legge e basta)                  |
+| password del backup (`gardelia_backup`)                  | Neon → **SQL Editor** → `ALTER ROLE gardelia_backup WITH PASSWORD '…';` → `BACKUP_DATABASE_URL` su GitHub                                          | niente                                           |
 | `CRON_SECRET`                                            | un valore nuovo su Vercel → **Redeploy**                                                                                                           | niente                                           |
 | chiavi di R2 (foto o backup)                             | Cloudflare → **R2 → Manage API tokens**: revoca e crea → Vercel (foto) o GitHub (backup)                                                           | niente, dopo il Redeploy                         |
 | `FAL_KEY`, `ANTHROPIC_API_KEY`, chiave di Resend, Google | sul sito del fornitore: revoca e crea → Vercel → **Redeploy**                                                                                      | niente                                           |
 | `BACKUP_PASSPHRASE`                                      | una nuova su GitHub; **tieni anche la vecchia** nel gestore delle password per 30 giorni                                                           | le copie già fatte si aprono solo con la vecchia |
 
-Il DSN di Sentry non è un segreto: lo vede anche il browser.
+Le tre password del database (dell'app, del proprietario e del backup) aprono tutti i dati, anche
+quella del backup: se una è uscita, oltre a cambiarla dimmelo subito, perché può essere una fuga di
+dati da valutare con l'avvocato. Il DSN di Sentry invece non è un segreto: lo vede anche il browser.
 
 ## 7. La spesa dell'IA sale
 

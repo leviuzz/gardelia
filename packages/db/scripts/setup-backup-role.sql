@@ -5,10 +5,13 @@
 -- (`neondb_owner`), DOPO aver sostituito la password qui sotto con una generata
 -- (vedi docs/DEPLOY_VERCEL.md). Non salvare mai la password vera in questo file.
 --
--- gardelia_backup legge e basta: NON superuser, NON BYPASSRLS, solo SELECT, e ogni sua transazione
--- è in sola lettura. Vede tutte le righe solo con `app.bypass_rls=on` nelle opzioni della
--- connessione, che mette lo script del backup (packages/db/scripts/backup.ts). Se il suo indirizzo
--- uscisse, con lui non si cambia niente.
+-- gardelia_backup non scrive nelle tabelle: NON superuser, NON BYPASSRLS, solo SELECT, e di
+-- default ogni sua transazione è in sola lettura (contro gli errori: il ruolo stesso la può
+-- cambiare). Vede tutte le righe con `app.bypass_rls=on` nelle opzioni della connessione, che mette
+-- lo script del backup (packages/db/scripts/backup.ts) ma che chiunque si colleghi con lui può
+-- mettere, e come ogni ruolo può chiamare le funzioni del database dell'app, alcune delle quali
+-- scrivono. Il suo indirizzo con la password è quindi un segreto come la password del database:
+-- se uscisse, cambiala subito (docs/RUNBOOK.md §6).
 -- =============================================================================
 
 CREATE ROLE gardelia_backup LOGIN PASSWORD 'SOSTITUISCI-CON-LA-PASSWORD-GENERATA'
