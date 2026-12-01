@@ -189,6 +189,17 @@ che si registra con ogni ordine online.
   dalla fioreria: detto bene nell'aviso? Per un cliente del banco basta che la fioreria dica di
   averlo avvisato?
 
+- **Pannello della piattaforma (ADR-099, 01/12/2026):** Gardelia legge i dati delle fiorerie dal
+  pannello (scheda della fioreria con la squadra e le email, persone, opinioni segnalate) e ogni
+  apertura di una scheda va nel registro; può sospendere una fioreria (per abusi gravi: squadra
+  fuori, vetrina e pagine degli ordini di chi compra nascoste, email ai titolari senza il motivo) o
+  una persona (non entra più, nessuna email); il registro tiene chi, quando, l'IP e una nota della
+  piattaforma senza dati personali. Domande: l'accesso del supporto ai dati delle fiorerie è detto
+  bene nei termini per le fiorerie (§7) e nell'aviso? Per la sospensione servono un preavviso e il
+  motivo scritto al titolare (termini §4 e §11.3), o basta l'email senza il motivo? Chi ha un ordine
+  aperto con una fioreria sospesa non vede più la pagina dell'ordine: cosa va detto o garantito per
+  PROFECO (rimborsi, contatto)? Per quanto si possono tenere l'IP e le note del registro?
+
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
 - Revisione dell'avvocato e testi definitivi (senza riquadro "BORRADOR") sulle pagine già pronte.

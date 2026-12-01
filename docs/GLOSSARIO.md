@@ -90,3 +90,19 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **Stripe:** il servizio che fa pagare con la carta; lo useremo per l'abbonamento delle fiorerie a
   Gardelia. Ha una **modalità di prova**, con carte finte e nessun soldo vero: serve un conto Stripe
   del founder per le sue chiavi di prova.
+- **Pannello della piattaforma:** le pagine di Gardelia per il founder (`/piattaforma`): tutte le
+  fiorerie, le persone, le opinioni segnalate, il registro e gli interruttori. Entra solo
+  l'amministratore della piattaforma con la verifica in due passaggi; per gli altri la pagina non
+  esiste.
+- **Codice dell'app a ogni modifica:** prima di cambiare qualcosa dal pannello si scrivono le 6
+  cifre che mostra l'app di autenticazione del telefono (come per l'accesso). Le sole letture non lo
+  chiedono.
+- **Blocco dei 15 minuti:** dopo 5 codici sbagliati in 15 minuti, dal pannello non si cambia più
+  niente per 15 minuti, nemmeno con il codice giusto. Serve contro chi prova codici a caso.
+- **Interruttore:** un comando che accende o mette in pausa una funzione per tutte le fiorerie
+  insieme, da subito: per esempio le immagini con l'IA o l'Assistente delle piante.
+- **Sospensione:** il blocco di una fioreria (la squadra non entra e i clienti non la vedono) o di
+  una persona (non entra più). Si toglie con «Riattiva» e torna tutto com'era.
+- **Registro:** l'elenco di chi ha fatto cosa e quando: gli eventi di sicurezza e le operazioni
+  della piattaforma, dal pannello o da GitHub. Nei dettagli e nelle note mai dati personali come
+  email o telefoni; chi ha fatto l'azione si vede, con la sua email, solo nel pannello.

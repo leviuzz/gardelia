@@ -185,6 +185,10 @@ React 19 azzera i campi dei `<form action={fn}>` anche quando l'action restituis
   `@floral/core/platform`). ESLint vieta di importarlo da `apps/web`: le operazioni di piattaforma non
   sono raggiungibili da pagine o server action. Una UI di amministrazione richiederà un ADR dedicato
   (autenticazione forte, audit, separazione dal pannello merchant).
+- **Aggiornato il 01/12 (ADR-099):** la UI di amministrazione c'è, con il suo ADR: il pannello della
+  piattaforma (`/piattaforma`, `@floral/core/admin`) legge e modifica dal web, solo per
+  l'amministratore della piattaforma con la verifica in due passaggi e con il codice dell'app a ogni
+  modifica. `@floral/core/platform` resta della sola CLI, che rimane come riserva.
 - La quota mensile di anteprime AI è un entitlement (`aiPreviewsPerMonth`, 0 finché la pipeline AI
   non esiste); il conteggio dei consumi e i pacchetti extra arrivano con S1-12 (ADR-024).
 
@@ -769,6 +773,9 @@ https://fal.run/<endpoint>` sincrono con `sync_mode`, così l'immagine torna nel
   leggono dal file dell'evento (`$GITHUB_EVENT_PATH`, con `jq`), mai da `env:` né interpolati nello
   script. Email, fioreria e nota si mascherano (`::add-mask::`) prima di qualsiasi output; in
   `env:` restano solo i segreti, che GitHub mostra come `***`.
+- **Dal 01/12 (ADR-099)** le stesse operazioni si fanno anche dal pannello della piattaforma
+  (`/piattaforma`); il workflow resta come riserva, con le operazioni nuove (sospendere e riattivare
+  fiorerie e persone, mettere in pausa e riprendere le immagini con l'IA e l'Asistente de plantas).
 - **Primo amministratore:** `pnpm platform:bootstrap-admin --email` nomina il primo
   `SUPER_ADMIN`, una sola volta (si rifiuta se ne esiste già uno, con un lock contro due esecuzioni
   insieme); l'utente deve essere attivo e con l'email confermata; resta nel registro di audit.
@@ -3299,7 +3306,8 @@ niente codice nuovo»):**
   promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra e la
   revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097, con la
   revisione) su staging il 01/12; il Diseñador con vasi e misura nel boceto, copertina e «Tutte le
-  versioni» (ADR-098, con la revisione) su staging il 01/12.
+  versioni» (ADR-098, con la revisione) su staging il 01/12; il pannello della piattaforma (riga 14
+  della V1, ADR-099) sul ramo di lavoro il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5149,6 +5157,149 @@ Corretti, ognuno con il suo test:
   7. un ritaglio rifatto tiene l'ID della foto, quindi il `?v=` non cambiava: ora conta l'ora di
      modifica dei ritagli;
   8. mancavano parole della scatola (cajita, cajón, sombrerera, cofre, scatola, cappelliera).
+
+### ADR-099 — Il pannello della piattaforma — SUL RAMO DI LAVORO (01/12/2026)
+
+- **Contesto:** riga 14 di `docs/V1_SCOPE.md` («pannello: fiorerie, piani, supporto, audit,
+  interruttori delle funzioni», P0 minimo); spec «accesso dati inter-tenant solo autorizzato e
+  tracciato» e «solo super admin, log accessi». Fino a oggi il founder usava solo le «Operazioni di
+  piattaforma» su GitHub (la CLI di ADR-021 e ADR-038), che riconoscono chi le lancia dalla sola
+  email. ADR-021 diceva che una pagina di amministrazione avrebbe richiesto un ADR suo
+  (autenticazione forte, audit, separazione dal pannello della fioreria): è questo.
+- **Conflitto risolto dal founder (01/12):** ADR-021 e CLAUDE.md §4.8 e §4.10 vietavano le
+  operazioni di piattaforma dal web. Il founder ha scelto il pannello che legge e modifica dal web,
+  con il codice dell'app di autenticazione a ogni modifica; GitHub resta come riserva. Interruttori
+  scelti: pausa delle immagini con l'IA, pausa dell'Asistente de plantas, sospendere una fioreria,
+  sospendere una persona.
+- **Chi entra:** solo l'amministratore della piattaforma (`platformRole = SUPER_ADMIN`, conto
+  attivo, email confermata) con la verifica in due passaggi attiva. Senza la verifica la panoramica
+  spiega come attivarla (con un conto solo Google prima serve una password: «Hai dimenticato la
+  password?» la crea) e le altre pagine tornano lì. Chiunque altro riceve 404 (mai 403: il pannello
+  non si rivela, nemmeno nel titolo della scheda del browser) e lascia
+  `security.platform_access_denied` (solo il suo id, una volta per visita). La voce «Pannello della
+  piattaforma» è nel menu della persona e in cima a `/app`, solo per l'amministratore.
+- **Il contesto:** `@floral/core/admin` (`packages/core/src/admin/**`). Un `PlatformContext` nasce
+  SOLO da `resolvePlatformAccess` (sessione → utente) e resta in un `WeakSet` del modulo, congelato;
+  `assertPlatformContext` è la prima istruzione di ogni servizio del pannello (lo controlla un test
+  delle convenzioni del core; il web vieta i cast). Ogni modifica ricontrolla l'amministratore
+  (SUPER_ADMIN e attivo) dentro la sua transazione (`operatorByIdTx`). Nel web: `getPlatformContext`
+  in ogni pagina e azione (il layout non protegge), `runPlatformAction` per le modifiche e
+  `runPlatformQuery` per le letture con un modulo («Cerca per email»), `platformRoutes` per gli
+  indirizzi; `@floral/core/admin` si importa solo da `app/piattaforma/**` e `lib/platform*.ts`
+  (ESLint), e un test delle convenzioni del web controlla azioni, pagine, cast e indirizzi.
+- **Il codice a ogni modifica (step-up):** ogni azione che cambia qualcosa chiede il codice a 6 cifre
+  dell'app di autenticazione, controllato dal server con Better Auth (`auth.api.verifyTOTP` con la
+  sessione: con la verifica già attiva non crea né cancella sessioni e non tocca il cookie). Ordine
+  in `runPlatformAction`: il contesto (fuori dal try, così 404 e rimandi all'accesso passano), poi
+  `checkPlatformStepUp` del core, poi il lavoro. `checkPlatformStepUp` fa un tentativo alla volta
+  per amministratore (`pg_advisory_xact_lock`): blocco, formato (non 6 cifre = errore del campo, non
+  conta), controllo del codice e, se sbagliato, la riga `security.platform_step_up_failed` del
+  registro, tutto sotto lo stesso lock e con l'ora del database (`clock_timestamp()` dopo il lock).
+  Così, con richieste in parallelo, nessuno prova più di 5 codici prima del blocco (test: 12
+  tentativi insieme → 5 controllati, 5 sbagliati, 7 bloccati). 5 codici sbagliati in 15 minuti
+  bloccano le modifiche per 15 minuti dall'ultimo; durante il blocco il codice non si controlla e
+  l'errore dice fino a che ora (fuso del Messico). Valgono solo i codici dell'app, non quelli di
+  riserva. Le letture non chiedono il codice. Il dialogo resta aperto con i campi scritti e l'errore
+  accanto al campo.
+- **La verifica dal browser:** `POST /api/auth/two-factor/verify-totp` via HTTP con una sessione e la
+  verifica già attiva è rifiutato (`hooks.before`, 403 `TOTP_CHECK_NOT_ALLOWED`; la sessione si
+  legge dal database, non dal cookie): serviva solo ad attivarla (sessione, verifica non ancora
+  attiva) e all'accesso (senza sessione). Così nessuno prova codici dall'esterno con una sessione
+  rubata; in più una regola di frequenza (10 al minuto per IP). L'evento «verifica attivata» si
+  scrive solo quando la verifica arriva dal browser (`accountSecurityEventFor`).
+- **Cosa fa il founder (it-IT, `/piattaforma`):**
+  - **Panoramica:** fiorerie per stato e per modo, nuove negli ultimi 30 giorni, in eliminazione;
+    spesa del mese di immagini e assistente contro i tetti; i due interruttori; le opinioni
+    segnalate da decidere; gli eventi di sicurezza degli ultimi 7 giorni.
+  - **Fiorerie:** elenco con ricerca per nome o indirizzo, filtri per stato e modo, 25 per pagina;
+    la scheda (dati, piano e funzioni, crediti delle immagini e dell'assistente, numeri, negozio,
+    squadra con email, ruolo, stato e verifica, storia delle operazioni della piattaforma) letta con
+    la RLS accesa nel contesto di quella fioreria senza persona; «Cambia piano», «Aggiungi crediti»,
+    «Sospendi la fioreria» (motivo per il registro) e «Riattiva».
+  - **Persone:** «Cerca per email» (un POST: l'email mai nell'indirizzo della pagina), la scheda
+    (email, verifiche, accesso con password o solo Google, stato, ultima attività, fiorerie);
+    «Conferma l'email», «Aggiungi a una fioreria» (responsabile o staff, mai titolare),
+    «Azzera la verifica in due passaggi» (con «Ho verificato chi è»), «Sospendi» e «Riattiva»;
+    sospendere, riattivare e azzerare mai su sé stessi né su un altro amministratore (la scheda dice
+    perché).
+  - **Opinioni segnalate:** testo, stelle, motivo e nota della segnalazione, fioreria e giorno, con
+    l'autore come in vetrina («Lucía L.»); «Nascondi» o «Tieni» con una nota (sull'opinione, mai nel
+    registro).
+  - **Registro:** eventi senza fioreria (sicurezza e piattaforma) e operazioni della piattaforma
+    nelle fiorerie, dal pannello e da GitHub (`via`), dal più nuovo; filtri Tutto, Sicurezza,
+    Modifiche; pagine da 25.
+  - **Tracce delle letture:** aprire la scheda di una fioreria o di una persona va nel registro
+    (`platform.tenant_viewed`, `platform.person_viewed`), al massimo una volta ogni 10 minuti; i link
+    alle schede non si precaricano (`prefetch={false}`).
+- **Gli interruttori:** una riga sola, `PlatformSettings` (`id = 1`), che legge chiunque e scrive
+  solo la piattaforma; nessuna riga = niente in pausa; chi ha cambiato cosa sta nel registro
+  (`platform.switch_changed`). Immagini in pausa: nessuna richiesta nuova (`ai_paused`, dopo il riuso
+  così le immagini già fatte si mostrano), i lavori in coda (anche i ritagli delle foto) aspettano
+  (`app_claim_ai_job` non ne prende) e le pagine smettono di ricaricarsi da sole mentre aspettano;
+  nessun credito consumato. Assistente in pausa: nessuna consulta né domanda nuova
+  (`assistant_paused`, prima di ogni riserva di credito; in Mi Floral Care un avviso e niente
+  «Nueva consulta»); crediti, domande del mese, pacchetti e «Enviar a la florería» non cambiano.
+- **Fioreria sospesa:** solo una fioreria attiva si sospende (una in eliminazione no). La squadra non
+  entra (le pagine della fioreria rimandano a `/app`, con la sezione «Fiorerie sospese» e «Scrivi a
+  Gardelia»; nessun evento di sicurezza per la propria); vetrina, ricerca, link pubblici e pagine di
+  chi compra non la mostrano (filtravano già le fiorerie attive); i lavori di ogni giorno la saltano
+  e l'IA non prende i suoi lavori; gli ordini online in attesa scadono come sempre. I titolari
+  ricevono un'email nella lingua del mercato, dopo il commit, senza il motivo (dalla riserva su
+  GitHub nessuna email: i log sono pubblici); un titolare di una fioreria sospesa non ne apre
+  un'altra. Riattivata, torna tutto com'era, compresi i flag del negozio. Una policy RESTRICTIVE su
+  `Tenant` lascia mettere e togliere `SUSPENDED` solo alla piattaforma.
+- **Persona sospesa:** non entra più (l'errore generico dell'accesso: nessuna sessione nuova), le sue
+  sessioni si chiudono, le pagine della fioreria rispondono 404 subito (anche durante i 5 minuti
+  della cache della sessione); nessuna email.
+- **Chi compra** può eliminare il conto anche con ordini aperti di una fioreria non attiva (sospesa o
+  in eliminazione): la pagina dell'ordine non si apre più e la fioreria non li porta avanti.
+- **Riserva su GitHub:** il workflow «Operazioni di piattaforma» con le operazioni nuove
+  (`suspend-shop`, `reactivate-shop`, `suspend-person`, `reactivate-person`, `pause-ai-images`,
+  `resume-ai-images`, `pause-assistant`, `resume-assistant`); le operazioni di oggi passano dagli
+  stessi nuclei `…Tx` del pannello, con `via: 'platform-cli'`.
+- **Sicurezza e registro:** ogni modifica scrive il registro nella stessa transazione con autore,
+  `via`, richiesta e IP; mai email, telefoni o testi delle opinioni nei metadati (le note della
+  piattaforma: mai dati personali). `@floral/core/platform` e `withSystemContext` restano vietati al
+  web. `withSystemContext` è ammesso in `packages/core/src/admin/**` (le letture fra fiorerie, il
+  contatore dei codici e le modifiche della piattaforma), mai per la scheda di una fioreria.
+- **Limiti noti (accettati):**
+  - un codice giusto vale per circa 90 secondi (Better Auth accetta il periodo prima e quello dopo):
+    nello stesso minuto lo stesso codice conferma più modifiche;
+  - ogni `APIError` di Better Auth sul controllo (sessione scaduta, verifica tolta nel frattempo)
+    conta come codice sbagliato: si sbaglia dalla parte del blocco;
+  - «Conferma l'email» e «Aggiungi a una fioreria» valgono anche sul proprio conto (non tolgono
+    accessi né protezioni);
+  - dopo la sospensione di una persona il suo cookie della sessione resta valido fino a 5 minuti per
+    le letture che non passano dal database; le pagine della fioreria la rifiutano subito.
+- **PROPOSTO (da confermare in staging):**
+  1. 5 codici sbagliati in 15 minuti bloccano le modifiche per 15 minuti; valgono solo i codici
+     dell'app; senza telefono si rientra con `reset-two-factor` da GitHub.
+  2. Le letture non chiedono il codice; aprire una scheda va nel registro.
+  3. La pausa delle immagini ferma le richieste nuove; la coda aspetta; nessun credito consumato.
+  4. La pausa dell'assistente non tocca i crediti.
+  5. La sospensione di una fioreria (solo attive, tutto nascosto, ordini in attesa che scadono come
+     sempre, email ai titolari senza il motivo, niente fiorerie nuove per loro, tutto com'era alla
+     riattivazione).
+  6. Chi compra elimina il conto anche con ordini di una fioreria non attiva.
+  7. Una persona sospesa vede l'errore generico dell'accesso e non riceve email; mai sé stessi né
+     un altro amministratore.
+  8. La fioreria non vede quando la piattaforma apre la sua scheda; nella sua attività vede le
+     modifiche (piano, crediti, sospensione).
+  9. La riserva su GitHub resta, con le operazioni nuove.
+- **DA VALIDARE (avvocato):** l'accesso del supporto ai dati delle fiorerie (termini §7); l'avviso e
+  i motivi della sospensione (§4, §11.3); chi compra senza la pagina dell'ordine durante una
+  sospensione (PROFECO); la conservazione di IP e note nel registro. In `docs/legal/README.md`.
+- **Scartato:** il solo GitHub (niente lettura dei dati, nessuna traccia delle letture, una
+  operazione = un workflow lanciato a mano); un pannello senza codice a ogni modifica (una sessione
+  rubata basterebbe); il controllo del codice dal browser (`verify-totp` via HTTP: senza il
+  contatore del pannello); un ruolo di piattaforma nella tabella dei ruoli della fioreria (i
+  permessi della fioreria restano separati); interruttori per fioreria (non richiesti: si sospende
+  la fioreria).
+- **Commit:** `dceab39` (dominio e l'evento della verifica), `07285b7` (migrazione `platform_panel`
+  con i test RLS), `9acdb95` (modulo `admin` del core, operazioni condivise con la CLI, pause e
+  sospensioni, con i test d'integrazione), `2f6f0ca` (pagine, codice a ogni modifica, messaggi di
+  pausa, testi ed E2E `platform-panel.spec.ts` a 320 px), poi i documenti (questo ADR, CLAUDE.md
+  §4.8, §4.10 e §4.11, ARCHITECTURE, V1_SCOPE, DEPLOY_VERCEL, GLOSSARIO, `docs/legal/README.md`).
 
 ## 3. Proposte da approvare
 

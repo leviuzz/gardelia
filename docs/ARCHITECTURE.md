@@ -474,6 +474,18 @@ principi a livello di servizi e ruoli (TEN-01).
   si chiudono da `/seguridad` (cancellate nel DB, solo quelle della persona).
 - **Autorizzazione (nostro dominio):** `Membership(role: OWNER|MANAGER|STAFF, status)` + matrice
   `PERMISSIONS`. Il controllo avviene nei servizi; la UI nasconde soltanto ciò che non è consentito.
+- **Pannello della piattaforma (ADR-099):** `/piattaforma`, fuori dalle fiorerie. Entra solo chi ha
+  `platformRole = SUPER_ADMIN` (attivo, email confermata) con la verifica in due passaggi; gli altri
+  ricevono 404 e un evento di sicurezza. Il contesto (`PlatformContext`) nasce solo da
+  `resolvePlatformAccess` di `@floral/core/admin` ed è la prima cosa che controlla ogni servizio
+  (`assertPlatformContext`). Ogni modifica passa da `runPlatformAction`: il codice dell'app si
+  controlla dal server (`auth.api.verifyTOTP`) dentro `checkPlatformStepUp`, un tentativo alla volta
+  per amministratore, e 5 codici sbagliati in 15 minuti bloccano le modifiche per 15 minuti.
+  `verify-totp` via HTTP è rifiutato a chi ha già una sessione con la verifica attiva (serve solo
+  all'accesso e all'attivazione). La scheda di una fioreria si legge con la RLS accesa nel suo
+  contesto senza persona; il contesto di sistema serve solo agli elenchi fra fiorerie e alle
+  modifiche della piattaforma, sempre con il registro nella stessa transazione (con la `via`
+  `platform-panel`).
 - **Inviti:** token casuale da 32 byte (solo l'hash SHA-256 nel DB), validità 7 giorni, legato all'email
   invitata, revocabile; un nuovo invito sostituisce quello pendente; l'accettazione è idempotente.
 
@@ -756,6 +768,9 @@ Guida passo passo per l'ambiente online su Vercel + Neon: `docs/DEPLOY_VERCEL.md
 3. Variabili: `docs/CONFIGURATION.md`; l'app le controlla tutte all'avvio e non serve nulla se
    qualcosa manca.
 4. Health check: `GET /api/health`.
-5. Operazioni di piattaforma (primo amministratore, piani, crediti AI): solo CLI; sull'ambiente
-   online dal workflow GitHub "Operazioni di piattaforma" (`.github/workflows/platform-ops.yml`).
+5. Operazioni di piattaforma (piani, crediti, persone, sospensioni, interruttori, opinioni): dal
+   pannello della piattaforma (`/piattaforma`, ADR-099) o, come riserva, dalla CLI; sull'ambiente
+   online la CLI gira dal workflow GitHub "Operazioni di piattaforma"
+   (`.github/workflows/platform-ops.yml`). Il primo amministratore si nomina solo dalla CLI
+   (`bootstrap-admin`).
 6. Mai eseguire il seed demo in produzione (lo script si rifiuta con `NODE_ENV=production`).

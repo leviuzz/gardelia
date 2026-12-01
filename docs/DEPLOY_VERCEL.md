@@ -247,6 +247,27 @@ variabili da sistemare.
      o `keep-review` (la lascia), la tua email e l'id dell'opinione nel campo «Email della
      persona». Nella «Nota per il registro» il perché, senza dati personali: resta sull'opinione, mai
      nel registro.
+10. **Il pannello della piattaforma (ADR-099):** quasi tutto quello che sta sopra lo fai anche
+    dall'app, senza GitHub.
+    - Prima la verifica in due passaggi sul tuo account: menu della persona → «Sicurezza
+      dell'account» → «Attiva la verifica in due passaggi», con un'app di autenticazione sul telefono
+      (Google Authenticator, Microsoft Authenticator o simili). Se entri solo con Google, prima crea
+      una password con «Hai dimenticato la password?» nella pagina di accesso.
+    - Poi menu della persona → «Pannello della piattaforma» (c'è anche in cima alla scelta della
+      fioreria). Ogni modifica chiede il codice a 6 cifre dell'app; 5 codici sbagliati in 15 minuti
+      bloccano le modifiche per 15 minuti.
+    - Le schede: «Panoramica» (fiorerie, spesa dell'IA del mese, interruttori «Immagini con l'IA» e
+      «Assistente delle piante»), «Fiorerie» («Cambia piano», «Aggiungi crediti», «Sospendi la
+      fioreria», «Riattiva»), «Persone» («Cerca per email»: «Conferma l'email», «Aggiungi a una
+      fioreria», «Azzera la verifica in due passaggi», «Sospendi», «Riattiva»), «Opinioni»
+      («Nascondi» o «Tieni») e «Registro».
+    - GitHub resta come riserva, con le operazioni nuove: `suspend-shop` e `reactivate-shop`
+      (indirizzo della fioreria, e per sospendere la nota), `suspend-person` e `reactivate-person`
+      (email della persona, e per sospendere la nota), `pause-ai-images`, `resume-ai-images`,
+      `pause-assistant`, `resume-assistant`. Dalla riserva i titolari di una fioreria sospesa non
+      ricevono l'email: i log sono pubblici.
+    - Se perdi il telefono e i codici di riserva: `reset-two-factor` da GitHub sulla tua email,
+      poi riattiva la verifica con il telefono nuovo.
 
 ## 9. Ricerca degli indirizzi (Google Places, facoltativa)
 
