@@ -817,9 +817,16 @@ export async function applyQuoteTransitionTx(
       throw new ConflictError('quote_weekly_plan_outdated');
     }
   }
+  const now = new Date();
   await tx.quote.update({
     where: { id: quote.id },
-    data: { status: target, statusChangedAt: new Date() },
+    data: {
+      status: target,
+      statusChangedAt: now,
+      // Il primo invio (Report → «Preventivi», ADR-103): un nuovo invio dopo il ritorno in bozza
+      // non lo sposta.
+      ...(target === 'SENT' && quote.sentAt === null ? { sentAt: now } : {}),
+    },
   });
   const requestStatus = request
     ? await followQuoteStatusTx(tx, ctx.tenantId, request, target)

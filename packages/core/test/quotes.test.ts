@@ -266,6 +266,34 @@ describe('stati', () => {
     );
   });
 
+  it('la data del primo invio: si scrive al primo «Inviato» e non si sposta (ADR-103)', async () => {
+    const { id } = await createQuote(shop.owner, { customerId });
+    const sentAt = () =>
+      withTenantContext(db, shop.owner, (tx) =>
+        tx.quote.findFirstOrThrow({ where: { id }, select: { sentAt: true } }),
+      ).then((row) => row.sentAt);
+    expect(await sentAt()).toBeNull();
+    await addCatalogItemToQuote(shop.owner, id, { catalogItemId: rose.id, quantity: '1' });
+    const before = Date.now();
+    await changeQuoteStatus(shop.owner, id, 'SENT');
+    const first = await sentAt();
+    expect(first).not.toBeNull();
+    expect(first!.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    // Torna in bozza e parte di nuovo: il primo invio resta quello.
+    await changeQuoteStatus(shop.owner, id, 'DRAFT');
+    expect((await sentAt())?.toISOString()).toBe(first!.toISOString());
+    await changeQuoteStatus(shop.owner, id, 'SENT');
+    await changeQuoteStatus(shop.owner, id, 'ACCEPTED');
+    expect((await sentAt())?.toISOString()).toBe(first!.toISOString());
+    // Una bozza annullata senza invio non ha la data.
+    const draft = await createQuote(shop.owner, { customerId });
+    await changeQuoteStatus(shop.owner, draft.id, 'CANCELLED');
+    const cancelled = await withTenantContext(db, shop.owner, (tx) =>
+      tx.quote.findFirstOrThrow({ where: { id: draft.id }, select: { sentAt: true } }),
+    );
+    expect(cancelled.sentAt).toBeNull();
+  });
+
   it('un preventivo inviato oltre la validità risulta scaduto', async () => {
     const { id } = await createQuote(shop.owner, { customerId });
     await addCatalogItemToQuote(shop.owner, id, { catalogItemId: rose.id, quantity: '1' });
