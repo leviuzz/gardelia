@@ -1807,9 +1807,13 @@ founder il 26/11, in cinque passi come M3-1.
   accessibilità: 25 su 25), una controprova del controllo di stampa (senza le regole di stampa il
   pulsante torna sul foglio e la prova se ne accorge).
 - **PROPOSTO e DA VALIDARE:** in ADR-101 (la velocità vera dal telefono su staging).
-- **Prossimo:** la chiusura del blocco (revisione minuziosa, controlli completi, E2E completo, CI,
-  staging, nota del rilascio e recap); poi Stripe in modalità di prova quando c'è il conto del
-  founder, e la prova con i tester.
+- **Revisione (01/12):** la CI su un database nuovo (run 475 e 479) e `/code-review xhigh` con
+  l'elenco fisso: 9 punti corretti, ognuno con un test (`d913ee1`, `e7bc58e`; l'elenco in ADR-101).
+- **Controlli dopo la revisione:** lint, formato, tipi, 2554 test (tutti i progetti, integrazione
+  compresa), build.
+- **Prossimo:** E2E completo e CI verde, poi staging, nota del rilascio e recap; poi i livelli del
+  piano (D-23, senza pagamenti), Stripe in modalità di prova quando c'è il conto del founder, e la
+  prova con i tester.
 
 ### Affidabilità (01/12, ADR-100) — su staging
 

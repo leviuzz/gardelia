@@ -5617,9 +5617,39 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
 - **Prossimi passi possibili (fuori da questo blocco):** i testi della fioreria per sezione (circa
   30–40 KB compressi in meno a ogni pagina), una misura intermedia delle foto della vetrina per i
   telefoni con lo schermo denso (`docs/PERFORMANCE.md`).
+- **Revisione (01/12, la CI su un database nuovo, `/code-review xhigh` e l'elenco fisso): 9 punti
+  corretti, ognuno con un test:**
+  1. (CI run 475) nel Catalogo il numero delle righe della ricetta sotto il tipo di un ramo era
+     scritto con `text-muted-foreground/80`, sotto il contrasto di 4,5:1 (axe «serious»): ora con il
+     colore pieno, e un test delle convenzioni vieta i testi più chiari di `text-muted-foreground`
+     (fanno eccezione le stelle vuote, icone, e i giorni spenti del calendario, pulsanti inattivi);
+  2. (CI) la prova di accessibilità apriva il primo ordine dell'elenco, ancora vuoto in un database
+     nuovo: ora conferma un suo ordine del banco e non dipende dalle altre prove;
+  3. l'anteprima della vetrina aveva due zone principali una dentro l'altra (la cornice della
+     vetrina dentro il menu della fioreria): `StoreShell` con `embedded` usa un `div`; l'E2E di
+     accessibilità conta una sola zona principale in ogni pagina e controlla l'anteprima;
+  4. la barra in alto restava fino a 15 secondi quando il server rimandava alla stessa pagina: ora
+     si chiude anche quando il router di Next scrive nella cronologia la pagina arrivata (lo fa a
+     ogni navigazione finita, anche con lo stesso indirizzo; `onRouterHistoryWrite`);
+  5. le versioni di un disegno leggevano in parallelo disegno e immagini con l'ID dell'indirizzo:
+     un ID di un'altra fioreria lasciava due eventi di sicurezza invece di uno. Ora prima il
+     disegno; un test delle convenzioni vieta due letture in parallelo dello stesso ID
+     dell'indirizzo nelle pagine della fioreria;
+  6. la pagina «non trovata» portava alla home di chi compra anche dentro `/app` (una fioreria che
+     non c'è più o scritta male): ora a `/app` lì e a `/` altrove (`notFoundHomeHref`);
+  7. lo script dei testi al browser leggeva import e 'use client' con le espressioni regolari: un
+     commento con un apostrofo dentro un import su più righe lo nascondeva, un commento prima di
+     'use client' faceva sembrare del server un modulo del browser, e i componenti che un modulo
+     mette fuori dal suo provider andavano alla zona di quel provider. Ora legge con il parser di
+     TypeScript e manda alla zona di sopra ciò che sta fuori; un test con i tre casi (lo script
+     vecchio li sbagliava tutti). Gli elenchi di oggi non cambiano: nessun testo mancava davvero;
+  8. l'addebito di Floral Care e l'estado de cuenta si stampano ma non avevano la prova del foglio
+     (la regola nuova di CLAUDE.md): aggiunte;
+  9. le variabili `PERF_*` dello strumento di misura in `.env.example`.
 - **Commit:** `469f20f` (misura prima), `c8ad691` (stati), `cc56cc5` (accessibilità), `c7b36d4`
   (velocità e misura dopo), `dc5c323` (stampa), `c413da0` (testi), `9962732` (i crediti
-  dell'assistente ricaricati negli E2E in locale), più i documenti.
+  dell'assistente ricaricati negli E2E in locale), `1619e28` (documenti), `d913ee1` e `e7bc58e`
+  (correzioni della revisione).
 
 ## 3. Proposte da approvare
 
