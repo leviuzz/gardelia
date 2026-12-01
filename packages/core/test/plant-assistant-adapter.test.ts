@@ -188,11 +188,20 @@ describe('Asistente de plantas: configurazione', () => {
     });
     expect(simulated?.main).toBeInstanceOf(SimulatedPlantAssistant);
     expect(simulated?.care).toBe(simulated?.main);
-    // Il mix scelto dal founder dopo la prova; 20 USD finché non si fissa il budget.
+    // Il mix scelto dal founder dopo la prova e il suo budget: 10 USD al mese dal 1° dicembre.
     const defaults = assistantConfig({ APP_URL: publicUrl });
     expect(defaults.ASSISTANT_MODEL).toBe('claude-opus-5-5');
     expect(defaults.ASSISTANT_CARE_MODEL).toBe('claude-haiku-5-5');
-    expect(defaults.ASSISTANT_MONTHLY_BUDGET_USD).toBe(20);
+    expect(defaults.ASSISTANT_MONTHLY_BUDGET_USD).toBe(10);
+    // Una variabile vuota vale come assente; un valore scritto prevale sul predefinito.
+    expect(
+      assistantConfig({ APP_URL: publicUrl, ASSISTANT_MONTHLY_BUDGET_USD: '' })
+        .ASSISTANT_MONTHLY_BUDGET_USD,
+    ).toBe(10);
+    expect(
+      assistantConfig({ APP_URL: publicUrl, ASSISTANT_MONTHLY_BUDGET_USD: '2' })
+        .ASSISTANT_MONTHLY_BUDGET_USD,
+    ).toBe(2);
   });
 
   it('rifiuta il simulato in pubblico, anthropic senza chiave, un modello sconosciuto', () => {

@@ -11,6 +11,8 @@ clienti, preventivi…), AI Bouquet Builder dal livello Profesional e, in seguit
 - Architettura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Stato e backlog: [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md)
 - Glossario (le parole dei documenti e dei recap): [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md)
+- Cosa serve dal founder (cose da fare e domande aperte):
+  [`docs/DA_FARE_FOUNDER.md`](docs/DA_FARE_FOUNDER.md)
 - Istruzioni per Claude Code: [`CLAUDE.md`](CLAUDE.md)
 
 ## Cosa funziona oggi (Sprint 1)

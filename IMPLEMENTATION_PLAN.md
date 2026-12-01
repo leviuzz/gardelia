@@ -5,7 +5,8 @@ Requisiti: [`docs/FLORAL_OS_MASTER_SPEC.md`](docs/FLORAL_OS_MASTER_SPEC.md) · D
 [`docs/DECISIONS.md`](docs/DECISIONS.md) · Architettura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
 Legenda: ✅ fatto e testato · 🟡 parziale · ⬜ da fare · ⛔ bloccato da una decisione aperta ·
-le parole usate qui sono spiegate in [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md)
+le parole usate qui sono spiegate in [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md) · cosa serve dal
+founder: [`docs/DA_FARE_FOUNDER.md`](docs/DA_FARE_FOUNDER.md)
 
 ---
 
@@ -1770,6 +1771,25 @@ founder il 26/11, in cinque passi come M3-1.
 - **PROPOSTO e DA VALIDARE:** in ADR-089; bozze legali aggiornate (aviso de privacidad, termini per
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
+
+### Cosa serve dal founder (01/12) — sul ramo di lavoro
+
+- **Perché:** dopo i Report P1 il codice della V1 che non dipende dal founder è finito. Il founder
+  ha chiesto l'elenco passo passo di cosa serve da lui: è in `docs/DA_FARE_FOUNDER.md` (le cose da
+  fare con i nomi dell'app in italiano, le domande con la proposta, le prove su staging, i
+  professionisti).
+- **Fatto senza aspettare le risposte:**
+  - il budget dell'assistente è 10 USD al mese anche quando `ASSISTANT_MONTHLY_BUDGET_USD` manca
+    (decisione del 25/11: 2 USD fino al 1° dicembre, poi 10; prima il valore di riserva era 20):
+    `packages/domain/src/plant-assistant.ts`, la prova in `plant-assistant-adapter.test.ts`,
+    `.env.example`, `docs/CONFIGURATION.md` e la nota in ADR-085. Così su Vercel bastano
+    `ASSISTANT_PROVIDER` e `ANTHROPIC_API_KEY`;
+  - `docs/GLOSSARIO.md`: le parole delle impostazioni (i servizi, la verifica in due passaggi, la
+    variabile, chiave API e token, segreti e variabili di GitHub, workflow, contenitore, connection
+    pooling, monitor Uptime, indirizzo di ritorno, inoltro delle email) e delle domande aperte
+    (OXXO, contador, IVA e CFDI, PROFECO, aviso de privacidad, IMPI ed EUIPO).
+- **Prossimo:** aspetta il founder (`docs/DA_FARE_FOUNDER.md`); a ogni risposta il blocco che
+  sblocca, con il suo piano di dettaglio prima di partire.
 
 ### Report P1 (01/12, ADR-103) — su staging
 

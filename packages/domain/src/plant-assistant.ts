@@ -49,8 +49,11 @@ export const ASSISTANT_LIMITS = {
   modelImageSide: 1092,
   /** Tetto di una chiamata al modello. */
   timeoutMs: 45_000,
-  /** Budget mensile di piattaforma (rete di sicurezza) finché il founder non lo fissa. */
-  defaultMonthlyBudgetUsd: 20,
+  /**
+   * Budget mensile di piattaforma (rete di sicurezza) quando `ASSISTANT_MONTHLY_BUDGET_USD` manca:
+   * il founder il 25/11 ha deciso 2 USD fino al 1° dicembre, poi 10 al mese (ADR-085).
+   */
+  defaultMonthlyBudgetUsd: 10,
 } as const;
 
 /**

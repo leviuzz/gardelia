@@ -134,7 +134,8 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **Runbook:** il foglio con cosa fare quando qualcosa non va (`docs/RUNBOOK.md`).
 - **Dependabot e scansione dei segreti:** due controlli di GitHub. Il primo avvisa quando una
   libreria che usiamo ha un problema di sicurezza noto; il secondo blocca un push che contiene per
-  sbaglio una chiave o una password.
+  sbaglio una chiave o una password. Nelle impostazioni di GitHub si chiamano «Dependabot alerts» e
+  «Secret Protection» con «Push protection».
 - **DSN:** l'indirizzo che dice all'app a quale progetto di Sentry mandare gli errori. Non è un
   segreto (lo vede anche il browser), ma è diverso per ogni ambiente.
 - **Redeploy:** su Vercel, ripubblicare l'ultima versione del sito senza cambiare il codice; serve
@@ -165,3 +166,60 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **Margine per commessa:** quanto resta di un ordine (per esempio un evento) tolto il costo dei
   prodotti; si mostra solo se tutti i prodotti dell'ordine hanno il costo.
 - **CSV:** un file di tabella semplice che si apre con Excel o Google Fogli.
+
+## Le parole delle impostazioni
+
+Le parole della lista delle cose da fare del founder (`docs/DA_FARE_FOUNDER.md`) e della guida
+`docs/DEPLOY_VERCEL.md`.
+
+- **I servizi su cui gira Gardelia:** **Vercel** pubblica il sito; **Neon** tiene il database;
+  **Cloudflare** tiene il dominio `gardelia.co`, le email in arrivo e l'archivio **R2** delle foto e
+  dei backup; **Resend** manda le email dell'app; **Google Cloud** serve per l'accesso con Google e
+  la ricerca degli indirizzi; la **Claude Console** di Anthropic dà le chiavi dell'Assistente delle
+  piante e mostra quanto costano le risposte (**Usage**). Sono tutti a nome tuo.
+- **Verifica in due passaggi (2FA):** oltre alla password, il codice di 6 cifre dell'app di
+  autenticazione del telefono. In Gardelia la chiedono il pannello della piattaforma e l'accesso di
+  chi è titolare di una fioreria; nei servizi qui sopra la accendi tu. Così chi ruba una password da
+  sola non entra.
+- **Variabile:** un valore che il sito legge quando parte, scritto su Vercel (Settings →
+  Environment Variables) e non nel codice: per esempio il budget dell'assistente o una chiave. Vale
+  dal deploy dopo (**Redeploy**). **Sensitive** vuol dire che, una volta salvata, Vercel non la
+  mostra più a nessuno.
+- **Chiave API e token:** password per i programmi: fanno usare a Gardelia un servizio (Claude, R2…)
+  a nome tuo, a volte per una cosa sola (per esempio un token che scrive solo nel contenitore dei
+  backup). Si vedono una volta sola quando si creano e vanno solo nelle impostazioni (Vercel, GitHub
+  o il modulo sicuro che ti apro io), mai in chat né nel codice.
+- **Segreti e variabili di GitHub:** le impostazioni dei lavori automatici di GitHub (Settings →
+  Secrets and variables → Actions). Un **segreto** (una chiave, la passphrase) dopo il salvataggio
+  non si legge più; una **variabile** (il DSN, l'indirizzo del test di fumo) resta leggibile.
+- **Workflow:** un lavoro automatico di GitHub, nella scheda **Actions**: per esempio «Backup del
+  database» o «Operazioni di piattaforma». Parte da solo (a un'ora fissa o dopo un deploy) o a mano
+  con **Run workflow**; verde vuol dire riuscito, rosso fallito.
+- **Contenitore (bucket):** in R2, uno spazio a sé con i suoi file e le sue chiavi. I backup stanno
+  in un contenitore loro, `gardelia-backups`, separato da quello delle foto.
+- **Connection pooling:** su Neon, un indirizzo del database fatto per tante connessioni brevi
+  (quello del sito, con `-pooler` nel nome). Il backup vuole l'indirizzo diretto, senza `-pooler`.
+- **Monitor Uptime:** il monitor del sito in Sentry (la sezione **Uptime**): apre `/api/health` ogni
+  pochi minuti e ti scrive se il sito non risponde.
+- **Indirizzo di ritorno (redirect URI):** dove Google rimanda chi ha appena fatto l'accesso con
+  Google. Va scritto identico nelle impostazioni di Google, se no compare l'errore
+  «redirect_uri_mismatch».
+- **Inoltro delle email (Email Routing):** Cloudflare riceve le email scritte a `soporte@` e
+  `privacidad@gardelia.co` e le gira alla tua casella.
+
+## Le parole delle domande aperte
+
+- **OXXO:** i negozi di quartiere messicani dove si paga in contanti un acquisto fatto online,
+  mostrando un codice. In Messico molti pagano così. Con Stripe dovrebbe valere solo per i conti con
+  sede in Messico: è da verificare.
+- **Contador:** il commercialista messicano. Ci dice come si applicano IVA e fatture.
+- **IVA, CFDI e SAT:** l'IVA è l'imposta sui consumi, come in Italia; il **CFDI** è la fattura
+  elettronica messicana; il **SAT** è l'agenzia delle entrate del Messico. Le regole per
+  abbonamenti, crediti e commissioni le dice il contador: nel codice non le inventiamo.
+- **PROFECO:** l'ente messicano che protegge i consumatori. Le regole per chi compra (prezzi, cambi,
+  annullamenti, rimborsi) l'avvocato le controlla pensando a lei.
+- **Aviso de privacidad e LFPDPPP:** l'informativa sulla privacy obbligatoria in Messico e la legge
+  che la chiede. Le bozze sono su staging (`/privacidad`): le controlla l'avvocato.
+- **IMPI, EUIPO e classi:** gli uffici dei marchi del Messico (IMPI) e dell'Unione europea (EUIPO).
+  Un marchio si registra per «classi» di prodotti e servizi: per Gardelia la 9 (le app), la 35
+  (commercio e pubblicità, il marketplace) e la 42 (il software usato online).

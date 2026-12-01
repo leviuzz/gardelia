@@ -2990,7 +2990,9 @@ un'email per ognuno").
   intatta;
 - **mix dei modelli** (dati della prova in `docs/AI_BENCHMARK.md`): riconoscimento della foto con
   Opus 5.5, risposte di cura con Haiku 5.5, risposte su un problema con Opus 5.5; niente Sonnet;
-- budget di piattaforma, come rete di sicurezza: 2 USD fino al 1° dicembre, poi 10 USD al mese;
+- budget di piattaforma, come rete di sicurezza: 2 USD fino al 1° dicembre, poi 10 USD al mese
+  (dal 01/12 è anche il valore predefinito nel codice quando `ASSISTANT_MONTHLY_BUDGET_USD` manca;
+  prima era 20);
 - prompt v2 dopo la prova: luce bassa «tollera poca luce, ma cresce meglio con luce indiretta
   brillante» (non più «lontano dalle finestre»), pubblico = il cliente, «tú», risposte più brevi,
   piante in terra o in fioriera.
