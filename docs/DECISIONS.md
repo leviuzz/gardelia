@@ -5064,7 +5064,8 @@ Corretti, ognuno con il suo test:
   - **Designer → le immagini:** il segno «Copertina» o «Copertina automatica» sulla foto vera e
     sull'immagine con l'IA mostrata; «Usa come copertina» e «Torna automatica»; «Tutte le versioni»
     (la foto vera e le immagini con l'IA, dalla più nuova, le ultime 30, con «Esatta · conteggio
-    verificato» o «Con le parole», «Composizione di prima», «Apri», «Scarica»);
+    verificato» o «Con le parole», «Composizione di prima», «Apri», «Scarica»), raggiungibile dalla
+    testata del disegno (anche archiviato) e sotto il passo della foto;
   - **Elenco dei disegni:** la miniatura della copertina su ogni riga (un fiore se non ce n'è).
 - **Il cliente (es-MX):** nel preventivo e nell'ordine creati dal disegno l'immagine scelta come
   copertina; in «Diseña tu ramo» (M9-1) il boceto con la forma del florero o della caja (senza
@@ -5079,13 +5080,18 @@ Corretti, ognuno con il suo test:
 - **Servizi:** dominio (S1): `CONTAINER_SHAPES`, `containerShapeFromName`, `containerShapeOf`,
   `toContainerShape`; il boceto `sketch-v5` (forma, proporzioni, vetro, scala per misura
   `SKETCH_SIZE_SCALE`, `BOUQUET_SIZE_HEIGHT_CM` come nel prompt); `canonicalSketchInput` per il
-  `?v=` del boceto, separata dalla chiave dell'IA (che non cambia: niente foto da rifare);
-  `designCover` (la regola della copertina), `designCoverSchema`, `toDesignCoverKind`; l'azione
-  del registro `builder.cover_set`. Core: la forma nel catalogo (modulo, DTO, diff del registro,
+  `?v=` del boceto (con il nome comune di ogni fiore), separata dalla chiave dell'IA (che non
+  cambia: niente foto da rifare); `designCompositionKey` (i fiori di un disegno: articoli con ruolo,
+  quantità e colori, stile e misura); `designCover` (la regola della copertina),
+  `designCoverSchema`, `toDesignCoverKind`; l'azione del registro `builder.cover_set`. Core: la forma nel catalogo (modulo, DTO, diff del registro,
   `catalogo.csv` con alto e ancho); la forma e le misure nella descrizione del ramo
-  (`previewSpecForComponentsTx`); `currentDesignImagesTx` (le immagini della composizione di oggi
-  di tutti i disegni di una pagina in poche letture, con le stesse regole della chiave
-  dell'anteprima); `services/design-covers.ts` (`setDesignCover`: `builder:use`, il Designer nel
+  (`previewSpecForComponentsTx`); il `?v=` del boceto anche con i ritagli e la loro ora di modifica
+  (un ritaglio rifatto tiene l'ID della foto); `currentDesignImagesTx` (le immagini della
+  composizione di oggi di tutti i disegni di una pagina in poche letture: candidate quelle del
+  disegno, quelle con la chiave dell'anteprima di adesso, la cache è per contenuto, e la copertina
+  scelta; valgono se descrivono gli stessi fiori, `designCompositionKey`, quindi un'altra foto di
+  «Mis ramos», un modello o un prompt nuovi o il generatore spento non tolgono la copertina);
+  `services/design-covers.ts` (`setDesignCover`: `builder:use`, il Designer nel
   piano, lock del disegno, `builder_cover_no_photo` e `builder_cover_outdated`, 404 con l'evento per
   un disegno o un'immagine di un'altra fioreria, registro con il nome e il tipo, senza toccare
   «Modificato il»; `listDesignVersions`; `designCoverTx` per le righe); `configurationLineDraft`
@@ -5100,13 +5106,14 @@ Corretti, ognuno con il suo test:
   4. con larghezza e altezza nel catalogo il contenitore ha le sue proporzioni;
   5. la copertina è automatica (la foto vera, se no l'ultima immagine della composizione di oggi);
      il fiorista ne sceglie un'altra fra la foto vera e le immagini della composizione di oggi;
-     cambiando i fiori torna automatica, e torna la scelta se i fiori tornano come prima (si decide
-     leggendo, niente si scrive);
+     cambiando i fiori (articoli, quantità, colori, stile o misura) torna automatica, e torna la
+     scelta se i fiori tornano come prima (si decide leggendo, niente si scrive); un'altra foto di
+     «Mis ramos», un modello o un prompt nuovi non la cambiano;
   6. preventivi e ordini creati dal disegno prendono solo la copertina; quelli già fatti non
      cambiano;
-  7. «Tutte le versioni» mostra le ultime 30 immagini, anche delle composizioni di prima (segnate,
-     non si scelgono come copertina); una singola immagine non si cancella (vanno via con il
-     disegno, ADR-051);
+  7. «Tutte le versioni» mostra le ultime 30 immagini (sempre tutte quelle della composizione di
+     oggi), anche delle composizioni di prima (segnate, non si scelgono come copertina); una singola
+     immagine non si cancella (vanno via con il disegno, ADR-051);
   8. la copertina la sceglie chi usa il Designer (come generare, anche lo staff); la forma chi
      cambia il catalogo;
   9. il prompt dell'IA non cambia: la forma vale solo per il boceto;
@@ -5117,8 +5124,28 @@ Corretti, ognuno con il suo test:
   tu ramo»; i disegni nell'esportazione della fioreria (oggi non ci sono: da aggiungere a parte).
 - **Commit:** `73d21c3` (dominio), `256f244` (migrazione con i test RLS), `1a182f7` (servizi e
   `designer-cover.test.ts`: regole della copertina, versioni, righe, miniature, A↔B, forma nel
-  catalogo, esportazione; il test del `?v=` in `exact-preview.test.ts`), poi pagine, testi ed E2E
-  `designer-cover.spec.ts` a 320 px.
+  catalogo, esportazione; il test del `?v=` in `exact-preview.test.ts`), `377b67f` (pagine, testi
+  ed E2E `designer-cover.spec.ts` a 320 px), `a01ad44` (documenti), `b0a5958` (correzioni della
+  revisione).
+- **Revisione (01/12, `/code-review xhigh` più l'elenco fisso): 8 punti, tutti corretti con un
+  test** (`b0a5958`):
+  1. la copertina scelta tornava automatica, e le immagini di oggi diventavano «Composizione di
+     prima», se cambiava qualcosa che non sono i fiori (un'altra foto di «Mis ramos», il modello, la
+     versione del prompt), e con il generatore spento il disegno non aveva immagini: la
+     composizione di oggi era la chiave della cache dell'IA. Ora è `designCompositionKey`, e la
+     copertina scelta resta candidata;
+  2. in «Tutte le versioni» le immagini di oggi potevano restare fuori dalle 30: ora ci sono
+     sempre, poi le altre del disegno;
+  3. la scheda della foto vera diceva che va nei preventivi anche con un'immagine con l'IA scelta
+     come copertina: ora lo dice solo se è la copertina, se no spiega «Usa come copertina»;
+  4. «Tutte le versioni» si vedeva solo accanto a un'immagine pronta: ora è nella testata del
+     disegno (anche archiviato) e sotto il passo della foto;
+  5. il `?v=` del boceto non conteneva il nome comune del fiore: cambiando la specie il browser
+     teneva il disegno vecchio;
+  6. «Dal nome: …» nel catalogo leggeva solo il nome, il boceto anche la varietà: ora tutti e due;
+  7. un ritaglio rifatto tiene l'ID della foto, quindi il `?v=` non cambiava: ora conta l'ora di
+     modifica dei ritagli;
+  8. mancavano parole della scatola (cajita, cajón, sombrerera, cofre, scatola, cappelliera).
 
 ## 3. Proposte da approvare
 

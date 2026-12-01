@@ -553,12 +553,17 @@ lo stato e `getQuoteLineImage` la serve con i permessi dei preventivi dalla rout
 Copertina e versioni di un disegno (ADR-098): la scelta sta sul disegno
 (`BouquetConfiguration.coverKind` `PHOTO | AI`, `coverJobId` con la chiave composita verso
 `AiJob`); vale solo se la foto c'è o se l'immagine è della composizione di oggi, e si decide
-leggendo (`designCover` del dominio), mai scrivendo. Le immagini «di oggi» di più disegni insieme
-(l'elenco) le calcola `currentDesignImagesTx` in poche letture (articoli, ritagli e nomi comuni una
-volta, la stessa chiave dell'anteprima per ogni disegno, poi le immagini riuscite con quelle
-chiavi). «Tutte le versioni» (`listDesignVersions`) legge le immagini del disegno e quelle della
-sua composizione di oggi nate da un disegno uguale (la cache è per contenuto), al massimo 30. Le
-miniature delle immagini dell'IA si riducono al volo nella route privata (`?size=thumb`).
+leggendo (`designCover` del dominio), mai scrivendo. «Di oggi» vuol dire con gli stessi fiori
+(`designCompositionKey`: articoli con ruolo, quantità e colori, stile e misura), non con la stessa
+chiave della cache dell'IA: un'altra foto di «Mis ramos», un modello o un prompt nuovi o il
+generatore spento non tolgono la copertina. Le immagini «di oggi» di più disegni insieme (l'elenco)
+le calcola `currentDesignImagesTx` in poche letture (articoli, ritagli e nomi comuni una volta;
+candidate le immagini dei disegni, quelle con la chiave dell'anteprima di adesso, la cache è per
+contenuto, e le copertine scelte; poi il confronto dei fiori). «Tutte le versioni»
+(`listDesignVersions`) mostra sempre le immagini di oggi, poi le altre del disegno, al massimo 30.
+Le miniature delle immagini dell'IA si riducono al volo nella route privata (`?size=thumb`). Il
+`?v=` del boceto (route `immutable`) cambia con il disegno, i nomi comuni e l'ora di modifica dei
+ritagli (un ritaglio rifatto tiene l'ID della foto).
 
 Colore di carta e nastro (ADR-030): l'editor invia `{catalogItemId, quantity, color}`; il server
 calcola il colore effettivo con `resolveLineColor` sui colori attuali dell'articolo, lo salva sulla

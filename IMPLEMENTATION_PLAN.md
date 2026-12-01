@@ -1792,8 +1792,14 @@ founder il 26/11, in cinque passi come M3-1.
   righe dei preventivi e degli ordini che copiano solo la copertina, la miniatura delle immagini
   con l'IA (`?size=thumb`), la forma in `catalogo.csv` (con alto e ancho). Commit `73d21c3`
   (dominio), `256f244` (migrazione con i test RLS), `1a182f7` (servizi e
-  `designer-cover.test.ts`), poi pagine, testi ed E2E `designer-cover.spec.ts` a 320 px e i
-  documenti (ADR-098, ADR-034 con i limiti superati, V1_SCOPE riga 12, ARCHITECTURE).
+  `designer-cover.test.ts`), `377b67f` (pagine, testi ed E2E `designer-cover.spec.ts` a 320 px),
+  `a01ad44` (documenti: ADR-098, ADR-034 con i limiti superati, V1_SCOPE riga 12, ARCHITECTURE).
+- **Revisione** (`/code-review xhigh` più l'elenco fisso), `b0a5958`: 8 punti, tutti corretti con
+  un test (elenco in ADR-098). I più importanti: la copertina scelta tornava automatica cambiando
+  la foto di «Mis ramos», il modello o il prompt (ora «la composizione di oggi» sono i fiori, non
+  la chiave dell'IA); la scheda della foto vera diceva che va nei preventivi anche quando la
+  copertina è un'altra; «Tutte le versioni» ora si apre sempre (testata del disegno e passo della
+  foto); il boceto si ridisegna anche con un ritaglio rifatto o un nome comune cambiato.
 - **PROPOSTO e DA VALIDARE:** in ADR-098 (niente di nuovo da validare).
 - **Restano della riga 12:** la prova da ~100 immagini con foto vere (costa: decide il founder,
   O-01) e M9-2 (le tre domande sui costi).
