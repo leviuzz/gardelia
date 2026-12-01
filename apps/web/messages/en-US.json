@@ -3,6 +3,7 @@
     "description": "Software for flower shops: catalog, bouquet recipes, customers, and orders in one place."
   },
   "common": {
+    "loading": "Loading…",
     "save": "Save",
     "saving": "Saving…",
     "saveChanges": "Save changes",

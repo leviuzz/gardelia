@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -39,6 +39,33 @@ function formTags(text: string): string[] {
 }
 
 describe('convenzioni del web', () => {
+  it('ogni area con un layout ha la sua pagina d’errore dentro il layout, con ErrorState (ADR-101)', () => {
+    const app = join(src, 'app');
+    const layouts = sourceFiles(app)
+      .filter((file) => basename(file) === 'layout.tsx')
+      .map((file) => relative(app, join(file, '..')))
+      .filter((dir) => dir !== '');
+    expect(layouts.length).toBeGreaterThanOrEqual(5);
+    for (const dir of [...layouts, '', 'f/[slug]']) {
+      const file = join(app, dir, 'error.tsx');
+      expect(existsSync(file), `${dir || '/'}: manca error.tsx`).toBe(true);
+      expect(read(file), `${dir || '/'}: error.tsx senza ErrorState`).toContain('<ErrorState');
+    }
+  });
+
+  it('nessun loading.tsx: una pagina che non c’è risponderebbe 200 invece di 404 (ADR-101)', () => {
+    // Un confine di caricamento fa partire la risposta prima della pagina: il notFound() della
+    // pagina arriva tardi e lo stato resta 200 (CLAUDE.md §4.7). Il segno del caricamento è la barra
+    // in alto del layout principale, che non tocca le risposte.
+    const app = join(src, 'app');
+    const loading = sourceFiles(app).filter((file) =>
+      /^loading\.(tsx|ts|jsx|js)$/.test(basename(file)),
+    );
+    expect(loading.map((file) => relative(app, file))).toEqual([]);
+    const root = read(join(app, 'layout.tsx'));
+    expect(root).toContain('<NavigationProgress />');
+  });
+
   it('ogni server action della fioreria passa da runTenantAction (contesto per primo)', () => {
     const actionFiles = sourceFiles(join(src, 'app/app/[tenantSlug]')).filter((file) =>
       read(file).startsWith("'use server';"),

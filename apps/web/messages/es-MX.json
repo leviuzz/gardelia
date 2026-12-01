@@ -3,6 +3,7 @@
     "description": "Software para florerías: catálogo, recetas de ramos, clientes y pedidos en un solo lugar."
   },
   "common": {
+    "loading": "Cargando…",
     "save": "Guardar",
     "saving": "Guardando…",
     "saveChanges": "Guardar cambios",

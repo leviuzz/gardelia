@@ -3,6 +3,7 @@
     "description": "Software per fiorerie: catalogo, ricette dei bouquet, clienti e ordini in un unico posto."
   },
   "common": {
+    "loading": "Caricamento…",
     "save": "Salva",
     "saving": "Salvataggio…",
     "saveChanges": "Salva modifiche",

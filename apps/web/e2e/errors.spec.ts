@@ -25,6 +25,16 @@ test.describe('errori nelle pagine della fioreria', () => {
   });
 });
 
+test('una pagina che non esiste fuori dalla fioreria porta all’inizio di tutti (ADR-101)', async ({
+  page,
+}) => {
+  const response = await page.goto('/pagina-che-non-esiste');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+  // Prima portava a /app, l'area dei fioristi, anche chi compra.
+  await expect(page.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/');
+});
+
 test('ogni risposta, API comprese, porta l’ID della richiesta', async ({ request }) => {
   const api = await request.get('/api/health');
   expect(api.headers()['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);

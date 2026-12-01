@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { LogoMark } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
+import { buyerRoutes } from '@/lib/routes';
 
 export default async function NotFound() {
   const t = await getTranslations('errors');
@@ -11,7 +12,7 @@ export default async function NotFound() {
       <h1 className="font-display text-2xl font-semibold">{t('pageNotFoundTitle')}</h1>
       <p className="text-muted-foreground">{t('pageNotFoundBody')}</p>
       <Button asChild>
-        <Link href="/app">{t('goHome')}</Link>
+        <Link href={buyerRoutes.home}>{t('goHome')}</Link>
       </Button>
     </main>
   );
