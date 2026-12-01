@@ -107,14 +107,9 @@ const EVENT_KEPT_KEYS = new Set([
   'synthetic',
   'module',
   'function',
-  'filename',
-  'abs_path',
   'lineno',
   'colno',
   'in_app',
-  'context_line',
-  'pre_context',
-  'post_context',
   'timestamp',
   'start_timestamp',
   'sdk',
@@ -138,6 +133,9 @@ const STRICT_SECTIONS = new Set(['extra', 'tags', 'data', 'request']);
 
 const MAX_DEPTH = 12;
 
+/** Chiavi che contengono un indirizzo o un percorso: senza query, poi ripulite. */
+const URL_KEYS = new Set(['url', 'from', 'to', 'filename', 'abs_path']);
+
 /** Un indirizzo senza query né frammento: `?…` al posto dei parametri, se c'erano. */
 function withoutQuery(url: string): string {
   const cut = url.search(/[?#]/);
@@ -153,8 +151,9 @@ function scrubValue(
 ): unknown {
   if (typeof value === 'string') {
     if (key !== null && (EVENT_KEPT_KEYS.has(key) || isIdentifierKey(key))) return value;
-    // Negli indirizzi (richiesta, chiamate in uscita, navigazione) la query non esce mai.
-    if (key === 'url' || key === 'from' || key === 'to') return scrubText(withoutQuery(value));
+    // Negli indirizzi (richiesta, chiamate in uscita, navigazione, file dello stack: nel browser
+    // uno script della pagina ha come file l'indirizzo della pagina) la query non esce mai.
+    if (URL_KEYS.has(key ?? '')) return scrubText(withoutQuery(value));
     return scrubText(value);
   }
   if (typeof value !== 'object' || value === null) return value;

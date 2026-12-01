@@ -152,6 +152,54 @@ describe('scrubEvent', () => {
     });
   });
 
+  it('le righe di codice dello stack e i nomi dei file si ripuliscono come il resto', () => {
+    expect(
+      scrubEvent({
+        exception: {
+          values: [
+            {
+              value: 'boom',
+              stacktrace: {
+                frames: [
+                  {
+                    filename: 'https://staging.example/pedido/AbC123xyzTOKEN456def?x=1',
+                    abs_path: 'https://staging.example/pedido/AbC123xyzTOKEN456def',
+                    function: 'render',
+                    lineno: 3,
+                    pre_context: ["const to = 'lucia@example.com';"],
+                    context_line: "  throw new Error('tel +52 55 1234 5678');",
+                    post_context: ['}'],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+    ).toEqual({
+      exception: {
+        values: [
+          {
+            value: 'boom',
+            stacktrace: {
+              frames: [
+                {
+                  filename: 'https://staging.example/pedido/[token]?…',
+                  abs_path: 'https://staging.example/pedido/[token]',
+                  function: 'render',
+                  lineno: 3,
+                  pre_context: ["const to = '[email]';"],
+                  context_line: "  throw new Error('tel [phone]');",
+                  post_context: ['}'],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+  });
+
   it('negli indirizzi dell’evento la query non esce mai', () => {
     expect(
       scrubEvent({
