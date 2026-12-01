@@ -23,6 +23,15 @@ test.describe('errori nelle pagine della fioreria', () => {
     await page.getByRole('main').getByRole('link', { name: 'Ir al inicio' }).click();
     await expect(page).toHaveURL(/\/app\/las-camelias$/);
   });
+
+  test('una fioreria che non c’è riporta alle proprie fiorerie, non alla home di chi compra', async ({
+    page,
+  }) => {
+    const response = await page.goto('/app/fioreria-che-non-esiste');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/app');
+  });
 });
 
 test('una pagina che non esiste fuori dalla fioreria porta all’inizio di tutti (ADR-101)', async ({

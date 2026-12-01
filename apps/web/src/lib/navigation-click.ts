@@ -45,3 +45,33 @@ export function isPageNavigationClick(
   if (next.origin !== current.origin) return false;
   return next.pathname !== current.pathname || next.search !== current.search;
 }
+
+/**
+ * Chiama `listener` ogni volta che il router di Next scrive nella cronologia una pagina arrivata
+ * (lo stato con `__NA`: lo fa a ogni navigazione che finisce, anche quando l'indirizzo resta lo
+ * stesso, per esempio un `redirect()` del server alla pagina da cui si è partiti). Così la barra di
+ * avanzamento sparisce anche lì, non solo quando cambia l'indirizzo (ADR-101). Le scritture di
+ * altri (senza `__NA`) non contano. Restituisce la funzione che smette di ascoltare.
+ */
+export function onRouterHistoryWrite(listener: () => void): () => void {
+  const { history } = window;
+  const push = history.pushState;
+  const replace = history.replaceState;
+  let listening = true;
+  const wrap = (original: History['pushState']): History['pushState'] =>
+    function (this: History, data, unused, url) {
+      original.call(this, data, unused, url);
+      const state = data as { readonly __NA?: unknown } | null | undefined;
+      if (listening && state?.__NA === true) listener();
+    };
+  const ownPush = wrap(push);
+  const ownReplace = wrap(replace);
+  history.pushState = ownPush;
+  history.replaceState = ownReplace;
+  return () => {
+    listening = false;
+    // Si rimette l'originale solo se nessun altro (Next) ci ha messo sopra la sua funzione.
+    if (history.pushState === ownPush) history.pushState = push;
+    if (history.replaceState === ownReplace) history.replaceState = replace;
+  };
+}

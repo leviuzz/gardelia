@@ -207,7 +207,7 @@ export async function StorefrontView({
     storeItemCard(item, { slug: store.slug, links, t, fmt, canOrder, preview, featuredBadge });
 
   return (
-    <StoreShell {...shell} account={account}>
+    <StoreShell {...shell} account={account} embedded={preview}>
       <NextIntlClientProvider locale={locale} messages={pickClientMessages(messages, 'storefront')}>
         {store.coverId ? (
           <div className="mb-6 aspect-[2/1] overflow-hidden rounded-2xl border bg-muted sm:aspect-[3/1]">
@@ -816,7 +816,7 @@ export async function ProductView({
   const messages = await getMessages({ locale });
 
   return (
-    <StoreShell {...shell} account={account}>
+    <StoreShell {...shell} account={account} embedded={preview}>
       <NextIntlClientProvider locale={locale} messages={pickClientMessages(messages, 'storefront')}>
         <Link
           href={links.home}

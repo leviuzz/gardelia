@@ -5,6 +5,7 @@ import {
   dailySummaryOffRoutes,
   isAccountPath,
   legalRoutes,
+  notFoundHomeHref,
   platformRoutes,
   previewStoreLinks,
   publicStoreLinks,
@@ -287,6 +288,18 @@ describe('email alla squadra (ADR-096)', () => {
     expect(dailySummaryOffRoutes.oneClick('ab_c-1')).toBe('/api/avisos/ab_c-1');
     // Il percorso dell'email (core) e quello della pagina coincidono.
     expect(dailySummaryOffRoutes.page('x/y')).toBe('/avisos/x%2Fy');
+  });
+});
+
+describe('«Ir al inicio» della pagina che non c’è (ADR-101)', () => {
+  it('dentro l’area delle fiorerie porta alle proprie fiorerie, altrove alla home di chi compra', () => {
+    expect(notFoundHomeHref('/app')).toBe('/app');
+    expect(notFoundHomeHref('/app/fioreria-che-non-esiste')).toBe('/app');
+    expect(notFoundHomeHref('/app/las-camelias/orders/x')).toBe('/app');
+    expect(notFoundHomeHref('/applicazione')).toBe('/');
+    expect(notFoundHomeHref('/pagina-che-non-esiste')).toBe('/');
+    expect(notFoundHomeHref('/f/las-camelias/p/x')).toBe('/');
+    expect(notFoundHomeHref('/piattaforma/fiorerie')).toBe('/');
   });
 });
 

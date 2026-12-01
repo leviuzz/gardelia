@@ -9,6 +9,7 @@ import {
   analyzeClientMessages,
   compactPaths,
   hasWrittenNamespace,
+  moduleInfo,
 } from '../scripts/client-messages.mjs';
 import {
   pickClientMessages,
@@ -209,5 +210,100 @@ describe('chiavi che cambiano con useTranslations() senza namespace', () => {
     expect(hasWrittenNamespace('`roles${x}`)')).toBe(false);
     expect(hasWrittenNamespace('`${ns}.title`)')).toBe(false);
     expect(hasWrittenNamespace('key)')).toBe(false);
+  });
+});
+
+describe('i moduli letti con il parser di TypeScript (revisione della rifinitura)', () => {
+  it('un commento con un apostrofo dentro un import su più righe non lo nasconde', () => {
+    const info = moduleInfo(
+      "import {\n  a, // l'ordine\n  b,\n} from './x';\nimport type { T } from './tipi';\n" +
+        "const lazy = () => import('./lazy');\nexport { c } from './y';\n",
+      'f.tsx',
+    );
+    expect(info.imports.map((entry) => entry.spec)).toEqual(['./x', './lazy', './y']);
+    expect(info.imports[0]?.names).toEqual(['a', 'b']);
+  });
+
+  it("'use client' dopo un commento resta del browser; dopo il codice no", () => {
+    const comment =
+      "// Il carrello (M1-1)\n/* l'altra riga */\n'use client';\nexport const x = 1;\n";
+    expect(moduleInfo(comment, 'f.tsx').client).toBe(true);
+    expect(moduleInfo("export const x = 1;\n'use client';\n", 'f.tsx').client).toBe(false);
+  });
+
+  it('fuori dal provider la cornice; dentro il contenuto; le schede costruite a parte non contano', () => {
+    const info = moduleInfo(
+      [
+        "import { Shell } from './shell';",
+        'function card() { return <Card />; }',
+        'export function View() {',
+        '  return (',
+        '    <Shell aside={<Aside />}>',
+        "      <NextIntlClientProvider messages={pickClientMessages(m, 'vetrina')}>",
+        '        <Inner />',
+        '        {card()}',
+        '      </NextIntlClientProvider>',
+        '    </Shell>',
+        '  );',
+        '}',
+      ].join('\n'),
+      'view.tsx',
+    );
+    expect([...info.outside].sort()).toEqual(['Aside', 'Shell']);
+    expect([...info.inside].sort()).toEqual(['Inner', 'NextIntlClientProvider']);
+  });
+
+  const root = mkdtempSync(join(tmpdir(), 'client-messages-parser-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+
+  it('i tre casi insieme: ogni testo arriva alla zona che lo mostra', () => {
+    write('messages/es-MX.json', JSON.stringify({ a: { b: 'x', c: 'y' }, d: { e: 'z' } }));
+    write('src/app/layout.tsx', "const m = pickClientMessages(all, 'root');\n");
+    write(
+      'src/app/page.tsx',
+      "import { View } from '@/components/view';\nexport default function Page() { return <View />; }\n",
+    );
+    write(
+      'src/components/view.tsx',
+      [
+        "import { Frame } from './frame';",
+        "import { Inner } from './inner';",
+        "import { Card } from './card';",
+        'function card() { return <Card />; }',
+        'export function View() {',
+        '  return (',
+        '    <Frame>',
+        "      <NextIntlClientProvider messages={pickClientMessages(m, 'vetrina')}>",
+        '        <Inner />',
+        '        {card()}',
+        '      </NextIntlClientProvider>',
+        '    </Frame>',
+        '  );',
+        '}',
+      ].join('\n'),
+    );
+    // Fuori dal provider: i suoi testi vanno alla zona di sopra.
+    write(
+      'src/components/frame.tsx',
+      "'use client';\nexport function Frame() { useTranslations('a.b'); }\n",
+    );
+    // Un commento prima della direttiva.
+    write(
+      'src/components/inner.tsx',
+      "// Il contenuto della vetrina\n'use client';\nexport function Inner() { useTranslations('a.c'); }\n",
+    );
+    // Un import su più righe con un apostrofo in un commento.
+    write(
+      'src/components/card.tsx',
+      "'use client';\nimport {\n  x, // l'ordine\n} from './card-texts';\nexport function Card() {}\n",
+    );
+    write('src/components/card-texts.ts', "export const x = () => useTranslations('d');\n");
+    const { areas, problems } = analyzeClientMessages(root);
+    expect(problems).toEqual([]);
+    expect(areas).toEqual({ root: ['a.b'], vetrina: ['a.c', 'd'] });
   });
 });

@@ -489,6 +489,8 @@ test.describe('Floral Care: cargos y pagos', () => {
     await expect(
       page.getByText(/^Precios finales, sin impuestos\./).filter({ visible: true }),
     ).toBeVisible();
+    // Il cargo si stampa per il cliente: sul foglio il documento, nessun comando (ADR-101).
+    await expectPrintSheet(page);
 
     await page.getByRole('button', { name: 'Registrar pago' }).click();
     const pay = page.getByRole('dialog');
@@ -511,6 +513,7 @@ test.describe('Floral Care: cargos y pagos', () => {
     await page.getByRole('link', { name: 'Estado de cuenta' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Estado de cuenta' })).toBeVisible();
     await expect(page.getByRole('link', { name: /^CAR-\d+$/ })).toHaveCount(2);
+    await expectPrintSheet(page);
     await page.getByRole('button', { name: 'Registrar pago del cliente' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Registrar pago' }).click();
     await expect(page.getByText('Pago registrado en 2 cargos')).toBeVisible();

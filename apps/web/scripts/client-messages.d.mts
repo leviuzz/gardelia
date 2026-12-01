@@ -12,3 +12,16 @@ export function analyzeClientMessages(webDir: string): ClientMessagesAnalysis;
 export function compactPaths(paths: Iterable<string>): string[];
 
 export function hasWrittenNamespace(arg: string): boolean;
+
+export interface ModuleInfo {
+  /** Comincia con la direttiva 'use client'. */
+  readonly client: boolean;
+  /** I moduli importati (`import type` escluso) con i nomi locali che ne vengono. */
+  readonly imports: ReadonlyArray<{ readonly spec: string; readonly names: readonly string[] }>;
+  /** I nomi usati come tag JSX dentro `<NextIntlClientProvider>`. */
+  readonly inside: ReadonlySet<string>;
+  /** I nomi usati come tag JSX fuori da `<NextIntlClientProvider>`. */
+  readonly outside: ReadonlySet<string>;
+}
+
+export function moduleInfo(text: string, fileName: string): ModuleInfo;

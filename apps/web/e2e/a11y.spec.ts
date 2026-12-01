@@ -32,6 +32,8 @@ const SHOP_PAGES = [
   `${SHOP}/inventory`,
   `${SHOP}/reports`,
   `${SHOP}/settings`,
+  // L'anteprima della vetrina dentro il menu della fioreria: una sola zona principale.
+  `${SHOP}/settings/store/preview`,
   '/cuenta',
   '/seguridad',
 ];
@@ -96,6 +98,8 @@ async function audit(page: Page, path: string): Promise<void> {
   const intlBefore = intl.length;
   await page.goto(path);
   await expect(page.locator('h1').first()).toBeVisible();
+  // Una sola zona principale, la meta di «Saltar al contenido» (ADR-101).
+  expect.soft(await page.locator('main').count(), `${path}: zone principali`).toBe(1);
   const results = await new AxeBuilder({ page }).withTags([...WCAG, 'best-practice']).analyze();
   const describe = (violation: (typeof results.violations)[number]) =>
     `${violation.id} (${violation.impact}): ${violation.nodes

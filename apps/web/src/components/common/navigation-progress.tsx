@@ -3,11 +3,11 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import { isPageNavigationClick } from '@/lib/navigation-click';
+import { isPageNavigationClick, onRouterHistoryWrite } from '@/lib/navigation-click';
 
 /** Dopo quanto compare la barra: una pagina che arriva subito non la fa lampeggiare. */
 const SHOW_AFTER_MS = 150;
-/** Dopo quanto sparisce comunque se l'indirizzo non cambia (un clic che non ha portato altrove). */
+/** Dopo quanto sparisce comunque se non arriva nessuna pagina (un clic che non ha portato altrove). */
 const GIVE_UP_AFTER_MS = 15_000;
 
 type Phase = 'idle' | 'waiting' | 'shown';
@@ -19,7 +19,9 @@ type Phase = 'idle' | 'waiting' | 'shown';
  *
  * Niente `loading.tsx`: un confine di caricamento fa partire la risposta prima della pagina, e un
  * `notFound()` della pagina risponderebbe 200 invece di 404 (CLAUDE.md §4.7). La barra non tocca le
- * risposte: segue i clic sui link e sparisce quando cambia l'indirizzo.
+ * risposte: segue i clic sui link e sparisce quando cambia l'indirizzo, o quando il router scrive
+ * la pagina arrivata nella cronologia (anche con lo stesso indirizzo: un `redirect()` del server alla
+ * pagina da cui si è partiti).
  */
 export function NavigationProgress() {
   const t = useTranslations('common');
@@ -57,6 +59,14 @@ export function NavigationProgress() {
       );
       giveUpTimer = setTimeout(() => setPhase('idle'), GIVE_UP_AFTER_MS);
     }
+    // La scrittura avviene mentre React mette la pagina sullo schermo: lo stato si cambia subito
+    // dopo, non dentro quel passaggio.
+    const stopHistory = onRouterHistoryWrite(() =>
+      queueMicrotask(() => {
+        clearTimers();
+        setPhase('idle');
+      }),
+    );
     function onPageShow(event: PageTransitionEvent) {
       // Tornati con «Indietro» a una pagina che il browser aveva tenuto: nessuna attesa in corso.
       if (!event.persisted) return;
@@ -69,6 +79,7 @@ export function NavigationProgress() {
     window.addEventListener('pageshow', onPageShow);
     return () => {
       clearTimers();
+      stopHistory();
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('pageshow', onPageShow);
     };

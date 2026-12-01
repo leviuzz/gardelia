@@ -17,6 +17,7 @@ export function StoreShell({
   footer,
   locale,
   account = null,
+  embedded = false,
   children,
 }: {
   readonly name: string;
@@ -36,8 +37,14 @@ export function StoreShell({
   readonly locale: string;
   /** «Mis pedidos» per chi ha il conto, «Entrar» per gli altri (M1-2); null nell'anteprima. */
   readonly account?: { readonly href: string; readonly label: string } | null;
+  /**
+   * Dentro un'altra pagina che ha già la sua zona principale (l'anteprima della fioreria, nel menu
+   * della fioreria): il contenuto va in un `div`, perché una pagina ha un solo `Main` (ADR-101).
+   */
+  readonly embedded?: boolean;
   readonly children: React.ReactNode;
 }) {
+  const contentClass = 'mx-auto w-full max-w-5xl px-4 pt-4 pb-16';
   return (
     // `lang`: la vetrina parla la lingua del mercato della fioreria, anche se chi la apre ha scelto
     // un'altra lingua per l'app (ADR-042, ADR-101): così il lettore di schermo pronuncia bene.
@@ -100,7 +107,11 @@ export function StoreShell({
           ) : null}
         </div>
       </header>
-      <Main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-16">{children}</Main>
+      {embedded ? (
+        <div className={contentClass}>{children}</div>
+      ) : (
+        <Main className={contentClass}>{children}</Main>
+      )}
       <footer className="space-y-2 pb-8 text-center text-xs text-muted-foreground">
         <p>{footer}</p>
         <LegalLinks audience="buyer" locale={locale} />

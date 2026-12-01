@@ -9,8 +9,11 @@
  * Questo script trova quei percorsi leggendo il codice:
  * - parte dai file delle rotte di `src/app` (page, layout, error, not-found, template, default);
  *   la zona di un file è quella del layout più vicino che chiama `pickClientMessages(…, 'zona')`;
- * - segue gli import (alias `@/` e percorsi relativi, anche `import()`); un modulo che apre un
- *   suo provider (`pickClientMessages(…, 'altra')`) porta i suoi import nell'altra zona;
+ * - segue gli import (alias `@/` e percorsi relativi, anche `import()`), letti con il parser di
+ *   TypeScript (commenti, stringhe e `import type` come li vede il compilatore); un modulo che apre
+ *   un suo provider (`pickClientMessages(…, 'altra')`) porta nell'altra zona i componenti che mette
+ *   dentro `<NextIntlClientProvider>`, mentre quelli che mette fuori restano nella zona di sopra
+ *   (un layout sta dentro il provider del layout più vicino sopra di lui);
  * - i moduli del browser sono quelli con 'use client' e tutto quello che importano: i loro
  *   `useTranslations('a.b')` danno il percorso `a.b`; con `useTranslations()` senza namespace
  *   contano le chiavi intere scritte nelle chiamate (`t('nav.account')`) e, per una chiave che
@@ -22,8 +25,9 @@
  * `test/client-messages.test.ts` controlla che sia aggiornato e che non ci siano problemi.
  */
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const ROUTE_FILE = /^(page|layout|error|not-found|template|default)\.tsx$/;
 const PROVIDER = /pickClientMessages\(\s*[^,()]+(?:\([^()]*\))?\s*,\s*'([a-zA-Z]+)'\s*\)/;
@@ -31,8 +35,6 @@ const USE_TRANSLATIONS = /useTranslations\(([^)]*)\)/g;
 const LITERAL = /^\s*(?:'([^']*)'|"([^"]*)")\s*$/;
 const KEY_CALL =
   /\b[A-Za-z_$][\w$]*(?:\.(?:rich|markup|raw|has))?\(\s*(?:'([^']+)'|"([^"]+)"|`([^`$]*)(?:\$\{|`))/g;
-const IMPORT =
-  /(?:^|[\s;])(?:import|export)\s+(type\s+)?(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
 const KEY_PATH = /^[A-Za-z][\w-]*(?:\.[A-Za-z0-9_-]+)*$/;
 /** `const t = useTranslations()`: le variabili dei testi senza namespace. */
 const ROOT_TRANSLATOR = /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*useTranslations\(\s*\)/g;
@@ -69,6 +71,115 @@ export function hasWrittenNamespace(arg) {
   const end = body.indexOf('`');
   if (dynamic === -1 || (end !== -1 && end < dynamic)) return true;
   return body.slice(0, dynamic).includes('.');
+}
+
+/**
+ * Quello che serve di un modulo, letto con il parser di TypeScript (R3, ADR-101; la revisione ha
+ * trovato i limiti della lettura con le espressioni regolari: un commento con un apostrofo dentro
+ * un import su più righe lo nascondeva, un commento prima di 'use client' lo faceva sembrare del
+ * server):
+ * - `client`: comincia con la direttiva 'use client' (anche dopo un commento);
+ * - `imports`: i moduli importati con il loro nome locale (`import type` escluso, perché non porta
+ *   codice al browser), anche `export … from` e `import()`;
+ * - `inside` e `outside`: i nomi usati come tag JSX dentro e fuori da `<NextIntlClientProvider>`.
+ */
+export function moduleInfo(text, fileName) {
+  const source = ts.createSourceFile(
+    fileName,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  let client = false;
+  for (const statement of source.statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break;
+    if (statement.expression.text === 'use client') client = true;
+  }
+  const imports = [];
+  const providers = [];
+  const tags = [];
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const clause = node.importClause;
+      if (!clause?.isTypeOnly) {
+        const names = [];
+        if (clause?.name) names.push(clause.name.text);
+        const bindings = clause?.namedBindings;
+        if (bindings && ts.isNamespaceImport(bindings)) names.push(bindings.name.text);
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const element of bindings.elements)
+            if (!element.isTypeOnly) names.push(element.name.text);
+        }
+        imports.push({ spec: node.moduleSpecifier.text, names });
+      }
+    } else if (
+      ts.isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      imports.push({ spec: node.moduleSpecifier.text, names: [] });
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments[0] &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      imports.push({ spec: node.arguments[0].text, names: [] });
+    }
+    if (
+      ts.isJsxElement(node) &&
+      jsxTagName(node.openingElement.tagName) === 'NextIntlClientProvider'
+    ) {
+      providers.push({
+        start: node.getStart(source),
+        end: node.getEnd(),
+        root: returnedRoot(node),
+      });
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const name = jsxTagName(node.tagName);
+      if (name) tags.push([name, node.getStart(source)]);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  // «Fuori» è solo ciò che sta nello stesso JSX del provider (lo stesso `return`) ma non dentro di
+  // lui, come la cornice della vetrina attorno al provider; il JSX di altre funzioni del file (una
+  // scheda costruita a parte e messa dentro il provider) non si sa dove finisce e non conta.
+  const inside = new Set();
+  const outside = new Set();
+  for (const provider of providers) {
+    const [rootStart, rootEnd] = [provider.root.getStart(source), provider.root.getEnd()];
+    for (const [name, at] of tags) {
+      if (at >= provider.start && at < provider.end) inside.add(name);
+      else if (at >= rootStart && at < rootEnd) outside.add(name);
+    }
+  }
+  return { client, imports, inside, outside };
+}
+
+/** L'espressione restituita (o il corpo di una funzione freccia) che contiene il nodo. */
+function returnedRoot(node) {
+  let current = node;
+  while (
+    current.parent &&
+    !ts.isReturnStatement(current.parent) &&
+    !ts.isFunctionLike(current.parent) &&
+    !ts.isSourceFile(current.parent) &&
+    !ts.isBlock(current.parent)
+  ) {
+    current = current.parent;
+  }
+  return current;
+}
+
+/** Il nome di un tag JSX (`Foo`, o `Foo` di `Foo.Bar`); null per gli elementi HTML (`div`). */
+function jsxTagName(tag) {
+  let node = tag;
+  while (ts.isPropertyAccessExpression(node)) node = node.expression;
+  return ts.isIdentifier(node) ? node.text : null;
 }
 
 /** Toglie i percorsi già coperti da uno più corto (`care` copre `care.visitWork`). */
@@ -109,22 +220,33 @@ export function analyzeClientMessages(webDir) {
     return null;
   }
 
+  const infos = new Map();
+  const info = (file) => {
+    if (!infos.has(file)) infos.set(file, moduleInfo(read(file), file));
+    return infos.get(file);
+  };
+
+  /** I moduli del progetto importati da un file, con i nomi locali che ne vengono. */
   function imports(file) {
     const out = [];
-    for (const match of read(file).matchAll(IMPORT)) {
-      if (match[1]) continue; // `import type`: niente codice al browser
-      const target = resolveImport(file, match[2] ?? match[3]);
-      if (target && /\.(tsx|ts)$/.test(target)) out.push(target);
+    for (const { spec, names } of info(file).imports) {
+      const target = resolveImport(file, spec);
+      if (target && /\.(tsx|ts)$/.test(target)) out.push({ target, names });
     }
     return out;
   }
 
   const providerArea = (file) => read(file).match(PROVIDER)?.[1] ?? null;
-  const isClient = (file) => /^\s*['"]use client['"]/.test(read(file));
 
-  /** La zona di un file delle rotte: il layout più vicino con il suo provider. */
+  /**
+   * La zona di un file delle rotte: il layout più vicino con il suo provider. Un layout sta dentro
+   * il provider di quello di sopra (quello che mette dentro il suo è della sua zona); il layout
+   * principale, senza niente sopra, è della sua.
+   */
   function routerArea(file) {
-    for (let dir = dirname(file); dir.startsWith(app); dir = dirname(dir)) {
+    const isLayout = basename(file) === 'layout.tsx';
+    const start = isLayout ? dirname(dirname(file)) : dirname(file);
+    for (let dir = start; dir.startsWith(app); dir = dirname(dir)) {
       const layout = join(dir, 'layout.tsx');
       if (existsSync(layout)) {
         const area = providerArea(layout);
@@ -132,7 +254,7 @@ export function analyzeClientMessages(webDir) {
       }
       if (dir === app) break;
     }
-    return null;
+    return isLayout ? providerArea(file) : null;
   }
 
   /** I percorsi dei testi usati da un modulo del browser. */
@@ -212,14 +334,28 @@ export function analyzeClientMessages(webDir) {
   }
   while (stack.length > 0) {
     const [file, outerArea, outerClient] = stack.pop();
-    const client = outerClient || isClient(file);
-    const area = providerArea(file) ?? outerArea;
-    const key = `${file}|${area}|${client}`;
+    const client = outerClient || info(file).client;
+    const own = providerArea(file);
+    const area = own ?? outerArea;
+    const key = `${file}|${outerArea}|${client}`;
     if (seen.has(key)) continue;
     seen.add(key);
     if (!byArea.has(area)) byArea.set(area, new Map());
     if (client) for (const path of pathsOf(file)) add(area, path, file);
-    for (const target of imports(file)) stack.push([target, area, client]);
+    const { inside, outside } = info(file);
+    for (const { target, names } of imports(file)) {
+      if (!own || own === outerArea) {
+        stack.push([target, area, client]);
+        continue;
+      }
+      // Un modulo che apre il suo provider: i componenti messi fuori da `<NextIntlClientProvider>`
+      // ricevono i testi della zona di sopra, quelli dentro (e il resto) della sua.
+      const used = names.filter((name) => inside.has(name) || outside.has(name));
+      if (names.some((name) => outside.has(name))) stack.push([target, outerArea, client]);
+      if (used.length === 0 || names.some((name) => inside.has(name))) {
+        stack.push([target, area, client]);
+      }
+    }
   }
 
   const areas = {};

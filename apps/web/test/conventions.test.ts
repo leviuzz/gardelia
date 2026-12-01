@@ -82,6 +82,41 @@ describe('convenzioni del web', () => {
     expect(read(join(src, 'components', 'common', 'main.tsx'))).toContain('id={MAIN_CONTENT_ID}');
   });
 
+  it('un ID dell’indirizzo si legge una volta prima delle letture in parallelo (ADR-101)', () => {
+    // Ogni servizio che riceve un ID di un'altra fioreria scrive un evento di sicurezza (notFound di
+    // core/src/audit.ts): con due letture in parallelo sullo stesso ID non ancora controllato una
+    // sola visita ne lascerebbe due. Prima il record della pagina, poi il resto con il suo `id`.
+    // Solo nella fioreria: «Mi cuenta» e il portale non scrivono eventi (un ID altrui è invisibile).
+    const pages = sourceFiles(join(src, 'app', 'app', '[tenantSlug]')).filter(
+      (file) => basename(file) === 'page.tsx',
+    );
+    const doubled: string[] = [];
+    for (const file of pages) {
+      const text = read(file);
+      const params = /const \{([^}]*)\} = await params;/.exec(text)?.[1];
+      if (!params) continue;
+      const names = params
+        .split(',')
+        .map((name) => name.trim())
+        .filter((name) => /^\w+$/.test(name) && name !== 'tenantSlug' && name !== 'slug');
+      for (const match of text.matchAll(/Promise\.all\(/g)) {
+        let depth = 0;
+        let end = match.index + 'Promise.all'.length;
+        for (; end < text.length; end += 1) {
+          if (text[end] === '(') depth += 1;
+          else if (text[end] === ')' && (depth -= 1) === 0) break;
+        }
+        const block = text.slice(match.index, end);
+        for (const name of names) {
+          const reads = block.match(new RegExp(`\\(\\s*ctx\\s*,\\s*${name}\\b`, 'g')) ?? [];
+          if (reads.length > 1) doubled.push(`${relative(src, file)}: ${name}`);
+        }
+      }
+    }
+    expect(pages.length).toBeGreaterThan(50);
+    expect(doubled).toEqual([]);
+  });
+
   it('nessun testo più chiaro di text-muted-foreground: il contrasto non basterebbe (ADR-101)', () => {
     // `text-muted-foreground` è già vicino al minimo di 4,5:1: con un'opacità in più un testo scende
     // sotto (axe l'ha trovato nel catalogo, nel conteggio delle righe della ricetta). Fanno eccezione

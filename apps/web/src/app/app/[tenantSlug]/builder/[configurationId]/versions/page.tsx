@@ -61,11 +61,10 @@ export default async function DesignVersionsPage({
   let design: BouquetConfigurationDto;
   let listed: DesignVersionsDto;
   try {
-    // Il disegno e le sue immagini insieme (R3, ADR-101): un ID sbagliato è 404 per tutte e due.
-    [design, listed] = await Promise.all([
-      getBouquetConfiguration(ctx, configurationId),
-      listDesignVersions(ctx, configurationId),
-    ]);
+    // Prima il disegno, poi le sue immagini: un ID di un'altra fioreria lascia un solo evento di
+    // sicurezza (in parallelo ogni lettura ne scriverebbe uno, ADR-101).
+    design = await getBouquetConfiguration(ctx, configurationId);
+    listed = await listDesignVersions(ctx, design.id);
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;
