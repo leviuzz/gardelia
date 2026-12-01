@@ -10,7 +10,7 @@ import {
   carePauseView,
   careVisitOwed,
   parseDateInput,
-  withoutPausedDates,
+  pausedDaysBetween,
   type CalendarDate,
 } from '../src/index';
 
@@ -118,20 +118,25 @@ describe('«Riprendi» e «Annulla la pausa»', () => {
 });
 
 describe('le date della generazione e la pausa da mostrare', () => {
-  const weeks = [d('2027-01-07'), d('2027-01-14'), d('2027-01-21'), d('2027-02-04')];
-
-  it('le date della pausa non si generano; fuori (anche il giorno della ripresa) sì', () => {
-    expect(
-      withoutPausedDates(weeks, [{ startDate: d('2027-01-14'), resumeDate: d('2027-02-04') }]),
-    ).toEqual([d('2027-01-07'), d('2027-02-04')]);
-    expect(withoutPausedDates(weeks, [{ startDate: d('2027-01-14'), resumeDate: null }])).toEqual([
-      d('2027-01-07'),
-    ]);
+  it('i giorni di pausa: dal primo compreso alla ripresa esclusa; una pausa vuota nessuno', () => {
+    const from = d('2027-01-12');
+    const until = d('2027-01-17');
+    expect([
+      ...pausedDaysBetween(
+        [{ startDate: d('2027-01-14'), resumeDate: d('2027-01-16') }],
+        from,
+        until,
+      ),
+    ]).toEqual(['2027-01-14', '2027-01-15']);
+    expect([
+      ...pausedDaysBetween([{ startDate: d('2027-01-16'), resumeDate: null }], from, until),
+    ]).toEqual(['2027-01-16', '2027-01-17']);
     // Una pausa vuota (annullata prima di cominciare) non toglie niente.
     expect(
-      withoutPausedDates(weeks, [{ startDate: d('2027-01-14'), resumeDate: d('2027-01-14') }]),
-    ).toEqual(weeks);
-    expect(withoutPausedDates(weeks, [])).toEqual(weeks);
+      pausedDaysBetween([{ startDate: d('2027-01-14'), resumeDate: d('2027-01-14') }], from, until)
+        .size,
+    ).toBe(0);
+    expect(pausedDaysBetween([], from, until).size).toBe(0);
   });
 
   it('in corso o in programma, con l’ultimo giorno; finita o vuota no', () => {

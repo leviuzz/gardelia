@@ -4962,14 +4962,28 @@ Corretti, ognuno con il suo test:
   `CareCreditReason`), poi `care_pauses`: la chiave unica delle visite generate
   (`CareVisit_generation_key`) non conta le righe annullate dalla pausa (una data torna con
   «Riprendi») e la policy `portal_read` sulla tabella delle pause per il contratto del portale.
+  Dopo la revisione, `care_pause_visits`: ogni visita annullata dalla pausa porta la sua pausa
+  (`CareVisit.pauseId`, chiave composita verso `CustomerSubscriptionPause` con `NO ACTION`, così la
+  cancellazione della fioreria con le cascate non si blocca; CHECK `CareVisit_pause_check`: solo
+  sulle visite annullate con il motivo `PAUSE`).
 - **Servizi:** dominio `floral-care-pause.ts` (schema, problemi, giorno della ripresa, vista); core
   `services/care-pauses.ts` (`pauseCareContract`, `resumeCareContract`: `subscriptions:write`,
   Floral Care nel piano, lock del contratto e poi delle fasce, una pausa alla volta, registro
   `customer_subscription.care_paused` e `.care_resumed` senza testi); i giorni di pausa evitati con
-  `pausedDays` e `pausedOnTx` in ogni posto che cerca un giorno; la pagina del contratto (`pause`,
-  `pauseForm`, `canResume`), l'elenco, Mi Floral Care, il calendario delle date, la cronologia
-  (`care_contract`: conferma, pausa, ripresa, pausa annullata, fine) e l'esportazione
-  (`floral_care_pausas.csv`; `suscripciones_pausas.csv` solo con le consegne).
+  `pausedDays` e `pausedOnTx` in ogni posto che cerca un giorno (dal dominio `pausedDaysBetween`);
+  la pagina del contratto (`pause`, `pauseForm` con i giorni delle visite e delle visite extra,
+  `canResume`), l'elenco, Mi Floral Care, il calendario delle date, la cronologia (`care_contract`:
+  conferma, pausa, ripresa, pausa annullata, fine; «annullata» se tolta prima del suo primo giorno,
+  nel giorno della fioreria) e l'esportazione (`floral_care_pausas.csv`; `suscripciones_pausas.csv`
+  solo con le consegne).
+- **«Riprendi», come funziona (dopo la revisione):** tornano proprio le visite che questa pausa
+  aveva annullato (`pauseId`), dal giorno della ripresa: ognuna nel giorno e nella fascia dove era
+  (anche se spostata), con la stessa data del calendario e la stessa persona; con la fascia piena
+  un'altra fascia dello stesso giorno, se no «Da riprogrammare»; in un giorno chiuso segue il
+  blocco («Mover»: il giorno libero più vicino del mese; «Cancelar»: annullata dalla fioreria e
+  contata a parte nel messaggio e nel registro). Una data del calendario che ha già una visita non
+  torna due volte. Con un calendario che si ripete, poi, la generazione riparte dal giorno della
+  ripresa per i giorni che la pausa le aveva fatto saltare.
 - **PROPOSTO (da confermare in staging):**
   1. la pausa è un periodo (come le consegne): il contratto resta attivo e la fine non si sposta;
   2. la mette e la toglie la fioreria (proprietario e gerente), sempre con «Sì, ho avvisato il
@@ -4977,21 +4991,48 @@ Corretti, ognuno con il suo test:
      calendario e la fine);
   3. una pausa alla volta, in corso o in programma; da oggi a 12 mesi, lunga al massimo 12 mesi o
      senza fine;
-  4. le visite dei giorni di pausa si annullano «in pausa» e non si pagano (credito il mese dopo se
-     erano nel cargo del mese); una visita fatta o in corso ferma la pausa a quel giorno (si
-     sceglie il giorno dopo);
-  5. «Riprendi» rimette le visite dal giorno stesso con le regole del contratto (anche le date
-     scelte a mano e quelle da riprogrammare); le visite extra annullate dalla pausa non tornano
-     da sole: si rimettono a mano;
-  6. l'Asistente de plantas e il suo canone continuano (si tolgono a parte); prezzo nuovo,
+  4. le visite del calendario nei giorni di pausa si annullano «in pausa» e non si pagano (credito
+     il mese dopo se erano nel cargo del mese); una visita fatta o in corso ferma la pausa a quel
+     giorno (si sceglie il giorno dopo);
+  5. una visita extra (una reposición, un recupero) nei giorni di pausa ferma la pausa: si sposta
+     o si cancella prima, e il dialogo lo dice (così nessun lavoro in più si perde in silenzio);
+  6. «Riprendi» rimette proprio le visite annullate da quella pausa, dal giorno stesso, nel loro
+     giorno e nella loro fascia (anche le date scelte a mano e quelle da riprogrammare);
+  7. durante una pausa (in corso o in programma) il calendario non si cambia: prima si riprende o
+     si annulla la pausa;
+  8. una fine del contratto prima di una pausa in programma la toglie (non ci sarà mai);
+  9. l'Asistente de plantas e il suo canone continuano (si tolgono a parte); prezzo nuovo,
      pacchetti e messaggi non cambiano.
 - **DA VALIDARE:** niente di nuovo: è un accordo fra la fioreria e il suo cliente (i termini di
   Floral Care della fioreria).
 - **Commit:** `7f0c5ca` (dominio), `7d38a64` (migrazioni con i test RLS), `dd7ceaa` (servizi e
   `care-pause.test.ts`: pausa e ripresa, pausa in corso, regole, posti fuori dalla pausa, blocchi e
   fasce, date a mano, credito nel cargo, Mi Floral Care, staff, A↔B con l'evento, cronologia,
-  esportazione), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px), poi i
-  documenti.
+  esportazione), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px), `9782ace`
+  (documenti), poi la revisione.
+- **Revisione (30/11, `/code-review xhigh` e l'elenco fisso):** 9 punti, tutti corretti con un
+  test ciascuno in `care-pause.test.ts` (e la prova che il test fallisce senza la correzione dove
+  serve):
+  1. con le date scelte a mano, una seconda ripresa rimetteva anche le visite di una pausa di
+     prima (doppie, o una visita cancellata dalla fioreria che tornava): ora tornano solo quelle
+     della pausa che si riprende (`pauseId`), una per data del calendario;
+  2. con un calendario che si ripete, una visita spostata dentro la pausa (con la data del
+     calendario prima della ripresa) non tornava più: ora torna nel giorno in cui era;
+  3. un cambio di calendario durante la pausa faceva tornare le visite con il calendario nuovo
+     prima del giorno scelto: ora durante una pausa il calendario non si cambia
+     (`care_pause_schedule`; il pulsante «Cambia calendario» non c'è);
+  4. le visite extra nei giorni di pausa si annullavano e non tornavano (una reposición di una
+     pianta morta si perdeva): ora fermano la pausa (`care_pause_extra_visit`);
+  5. una fine del contratto prima di una pausa in programma lasciava la pausa visibile: ora la
+     pausa si toglie;
+  6. le visite tornate in un giorno chiuso con «Cancelar» non si contavano: ora sono nel
+     messaggio («cade in un giorno chiuso») e nel registro;
+  7. una pausa da oggi ripresa oggi era «ripresa» per la fioreria e «annullata» nella cronologia:
+     ora la cronologia segue la stessa regola;
+  8. nel dominio un campo privato con lo stesso nome di uno pubblico e una funzione non usata: il
+     campo è rinominato e i giorni di pausa vengono da `pausedDaysBetween`, usata dalla
+     generazione;
+  9. la cronologia leggeva due volte il piano della fioreria: ora una.
 
 ## 3. Proposte da approvare
 

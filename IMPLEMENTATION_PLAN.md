@@ -1785,16 +1785,26 @@ founder il 26/11, in cinque passi come M3-1.
   non propone i giorni di pausa.
 - **Sotto:** migrazioni `care_pause_enum` (`PAUSE` fra i motivi di annullamento e di credito) e
   `care_pauses` (la chiave delle visite generate senza le righe della pausa, `portal_read` sulla
-  tabella delle pause); il dominio `floral-care-pause.ts`; i servizi `care-pauses.ts` con i giorni
+  tabella delle pause), poi `care_pause_visits` dalla revisione (la pausa su ogni visita che ha
+  annullato); il dominio `floral-care-pause.ts`; i servizi `care-pauses.ts` con i giorni
   di pausa evitati in ogni posto che cerca un giorno; `floral_care_pausas.csv` nell'esportazione.
   Commit `7f0c5ca` (dominio), `7d38a64` (migrazioni), `dd7ceaa` (servizi e
   `care-pause.test.ts`), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px),
   poi i documenti (ADR-097, V1_SCOPE righe 4 e 9, FLORAL_CARE_PLAN, ARCHITECTURE, CLAUDE.md §4.3).
+- **Revisione (30/11, `/code-review xhigh` e l'elenco fisso):** 9 punti (4 importanti, 5 minori),
+  tutti corretti con un test ciascuno (in ADR-097). I più importanti: «Riprendi» ora rimette solo
+  le visite annullate da quella pausa, nel giorno e nella fascia dove erano (una nuova migrazione,
+  `care_pause_visits`, lega ogni visita annullata alla sua pausa), così niente visite doppie con le
+  date scelte a mano e nessuna visita spostata persa; una visita extra nei giorni di pausa ferma la
+  pausa (il dialogo lo dice); durante una pausa il calendario non si cambia («Cambia calendario»
+  non c'è). Poi: una fine prima di una pausa in programma la toglie, le visite tornate in un giorno
+  chiuso si contano nel messaggio, la cronologia dice «ripresa» per una pausa da oggi ripresa oggi.
+  Test: `care-pause.test.ts` 19 (8 nuovi, con la prova di mutazione sui tre più delicati), i testi
+  della pausa nelle tre lingue in `care-pause-texts.test.ts`.
 - **PROPOSTO e DA VALIDARE:** in ADR-097 (niente di nuovo da validare).
-- **Prossimo:** la revisione del blocco (`/code-review xhigh` e l'elenco fisso), le correzioni con
-  un test ciascuna, i controlli completi ed E2E completo, CI, staging, la nota del rilascio e il
-  recap al founder; poi il piano di dettaglio del blocco dopo (Diseñador: vasi e misura nel boceto,
-  foto di copertina, storico delle immagini).
+- **Prossimo:** i controlli completi ed E2E completo, CI, staging, la nota del rilascio e il recap
+  al founder; poi il piano di dettaglio del blocco dopo (Diseñador: vasi e misura nel boceto, foto
+  di copertina, storico delle immagini).
 
 ### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — su staging
 

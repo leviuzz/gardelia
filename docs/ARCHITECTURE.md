@@ -285,10 +285,15 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   **La pausa dei contratti di Floral Care (ADR-097)** usa la stessa tabella delle pause delle
   consegne (`CustomerSubscriptionPause`, un periodo con la ripresa esclusa): `pauseCareContract` e
   `resumeCareContract` (`core/src/services/care-pauses.ts`, lock del contratto e poi delle fasce)
-  annullano le visite aperte dei giorni di pausa con il motivo `PAUSE` (`cancelOpenVisitsTx`) e le
-  rimettono con la generazione (`generatedUntil` riportato al giorno prima della ripresa) o, con le
-  date scelte a mano, ricreando le date annullate. La chiave unica delle visite generate
-  (`CareVisit_generation_key`) non conta le righe annullate dalla pausa, così una data torna. I
+  annullano le visite del calendario ancora da fare nei giorni di pausa con il motivo `PAUSE` e la
+  pausa che le ha annullate (`cancelOpenVisitsTx`, `CareVisit.pauseId` con il CHECK
+  `CareVisit_pause_check`); una visita extra in quei giorni ferma la pausa. «Riprendi» ricrea
+  proprio quelle visite dal giorno della ripresa (`restorePausedVisitsTx`: nel loro giorno e nella
+  loro fascia, con i blocchi e i posti di `SlotBook`, una per data del calendario) e, con un
+  calendario che si ripete, rigenera dal giorno della ripresa (`generatedUntil` riportato al giorno
+  prima) i giorni che la pausa aveva fatto saltare; durante una pausa il calendario non si cambia.
+  La chiave unica delle visite generate (`CareVisit_generation_key`) non conta le righe annullate
+  dalla pausa, così una data torna. I
   giorni di pausa (`pausedDays` e `pausedOnTx` in `core/src/services/care-generation.ts`) entrano nei
   giorni da evitare di `SlotBook` in ogni posto che si cerca (generazione, date a mano, spostamenti,
   visite extra, blocchi con «Mover», fasce con meno posti, «Cambiar fecha»); il portale legge la

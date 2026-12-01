@@ -10,7 +10,7 @@
  * cliente» (come ogni cambio che tocca le visite).
  */
 import { z } from 'zod';
-import { addDays, compareDates, type CalendarDate } from './calendar';
+import { addDays, compareDates, toIsoDate, type CalendarDate } from './calendar';
 import {
   currentOrNextPause,
   pausedOn,
@@ -27,7 +27,8 @@ export const CARE_PAUSE_LIMITS = {
   lengthDaysMax: 365,
 } as const;
 
-const optionalCareDateField = z.preprocess(
+/** «Fino al»: una data, o vuoto = null (finché la fioreria non la riprende). */
+const optionalUntilDateField = z.preprocess(
   toTrimmedString,
   z.string().transform((value, ctx) => {
     if (value === '') return null;
@@ -46,7 +47,7 @@ const optionalCareDateField = z.preprocess(
  */
 export const carePauseSchema = z.object({
   startDate: careDateField,
-  untilDate: optionalCareDateField,
+  untilDate: optionalUntilDateField,
   ...careNoticeSchema.shape,
 });
 export type CarePauseInput = z.infer<typeof carePauseSchema>;
@@ -127,12 +128,21 @@ export function carePauseResumeDate(
   return today;
 }
 
-/** Le date di visita del calendario senza quelle che cadono in una pausa (la generazione). */
-export function withoutPausedDates(
-  dates: readonly CalendarDate[],
+/**
+ * I giorni di pausa fra `from` e `until` (compresi), come «AAAA-MM-GG»: la generazione non ci crea
+ * visite e chi cerca un posto li evita.
+ */
+export function pausedDaysBetween(
   pauses: readonly SubscriptionPauseRecord[],
-): CalendarDate[] {
-  return pauses.length === 0 ? [...dates] : dates.filter((date) => !pausedOn(pauses, date));
+  from: CalendarDate,
+  until: CalendarDate,
+): Set<string> {
+  const days = new Set<string>();
+  if (pauses.length === 0) return days;
+  for (let day = from; compareDates(day, until) <= 0; day = addDays(day, 1)) {
+    if (pausedOn(pauses, day)) days.add(toIsoDate(day));
+  }
+  return days;
 }
 
 /** La pausa da mostrare (in corso o in programma), con l'ultimo giorno compreso. */

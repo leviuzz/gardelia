@@ -5186,7 +5186,8 @@
       "restored": "Time slot restored",
       "moved": "{count, plural, one {# visit changed slot.} other {# visits changed slot.}}",
       "toReschedule": "{count, plural, one {# visit needs rescheduling.} other {# visits need rescheduling.}}",
-      "retimed": "{count, plural, one {# visit took the new time.} other {# visits took the new time.}}"
+      "retimed": "{count, plural, one {# visit took the new time.} other {# visits took the new time.}}",
+      "cancelledByBlock": "{count, plural, one {# visit falls on a closed day and was cancelled.} other {# visits fall on a closed day and were cancelled.}}"
     },
     "services": {
       "title": "Services",
@@ -5375,7 +5376,9 @@
       "booking_assistant_unavailable": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
       "booking_proposal_declined": "The customer didn't accept your proposal: propose another slot or decline the booking.",
       "pause_exists": "This contract already has a pause: resume it or cancel that pause before adding another.",
-      "pause_none": "This contract has no current or scheduled pause."
+      "pause_none": "This contract has no current or scheduled pause.",
+      "pause_extra_visit": "There is an extra visit on the pause days: move or cancel it before pausing the contract.",
+      "pause_schedule": "This contract has a pause: resume it or cancel the pause before changing the schedule."
     },
     "contracts": {
       "title": "Floral Care",
@@ -6564,7 +6567,8 @@
         "scheduled": "Pause scheduled from {from} to {until}.",
         "scheduledOpen": "Pause scheduled from {from}, until you resume it.",
         "hint": "No visits on pause days: they are not charged."
-      }
+      },
+      "extras": "{count, plural, one {There is # extra visit on those days: move or cancel it before pausing.} other {There are # extra visits on those days: move or cancel them before pausing.}}"
     }
   },
   "letterhead": {

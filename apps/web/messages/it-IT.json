@@ -5186,7 +5186,8 @@
       "restored": "Fascia riattivata",
       "moved": "{count, plural, one {# visita ha cambiato fascia.} other {# visite hanno cambiato fascia.}}",
       "toReschedule": "{count, plural, one {# visita è da riprogrammare.} other {# visite sono da riprogrammare.}}",
-      "retimed": "{count, plural, one {# visita ha preso l’orario nuovo.} other {# visite hanno preso l’orario nuovo.}}"
+      "retimed": "{count, plural, one {# visita ha preso l’orario nuovo.} other {# visite hanno preso l’orario nuovo.}}",
+      "cancelledByBlock": "{count, plural, one {# visita cade in un giorno chiuso ed è stata annullata.} other {# visite cadono in un giorno chiuso e sono state annullate.}}"
     },
     "services": {
       "title": "Servizi",
@@ -5375,7 +5376,9 @@
       "booking_assistant_unavailable": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care.",
       "booking_proposal_declined": "Il cliente non ha accettato la tua proposta: proponi un'altra fascia o rifiuta la prenotazione.",
       "pause_exists": "Questo contratto ha già una pausa: riprendilo o annulla quella pausa prima di metterne un’altra.",
-      "pause_none": "Questo contratto non ha una pausa in corso o in programma."
+      "pause_none": "Questo contratto non ha una pausa in corso o in programma.",
+      "pause_extra_visit": "C’è una visita extra nei giorni della pausa: spostala o cancellala prima di mettere in pausa il contratto.",
+      "pause_schedule": "Questo contratto ha una pausa: riprendilo o annulla la pausa prima di cambiare il calendario."
     },
     "contracts": {
       "title": "Floral Care",
@@ -6564,7 +6567,8 @@
         "scheduled": "Pausa in programma dal {from} al {until}.",
         "scheduledOpen": "Pausa in programma dal {from}, finché non lo riprendi.",
         "hint": "Nei giorni di pausa nessuna visita: non si pagano."
-      }
+      },
+      "extras": "{count, plural, one {C’è # visita extra in quei giorni: spostala o cancellala prima di mettere in pausa.} other {Ci sono # visite extra in quei giorni: spostale o cancellale prima di mettere in pausa.}}"
     }
   },
   "letterhead": {

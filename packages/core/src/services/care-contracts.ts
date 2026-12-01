@@ -76,7 +76,7 @@ import type { CareSettings } from '@floral/db';
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
-import { currentPausesTx } from '../delivery-subscription-internals';
+import { currentPauseTx, currentPausesTx } from '../delivery-subscription-internals';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { memberScope } from '../scope';
 import { requireEntitlement } from './billing';
@@ -1513,6 +1513,11 @@ export async function changeCareSchedule(
     const subscription = await loadSubscription(tx, ctx, subscriptionId);
     if (!subscription) return null;
     if (subscription.status !== 'ACTIVE') throw new ConflictError('care_contract_not_editable');
+    // ADR-097: durante una pausa il calendario non cambia (la ripresa rimette le visite della
+    // pausa con la versione di prima): prima si riprende o si annulla la pausa.
+    if (await currentPauseTx(tx, ctx.tenantId, subscription.id, today)) {
+      throw new ConflictError('care_pause_schedule');
+    }
     const settings = await requireCareSettings(tx, ctx.tenantId);
     const slots = await resolveSlots(tx, ctx.tenantId, settings, input);
     // M6-2b: verso le date scelte a mano le visite in agenda restano e non se ne creano altre.
@@ -1913,6 +1918,19 @@ export async function endCareContract(
         ...(endsNow ? { status: 'ENDED', endedAt: new Date() } : {}),
       },
     });
+    // ADR-097: una pausa che comincerebbe dopo l'ultimo giorno non ci sarà mai: si annulla (vuota).
+    const pause = await currentPauseTx(tx, ctx.tenantId, subscription.id, today);
+    if (pause && compareDates(pause.startDate, input.endDate) > 0) {
+      await tx.customerSubscriptionPause.updateMany({
+        where: { tenantId: ctx.tenantId, id: pause.id, endedAt: null },
+        data: {
+          resumeDate: dbDate(pause.startDate),
+          endedAt: new Date(),
+          endedByKind: 'SHOP',
+          endedById: ctx.userId,
+        },
+      });
+    }
     // Un contratto finito non si apre più con un invito (la pagina del cliente, ADR-084), e i
     // crediti dell'assistente non usati tornano alla fioreria (ADR-085).
     let returned = 0;

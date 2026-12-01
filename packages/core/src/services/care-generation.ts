@@ -19,13 +19,13 @@ import {
   daysInMonth,
   formatSubscriptionNumber,
   isWeekday,
+  pausedDaysBetween,
   pausedOn,
   todayInTimeZone,
   toIsoDate,
   type CalendarDate,
   type CareCustomDate,
   type CareVisitCancelReason,
-  type SubscriptionPauseRecord,
   type Weekday,
 } from '@floral/domain';
 import { ValidationError } from '../errors';
@@ -104,7 +104,7 @@ export async function pausedDays(
   const until = addDays(range.until, 7);
   const pauses = await loadPausesTx(tx, tenantId, subscriptionIds, from, until);
   const days = new Map<string, Set<string>>();
-  for (const [id, list] of pauses) days.set(id, pausedDaysOf(list, from, until));
+  for (const [id, list] of pauses) days.set(id, pausedDaysBetween(list, from, until));
   return days;
 }
 
@@ -119,31 +119,6 @@ export async function pausedOnTx(
   return pausedOn(pauses.get(subscriptionId) ?? [], date);
 }
 
-/** I giorni di pausa fra `from` e `until` (compresi). */
-export function pausedDaysOf(
-  pauses: readonly SubscriptionPauseRecord[],
-  from: CalendarDate,
-  until: CalendarDate,
-): Set<string> {
-  const days = new Set<string>();
-  if (pauses.length === 0) return days;
-  for (let day = from; compareDates(day, until) <= 0; day = addDays(day, 1)) {
-    if (pausedOn(pauses, day)) days.add(toIsoDate(day));
-  }
-  return days;
-}
-
-/** Le date di visita del calendario già usate (una visita annullata dalla pausa non conta). */
-function usedOriginalDates(
-  rows: readonly { readonly originalDate: Date; readonly cancelReason: string | null }[],
-): Set<string> {
-  return new Set(
-    rows
-      .filter((row) => row.cancelReason !== 'PAUSE')
-      .map((row) => toIsoDate(requiredParts(row.originalDate))),
-  );
-}
-
 /**
  * Crea le visite del contratto fino a 60 giorni da oggi (o fino all'ultimo giorno del contratto),
  * dal giorno dopo l'ultima già creata. Ogni data va nella sua fascia; se è piena, `SlotBook.place`
@@ -151,8 +126,8 @@ function usedOriginalDates(
  * reprogramar". In un giorno bloccato (ADR-083) segue la scelta del blocco: con «Mover» il giorno
  * libero più vicino del mese (`placeInMonth`), con «Cancelar» nasce cancellata dalla fioreria (non
  * si paga). I giorni di pausa (ADR-097) si saltano: nessuna visita ci nasce e nessuna ci si sposta.
- * Idempotente: una visita è unica per contratto, versione e data originale (una annullata dalla
- * pausa non conta: con «Riprendi» la data torna).
+ * Idempotente: una visita è unica per contratto, versione e data originale (anche una annullata,
+ * dalla pausa compresa: «Riprendi» rimette quelle visite da sé, `care-pauses.ts`).
  */
 export async function extendCareVisitsTx(
   tx: TransactionClient,
@@ -231,9 +206,9 @@ export async function extendCareVisitsTx(
       isExtra: false,
       originalDate: { gte: dbDate(from), lte: dbDate(until) },
     },
-    select: { originalDate: true, cancelReason: true },
+    select: { originalDate: true },
   });
-  const done = usedOriginalDates(existing);
+  const done = new Set(existing.map((row) => toIsoDate(requiredParts(row.originalDate))));
   const pending = dates.filter((date) => !done.has(toIsoDate(date)));
 
   let scheduled = 0;
@@ -372,9 +347,9 @@ export async function createCareDateVisitsTx(
       isExtra: false,
       originalDate: { in: sorted.map((item) => dbDate(item.date)) },
     },
-    select: { originalDate: true, cancelReason: true },
+    select: { originalDate: true },
   });
-  const done = usedOriginalDates(existing);
+  const done = new Set(existing.map((row) => toIsoDate(requiredParts(row.originalDate))));
 
   let scheduled = 0;
   let toReschedule = 0;
@@ -461,13 +436,20 @@ export async function cancelOpenVisitsTx(
   scope: WriteScope,
   where: Prisma.CareVisitWhereInput,
   reason: CareVisitCancelReason,
+  /** ADR-097: la pausa che le annulla (solo con il motivo `PAUSE`). */
+  extra: { readonly pauseId?: string } = {},
 ): Promise<number> {
   const result = await tx.careVisit.updateMany({
     where: {
       AND: [where, { tenantId: scopeTenantId(scope) }],
       status: { in: ['SCHEDULED', 'TO_RESCHEDULE'] },
     },
-    data: { status: 'CANCELLED', cancelReason: reason, closedById: scopeUserId(scope) },
+    data: {
+      status: 'CANCELLED',
+      cancelReason: reason,
+      closedById: scopeUserId(scope),
+      ...(extra.pauseId ? { pauseId: extra.pauseId } : {}),
+    },
   });
   return result.count;
 }

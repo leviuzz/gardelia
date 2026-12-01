@@ -1149,7 +1149,8 @@ export function CareEndDialog({
 /**
  * ADR-097 «Metti in pausa»: dal giorno scelto (da `min`), fino a un giorno compreso o, lasciato
  * vuoto, finché la fioreria non la riprende. Il dialogo conta le visite in programma che saltano
- * (`visitDates`); il server ricontrolla tutto.
+ * (`visitDates`) e avvisa delle visite extra in quei giorni (`extraDates`), che fermano la pausa;
+ * il server ricontrolla tutto.
  */
 export function CarePauseDialog({
   action,
@@ -1160,6 +1161,7 @@ export function CarePauseDialog({
     readonly min: string;
     readonly max: string;
     readonly visitDates: readonly string[];
+    readonly extraDates: readonly string[];
   };
 }) {
   const t = useTranslations('care.pause');
@@ -1169,9 +1171,9 @@ export function CarePauseDialog({
   const [until, setUntil] = useState('');
   const [state, formAction] = useToastActionState(action, () => setOpen(false));
   const err = (field: string) => fieldError(state, field);
-  const skipped = form.visitDates.filter(
-    (day) => start !== '' && day >= start && (until === '' || day <= until),
-  ).length;
+  const inPause = (day: string) => start !== '' && day >= start && (until === '' || day <= until);
+  const skipped = form.visitDates.filter(inPause).length;
+  const extras = form.extraDates.filter(inPause).length;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -1211,6 +1213,11 @@ export function CarePauseDialog({
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {skipped > 0 ? t('skipped', { count: skipped }) : t('noneSkipped')}
           </p>
+          {extras > 0 ? (
+            <p className="text-sm text-warning" role="alert" data-testid="care-pause-extras">
+              {t('extras', { count: extras })}
+            </p>
+          ) : null}
           <CustomerNoticeCheckbox id="pause-notice" error={err('customerNotified')} />
           <DialogFooter>
             <DialogClose asChild>

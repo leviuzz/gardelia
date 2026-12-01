@@ -5186,7 +5186,8 @@
       "restored": "Horario reactivado",
       "moved": "{count, plural, one {# visita cambió de horario.} other {# visitas cambiaron de horario.}}",
       "toReschedule": "{count, plural, one {# visita quedó por reprogramar.} other {# visitas quedaron por reprogramar.}}",
-      "retimed": "{count, plural, one {# visita tomó la nueva hora.} other {# visitas tomaron la nueva hora.}}"
+      "retimed": "{count, plural, one {# visita tomó la nueva hora.} other {# visitas tomaron la nueva hora.}}",
+      "cancelledByBlock": "{count, plural, one {# visita cae en un día cerrado y se canceló.} other {# visitas caen en un día cerrado y se cancelaron.}}"
     },
     "services": {
       "title": "Servicios",
@@ -5375,7 +5376,9 @@
       "booking_assistant_unavailable": "El cliente eligió el Asistente de plantas, pero ya no lo ofreces: propón el horario para que vea las condiciones de hoy, o vuelve a ofrecerlo en Ajustes → Floral Care.",
       "booking_proposal_declined": "El cliente no aceptó tu propuesta: propón otro horario o rechaza la reserva.",
       "pause_exists": "Este contrato ya tiene una pausa: reanúdalo o cancela esa pausa antes de poner otra.",
-      "pause_none": "Este contrato no tiene una pausa en curso ni programada."
+      "pause_none": "Este contrato no tiene una pausa en curso ni programada.",
+      "pause_extra_visit": "Hay una visita extra en los días de la pausa: muévela o cancélala antes de pausar el contrato.",
+      "pause_schedule": "Este contrato tiene una pausa: reanúdalo o cancela la pausa antes de cambiar el calendario."
     },
     "contracts": {
       "title": "Floral Care",
@@ -6564,7 +6567,8 @@
         "scheduled": "Pausa programada del {from} al {until}.",
         "scheduledOpen": "Pausa programada desde el {from}, hasta que lo reanudes.",
         "hint": "En los días de pausa no hay visitas: no se cobran."
-      }
+      },
+      "extras": "{count, plural, one {Hay # visita extra esos días: muévela o cancélala antes de pausar.} other {Hay # visitas extra esos días: muévelas o cancélalas antes de pausar.}}"
     }
   },
   "letterhead": {

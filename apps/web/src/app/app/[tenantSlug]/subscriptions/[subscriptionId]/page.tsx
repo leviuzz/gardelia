@@ -535,19 +535,22 @@ export default async function CareContractPage({
       ) : null}
       {canWrite && isActive && form && options && contract.frequency ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <CareScheduleDialog
-            action={changeCareScheduleAction.bind(null, slug, contract.id)}
-            frequencies={form.frequencies}
-            slots={options.slots}
-            start={{ min: form.startMin, max: form.startMax }}
-            upcomingVisits={contract.upcomingCount}
-            defaults={{
-              frequency: contract.frequency,
-              slotIds: contract.slots.filter((slot) => slot.active).map((slot) => slot.id),
-              seats: String(contract.seats),
-              startDate: toIsoDate(addDays(today, 1)),
-            }}
-          />
+          {/* ADR-097: durante una pausa (in corso o in programma) il calendario non si cambia. */}
+          {contract.pause ? null : (
+            <CareScheduleDialog
+              action={changeCareScheduleAction.bind(null, slug, contract.id)}
+              frequencies={form.frequencies}
+              slots={options.slots}
+              start={{ min: form.startMin, max: form.startMax }}
+              upcomingVisits={contract.upcomingCount}
+              defaults={{
+                frequency: contract.frequency,
+                slotIds: contract.slots.filter((slot) => slot.active).map((slot) => slot.id),
+                seats: String(contract.seats),
+                startDate: toIsoDate(addDays(today, 1)),
+              }}
+            />
+          )}
           {contract.canAddDates ? (
             <CareAddDatesDialog
               action={addCareContractDatesAction.bind(null, slug, contract.id)}

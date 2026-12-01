@@ -245,6 +245,8 @@ export type ConflictReason =
   | 'care_contract_not_editable'
   /** ADR-097: una pausa alla volta; «Riprendi» senza una pausa in corso o in programma. */
   | 'care_pause_exists'
+  | 'care_pause_extra_visit'
+  | 'care_pause_schedule'
   | 'care_pause_none'
   | 'care_contract_not_custom'
   | 'care_draft_date_past'

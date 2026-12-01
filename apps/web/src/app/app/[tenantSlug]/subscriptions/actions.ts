@@ -45,12 +45,20 @@ function careSections(routes: TenantRoutes) {
 
 function generatedMessage(
   base: string,
-  result: { readonly scheduled: number; readonly toReschedule: number },
+  result: {
+    readonly scheduled: number;
+    readonly toReschedule: number;
+    readonly cancelledByBlock?: number;
+  },
 ) {
   return (t: Translate) => {
     const parts = [t(base, { count: result.scheduled })];
     if (result.toReschedule > 0) {
       parts.push(t('care.slots.toReschedule', { count: result.toReschedule }));
+    }
+    // Le visite nate in un giorno chiuso con «Cancelar» (ADR-083): annullate dalla fioreria.
+    if (result.cancelledByBlock && result.cancelledByBlock > 0) {
+      parts.push(t('care.slots.cancelledByBlock', { count: result.cancelledByBlock }));
     }
     return parts.join(' ');
   };

@@ -23,6 +23,8 @@ import {
   addCareContractDates,
   addCarePlant,
   addCustomerAddress,
+  cancelCareVisit,
+  changeCareSchedule,
   changeMyCareVisitDate,
   confirmCareContract,
   createCareBlock,
@@ -30,6 +32,7 @@ import {
   createCareExtraVisit,
   createCareSlot,
   createCustomer,
+  endCareContract,
   exportTenantData,
   getCareContract,
   getCareExtraVisitOptions,
@@ -342,7 +345,12 @@ describe('la pausa dei contratti di Floral Care (ADR-097)', () => {
 
     // «Annulla la pausa» prima che cominci: la pausa diventa vuota e le visite tornano.
     const resumed = await resumeCareContract(owner, kit.subscriptionId, notice);
-    expect(resumed).toEqual({ cancelledBeforeStart: true, scheduled: 2, toReschedule: 0 });
+    expect(resumed).toEqual({
+      cancelledBeforeStart: true,
+      scheduled: 2,
+      toReschedule: 0,
+      cancelledByBlock: 0,
+    });
     const days = await scheduledDays(kit.subscriptionId);
     expect(days).toContain(iso(addDays(today(), 7)));
     expect(days).toContain(iso(addDays(today(), 14)));
@@ -652,7 +660,12 @@ describe('la pausa dei contratti di Floral Care (ADR-097)', () => {
 
     const resumed = await resumeCareContract(owner, contract.id, notice);
     // La data con il posto torna nella sua fascia; quella da riprogrammare torna da riprogrammare.
-    expect(resumed).toEqual({ cancelledBeforeStart: true, scheduled: 1, toReschedule: 1 });
+    expect(resumed).toEqual({
+      cancelledBeforeStart: true,
+      scheduled: 1,
+      toReschedule: 1,
+      cancelledByBlock: 0,
+    });
     const visits = (await visitsOf(contract.id)).filter((visit) => visit.status === 'SCHEDULED');
     expect(visits.map((visit) => [iso(dayOf(visit.scheduledDate!)), visit.slotId])).toEqual([
       [iso(d1), slots.get(iso(d1))],
@@ -668,6 +681,243 @@ describe('la pausa dei contratti di Floral Care (ADR-097)', () => {
     await pauseCareContract(owner, contract.id, pauseInput(addDays(today(), 8), null));
     await resumeCareContract(owner, contract.id, notice);
     expect(await scheduledDays(contract.id)).toEqual([iso(d1), iso(d3), iso(addDays(today(), 20))]);
+  });
+
+  it('date scelte a mano: una seconda pausa rimette solo le sue visite, nel giorno in cui sono', async () => {
+    const d1 = addDays(today(), 10);
+    const d2 = addDays(today(), 17);
+    const moved = addDays(today(), 12);
+    const slots = new Map<string, string>();
+    for (const date of [d1, d2, moved]) {
+      slots.set(iso(date), await nextSlot(owner, dayOfWeek(date), 3));
+    }
+    const pick = (date: CalendarDate) => `${iso(date)}|${slots.get(iso(date))}`;
+    const site = await customerWithSite(owner, 'Hotel Dos Pausas');
+    const contract = await createCareContract(owner, site.customerId, {
+      ...baseForm,
+      customerAddressId: site.addressId,
+      frequency: 'CUSTOM',
+      serviceIds: [],
+      customDates: [pick(d1), pick(d2)],
+    });
+    await addCarePlant(owner, contract.id, { name: 'Potos', quantity: '2', size: 'SMALL' });
+    await confirmCareContract(owner, contract.id);
+    // Prima pausa, annullata prima che cominci: le due date tornano.
+    await pauseCareContract(owner, contract.id, pauseInput(addDays(today(), 5), null));
+    expect((await resumeCareContract(owner, contract.id, notice)).scheduled).toBe(2);
+    // La fioreria sposta la prima visita e cancella la seconda.
+    const live = (await visitsOf(contract.id)).filter((visit) => visit.status === 'SCHEDULED');
+    const first = live.find((visit) => iso(dayOf(visit.originalDate)) === iso(d1))!;
+    const second = live.find((visit) => iso(dayOf(visit.originalDate)) === iso(d2))!;
+    await moveCareVisit(owner, first.id, {
+      date: iso(moved),
+      slotId: slots.get(iso(moved)),
+      customerNotified: 'on',
+    });
+    await cancelCareVisit(owner, second.id, { reason: 'SHOP', customerNotified: 'on' });
+
+    // La seconda pausa annulla solo la visita spostata; «Annulla la pausa» la rimette una volta,
+    // nel giorno e nella fascia dove era: né la riga della prima pausa né la visita cancellata.
+    expect(
+      await pauseCareContract(owner, contract.id, pauseInput(addDays(today(), 5), null)),
+    ).toEqual({ cancelled: 1 });
+    expect(await resumeCareContract(owner, contract.id, notice)).toEqual({
+      cancelledBeforeStart: true,
+      scheduled: 1,
+      toReschedule: 0,
+      cancelledByBlock: 0,
+    });
+    const open = (await visitsOf(contract.id)).filter(
+      (visit) => visit.status === 'SCHEDULED' || visit.status === 'TO_RESCHEDULE',
+    );
+    expect(
+      open.map((visit) => [
+        iso(dayOf(visit.originalDate)),
+        visit.status,
+        iso(dayOf(visit.scheduledDate!)),
+        visit.slotId,
+      ]),
+    ).toEqual([[iso(d1), 'SCHEDULED', iso(moved), slots.get(iso(moved))]]);
+  });
+
+  it('una visita spostata nei giorni della pausa torna nel giorno in cui era', async () => {
+    const kit = await weeklyContract(owner, 'Oficina Visita Movida');
+    const nextDaySlot = await nextSlot(owner, dayOfWeek(addDays(today(), 1)));
+    const week = addDays(today(), 7);
+    const moved = addDays(today(), 8);
+    const visit = (await visitsOf(kit.subscriptionId)).find(
+      (row) => row.status === 'SCHEDULED' && iso(dayOf(row.scheduledDate!)) === iso(week),
+    )!;
+    await moveCareVisit(owner, visit.id, {
+      date: iso(moved),
+      slotId: nextDaySlot,
+      customerNotified: 'on',
+    });
+    // La pausa comincia il giorno dove è stata spostata (la sua data del calendario è prima).
+    expect(
+      await pauseCareContract(owner, kit.subscriptionId, pauseInput(moved, addDays(moved, 2))),
+    ).toEqual({ cancelled: 1 });
+    expect(await resumeCareContract(owner, kit.subscriptionId, notice)).toEqual({
+      cancelledBeforeStart: true,
+      scheduled: 1,
+      toReschedule: 0,
+      cancelledByBlock: 0,
+    });
+    const back = (await visitsOf(kit.subscriptionId)).filter(
+      (row) => row.status === 'SCHEDULED' && iso(dayOf(row.originalDate)) === iso(week),
+    );
+    expect(back.map((row) => [iso(dayOf(row.scheduledDate!)), row.slotId])).toEqual([
+      [iso(moved), nextDaySlot],
+    ]);
+  });
+
+  it('durante una pausa il calendario non cambia: prima si riprende o si annulla', async () => {
+    const kit = await weeklyContract(owner, 'Oficina Calendario en Pausa');
+    const otherDay = await nextSlot(owner, dayOfWeek(addDays(today(), 2)));
+    const change = {
+      frequency: 'WEEKLY',
+      slotIds: [otherDay],
+      startDate: iso(addDays(today(), 1)),
+      seats: '',
+      customerNotified: 'on',
+    };
+    await pauseCareContract(
+      owner,
+      kit.subscriptionId,
+      pauseInput(addDays(today(), 3), addDays(today(), 10)),
+    );
+    await expectConflict(
+      changeCareSchedule(owner, kit.subscriptionId, change),
+      'care_pause_schedule',
+    );
+    expect((await getCareContract(owner, kit.subscriptionId)).scheduleVersion).toBe(1);
+    await resumeCareContract(owner, kit.subscriptionId, notice);
+    await expect(changeCareSchedule(owner, kit.subscriptionId, change)).resolves.toMatchObject({
+      scheduled: expect.any(Number),
+    });
+    expect((await getCareContract(owner, kit.subscriptionId)).scheduleVersion).toBe(2);
+  });
+
+  it('una visita extra nei giorni della pausa la ferma; il modulo la mostra', async () => {
+    const kit = await weeklyContract(owner, 'Hotel Extra y Pausa');
+    const extraDay = addDays(today(), 5);
+    await createCareExtraVisit(owner, kit.subscriptionId, {
+      kind: 'EXTRA',
+      placement: 'TIME',
+      date: iso(extraDay),
+      start: '10:00',
+      end: '11:00',
+      fee: 'FREE',
+    });
+    const form = (await getCareContract(owner, kit.subscriptionId)).pauseForm;
+    expect(form?.extraDates).toEqual([iso(extraDay)]);
+    expect(form?.visitDates).not.toContain(iso(extraDay));
+    await expectConflict(
+      pauseCareContract(
+        owner,
+        kit.subscriptionId,
+        pauseInput(addDays(today(), 3), addDays(today(), 6)),
+      ),
+      'care_pause_extra_visit',
+    );
+    expect((await getCareContract(owner, kit.subscriptionId)).pause).toBeNull();
+    // Una pausa che comincia dopo va, e la visita extra resta.
+    await pauseCareContract(
+      owner,
+      kit.subscriptionId,
+      pauseInput(addDays(today(), 6), addDays(today(), 8)),
+    );
+    const extras = (await visitsOf(kit.subscriptionId)).filter((visit) => visit.isExtra);
+    expect(extras.map((visit) => [visit.status, iso(dayOf(visit.scheduledDate!))])).toEqual([
+      ['SCHEDULED', iso(extraDay)],
+    ]);
+  });
+
+  it('una fine prima di una pausa in programma la toglie', async () => {
+    const kit = await weeklyContract(owner, 'Oficina Fin antes de la Pausa');
+    await pauseCareContract(owner, kit.subscriptionId, pauseInput(addDays(today(), 20), null));
+    await endCareContract(owner, kit.subscriptionId, {
+      endDate: iso(addDays(today(), 10)),
+      customerNotified: 'on',
+    });
+    const contract = await getCareContract(owner, kit.subscriptionId);
+    expect(contract.pause).toBeNull();
+    expect(contract.canResume).toBe(false);
+    expect(
+      (await listCareContracts(owner, { q: kit.number })).items.find(
+        (item) => item.id === kit.subscriptionId,
+      )?.pause,
+    ).toBeNull();
+    const row = await withSystemContext(db, { reason: 'test: pausa' }, (tx) =>
+      tx.customerSubscriptionPause.findFirstOrThrow({
+        where: { subscriptionId: kit.subscriptionId },
+      }),
+    );
+    expect(iso(dayOf(row.resumeDate!))).toBe(iso(addDays(today(), 20)));
+    expect(iso(dayOf(row.startDate))).toBe(iso(addDays(today(), 20)));
+    expect(row.endedAt).not.toBeNull();
+    // Nella cronologia è una pausa annullata.
+    const timeline = await getCustomerTimeline(owner, kit.customerId);
+    expect(
+      timeline.events.some(
+        (event) => event.kind === 'care_contract' && event.event === 'PAUSE_CANCELLED',
+      ),
+    ).toBe(true);
+  });
+
+  it('«Riprendi»: una visita che torna in un giorno chiuso con «Cancelar» si conta a parte', async () => {
+    const kit = await weeklyContract(owner, 'Hotel Bloqueo al Reanudar');
+    const week = addDays(today(), 7);
+    await pauseCareContract(
+      owner,
+      kit.subscriptionId,
+      pauseInput(addDays(today(), 1), addDays(today(), 14)),
+    );
+    // Il giorno della prima visita della pausa si chiude (solo la fascia di questo contratto).
+    const input = {
+      startDate: iso(week),
+      endDate: iso(week),
+      slotId: kit.slotId,
+      label: 'Mantenimiento',
+      action: 'CANCEL',
+    };
+    const preview = await previewCareBlock(owner, input);
+    await createCareBlock(owner, { ...input, plan: preview.plan, customerNotified: 'on' }, null);
+
+    const resumed = await resumeCareContract(owner, kit.subscriptionId, notice);
+    expect(resumed).toEqual({
+      cancelledBeforeStart: true,
+      scheduled: 1,
+      toReschedule: 0,
+      cancelledByBlock: 1,
+    });
+    const rows = (await visitsOf(kit.subscriptionId)).filter(
+      (visit) => iso(dayOf(visit.originalDate)) === iso(week),
+    );
+    expect(rows.map((visit) => [visit.status, visit.cancelReason])).toEqual([
+      ['CANCELLED', 'PAUSE'],
+      ['CANCELLED', 'SHOP'],
+    ]);
+    const audit = await auditOf(kit.subscriptionId, 'customer_subscription.care_resumed');
+    expect(audit[0]?.metadata).toMatchObject({ scheduled: 1, cancelledByBlock: 1 });
+  });
+
+  it('una pausa da oggi ripresa oggi è «ripresa» anche nella cronologia', async () => {
+    const kit = await weeklyContract(owner, 'Oficina Pausa de Hoy');
+    await pauseCareContract(owner, kit.subscriptionId, pauseInput(today(), null));
+    const resumed = await resumeCareContract(owner, kit.subscriptionId, notice);
+    expect(resumed.cancelledBeforeStart).toBe(false);
+    const timeline = await getCustomerTimeline(owner, kit.customerId);
+    const care = timeline.events
+      .filter((event) => event.kind === 'care_contract')
+      .map((event) => (event.kind === 'care_contract' ? [event.event, event.date] : null));
+    expect(care).toEqual(
+      expect.arrayContaining([
+        ['PAUSED', iso(today())],
+        ['RESUMED', iso(today())],
+      ]),
+    );
+    expect(care.some((event) => event?.[0] === 'PAUSE_CANCELLED')).toBe(false);
   });
 
   it('l’addebito: una visita già contata e annullata dalla pausa è un credito il mese dopo', async () => {
@@ -745,6 +995,61 @@ describe('la pausa dei contratti di Floral Care (ADR-097)', () => {
       'date',
       'care_date_paused',
     );
+  });
+
+  it('il database: la pausa solo sulle visite che ha annullato, della stessa fioreria; la fioreria si cancella', async () => {
+    const gone = await createTestShop(`Florería Pausa Se Va ${STAMP}`);
+    await setUpOffer(gone.owner);
+    const kit = await weeklyContract(gone.owner, 'Hotel Pausa que se Va');
+    await pauseCareContract(gone.owner, kit.subscriptionId, pauseInput(addDays(today(), 1), null));
+    const system = <T>(fn: Parameters<typeof withSystemContext<T>>[2]) =>
+      withSystemContext(db, { reason: 'test: pausa nel database' }, fn);
+    const paused = await system((tx) =>
+      tx.careVisit.findMany({
+        where: { subscriptionId: kit.subscriptionId, cancelReason: 'PAUSE' },
+        select: { id: true, pauseId: true },
+      }),
+    );
+    expect(paused.length).toBeGreaterThan(0);
+    expect(paused.every((row) => row.pauseId !== null)).toBe(true);
+    const pauseId = paused[0]!.pauseId!;
+    // Una visita non annullata dalla pausa non la porta (CHECK).
+    const live = (await visitsOf(kit.subscriptionId)).find((row) => row.status === 'SCHEDULED')!;
+    await expect(
+      system((tx) => tx.careVisit.updateMany({ where: { id: live.id }, data: { pauseId } })),
+    ).rejects.toThrow();
+    // La pausa di un'altra fioreria no (chiave composita).
+    const theirs = await weeklyContract(other.owner, 'Hotel Otra Pausa');
+    await pauseCareContract(
+      other.owner,
+      theirs.subscriptionId,
+      pauseInput(addDays(today(), 1), null),
+    );
+    const theirPause = await system((tx) =>
+      tx.customerSubscriptionPause.findFirstOrThrow({
+        where: { subscriptionId: theirs.subscriptionId },
+      }),
+    );
+    await expect(
+      system((tx) =>
+        tx.careVisit.updateMany({
+          where: { id: paused[0]!.id },
+          data: { pauseId: theirPause.id },
+        }),
+      ),
+    ).rejects.toThrow();
+    // La cancellazione della fioreria (il DELETE con le cascate della purga) non si blocca.
+    await system(
+      (tx) => tx.$executeRaw`DELETE FROM "Tenant" WHERE id = ${gone.owner.tenantId}::uuid`,
+    );
+    expect(
+      await system((tx) => tx.careVisit.count({ where: { subscriptionId: kit.subscriptionId } })),
+    ).toBe(0);
+    expect(
+      await system((tx) =>
+        tx.customerSubscriptionPause.count({ where: { subscriptionId: kit.subscriptionId } }),
+      ),
+    ).toBe(0);
   });
 
   it('staff no; il contratto di un’altra fioreria risponde 404 e lascia l’evento', async () => {

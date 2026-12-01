@@ -16,7 +16,8 @@ import {
  *    saltano, senza «Sí, avisé al cliente» non si salva, il contratto dice «Pausa programada» e
  *    l'elenco ha il segno;
  *  - la persona invitata vede la pausa in Mi Floral Care;
- *  - «Cancelar la pausa» rimette la visita; una pausa da oggi senza fine si toglie con «Reanudar».
+ *  - «Cancelar la pausa» rimette la visita; una pausa da oggi senza fine si toglie con «Reanudar»;
+ *  - durante una pausa «Cambiar calendario» non c'è.
  * La fioreria demo non manda email: l'invito si apre dal link.
  */
 test.describe('pausa dei contratti di Floral Care (ADR-097)', () => {
@@ -61,6 +62,8 @@ test.describe('pausa dei contratti di Floral Care (ADR-097)', () => {
       await expect(page.getByText('Contrato en pausa: se canceló 1 visita.')).toBeVisible();
       const banner = page.getByTestId('care-contract-pause');
       await expect(banner).toContainText('Pausa programada del');
+      // Durante una pausa il calendario non si cambia: il pulsante non c'è.
+      await expect(page.getByRole('button', { name: 'Cambiar calendario' })).toHaveCount(0);
       await expectFitsAt320(page, 'care-pause-shop');
 
       // Nell'elenco dei contratti il segno «Pausa programada».
@@ -84,6 +87,7 @@ test.describe('pausa dei contratti di Floral Care (ADR-097)', () => {
         page.getByText('Pausa cancelada: 1 visita vuelve a estar programada.'),
       ).toBeVisible();
       await expect(banner).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Cambiar calendario' })).toBeVisible();
 
       // Una pausa da oggi senza fine: «En pausa desde el …», poi «Reanudar».
       await page.getByRole('button', { name: 'Pausar contrato' }).click();
