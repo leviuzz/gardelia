@@ -1355,6 +1355,195 @@ describe('anteprime AI: crediti e coda', () => {
   });
 });
 
+describe('Diseñador: forma dei contenitori e copertina del disegno (ADR-098)', () => {
+  const ctx = (tenantId: string) => ({ tenantId, userId: null });
+
+  /** Un articolo scritto senza i controlli dei servizi (come farebbe un codice sbagliato). */
+  function item(
+    tenantId: string,
+    type: 'CONTAINER' | 'PACKAGING' | 'CUT_FLOWER' | 'ACCESSORY',
+    containerShape: string | null,
+  ) {
+    return withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.catalogItem.create({
+        data: {
+          tenantId,
+          type,
+          name: `${type} ${randomUUID().slice(0, 6)}`,
+          saleUnit: type === 'CUT_FLOWER' ? 'STEM' : 'PIECE',
+          priceMinor: 3_500,
+          currency: 'MXN',
+          containerShape,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  function design(tenantId: string, cover: { coverKind?: string; coverJobId?: string } = {}) {
+    return withTenantContext(db, ctx(tenantId), (tx) =>
+      tx.bouquetConfiguration.create({
+        data: {
+          tenantId,
+          name: 'Ramo de prueba',
+          currency: 'MXN',
+          componentsMinor: 42_000,
+          laborMinor: 8_000,
+          totalMinor: 50_000,
+          pricingVersion: 'builder-v1',
+          createdById: randomUUID(),
+          ...cover,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  /** Un'immagine dell'IA (le scrive solo la coda, nel contesto di sistema). */
+  async function image(tenantId: string, bouquetConfigurationId: string | null) {
+    const requester = await createTestUser(db);
+    return withSystemContext(db, { reason: 'test: immagine di un disegno' }, (tx) =>
+      tx.aiJob.create({
+        data: {
+          tenantId,
+          feature: 'BOUQUET_PREVIEW',
+          requestedById: requester.id,
+          inputHash: `hash-${randomUUID()}`,
+          input: {},
+          estimatedCostMicros: 40_000,
+          bouquetConfigurationId,
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  it('la forma solo per i contenitori, una delle quattro; vuota vale per tutti', async () => {
+    for (const shape of ['VASE', 'BOX', 'BASKET', 'POT', null]) {
+      await expect(item(tenantA.tenantId, 'CONTAINER', shape)).resolves.toBeTruthy();
+    }
+    for (const shape of ['vase', 'CUP', '']) {
+      await expect(item(tenantA.tenantId, 'CONTAINER', shape)).rejects.toThrow(
+        /CatalogItem_containerShape_check/,
+      );
+    }
+    for (const type of ['PACKAGING', 'CUT_FLOWER', 'ACCESSORY'] as const) {
+      await expect(item(tenantA.tenantId, type, 'VASE')).rejects.toThrow(
+        /CatalogItem_containerShape_check/,
+      );
+      await expect(item(tenantA.tenantId, type, null)).resolves.toBeTruthy();
+    }
+    // Un contenitore che cambia tipo perde la forma nella stessa istruzione.
+    const vase = await item(tenantA.tenantId, 'CONTAINER', 'VASE');
+    const retype = (containerShape?: null) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.catalogItem.update({
+          where: { id: vase.id },
+          data: { type: 'ACCESSORY', ...(containerShape === null ? { containerShape } : {}) },
+          select: { type: true, containerShape: true },
+        }),
+      );
+    await expect(retype()).rejects.toThrow(/CatalogItem_containerShape_check/);
+    await expect(retype(null)).resolves.toEqual({ type: 'ACCESSORY', containerShape: null });
+  });
+
+  it('la copertina: automatica, la foto vera, o un’immagine con la sua riga', async () => {
+    const own = await design(tenantA.tenantId);
+    const job = await image(tenantA.tenantId, own.id);
+    await expect(design(tenantA.tenantId, { coverKind: 'PHOTO' })).resolves.toBeTruthy();
+    await expect(
+      design(tenantA.tenantId, { coverKind: 'AI', coverJobId: job.id }),
+    ).resolves.toBeTruthy();
+    for (const cover of [
+      { coverKind: 'AI' },
+      { coverKind: 'PHOTO', coverJobId: job.id },
+      { coverJobId: job.id },
+      { coverKind: 'AUTO' },
+      { coverKind: 'ai', coverJobId: job.id },
+    ]) {
+      await expect(design(tenantA.tenantId, cover)).rejects.toThrow(
+        /BouquetConfiguration_cover_check/,
+      );
+    }
+    // Tornare automatica toglie tutte e due le colonne insieme.
+    const chosen = await design(tenantA.tenantId, { coverKind: 'AI', coverJobId: job.id });
+    const reset = (data: { coverKind: null; coverJobId?: null }) =>
+      withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+        tx.bouquetConfiguration.update({ where: { id: chosen.id }, data, select: { id: true } }),
+      );
+    await expect(reset({ coverKind: null })).rejects.toThrow(/BouquetConfiguration_cover_check/);
+    await expect(reset({ coverKind: null, coverJobId: null })).resolves.toBeTruthy();
+  });
+
+  it('l’immagine della copertina è della stessa fioreria, anche senza la RLS', async () => {
+    const designA = await design(tenantA.tenantId);
+    const designB = await design(tenantB.tenantId);
+    const imageOfB = await image(tenantB.tenantId, designB.id);
+    // Anche nel contesto di sistema (nessuna RLS) la chiave composita non trova (A, immagine di B).
+    const pointAtB = withSystemContext(
+      db,
+      { reason: 'test: copertina di un’altra fioreria' },
+      (tx) =>
+        tx.bouquetConfiguration.update({
+          where: { id: designA.id },
+          data: { coverKind: 'AI', coverJobId: imageOfB.id },
+        }),
+    );
+    await expect(pointAtB).rejects.toSatisfy(isForeignKeyViolation);
+    // Dal contesto di A, lo stesso.
+    const fromA = withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.bouquetConfiguration.update({
+        where: { id: designA.id },
+        data: { coverKind: 'AI', coverJobId: imageOfB.id },
+      }),
+    );
+    await expect(fromA).rejects.toSatisfy(isForeignKeyViolation);
+    // B non vede la copertina di A, né la sua immagine.
+    const own = await image(tenantA.tenantId, designA.id);
+    await withTenantContext(db, ctx(tenantA.tenantId), (tx) =>
+      tx.bouquetConfiguration.update({
+        where: { id: designA.id },
+        data: { coverKind: 'AI', coverJobId: own.id },
+      }),
+    );
+    const seenByB = await withTenantContext(db, ctx(tenantB.tenantId), async (tx) => ({
+      designs: await tx.bouquetConfiguration.count({ where: { coverJobId: own.id } }),
+      images: await tx.aiJob.count({ where: { id: own.id } }),
+    }));
+    expect(seenByB).toEqual({ designs: 0, images: 0 });
+  });
+
+  it('la fioreria si cancella in un’istruzione anche con una copertina scelta', async () => {
+    const fresh = await createTestTenant(db, { displayName: 'Florería copertina' });
+    const first = await design(fresh.tenantId);
+    const second = await design(fresh.tenantId);
+    const job = await image(fresh.tenantId, first.id);
+    // L'immagine di un disegno è la copertina anche del suo gemello (cache per contenuto).
+    await withTenantContext(db, ctx(fresh.tenantId), async (tx) => {
+      for (const id of [first.id, second.id]) {
+        await tx.bouquetConfiguration.update({
+          where: { id },
+          data: { coverKind: 'AI', coverJobId: job.id },
+        });
+      }
+    });
+    const left = await withSystemContext(
+      db,
+      { reason: 'test: cancella la fioreria' },
+      async (tx) => {
+        const removed =
+          await tx.$executeRaw`DELETE FROM "Tenant" WHERE id = ${fresh.tenantId}::uuid`;
+        const images = await tx.aiJob.count({ where: { tenantId: fresh.tenantId } });
+        const designs = await tx.bouquetConfiguration.count({
+          where: { tenantId: fresh.tenantId },
+        });
+        return { removed, images, designs };
+      },
+    );
+    expect(left).toEqual({ removed: 1, images: 0, designs: 0 });
+  });
+});
+
 // -----------------------------------------------------------------------------
 // Floral Care, pagina del cliente (ADR-084)
 // -----------------------------------------------------------------------------
