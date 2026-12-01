@@ -32,6 +32,7 @@ import { closeStaleCustomerImports } from '../services/customer-import';
 import { runCareMaintenance } from './care';
 import { sendDailySummaries } from './daily-summary';
 import { runDeliverySubscriptions } from './delivery-subscriptions';
+import { checkPlatformHealth } from './platform-health';
 import { askForOrderReviews } from './review-ask';
 
 export interface MaintenanceResult {
@@ -86,12 +87,20 @@ export interface MaintenanceResult {
   readonly subscriptionsFinished: number;
   /** ADR-096: riassunti del giorno mandati alla squadra (uno per persona e fioreria). */
   readonly dailySummariesSent: number;
+  /**
+   * ADR-100: avvisi della piattaforma scritti (spesa IA oltre l'80% o il 100% del tetto, coda delle
+   * immagini ferma). Con Sentry diventano problemi raggruppati per soglia e periodo.
+   */
+  readonly platformAlerts: number;
 }
 
 /** `mail`: per scrivere a chi compra quando il suo ordine scade (null nei test senza email). */
 export async function runDailyMaintenance(
   mail: OrderMailDeps | null = null,
 ): Promise<MaintenanceResult> {
+  // ADR-100: gli avvisi della piattaforma per primi (tre letture), così il limite di tempo della
+  // rotta non li salta; un loro errore non ferma gli altri lavori.
+  const platformAlerts = await checkPlatformHealthSafely();
   const rows = await getDb().$queryRaw<{ quotes_expired: number; invitations_expired: number }[]>`
     SELECT quotes_expired, invitations_expired FROM app_expire_overdue()`;
   const row = rows[0];
@@ -157,9 +166,19 @@ export async function runDailyMaintenance(
     subscriptionDeliveriesClosed: subscriptions.deliveriesClosed,
     subscriptionsFinished: subscriptions.subscriptionsFinished,
     dailySummariesSent: dailySummaries.sent,
+    platformAlerts,
   };
   logger.info(result, 'manutenzione giornaliera completata');
   return result;
+}
+
+async function checkPlatformHealthSafely(): Promise<number> {
+  try {
+    return await checkPlatformHealth();
+  } catch (error) {
+    logger.error({ err: error }, 'controllo degli avvisi della piattaforma non riuscito');
+    return 0;
+  }
 }
 
 /** Ogni quanto gira la manutenzione nel processo (fuori da Vercel). */

@@ -121,6 +121,15 @@ test('pannello della piattaforma: accesso, interruttori, fiorerie, persone, regi
   );
   // A 320 px le schede scorrono dentro la loro fascia: la pagina no.
   await expectNoSideScroll(page);
+  // Controlli (ADR-100): la coda delle immagini e l'errore di prova. Nelle prove Sentry non c'è:
+  // l'errore resta nel log del server, e il pannello lo dice.
+  const queueCard = page.getByTestId('overview-queue');
+  await expect(queueCard).toContainText('Coda delle immagini');
+  await expect(queueCard).toContainText(/\d+ in attesa · \d+ in corso · \d+ ferme/);
+  await page.getByRole('button', { name: 'Manda un errore di prova' }).click();
+  await expect(
+    page.getByText("Sentry non è configurato: l'errore di prova è solo nel log del server."),
+  ).toBeVisible();
 
   // ---------------------------------------------------------------------------------------------
   // Chi non è l'amministratore: 404, come una pagina che non esiste.
