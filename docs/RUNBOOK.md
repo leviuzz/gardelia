@@ -168,3 +168,12 @@ Dopo averlo configurato, o se ti sembra muto: pannello della piattaforma → **P
 **Manda un errore di prova**. Fra un minuto su Sentry c'è il problema «Errore di prova dal pannello
 della piattaforma: [email], [phone]»: l'email e il telefono finti non devono esserci. Se il
 pannello dice «Sentry non è configurato», manca `SENTRY_DSN` su Vercel (o manca il **Redeploy**).
+
+## 11. Una dipendenza ha una vulnerabilità
+
+**Come te ne accorgi:** l'email di Sentry «Il controllo settimanale delle dipendenze ha trovato
+vulnerabilità alte o critiche» (il lunedì), o quella di Dependabot da GitHub.
+
+Dimmelo: aggiorno la dipendenza in un blocco di lavoro, con tutti i controlli. Non accettare
+pull request automatiche: andrebbero su `staging` senza i controlli. Su Sentry chiudi il problema
+quando il controllo del lunedì dopo è verde: se la vulnerabilità torna, Sentry te lo riscrive.

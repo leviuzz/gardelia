@@ -1812,9 +1812,19 @@ founder il 26/11, in cinque passi come M3-1.
   avvisi di Dependabot e la scansione dei segreti).
 - **PROPOSTO e DA VALIDARE:** in ADR-100 (Sentry e i 30 giorni dei backup nell'aviso: domande in
   `docs/legal/README.md`).
-- **Prossimo:** la revisione minuziosa del blocco, i controlli completi con l'E2E completo, la CI,
-  staging e il recap; poi Stripe in modalità di prova quando c'è il conto del founder, e la
-  rifinitura generale.
+- **Revisione (01/12, `/code-review xhigh` e l'elenco fisso): 12 punti corretti** (dettagli in
+  ADR-100), ognuno con un test dove c'è un comportamento: lo stato di Sentry, del reporter e di chi
+  ascolta il contesto di sistema su `globalThis` (Next.js carica lo stesso modulo in più pacchetti:
+  gli errori di pagine, azioni e lavori non sarebbero arrivati a Sentry); la pulizia di telefoni,
+  email accentate, IPv6 e righe di Postgres; niente sessioni di Sentry; i clic senza gli attributi
+  del selettore; il test di fumo che non crolla per un errore di rete; l'avviso a Sentry del
+  controllo delle dipendenze; i documenti del ruolo del backup; `VERCEL_GIT_COMMIT_SHA` da
+  `env.ts`. La CI (run 466) ha trovato che la copia di un client di Postgres più nuovo non si
+  rimette in un Postgres più vecchio: il backup ora usa il client della versione del database
+  (`packages/db/scripts/pg-client.sh`) e si ferma prima della copia se le versioni non tornano
+  (`7daf751`); correzioni in `3cb8fe5`.
+- **Prossimo:** i controlli completi con l'E2E completo, la CI, staging e il recap; poi Stripe in
+  modalità di prova quando c'è il conto del founder, e la rifinitura generale.
 
 ### Pannello della piattaforma (01/12, ADR-099) — su staging
 

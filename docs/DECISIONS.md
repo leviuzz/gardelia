@@ -5434,8 +5434,10 @@ Corretti, ognuno con il suo test:
   robots.txt), l'accesso 200, una pagina che non esiste 404, la manutenzione senza il segreto 404.
   Un controllo fallito va anche a Sentry. Provato contro la build di produzione in locale.
 - **Dipendenze:** `.github/workflows/audit.yml` ogni lunedì (`pnpm audit --prod --audit-level
-high`, come la CI a ogni push); avvisi di Dependabot e scansione dei segreti con il blocco del
-  push accesi dal founder nelle impostazioni di GitHub. Niente PR automatiche: il ramo principale
+high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a Sentry
+  (`sentry-ci.mjs alert dependency-audit`: le email di GitHub per i lavori falliti vanno a chi ha
+  scritto il file del lavoro, non al founder). Avvisi di Dependabot e scansione dei segreti con il
+  blocco del push accesi dal founder nelle impostazioni di GitHub. Niente PR automatiche: il ramo principale
   del repository è `staging` e finirebbero lì e su Vercel; gli aggiornamenti si fanno nei blocchi,
   con tutti i controlli.
 - **Runbook:** `docs/RUNBOOK.md`: sito giù, deploy rotto e rollback di Vercel, migrazione fallita,
@@ -5467,10 +5469,31 @@ high`, come la CI a ogni push); avvisi di Dependabot e scansione dei segreti con
   promettiamo di cancellare, ADR-078, 084, 088, 089: da rivedere con l'avvocato); un check-in «in
   corso» del backup (senza lo stesso id alla fine Sentry vedrebbe il lavoro mai finito e darebbe un
   falso allarme ogni notte); gli avvisi su WhatsApp.
+- **Revisione (01/12, `/code-review xhigh` e l'elenco fisso): 12 punti corretti, ognuno con un
+  test dove c'è un comportamento:**
+  1. il reporter degli errori, l'SDK di Sentry e chi ascolta il contesto di sistema stanno su
+     `globalThis`: Next.js carica lo stesso modulo in più pacchetti dello stesso processo, e in un
+     modulo e basta gli errori di pagine, azioni, rotte e lavori non sarebbero arrivati a Sentry
+     (test con due copie dei moduli nel core, nel database e nel web);
+  2. la pulizia: telefoni con spazi, punti o parentesi; email con le lettere accentate; indirizzi
+     IPv6; i valori delle righe nei messaggi di Postgres («Failing row contains», «Key (…)=(…)»);
+     `sdkProcessingMetadata` dell'SDK lasciato com'è;
+  3. niente sessioni di Sentry (`BrowserSession`, `ProcessSession`): partivano a ogni pagina e a
+     ogni processo, con il browser, senza passare dalla pulizia;
+  4. le tracce dei clic e dei campi senza gli attributi del selettore (`aria-label`, `title`,
+     `alt` possono avere nomi);
+  5. il test di fumo: un errore di rete dopo la salute diventa un problema invece di fermare tutto,
+     così l'avviso a Sentry parte (provato con un sito finto);
+  6. il controllo settimanale delle dipendenze manda il suo avviso a Sentry (provato con un Sentry
+     finto);
+  7. il ruolo del backup: corretti i documenti che lo dicevano innocuo se il suo indirizzo uscisse;
+  8. `VERCEL_GIT_COMMIT_SHA` letta da `env.ts` e scritta nei documenti.
+  - La CI (run 466) ha trovato le versioni di Postgres del backup: il punto 3 del backup qui sopra.
 - **Commit:** `e2740e3` (reporter, logger, pulizia e regole degli avvisi), `0e0ffc2` e `0a0aee1`
   (Sentry nel web), `29e3d72` (righe di codice dello stack ripulite), `3345e6e` (avvisi, migrazione
   `platform_health`, «Controlli» nel pannello), `a51b168` (backup, test di fumo, controllo delle
-  dipendenze), poi i documenti.
+  dipendenze), `133e3c6` (documenti), `7daf751` (backup con il client della versione del
+  database), `3cb8fe5` (correzioni della revisione).
 
 ## 3. Proposte da approvare
 
