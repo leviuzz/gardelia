@@ -1,4 +1,4 @@
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
-import { PrintOrderButton } from '../print-button';
+import { PrintButton } from '@/components/common/print-button';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('orders.cardPrint');
@@ -49,11 +49,7 @@ export default async function OrderCardPage({
         <PageHeader
           title={t('orders.cardPrint.title')}
           description={t('orders.cardPrint.subtitle', { number: order.numberLabel })}
-          actions={
-            order.cardMessage ? (
-              <PrintOrderButton label={t('orders.cardPrint.print')} icon={<Printer />} />
-            ) : null
-          }
+          actions={order.cardMessage ? <PrintButton label={t('orders.cardPrint.print')} /> : null}
         />
       </div>
 

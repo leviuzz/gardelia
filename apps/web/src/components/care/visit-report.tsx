@@ -72,8 +72,10 @@ export async function VisitReportView({
         {ids.map((id, index) => (
           <li key={id} className="overflow-hidden rounded-lg border bg-muted">
             <a href={photoSrc(id, false)} target="_blank" rel="noreferrer" className="block">
+              {/* Subito, non «lazy»: sul foglio stampato ci devono essere tutte (R4). */}
               <PrivateImage
                 src={photoSrc(id, true)}
+                loading="eager"
                 alt={
                   plant
                     ? t('photoAltPlant', { plant, index: index + 1, count: ids.length })

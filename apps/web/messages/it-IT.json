@@ -4343,7 +4343,8 @@
       "unavailable": "Questo preventivo non è più disponibile. Scrivi al negozio se hai dubbi.",
       "contactText": "Ciao, ho una domanda sul preventivo {number}.",
       "weeklyTitle": "Si ripete ogni settimana",
-      "weeklyAccept": "Accettando, ogni settimana il tuo ordine si crea da solo. Paghi ogni consegna direttamente a {shop}; niente in anticipo."
+      "weeklyAccept": "Accettando, ogni settimana il tuo ordine si crea da solo. Paghi ogni consegna direttamente a {shop}; niente in anticipo.",
+      "print": "Stampa o salva PDF"
     },
     "order": {
       "title": "Ordine {number}",
@@ -5671,7 +5672,8 @@
       "fromTo": "Dal {from} al {to}",
       "from": "Dal {from}",
       "noServices": "Nessun servizio.",
-      "monthByDates": "Secondo le visite del mese"
+      "monthByDates": "Secondo le visite del mese",
+      "print": "Stampa"
     },
     "customerCard": {
       "title": "Floral Care",
@@ -5774,7 +5776,8 @@
       "noCharge": "Non farla pagare questa volta",
       "noChargeHint": "Per esempio, se ti ha avvisato in tempo e lo registri tardi.",
       "cancelCharged": "si paga",
-      "cancelNotCharged": "non si paga"
+      "cancelNotCharged": "non si paga",
+      "print": "Stampa"
     },
     "visitWork": {
       "start": "Inizia visita",

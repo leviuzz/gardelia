@@ -24,6 +24,7 @@ import {
   getCareContractForm,
   getCareExtraVisitOptions,
   getCarePortalPanel,
+  getLetterhead,
   hasPermission,
   listCanonicalFlowers,
   listCareAssignees,
@@ -38,6 +39,7 @@ import {
   CARE_LIMITS,
   addDays,
   careMessagePages,
+  getMarket,
   suggestedCareExtraFee,
   todayInTimeZone,
   toIsoDate,
@@ -62,6 +64,8 @@ import {
 } from '@/components/care/contract-forms';
 import { ExtraVisitDialog } from '@/components/care/extra-forms';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
+import { PrintButton } from '@/components/common/print-button';
+import { PrintLetterhead } from '@/components/common/print-letterhead';
 import { QuoteStatusBadge } from '@/components/common/status-badges';
 import { ActionButton } from '@/components/form/action-button';
 import { Forbidden } from '@/components/forbidden';
@@ -195,13 +199,16 @@ export default async function CareContractPage({
   const today = todayInTimeZone(ctx.timezone);
   const canExtra = canWrite && contract.status === 'ACTIVE';
   const canQuote = canWrite && isActive && hasPermission(ctx, 'quotes:write');
-  const [extraOptions, assignees, contractQuotes] = await Promise.all([
+  const [extraOptions, assignees, contractQuotes, letterhead] = await Promise.all([
     canExtra ? getCareExtraVisitOptions(ctx, contract.id) : Promise.resolve(null),
     canExtra ? listCareAssignees(ctx) : Promise.resolve([]),
     isDraft
       ? Promise.resolve([] as readonly CareContractQuoteDto[])
       : listCareContractQuotes(ctx, contract.id),
+    // L'intestazione della fioreria sul foglio (R4), come la comanda.
+    getLetterhead(ctx),
   ]);
+  const shopLocale = getMarket(ctx.country).defaultLocale;
   const seasonalPlants = contract.plants
     .filter((plant) => plant.seasonal)
     .reduce((total, plant) => total + plant.quantity, 0);
@@ -322,16 +329,25 @@ export default async function CareContractPage({
               {slotText ? <span>{slotText}</span> : null}
             </span>
           }
+          actions={<PrintButton label={t('care.contract.print')} />}
         />
       </div>
 
+      {/* La scheda stampata (R4): l'intestazione della fioreria, solo sul foglio. */}
+      <PrintLetterhead
+        letterhead={letterhead}
+        logoSrc={letterhead.logoId ? routes.settings.storeImage('LOGO', letterhead.logoId) : null}
+        locale={shopLocale}
+        className="border-b pb-4"
+      />
+
       {created && isDraft ? (
-        <Alert variant="success">
+        <Alert variant="success" className="print:hidden">
           <AlertDescription>{t('care.contracts.created')}</AlertDescription>
         </Alert>
       ) : null}
       {isDraft ? (
-        <Alert variant="info">
+        <Alert variant="info" className="print:hidden">
           <Leaf aria-hidden="true" />
           <AlertDescription>{t('care.contract.draftNotice')}</AlertDescription>
         </Alert>
@@ -339,7 +355,7 @@ export default async function CareContractPage({
       {contract.issues.archivedSlots ||
       contract.issues.frequencyUnavailable ||
       contract.issues.addressArchived ? (
-        <Alert variant="warning">
+        <Alert variant="warning" className="print:hidden">
           <AlertTriangle aria-hidden="true" />
           <AlertDescription>
             {[
@@ -353,7 +369,7 @@ export default async function CareContractPage({
         </Alert>
       ) : null}
       {contract.toReschedule > 0 ? (
-        <Alert variant="warning">
+        <Alert variant="warning" className="print:hidden">
           <CalendarClock aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>{t('care.contract.toReschedule', { count: contract.toReschedule })}</span>
@@ -421,36 +437,38 @@ export default async function CareContractPage({
         </section>
       ) : null}
       {/* M6-2a: il prezzo nuovo da mandare al cliente, o quello già mandato. */}
-      <CarePriceChangePanel
-        contract={contract}
-        timeZone={ctx.timezone}
-        send={
-          contract.canSendPrice ? sendCarePriceChangeAction.bind(null, slug, contract.id) : null
-        }
-        withdraw={
-          canWrite && contract.priceChange?.status === 'PENDING'
-            ? withdrawCarePriceChangeAction.bind(null, slug, contract.id, contract.priceChange.id)
-            : null
-        }
-        keep={
-          canWrite && contract.priceChange?.status === 'DECLINED'
-            ? keepCarePriceAction.bind(null, slug, contract.id, contract.priceChange.id)
-            : null
-        }
-        reprice={
-          canWrite &&
-          contract.priceOutdated &&
-          contract.saved &&
-          contract.current &&
-          contract.priceChange?.status !== 'ACCEPTED' ? (
-            <CareRepriceDialog
-              action={repriceCareContractAction.bind(null, slug, contract.id)}
-              from={priceLabel(contract.saved.perVisitMinor)}
-              to={priceLabel(contract.current.perVisitMinor)}
-            />
-          ) : null
-        }
-      />
+      <div className="print:hidden">
+        <CarePriceChangePanel
+          contract={contract}
+          timeZone={ctx.timezone}
+          send={
+            contract.canSendPrice ? sendCarePriceChangeAction.bind(null, slug, contract.id) : null
+          }
+          withdraw={
+            canWrite && contract.priceChange?.status === 'PENDING'
+              ? withdrawCarePriceChangeAction.bind(null, slug, contract.id, contract.priceChange.id)
+              : null
+          }
+          keep={
+            canWrite && contract.priceChange?.status === 'DECLINED'
+              ? keepCarePriceAction.bind(null, slug, contract.id, contract.priceChange.id)
+              : null
+          }
+          reprice={
+            canWrite &&
+            contract.priceOutdated &&
+            contract.saved &&
+            contract.current &&
+            contract.priceChange?.status !== 'ACCEPTED' ? (
+              <CareRepriceDialog
+                action={repriceCareContractAction.bind(null, slug, contract.id)}
+                from={priceLabel(contract.saved.perVisitMinor)}
+                to={priceLabel(contract.current.perVisitMinor)}
+              />
+            ) : null
+          }
+        />
+      </div>
       {contract.status === 'ENDED' && contract.endDate ? (
         <Alert variant="info">
           <AlertDescription>
@@ -493,7 +511,7 @@ export default async function CareContractPage({
       ) : null}
 
       {canWrite && isDraft ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap print:hidden">
           <ConfirmActionDialog
             action={confirmCareContractAction.bind(null, slug, contract.id)}
             confirmVariant="default"
@@ -535,7 +553,7 @@ export default async function CareContractPage({
         </div>
       ) : null}
       {canWrite && isActive && form && options && contract.frequency ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap print:hidden">
           {/* ADR-097: durante una pausa (in corso o in programma) il calendario non si cambia. */}
           {contract.pause ? null : (
             <CareScheduleDialog
@@ -620,7 +638,7 @@ export default async function CareContractPage({
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] print:block print:space-y-6">
         <div className="min-w-0 space-y-6">
           <Card id="piante" className="scroll-mt-20">
             <CardHeader className="flex flex-row items-start justify-between gap-3">
@@ -773,19 +791,29 @@ export default async function CareContractPage({
         </div>
 
         <div className="min-w-0 space-y-6">
+          {/* Sul foglio la scheda del contratto (R4): messaggi, crediti, addebiti, stagionali e
+              accesso del cliente restano sullo schermo. */}
           {isDraft ? null : (
-            <CareMessagesCard ctx={ctx} subscriptionId={contract.id} pages={messagePages} />
+            <div className="print:hidden">
+              <CareMessagesCard ctx={ctx} subscriptionId={contract.id} pages={messagePages} />
+            </div>
           )}
-          {isDraft ? null : <AssistantCreditsCard ctx={ctx} subscriptionId={contract.id} />}
+          {isDraft ? null : (
+            <div className="print:hidden">
+              <AssistantCreditsCard ctx={ctx} subscriptionId={contract.id} />
+            </div>
+          )}
           {contract.canPayments ? (
-            <ContractChargesCard
-              ctx={ctx}
-              subscriptionId={contract.id}
-              customerId={contract.customer.id}
-            />
+            <div className="print:hidden">
+              <ContractChargesCard
+                ctx={ctx}
+                subscriptionId={contract.id}
+                customerId={contract.customer.id}
+              />
+            </div>
           ) : null}
           {isActive && (canWrite || contractQuotes.length > 0) ? (
-            <Card>
+            <Card className="print:hidden">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Sprout className="size-5 text-primary" aria-hidden="true" />
@@ -1050,7 +1078,9 @@ export default async function CareContractPage({
           </Card>
 
           {portal ? (
-            <PortalAccessCard slug={ctx.tenantSlug} panel={portal} draft={isDraft} />
+            <div className="print:hidden">
+              <PortalAccessCard slug={ctx.tenantSlug} panel={portal} draft={isDraft} />
+            </div>
           ) : null}
 
           {contract.rules ? (

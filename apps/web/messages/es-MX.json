@@ -4343,7 +4343,8 @@
       "unavailable": "Esta cotización ya no está disponible. Escribe a la florería si tienes dudas.",
       "contactText": "Hola, tengo una pregunta sobre la cotización {number}.",
       "weeklyTitle": "Se repite cada semana",
-      "weeklyAccept": "Al aceptar, cada semana se crea tu pedido solo. Pagas cada entrega directo a {shop}; no se cobra nada por adelantado."
+      "weeklyAccept": "Al aceptar, cada semana se crea tu pedido solo. Pagas cada entrega directo a {shop}; no se cobra nada por adelantado.",
+      "print": "Imprimir o guardar PDF"
     },
     "order": {
       "title": "Pedido {number}",
@@ -5671,7 +5672,8 @@
       "fromTo": "Del {from} al {to}",
       "from": "Desde el {from}",
       "noServices": "Sin servicios.",
-      "monthByDates": "Según las visitas del mes"
+      "monthByDates": "Según las visitas del mes",
+      "print": "Imprimir"
     },
     "customerCard": {
       "title": "Floral Care",
@@ -5774,7 +5776,8 @@
       "noCharge": "No cobrar esta vez",
       "noChargeHint": "Por ejemplo, si te avisó a tiempo y lo registras tarde.",
       "cancelCharged": "se cobra",
-      "cancelNotCharged": "no se cobra"
+      "cancelNotCharged": "no se cobra",
+      "print": "Imprimir"
     },
     "visitWork": {
       "start": "Empezar visita",

@@ -82,6 +82,18 @@ describe('convenzioni del web', () => {
     expect(read(join(src, 'components', 'common', 'main.tsx'))).toContain('id={MAIN_CONTENT_ID}');
   });
 
+  it('si stampa solo con PrintButton, e i pulsanti non vanno sul foglio (R4, ADR-101)', () => {
+    const printers = sourceFiles(src).filter((file) => read(file).includes('window.print('));
+    expect(printers.map((file) => relative(src, file))).toEqual([
+      join('components', 'common', 'print-button.tsx'),
+    ]);
+    expect(read(join(src, 'components', 'common', 'print-button.tsx'))).toContain('print:hidden');
+    // Le azioni dell'intestazione delle pagine (stampa, WhatsApp, modifiche) non si stampano.
+    expect(read(join(src, 'components', 'page-header.tsx'))).toMatch(
+      /\{actions \? <div className="[^"]*print:hidden[^"]*">/,
+    );
+  });
+
   it('solo le foto pubbliche della vetrina vanno nella cache di Vercel, mai una risposta personale (ADR-101)', () => {
     // `publicStoreImageResponse` fa tenere la risposta un'ora alla rete di Vercel, uguale per tutti:
     // vale solo per le rotte della vetrina che non leggono la sessione né i cookie.

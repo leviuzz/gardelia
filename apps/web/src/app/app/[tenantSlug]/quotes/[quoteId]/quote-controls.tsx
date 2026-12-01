@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, CircleCheck, CircleX, LoaderCircle, Printer, Send, Undo2 } from 'lucide-react';
+import { Ban, CircleCheck, CircleX, LoaderCircle, Send, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -25,15 +25,6 @@ import { preserveOnSubmit } from '@/lib/preserve-on-submit';
 import { useToastActionState } from '@/lib/use-action-toast';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
-
-export function PrintButton({ label }: { label: string }) {
-  return (
-    <Button type="button" variant="outline" onClick={() => window.print()}>
-      <Printer />
-      {label}
-    </Button>
-  );
-}
 
 type DirectTransition = Exclude<QuoteStatus, 'EXPIRED' | 'CANCELLED'>;
 

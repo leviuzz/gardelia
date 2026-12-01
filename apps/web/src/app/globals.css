@@ -136,3 +136,13 @@
   );
   background-size: 16px 16px;
 }
+
+/*
+ * Sul foglio i contenuti, mai i comandi (R4, ADR-101): ogni `Button` (anche un link con l'aspetto
+ * di un pulsante) sparisce in stampa e nel PDF.
+ */
+@media print {
+  [data-slot='button'] {
+    display: none !important;
+  }
+}

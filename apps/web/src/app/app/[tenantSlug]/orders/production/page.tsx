@@ -1,4 +1,4 @@
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/page-header';
 import { calendarDate } from '@/lib/quote-ui';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
-import { PrintOrderButton } from '../[orderId]/print-button';
+import { PrintButton } from '@/components/common/print-button';
 import { ProductionList } from '../production-list';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -55,7 +55,7 @@ export default async function ProductionPage({
             {ctx.tenantName} · {longDate}
           </span>
         }
-        actions={<PrintOrderButton label={t('orders.production.printNow')} icon={<Printer />} />}
+        actions={<PrintButton label={t('orders.production.printNow')} />}
       />
       <p className="text-sm">
         {t('orders.production.summary', {

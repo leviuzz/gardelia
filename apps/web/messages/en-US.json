@@ -4343,7 +4343,8 @@
       "unavailable": "This quote is no longer available. Message the shop if you have questions.",
       "contactText": "Hi, I have a question about quote {number}.",
       "weeklyTitle": "Repeats every week",
-      "weeklyAccept": "Once you accept, your order is created on its own every week. You pay each delivery directly to {shop}; nothing is charged upfront."
+      "weeklyAccept": "Once you accept, your order is created on its own every week. You pay each delivery directly to {shop}; nothing is charged upfront.",
+      "print": "Print or save as PDF"
     },
     "order": {
       "title": "Order {number}",
@@ -5671,7 +5672,8 @@
       "fromTo": "From {from} to {to}",
       "from": "From {from}",
       "noServices": "No services.",
-      "monthByDates": "Based on the month's visits"
+      "monthByDates": "Based on the month's visits",
+      "print": "Print"
     },
     "customerCard": {
       "title": "Floral Care",
@@ -5774,7 +5776,8 @@
       "noCharge": "Don't charge this time",
       "noChargeHint": "For example, if they told you in time and you're recording it late.",
       "cancelCharged": "charged",
-      "cancelNotCharged": "not charged"
+      "cancelNotCharged": "not charged",
+      "print": "Print"
     },
     "visitWork": {
       "start": "Start visit",

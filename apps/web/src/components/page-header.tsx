@@ -22,7 +22,8 @@ export function PageHeader({
           <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+      {/* I pulsanti dell'intestazione (stampa, WhatsApp, azioni) non vanno mai sul foglio (R4). */}
+      {actions ? <div className="flex shrink-0 flex-wrap gap-2 print:hidden">{actions}</div> : null}
     </div>
   );
 }

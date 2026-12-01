@@ -103,7 +103,7 @@ import { HandoverPanel } from './handover-panel';
 import { SubstitutionPanel, type SubstitutionLineView } from './substitution-panel';
 import { OrderChangeList } from '@/components/orders/order-change-list';
 import { OrderLinesEditor } from './order-lines';
-import { PrintOrderButton } from './print-button';
+import { PrintButton } from '@/components/common/print-button';
 import { repeatOrderAction } from './review-actions';
 
 const loadOrder = cache(async (ctx: TenantContext, orderId: string): Promise<OrderDetailDto> => {
@@ -374,7 +374,7 @@ export default async function OrderPage({
         }
         actions={
           <>
-            <PrintOrderButton label={t('orders.detail.print')} icon={<Printer />} />
+            <PrintButton label={t('orders.detail.print')} />
             {/* M8-2: una bozza per lo stesso cliente, ai prezzi di oggi (chi scrive gli ordini). */}
             {canShare ? (
               <ConfirmActionDialog

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectPrintSheet } from './support/print';
 
 /**
  * Floral Care (ADR-075, blocco 1): la fiorista prepara l'offerta e un orario di visita, fa un
@@ -171,6 +172,14 @@ test.describe('Floral Care (propietaria)', () => {
     )?.[0];
     expect(number).toBeTruthy();
 
+    // R4: la scheda del contratto si stampa con l'intestazione della fioreria e le piante, senza
+    // pulsanti, campi né le schede che restano sullo schermo (messaggi, accesso del cliente…).
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByTestId('print-letterhead')).toBeVisible();
+    await expect(page.getByText('10 × Potos en jardinera')).toBeVisible();
+    await page.emulateMedia({ media: 'screen' });
+    await expectPrintSheet(page);
+
     // L'Agenda di domani: la visita nel suo orario.
     await page.goto(`${SHOP}/agenda?date=${tomorrow}`);
     const card = page.getByRole('article').filter({ hasText: number ?? 'SUS' });
@@ -181,6 +190,8 @@ test.describe('Floral Care (propietaria)', () => {
     // Spostarla: senza la casella il server non salva.
     await card.getByRole('link', { name: 'Detalles' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(number ?? 'SUS');
+    // R4: la visita si stampa senza i comandi (spostare, assegnare, cancellare).
+    await expectPrintSheet(page);
     await page.getByLabel('Nuevo día y horario').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Cambiar fecha' }).click();
     await expect(
@@ -310,6 +321,12 @@ test.describe('Floral Care: la visita dal telefono', () => {
     ).toBeVisible();
     await expect(visitor.getByText(/hojas amarillas/)).toBeVisible();
     await expect(visitor.getByRole('img', { name: /foto \d+ de \d+/i }).first()).toBeVisible();
+    // R4: sul foglio ci sono tutte le foto (caricate subito) e nessun pulsante.
+    await expect(visitor.getByRole('img', { name: /foto \d+ de \d+/i }).first()).toHaveAttribute(
+      'loading',
+      'eager',
+    );
+    await expectPrintSheet(visitor);
     await expect(visitor.getByText(request)).toHaveCount(0);
     await anonymous.close();
     await staffContext.close();
