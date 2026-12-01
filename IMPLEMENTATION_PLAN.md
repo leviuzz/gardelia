@@ -1771,6 +1771,35 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — sul ramo di lavoro
+
+- **Perché:** V1 riga 12 (`docs/V1_SCOPE.md`, spec AI-BQ-11): contenitori e misura del ramo nel
+  boceto, la foto di copertina di un disegno e lo storico delle immagini.
+- **Il fiorista (it-IT):** Catalogo → un contenitore: «Forma» (Vaso, Scatola, Cesto, Fioriera; vuota
+  = «Dal nome: …»). Designer: il bozzetto con il contenitore nella sua forma (il vetro lascia vedere
+  i gambi) e nelle proporzioni del catalogo, la misura del bouquet che cambia la grandezza del
+  disegno con «Alto circa 45 cm»; «Copertina» / «Copertina automatica» sulla foto vera e
+  sull'immagine con l'IA, «Usa come copertina», «Torna automatica», «Tutte le versioni» (la foto
+  vera e le ultime 30 immagini, con «Composizione di prima», «Apri» e «Scarica»); la miniatura della
+  copertina nell'elenco dei disegni.
+- **Il cliente (es-MX):** preventivi e ordini creati dal disegno con l'immagine scelta come
+  copertina; in «Diseña tu ramo» il boceto con la forma del florero o della caja.
+- **Sotto:** migrazione `designer_cover_history` (`CatalogItem.containerShape`,
+  `BouquetConfiguration.coverKind` e `coverJobId` con la chiave composita verso `AiJob`, l'indice
+  delle immagini per disegno); il dominio (forme, `sketch-v5`, `canonicalSketchInput` per il `?v=`
+  del boceto, `designCover`); i servizi `design-covers.ts` (`setDesignCover`,
+  `listDesignVersions`, le copertine dell'elenco in poche letture con `currentDesignImagesTx`), le
+  righe dei preventivi e degli ordini che copiano solo la copertina, la miniatura delle immagini
+  con l'IA (`?size=thumb`), la forma in `catalogo.csv` (con alto e ancho). Commit `73d21c3`
+  (dominio), `256f244` (migrazione con i test RLS), `1a182f7` (servizi e
+  `designer-cover.test.ts`), poi pagine, testi ed E2E `designer-cover.spec.ts` a 320 px e i
+  documenti (ADR-098, ADR-034 con i limiti superati, V1_SCOPE riga 12, ARCHITECTURE).
+- **PROPOSTO e DA VALIDARE:** in ADR-098 (niente di nuovo da validare).
+- **Restano della riga 12:** la prova da ~100 immagini con foto vere (costa: decide il founder,
+  O-01) e M9-2 (le tre domande sui costi).
+- **Prossimo:** revisione minuziosa del blocco, controlli completi ed E2E completo, CI, staging, poi
+  il piano del pannello della piattaforma.
+
 ### Pausa dei contratti di Floral Care (30/11, ADR-097) — su staging
 
 - **Perché:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): la pausa dei contratti di Floral Care (spec

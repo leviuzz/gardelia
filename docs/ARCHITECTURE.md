@@ -534,15 +534,31 @@ Anteprima esatta (ADR-034): il servizio sceglie per ogni fiore e follaje fino a 
 provider sa partire da un'immagine, la richiesta è in modalità EXACT. Il boceto
 (`layoutBouquetSketch` nel dominio: corolle fitte a cupola; disegno SVG + corolle estratte dai
 ritagli con sharp in `ai/sketch-renderer.ts` e `ai/bloom-head.ts`) si serve gratis da
-`/builder/[id]/sketch`; il worker lo passa al modello (`nano-banana-2/edit`), fa contare i fiori
+`/builder/[id]/sketch?v=…` (il `?v=` viene da `canonicalSketchInput`: versione del disegno,
+componenti, forma e proporzioni dei contenitori, stile e misura; la chiave dell'IA è un'altra e
+non li contiene). Dalla `sketch-v5` (ADR-098) un contenitore si disegna con la sua forma (florero,
+caja, canasta, maceta: `containerShapeOf`, la scelta del catalogo o il nome) e le proporzioni del
+catalogo, e la misura del ramo scala tutto il disegno dal basso. Il worker passa al modello
+(`nano-banana-2/edit`) le foto dei fiori (dalla v9; fino alla v8 il boceto), fa contare i fiori
 (`TwoStepFlowerCounter`: Claude, poi Gemini Pro con i riquadri solo se i numeri non tornano) e
 accetta solo numeri identici, con un nuovo tentativo; altrimenti FAILED `count_mismatch` senza
 credito.
 
-Immagine nel preventivo (ADR-035): `createQuoteFromConfiguration` aggancia alla riga BUILDER
-l'anteprima riuscita del disegno in quel momento (`currentPreviewJobId`, stessa chiave di cache
-delle anteprime); `getQuote` ne espone lo stato e `getQuoteLineImage` la serve con i permessi dei
-preventivi dalla route `/quotes/[id]/lines/[lineId]/image` (`?download=1` per WhatsApp).
+Immagine nel preventivo (ADR-035, ADR-098): `configurationLineDraft` (preventivo, ordine, «Ripeti
+l'ordine») copia sulla riga BUILDER solo la copertina del disegno in quel momento
+(`designCoverTx`: la foto vera o un'immagine dell'IA, scelta o automatica); `getQuote` ne espone
+lo stato e `getQuoteLineImage` la serve con i permessi dei preventivi dalla route
+`/quotes/[id]/lines/[lineId]/image` (`?download=1` per WhatsApp).
+
+Copertina e versioni di un disegno (ADR-098): la scelta sta sul disegno
+(`BouquetConfiguration.coverKind` `PHOTO | AI`, `coverJobId` con la chiave composita verso
+`AiJob`); vale solo se la foto c'è o se l'immagine è della composizione di oggi, e si decide
+leggendo (`designCover` del dominio), mai scrivendo. Le immagini «di oggi» di più disegni insieme
+(l'elenco) le calcola `currentDesignImagesTx` in poche letture (articoli, ritagli e nomi comuni una
+volta, la stessa chiave dell'anteprima per ogni disegno, poi le immagini riuscite con quelle
+chiavi). «Tutte le versioni» (`listDesignVersions`) legge le immagini del disegno e quelle della
+sua composizione di oggi nate da un disegno uguale (la cache è per contenuto), al massimo 30. Le
+miniature delle immagini dell'IA si riducono al volo nella route privata (`?size=thumb`).
 
 Colore di carta e nastro (ADR-030): l'editor invia `{catalogItemId, quantity, color}`; il server
 calcola il colore effettivo con `resolveLineColor` sui colori attuali dell'articolo, lo salva sulla
