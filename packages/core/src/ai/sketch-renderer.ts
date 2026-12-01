@@ -12,6 +12,7 @@ import {
   layoutBouquetSketch,
   shadeHex,
   type BouquetPreviewSpec,
+  type SketchContainer,
   type SketchLayout,
   type SketchPoint,
 } from '@floral/domain';
@@ -50,13 +51,68 @@ function backLayer(layout: SketchLayout): string {
       `<line x1="${svgNumber(stem.from.x)}" y1="${svgNumber(stem.from.y)}" x2="${svgNumber(stem.to.x)}" y2="${svgNumber(stem.to.y)}" stroke="${safeColor(layout.stemColor)}" stroke-width="${svgNumber(layout.stemWidth)}" stroke-linecap="round"/>`,
     );
   }
-  if (container) {
-    const color = safeColor(container.color);
-    parts.push(
-      `<rect x="${svgNumber(container.x)}" y="${svgNumber(container.y)}" width="${svgNumber(container.width)}" height="${svgNumber(container.height)}" rx="${svgNumber(container.width * 0.06)}" fill="${color}" stroke="${shadeHex(color, 0.25)}" stroke-width="3"/>`,
-    );
-  }
+  if (container) parts.push(...containerParts(container));
   return svgDocument(layout, parts);
+}
+
+/**
+ * Il contenitore per forma (ADR-098), dietro le corolle: florero (il vetro trasparente lascia
+ * vedere i gambi, con l'acqua e un riflesso), caja con il coperchio, canasta con l'intreccio e il
+ * manico, maceta con il bordo.
+ */
+function containerParts(container: SketchContainer): string[] {
+  const n = svgNumber;
+  const color = safeColor(container.color);
+  const fill = container.translucent ? '#ffffff' : color;
+  const opacity = container.translucent ? 0.32 : 1;
+  const stroke = container.translucent ? '#9fb3bf' : shadeHex(color, 0.25);
+  const { cx, top, bottom, topWidth, bottomWidth } = container;
+  const h = bottom - top;
+  const tl = cx - topWidth / 2;
+  const tr = cx + topWidth / 2;
+  const bl = cx - bottomWidth / 2;
+  const br = cx + bottomWidth / 2;
+  const outline = `stroke="${stroke}" stroke-width="3" stroke-linejoin="round"`;
+  switch (container.shape) {
+    case 'VASE': {
+      const bulge = topWidth * 0.06;
+      const parts = [
+        `<path d="M${n(tl)},${n(top)} C${n(tl - bulge)},${n(top + h * 0.35)} ${n(bl - bulge * 0.5)},${n(bottom - h * 0.2)} ${n(bl)},${n(bottom)} L${n(br)},${n(bottom)} C${n(br + bulge * 0.5)},${n(bottom - h * 0.2)} ${n(tr + bulge)},${n(top + h * 0.35)} ${n(tr)},${n(top)} Z" fill="${fill}" fill-opacity="${opacity}" ${outline}/>`,
+        `<ellipse cx="${n(cx)}" cy="${n(top)}" rx="${n(topWidth / 2)}" ry="${n(Math.max(4, h * 0.035))}" fill="none" stroke="${stroke}" stroke-width="3"/>`,
+      ];
+      if (container.translucent) {
+        parts.push(
+          `<line x1="${n(tl + topWidth * 0.05)}" y1="${n(top + h * 0.3)}" x2="${n(tr - topWidth * 0.05)}" y2="${n(top + h * 0.3)}" stroke="${stroke}" stroke-opacity="0.5" stroke-width="2"/>`,
+          `<line x1="${n(tl + topWidth * 0.16)}" y1="${n(top + h * 0.12)}" x2="${n(bl + bottomWidth * 0.14)}" y2="${n(bottom - h * 0.12)}" stroke="#ffffff" stroke-opacity="0.8" stroke-width="5" stroke-linecap="round"/>`,
+        );
+      }
+      return parts;
+    }
+    case 'BOX':
+      return [
+        `<rect x="${n(tl)}" y="${n(top)}" width="${n(topWidth)}" height="${n(h)}" rx="${n(topWidth * 0.03)}" fill="${fill}" ${outline}/>`,
+        `<rect x="${n(tl - topWidth * 0.02)}" y="${n(top)}" width="${n(topWidth * 1.04)}" height="${n(h * 0.16)}" rx="${n(topWidth * 0.02)}" fill="${shadeHex(color, 0.08)}" ${outline}/>`,
+      ];
+    case 'BASKET': {
+      const parts = [
+        `<path d="M${n(tl + topWidth * 0.08)},${n(top)} C${n(tl + topWidth * 0.08)},${n(top - h * 2.4)} ${n(tr - topWidth * 0.08)},${n(top - h * 2.4)} ${n(tr - topWidth * 0.08)},${n(top)}" fill="none" stroke="${stroke}" stroke-width="${n(Math.max(6, topWidth * 0.035))}" stroke-linecap="round"/>`,
+        `<path d="M${n(tl)},${n(top)} L${n(tr)},${n(top)} L${n(br)},${n(bottom)} L${n(bl)},${n(bottom)} Z" fill="${fill}" ${outline}/>`,
+      ];
+      for (let row = 1; row < 5; row++) {
+        const y = top + (h * row) / 5;
+        const half = (topWidth + (bottomWidth - topWidth) * (row / 5)) / 2;
+        parts.push(
+          `<line x1="${n(cx - half)}" y1="${n(y)}" x2="${n(cx + half)}" y2="${n(y)}" stroke="${stroke}" stroke-opacity="0.45" stroke-width="2"/>`,
+        );
+      }
+      return parts;
+    }
+    case 'POT':
+      return [
+        `<path d="M${n(tl + topWidth * 0.04)},${n(top + h * 0.18)} L${n(tr - topWidth * 0.04)},${n(top + h * 0.18)} L${n(br)},${n(bottom)} L${n(bl)},${n(bottom)} Z" fill="${fill}" ${outline}/>`,
+        `<rect x="${n(tl)}" y="${n(top)}" width="${n(topWidth)}" height="${n(h * 0.18)}" rx="${n(h * 0.03)}" fill="${shadeHex(color, 0.06)}" ${outline}/>`,
+      ];
+  }
 }
 
 function bow(ribbon: NonNullable<SketchLayout['ribbon']>): string {

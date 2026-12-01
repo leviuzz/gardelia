@@ -253,7 +253,9 @@
       "quote_email_limit": "Hai già mandato questo preventivo per email 5 volte.",
       "quote_email_too_soon": "L’hai appena mandato: aspetta 10 minuti per rimandarlo.",
       "quote_email_failed": "L’email non è partita. Riprova fra poco.",
-      "quote_valid_until_passed": "La data «Valido fino al» è già passata: cambiala prima di inviare il preventivo."
+      "quote_valid_until_passed": "La data «Valido fino al» è già passata: cambiala prima di inviare il preventivo.",
+      "builder_cover_no_photo": "Questo disegno non ha più la foto del mazzo: caricala di nuovo per usarla come copertina.",
+      "builder_cover_outdated": "Questa immagine è di una composizione di prima: scegli un'immagine dei fiori di adesso."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",
@@ -1652,7 +1654,8 @@
       "photo_added": "{actor} ha caricato la foto del bouquet «{name}»",
       "photo_removed": "{actor} ha tolto la foto del bouquet «{name}»",
       "style_reference_added": "{actor} ha aggiunto una foto a «I miei bouquet»",
-      "style_reference_archived": "{actor} ha rimosso una foto da «I miei bouquet»"
+      "style_reference_archived": "{actor} ha rimosso una foto da «I miei bouquet»",
+      "cover_set": "{actor} ha cambiato la copertina del disegno «{name}»"
     },
     "ai": {
       "preview_requested": "{actor} ha richiesto un’anteprima con IA"
@@ -1937,7 +1940,10 @@
       "serviceRadius": "Fino a quanti km lo fai",
       "serviceRadiusHint": "In linea d'aria dalla tua fioreria. Se un ordine è più lontano, ti avvisiamo.",
       "occasions": "Occasioni",
-      "occasionsHint": "Aiutano a trovarlo nel negozio online e nella ricerca di Gardelia."
+      "occasionsHint": "Aiutano a trovarlo nel negozio online e nella ricerca di Gardelia.",
+      "containerShape": "Forma",
+      "containerShapeHint": "Così si disegna nel bozzetto del Designer. Con altezza e larghezza, anche le sue proporzioni.",
+      "containerShapeAuto": "Dal nome: {shape}"
     },
     "wizard": {
       "stepWhat": "Che cos’è",
@@ -2108,6 +2114,12 @@
       "withdraw": "Togli da «Disegna il tuo ramo»",
       "priceVisible": "I clienti vedranno il prezzo per pezzo.",
       "settingsLink": "Impostazioni di «Disegna il tuo ramo»"
+    },
+    "containerShapes": {
+      "VASE": "Vaso",
+      "BOX": "Scatola",
+      "BASKET": "Cesto",
+      "POT": "Fioriera"
     }
   },
   "recipe": {
@@ -4002,25 +4014,55 @@
       "anotherFailed": "Non è stato possibile generare un’altra versione: resta quella precedente e non è stato scalato nessun credito.",
       "credits": "{count, plural, one {Ti resta # credito} other {Ti restano # crediti}}",
       "creditsEmpty": "Non hai crediti per generare anteprime.",
-      "creditsWhatsapp": "Compra crediti su WhatsApp"
+      "creditsWhatsapp": "Compra crediti su WhatsApp",
+      "sketchHeight": "Alto circa {cm} cm"
     },
     "photo": {
       "choose": "Come vuoi la foto del bouquet?",
       "tabAi": "Foto con l’IA",
       "tabOwn": "La tua foto",
-      "ownIntro": "Carica una foto di questo bouquet fatto dal tuo negozio: compare nei preventivi al posto della foto con l’IA.",
+      "ownIntro": "Carica una foto di questo bouquet fatto dal tuo negozio: sarà la copertina della composizione nei preventivi, se non ne scegli un’altra.",
       "file": "Foto del bouquet",
       "fileHint": "JPG, PNG o WEBP. Viene ridotta prima dell’invio.",
       "addToReferences": "Aggiungila anche a «I miei bouquet». Confermo che è un bouquet fatto dal mio negozio e autorizzo a usarla come riferimento di stile per le anteprime con l’IA.",
       "upload": "Carica foto",
       "cancel": "Annulla",
       "alt": "Foto del bouquet «{name}»",
-      "inQuotes": "Questa foto compare nei nuovi preventivi di questa composizione, al posto della foto con l’IA.",
+      "inQuotes": "È la copertina: compare nei nuovi preventivi di questa composizione.",
       "change": "Cambia foto",
       "remove": "Togli foto",
       "removeTitle": "Togliere la foto da questa composizione?",
       "removeBody": "I preventivi che ce l’hanno già la conservano.",
-      "removed": "Foto tolta"
+      "removed": "Foto tolta",
+      "allVersions": "Tutte le versioni",
+      "notCover": "I nuovi preventivi usano la copertina scelta. Per usare questa foto, tocca «Usa come copertina»."
+    },
+    "cover": {
+      "badge": "Copertina",
+      "badgeAuto": "Copertina automatica",
+      "use": "Usa come copertina",
+      "reset": "Torna automatica",
+      "chosen": "Copertina scelta",
+      "resetDone": "La copertina torna automatica"
+    },
+    "versions": {
+      "title": "Tutte le versioni",
+      "subtitle": "Le immagini del disegno «{name}», dalla più nuova.",
+      "back": "Torna al disegno",
+      "photoTitle": "La tua foto del bouquet",
+      "imagesTitle": "Immagini con l’IA",
+      "emptyTitle": "Ancora nessuna immagine con l’IA",
+      "emptyBody": "Le immagini di questo disegno compaiono qui. Creale nel passo «Foto».",
+      "exactVerified": "Esatta · conteggio verificato",
+      "exact": "Esatta",
+      "prompt": "Con le parole",
+      "previous": "Composizione di prima",
+      "previousHint": "Un’immagine di una composizione di prima (prima di cambiare i fiori) non si usa come copertina.",
+      "simulated": "Simulazione",
+      "alt": "Immagine del disegno «{name}» del {date}",
+      "open": "Apri",
+      "download": "Scarica",
+      "more": "Qui ci sono le ultime {count} immagini."
     }
   },
   "photos": {

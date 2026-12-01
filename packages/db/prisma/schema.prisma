@@ -744,6 +744,10 @@ model CatalogItem {
   prepMinutes            Int?
   heightCm               Int?
   widthCm                Int?
+  /// Forma di un contenitore nel boceto (Diseñador, ADR-098): `VASE | BOX | BASKET | POT`. Solo
+  /// per i contenitori (CHECK nel SQL della migrazione `designer_cover_history`); NULL = si decide
+  /// dal nome, se no florero.
+  containerShape         String?
   /// Proveedor habitual (ADR-081): da chi si compra di solito; serve per riordinare.
   supplierId             String?         @db.Uuid
   /// Servizi (ADR-081): durata indicativa in minuti e raggio in km dalla fioreria. NULL = non detto.
@@ -1499,7 +1503,8 @@ model AiJob {
   updatedAt              DateTime       @updatedAt
 
   tenant               Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  bouquetConfiguration BouquetConfiguration?      @relation(fields: [tenantId, bouquetConfigurationId], references: [tenantId, id], onDelete: Restrict)
+  bouquetConfiguration BouquetConfiguration?      @relation("BouquetConfigurationAiJobs", fields: [tenantId, bouquetConfigurationId], references: [tenantId, id], onDelete: Restrict)
+  coverOf              BouquetConfiguration[]     @relation("BouquetConfigurationCover")
   quoteLines           QuoteLine[]
   orderLines           OrderLine[]
   subscriptionLines    CustomerSubscriptionLine[]
@@ -1507,6 +1512,7 @@ model AiJob {
   @@unique([tenantId, id])
   @@index([tenantId, feature, createdAt])
   @@index([tenantId, inputHash])
+  @@index([tenantId, bouquetConfigurationId, createdAt])
   @@index([status, runAfter])
 }
 
@@ -1641,6 +1647,12 @@ model BouquetConfiguration {
   /// SHOP = disegno del Diseñador; STOREFRONT = ramo composto da chi compra (M9-1), con
   /// `createdById` la persona che l'ha ordinato.
   origin             BouquetOrigin @default(SHOP)
+  /// Copertina scelta dal fiorista (ADR-098): `PHOTO` = la foto vera, `AI` = l'immagine
+  /// `coverJobId`; NULL = automatica (la foto vera, se no l'ultima immagine della composizione di
+  /// oggi). CHECK nel SQL della migrazione `designer_cover_history`. Una scelta che non vale più
+  /// (foto tolta, fiori cambiati) torna automatica leggendo, senza scritture.
+  coverKind          String?
+  coverJobId         String?       @db.Uuid
   status             RecordStatus  @default(ACTIVE)
   archivedAt         DateTime?
   createdById        String        @db.Uuid
@@ -1648,15 +1660,17 @@ model BouquetConfiguration {
   updatedAt          DateTime      @updatedAt
 
   tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  coverJob          AiJob?                     @relation("BouquetConfigurationCover", fields: [tenantId, coverJobId], references: [tenantId, id], onDelete: NoAction)
   lines             BouquetConfigurationLine[]
   quoteLines        QuoteLine[]
   orderLines        OrderLine[]
   subscriptionLines CustomerSubscriptionLine[]
-  aiJobs            AiJob[]
+  aiJobs            AiJob[]                    @relation("BouquetConfigurationAiJobs")
   photos            BouquetPhoto[]
 
   @@unique([tenantId, id])
   @@index([tenantId, origin, status, updatedAt])
+  @@index([tenantId, coverJobId])
 }
 
 /// Foto vera di un ramo del Diseñador, caricata dalla fioreria invece di generarla (ADR-052).

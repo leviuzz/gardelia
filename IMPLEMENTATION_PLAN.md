@@ -1771,7 +1771,42 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Pausa dei contratti di Floral Care (30/11, ADR-097) — sul ramo di lavoro
+### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — sul ramo di lavoro
+
+- **Perché:** V1 riga 12 (`docs/V1_SCOPE.md`, spec AI-BQ-11): contenitori e misura del ramo nel
+  boceto, la foto di copertina di un disegno e lo storico delle immagini.
+- **Il fiorista (it-IT):** Catalogo → un contenitore: «Forma» (Vaso, Scatola, Cesto, Fioriera; vuota
+  = «Dal nome: …»). Designer: il bozzetto con il contenitore nella sua forma (il vetro lascia vedere
+  i gambi) e nelle proporzioni del catalogo, la misura del bouquet che cambia la grandezza del
+  disegno con «Alto circa 45 cm»; «Copertina» / «Copertina automatica» sulla foto vera e
+  sull'immagine con l'IA, «Usa come copertina», «Torna automatica», «Tutte le versioni» (la foto
+  vera e le ultime 30 immagini, con «Composizione di prima», «Apri» e «Scarica»); la miniatura della
+  copertina nell'elenco dei disegni.
+- **Il cliente (es-MX):** preventivi e ordini creati dal disegno con l'immagine scelta come
+  copertina; in «Diseña tu ramo» il boceto con la forma del florero o della caja.
+- **Sotto:** migrazione `designer_cover_history` (`CatalogItem.containerShape`,
+  `BouquetConfiguration.coverKind` e `coverJobId` con la chiave composita verso `AiJob`, l'indice
+  delle immagini per disegno); il dominio (forme, `sketch-v5`, `canonicalSketchInput` per il `?v=`
+  del boceto, `designCover`); i servizi `design-covers.ts` (`setDesignCover`,
+  `listDesignVersions`, le copertine dell'elenco in poche letture con `currentDesignImagesTx`), le
+  righe dei preventivi e degli ordini che copiano solo la copertina, la miniatura delle immagini
+  con l'IA (`?size=thumb`), la forma in `catalogo.csv` (con alto e ancho). Commit `73d21c3`
+  (dominio), `256f244` (migrazione con i test RLS), `1a182f7` (servizi e
+  `designer-cover.test.ts`), `377b67f` (pagine, testi ed E2E `designer-cover.spec.ts` a 320 px),
+  `a01ad44` (documenti: ADR-098, ADR-034 con i limiti superati, V1_SCOPE riga 12, ARCHITECTURE).
+- **Revisione** (`/code-review xhigh` più l'elenco fisso), `b0a5958`: 8 punti, tutti corretti con
+  un test (elenco in ADR-098). I più importanti: la copertina scelta tornava automatica cambiando
+  la foto di «Mis ramos», il modello o il prompt (ora «la composizione di oggi» sono i fiori, non
+  la chiave dell'IA); la scheda della foto vera diceva che va nei preventivi anche quando la
+  copertina è un'altra; «Tutte le versioni» ora si apre sempre (testata del disegno e passo della
+  foto); il boceto si ridisegna anche con un ritaglio rifatto o un nome comune cambiato.
+- **PROPOSTO e DA VALIDARE:** in ADR-098 (niente di nuovo da validare).
+- **Restano della riga 12:** la prova da ~100 immagini con foto vere (costa: decide il founder,
+  O-01) e M9-2 (le tre domande sui costi).
+- **Prossimo:** revisione minuziosa del blocco, controlli completi ed E2E completo, CI, staging, poi
+  il piano del pannello della piattaforma.
+
+### Pausa dei contratti di Floral Care (30/11, ADR-097) — su staging
 
 - **Perché:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): la pausa dei contratti di Floral Care (spec
   SUB-01 P0) e l'inizio e la fine dei contratti nella cronologia del cliente.
@@ -1805,9 +1840,14 @@ founder il 26/11, in cinque passi come M3-1.
   la sua versione. Test: `care-pause.test.ts` 20 (9 nuovi, con la prova di mutazione sui più
   delicati), i testi della pausa nelle tre lingue in `care-pause-texts.test.ts`.
 - **PROPOSTO e DA VALIDARE:** in ADR-097 (niente di nuovo da validare).
-- **Prossimo:** i controlli completi ed E2E completo, CI, staging, la nota del rilascio e il recap
-  al founder; poi il piano di dettaglio del blocco dopo (Diseñador: vasi e misura nel boceto, foto
-  di copertina, storico delle immagini).
+- **Controlli e staging:** lint, formato, tipi, 1029 test del core, 142 del database, 1086 di
+  dominio e web, build ed E2E completo in locale 145/145; CI run 439 verde su `82d9f33` (E2E
+  compreso). Merge `98de616` su `staging` (a nome del founder), CI run 440 verde; le migrazioni
+  `care_pause_enum`, `care_pauses`, `care_pause_visits` e `care_pause_generated` le applica il
+  deploy di Vercel. Nessuna variabile nuova.
+- **Prossimo:** il Diseñador (V1 riga 12): i contenitori con la loro forma e la misura del ramo nel
+  boceto, la foto di copertina di un disegno e «Tutte le versioni» (lo storico delle immagini);
+  piano di dettaglio pronto, poi i passi S1–S5.
 
 ### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — su staging
 

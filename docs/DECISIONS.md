@@ -535,7 +535,9 @@ https://fal.run/<endpoint>` sincrono con `sync_mode`, così l'immagine torna nel
 - **Limiti noti:** tutti i fiori hanno la stessa dimensione nel boceto (un girasole grande
   quanto una rosa); il contatore è un cancello, non una garanzia (su immagini difficili 4/6 il
   21/11); contenitori (caja, florero) disegnati come un rettangolo; il "tamaño" del ramo non
-  cambia il boceto.
+  cambia il boceto. **Superati il 01/12 (ADR-098, `sketch-v5`):** i contenitori si disegnano con la
+  loro forma (florero, caja, canasta, maceta; il vetro lascia vedere i gambi) e le proporzioni del
+  catalogo, e la misura del ramo cambia la grandezza del disegno.
 - **Revisione v2 (stesso giorno, dopo il giudizio del founder: "sembra un collage, troppo
   finto").** La v1 metteva fiori sparsi su steli dritti e il modello li copiava alla lettera.
   Confronto su 3 ramos (`docs/AI_BENCHMARK.md`): solo testo 1/3 esatti, testo + foto dei fiori
@@ -3295,8 +3297,8 @@ niente codice nuovo»):**
   «L'abbonamento e gli ordini automatici», M7-2 «Cambi, pausa e numeri» e la revisione di tutto il
   blocco) su staging il 30/11. Dopo il giro del marketplace, il passo 7 della V1 «Email e
   promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra e la
-  revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097) sul
-  ramo di lavoro il 30/11.
+  revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097, con la
+  revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4939,7 +4941,7 @@ Corretti, ognuno con il suo test:
      Piccole: `quote.emailed` con quante volte; il contatore filtra anche per fioreria; i test delle
      righe ferme con l'ora in UTC (non dipendono dal fuso del database).
 
-### ADR-097 — La pausa dei contratti di Floral Care — SUL RAMO DI LAVORO (30/11/2026)
+### ADR-097 — La pausa dei contratti di Floral Care — SU STAGING (30/11/2026)
 
 - **Contesto:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): spec SUB-01 P0 «pausa/riattivazione/chiusura»,
   FLORAL_CARE_PLAN §6 «inizio, fine, pausa»; la cronologia del cliente non aveva inizio, fine né
@@ -5012,7 +5014,8 @@ Corretti, ognuno con il suo test:
   `care-pause.test.ts`: pausa e ripresa, pausa in corso, regole, posti fuori dalla pausa, blocchi e
   fasce, date a mano, credito nel cargo, Mi Floral Care, staff, A↔B con l'evento, cronologia,
   esportazione), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px), `9782ace`
-  (documenti), poi la revisione.
+  (documenti), `bfb4058` (revisione) e `82d9f33` (il decimo punto); CI run 439 verde, merge
+  `98de616` su `staging` con la CI run 440 verde (01/12).
 - **Revisione (30/11, `/code-review xhigh` e l'elenco fisso):** 9 punti, tutti corretti con un
   test ciascuno in `care-pause.test.ts` (e la prova che il test fallisce senza la correzione dove
   serve):
@@ -5042,6 +5045,107 @@ Corretti, ognuno con il suo test:
   ricorda fin dove le visite c'erano già quando è nata (`CustomerSubscriptionPause.careGeneratedUntil`,
   migrazione `care_pause_generated`): «Riprendi» rigenera solo i giorni dopo, e ogni visita torna con
   la sua versione del calendario (test con la prova di mutazione).
+
+### ADR-098 — Diseñador: vasi e misura nel boceto, copertina, storico — SUL RAMO DI LAVORO (01/12/2026)
+
+- **Contesto:** riga 12 di `docs/V1_SCOPE.md` (spec AI-BQ-11 «storico generazioni»): restavano
+  «contenitori e dimensione del ramo nel boceto», «scelta della foto di copertina» e «storico delle
+  generazioni». Il boceto disegnava ogni contenitore come un rettangolo pieno e non leggeva la
+  misura del ramo; nessuna pagina mostrava le immagini vecchie di un disegno (ogni «Genera
+  un'altra versione» resta una riga e un file); preventivi e ordini copiavano sia l'ultima immagine
+  sia la foto vera; il `?v=` del boceto non conteneva la versione del disegno (con `immutable` il
+  browser teneva il disegno vecchio per un giorno).
+- **Il fiorista (it-IT):**
+  - **Catalogo → un contenitore:** «Forma» (Vaso, Scatola, Cesto, Fioriera) fra i dettagli, con la
+    voce «Dal nome: …» (vuota = la dice il nome: «Caja redonda» → caja, se no vaso);
+  - **Designer → il bozzetto:** il contenitore con la sua forma (il vaso di vetro lascia vedere i
+    gambi, il cesto ha il manico) e le proporzioni di larghezza e altezza del catalogo; la misura
+    del bouquet cambia la grandezza del disegno, con «Alto circa 45 cm» sotto;
+  - **Designer → le immagini:** il segno «Copertina» o «Copertina automatica» sulla foto vera e
+    sull'immagine con l'IA mostrata; «Usa come copertina» e «Torna automatica»; «Tutte le versioni»
+    (la foto vera e le immagini con l'IA, dalla più nuova, le ultime 30, con «Esatta · conteggio
+    verificato» o «Con le parole», «Composizione di prima», «Apri», «Scarica»), raggiungibile dalla
+    testata del disegno (anche archiviato) e sotto il passo della foto;
+  - **Elenco dei disegni:** la miniatura della copertina su ogni riga (un fiore se non ce n'è).
+- **Il cliente (es-MX):** nel preventivo e nell'ordine creati dal disegno l'immagine scelta come
+  copertina; in «Diseña tu ramo» (M9-1) il boceto con la forma del florero o della caja (senza
+  misura: chi compra non la sceglie).
+- **Database:** migrazione `designer_cover_history`: `CatalogItem.containerShape` (CHECK
+  `CatalogItem_containerShape_check`: solo i contenitori, `VASE | BOX | BASKET | POT`);
+  `BouquetConfiguration.coverKind` (`PHOTO | AI`, vuota = automatica) e `coverJobId` (chiave
+  composita verso `AiJob`, `NO ACTION`: le righe di `AiJob` non si cancellano mai, un disegno
+  eliminato le stacca; CHECK `BouquetConfiguration_cover_check`: l'immagine c'è solo con `AI`);
+  l'indice `AiJob (tenantId, bouquetConfigurationId, createdAt)`. Nessuna tabella nuova; un'immagine
+  di un'altra fioreria è rifiutata dalla chiave anche senza la RLS (test).
+- **Servizi:** dominio (S1): `CONTAINER_SHAPES`, `containerShapeFromName`, `containerShapeOf`,
+  `toContainerShape`; il boceto `sketch-v5` (forma, proporzioni, vetro, scala per misura
+  `SKETCH_SIZE_SCALE`, `BOUQUET_SIZE_HEIGHT_CM` come nel prompt); `canonicalSketchInput` per il
+  `?v=` del boceto (con il nome comune di ogni fiore), separata dalla chiave dell'IA (che non
+  cambia: niente foto da rifare); `designCompositionKey` (i fiori di un disegno: articoli con ruolo,
+  quantità e colori, stile e misura); `designCover` (la regola della copertina),
+  `designCoverSchema`, `toDesignCoverKind`; l'azione del registro `builder.cover_set`. Core: la forma nel catalogo (modulo, DTO, diff del registro,
+  `catalogo.csv` con alto e ancho); la forma e le misure nella descrizione del ramo
+  (`previewSpecForComponentsTx`); il `?v=` del boceto anche con i ritagli e la loro ora di modifica
+  (un ritaglio rifatto tiene l'ID della foto); `currentDesignImagesTx` (le immagini della
+  composizione di oggi di tutti i disegni di una pagina in poche letture: candidate quelle del
+  disegno, quelle con la chiave dell'anteprima di adesso, la cache è per contenuto, e la copertina
+  scelta; valgono se descrivono gli stessi fiori, `designCompositionKey`, quindi un'altra foto di
+  «Mis ramos», un modello o un prompt nuovi o il generatore spento non tolgono la copertina);
+  `services/design-covers.ts` (`setDesignCover`: `builder:use`, il Designer nel
+  piano, lock del disegno, `builder_cover_no_photo` e `builder_cover_outdated`, 404 con l'evento per
+  un disegno o un'immagine di un'altra fioreria, registro con il nome e il tipo, senza toccare
+  «Modificato il»; `listDesignVersions`; `designCoverTx` per le righe); `configurationLineDraft`
+  copia solo la copertina; la miniatura delle immagini con l'IA (`?size=thumb`, ridotta al volo, con
+  la grande se non si sa ridurre).
+- **PROPOSTO (da confermare in staging):**
+  1. quattro forme di contenitore (Florero, Caja, Canasta, Maceta), scelte nel catalogo e proposte
+     dal nome; senza scelta decide il nome, se no florero;
+  2. un florero trasparente lascia vedere i gambi; le altre forme li coprono;
+  3. la misura del ramo cambia la grandezza del disegno e il boceto dice l'altezza indicativa (25,
+     35, 45, 60 cm, gli stessi numeri del prompt); senza misura il disegno resta com'è;
+  4. con larghezza e altezza nel catalogo il contenitore ha le sue proporzioni;
+  5. la copertina è automatica (la foto vera, se no l'ultima immagine della composizione di oggi);
+     il fiorista ne sceglie un'altra fra la foto vera e le immagini della composizione di oggi;
+     cambiando i fiori (articoli, quantità, colori, stile o misura) torna automatica, e torna la
+     scelta se i fiori tornano come prima (si decide leggendo, niente si scrive); un'altra foto di
+     «Mis ramos», un modello o un prompt nuovi non la cambiano;
+  6. preventivi e ordini creati dal disegno prendono solo la copertina; quelli già fatti non
+     cambiano;
+  7. «Tutte le versioni» mostra le ultime 30 immagini (sempre tutte quelle della composizione di
+     oggi), anche delle composizioni di prima (segnate, non si scelgono come copertina); una singola
+     immagine non si cancella (vanno via con il disegno, ADR-051);
+  8. la copertina la sceglie chi usa il Designer (come generare, anche lo staff); la forma chi
+     cambia il catalogo;
+  9. il prompt dell'IA non cambia: la forma vale solo per il boceto;
+  10. scegliere la copertina non cambia «Modificato il» né l'ordine dell'elenco dei disegni.
+- **DA VALIDARE:** niente di nuovo.
+- **Fuori:** la prova da ~100 immagini con foto vere (costa: decide il founder, O-01); M9-2; «usa
+  l'originale» quando il ritaglio di un fiore non piace; la misura scelta da chi compra in «Diseña
+  tu ramo»; i disegni nell'esportazione della fioreria (oggi non ci sono: da aggiungere a parte).
+- **Commit:** `73d21c3` (dominio), `256f244` (migrazione con i test RLS), `1a182f7` (servizi e
+  `designer-cover.test.ts`: regole della copertina, versioni, righe, miniature, A↔B, forma nel
+  catalogo, esportazione; il test del `?v=` in `exact-preview.test.ts`), `377b67f` (pagine, testi
+  ed E2E `designer-cover.spec.ts` a 320 px), `a01ad44` (documenti), `b0a5958` (correzioni della
+  revisione).
+- **Revisione (01/12, `/code-review xhigh` più l'elenco fisso): 8 punti, tutti corretti con un
+  test** (`b0a5958`):
+  1. la copertina scelta tornava automatica, e le immagini di oggi diventavano «Composizione di
+     prima», se cambiava qualcosa che non sono i fiori (un'altra foto di «Mis ramos», il modello, la
+     versione del prompt), e con il generatore spento il disegno non aveva immagini: la
+     composizione di oggi era la chiave della cache dell'IA. Ora è `designCompositionKey`, e la
+     copertina scelta resta candidata;
+  2. in «Tutte le versioni» le immagini di oggi potevano restare fuori dalle 30: ora ci sono
+     sempre, poi le altre del disegno;
+  3. la scheda della foto vera diceva che va nei preventivi anche con un'immagine con l'IA scelta
+     come copertina: ora lo dice solo se è la copertina, se no spiega «Usa come copertina»;
+  4. «Tutte le versioni» si vedeva solo accanto a un'immagine pronta: ora è nella testata del
+     disegno (anche archiviato) e sotto il passo della foto;
+  5. il `?v=` del boceto non conteneva il nome comune del fiore: cambiando la specie il browser
+     teneva il disegno vecchio;
+  6. «Dal nome: …» nel catalogo leggeva solo il nome, il boceto anche la varietà: ora tutti e due;
+  7. un ritaglio rifatto tiene l'ID della foto, quindi il `?v=` non cambiava: ora conta l'ora di
+     modifica dei ritagli;
+  8. mancavano parole della scatola (cajita, cajón, sombrerera, cofre, scatola, cappelliera).
 
 ## 3. Proposte da approvare
 

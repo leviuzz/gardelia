@@ -10,7 +10,7 @@
  *    i crediti extra. Le generazioni in corso prenotano un credito; i fallimenti no.
  */
 import type { BUILDER_SIZES, BUILDER_STYLES, BuilderRole } from './builder';
-import type { CatalogItemType, SaleUnit } from './catalog';
+import type { CatalogItemType, ContainerShape, SaleUnit } from './catalog';
 
 /**
  * v2 (21/11/2026, docs/AI_BENCHMARK.md): conteggi espliciti per tipo e totale, nome comune
@@ -178,6 +178,10 @@ export interface PreviewComponentInput {
   readonly commonName?: string | null;
   /** Tipo di catalogo: carta (PACKAGING) e contenitore (CONTAINER) cambiano il boceto. */
   readonly itemType?: CatalogItemType | null;
+  /** Contenitori (ADR-098): la forma scelta nel catalogo (vuota = dal nome) e le misure. */
+  readonly containerShape?: ContainerShape | null;
+  readonly widthCm?: number | null;
+  readonly heightCm?: number | null;
   /** Foto scontornata usata nel boceto esatto (ADR-034); null se il prodotto non ne ha. */
   readonly cutoutPhotoId?: string | null;
   /** Altre angolazioni scontornate dello stesso prodotto (al massimo 2), alternate nel boceto. */
@@ -186,12 +190,18 @@ export interface PreviewComponentInput {
 
 export interface PreviewComponent extends Omit<
   PreviewComponentInput,
-  'commonName' | 'itemType' | 'cutoutPhotoId' | 'altCutoutPhotoIds'
+  'commonName' | 'itemType' | 'cutoutPhotoId' | 'altCutoutPhotoIds' | 'widthCm' | 'heightCm'
 > {
   readonly commonName: string | null;
   readonly itemType: CatalogItemType | null;
   readonly cutoutPhotoId: string | null;
   readonly altCutoutPhotoIds: readonly string[];
+  /**
+   * Solo nei contenitori (ADR-098): larghezza / altezza dal catalogo, per le proporzioni del
+   * boceto. Forma e proporzioni non entrano nella chiave dell'IA (`canonicalPreviewInput`): il
+   * prompt non le usa, quindi nessuna foto da rifare.
+   */
+  readonly containerAspect?: number | null;
 }
 
 export interface BouquetPreviewSpec {
@@ -237,6 +247,15 @@ export function sanitizeLabel(value: string, max = 60): string {
     .trim();
 }
 
+/** Larghezza / altezza di un contenitore (2 decimali), se il catalogo ha tutte e due le misure. */
+export function containerAspectOf(
+  widthCm: number | null | undefined,
+  heightCm: number | null | undefined,
+): number | null {
+  if (!widthCm || !heightCm || widthCm <= 0 || heightCm <= 0) return null;
+  return Math.round((widthCm / heightCm) * 100) / 100;
+}
+
 export function buildPreviewSpec(input: {
   readonly components: readonly PreviewComponentInput[];
   readonly style: BouquetPreviewSpec['style'];
@@ -259,6 +278,12 @@ export function buildPreviewSpec(input: {
             .filter((id) => id !== component.cutoutPhotoId)
             .slice(0, 2)
         : [],
+      ...(component.itemType === 'CONTAINER'
+        ? {
+            containerShape: component.containerShape ?? null,
+            containerAspect: containerAspectOf(component.widthCm, component.heightCm),
+          }
+        : {}),
     }))
     .sort(
       (a, b) =>

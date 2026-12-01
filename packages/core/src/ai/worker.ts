@@ -10,10 +10,11 @@
  *  - Errore temporaneo: nuovo tentativo con attesa crescente finché restano tentativi; poi
  *    FAILED senza consumare crediti (BQ-02: nessuna anteprima inventata, il disegno resta
  *    valido). Contenuto rifiutato o richiesta non valida: FAILED subito (ripetere non serve).
- *  - Anteprima esatta (ADR-034): la foto parte dal boceto; un modello di visione ricontrolla i
- *    numeri, con un nuovo tentativo se non coincidono. Se nemmeno il secondo coincide il job
- *    finisce FAILED con `count_mismatch` e nessun credito: un'immagine con numeri sbagliati non
- *    si mostra mai come fedele (il boceto, esatto, resta visibile nel Diseñador).
+ *  - Anteprima esatta (ADR-034): la foto nasce dalle foto dei fiori del catalogo (v9; fino alla
+ *    v8 dal boceto); un modello di visione ricontrolla i numeri, con un nuovo tentativo se non
+ *    coincidono. Se nemmeno il secondo coincide il job finisce FAILED con `count_mismatch` e
+ *    nessun credito: un'immagine con numeri sbagliati non si mostra mai come fedele (il boceto,
+ *    esatto, resta visibile nel Diseñador).
  */
 import { setTimeout as delay } from 'node:timers/promises';
 import { getDb, withTenantContext, type Prisma } from '@floral/db';

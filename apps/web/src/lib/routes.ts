@@ -307,7 +307,13 @@ export function tenantRoutes(slug: string) {
       /** Boceto del disegno: `version` cambia con il boceto, quindi la cache del browser è sicura. */
       sketch: (configurationId: string, version: string | number) =>
         withQuery(`${builder}/${segment(configurationId)}/sketch`, { v: version }),
-      preview: (jobId: string) => `${builder}/previews/${segment(jobId)}`,
+      /** Un'immagine dell'IA: `thumb` per gli elenchi (ADR-098), `download` per scaricarla. */
+      preview: (jobId: string, size: ReferencePhotoSize | 'download' = 'full') =>
+        size === 'download'
+          ? withQuery(`${builder}/previews/${segment(jobId)}`, { download: 1 })
+          : sized(`${builder}/previews/${segment(jobId)}`, size),
+      /** «Tutte le versioni» del disegno (ADR-098). */
+      versions: (configurationId: string) => `${builder}/${segment(configurationId)}/versions`,
       references: `${builder}/references`,
       referencePhoto: (referenceId: string, size: ReferencePhotoSize = 'full') =>
         sized(`${builder}/references/${segment(referenceId)}`, size),

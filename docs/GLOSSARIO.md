@@ -82,6 +82,11 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
   consegne degli abbonamenti già in programma contano come ordini.
 - **Revisione e recap:** a fine blocco si ricontrolla tutto, si corregge quello che si trova e si
   scrive il riassunto per il founder.
+- **Elenco fisso:** i controlli che ripasso a mano a ogni revisione, oltre a quella automatica:
+  isolamento A↔B, permessi, doppi invii, testi nelle tre lingue, 320 px, email, registro senza dati
+  personali, documenti allineati.
+- **Prova di mutazione:** per essere sicuri che un test controlli davvero un errore corretto, si
+  toglie apposta la correzione e si guarda il test fallire; poi la correzione torna al suo posto.
 - **Stripe:** il servizio che fa pagare con la carta; lo useremo per l'abbonamento delle fiorerie a
   Gardelia. Ha una **modalità di prova**, con carte finte e nessun soldo vero: serve un conto Stripe
   del founder per le sue chiavi di prova.

@@ -23,6 +23,7 @@ import {
   parseCarePriceSnapshot,
   parseSubscriptionTerms,
   reviewAuthorLabel,
+  toContainerShape,
   toCsv,
   todayInTimeZone,
   type CsvColumn,
@@ -647,6 +648,16 @@ export async function exportTenantData(
         },
         { header: 'Colores', value: (r) => r.colors.join(', ') },
         { header: 'Etiquetas', value: (r) => r.tags.join(', ') },
+        // Misure e forma del contenitore nel boceto (ADR-098; vuota = dal nome).
+        { header: 'Alto (cm)', value: (r) => r.heightCm, numeric: true },
+        { header: 'Ancho (cm)', value: (r) => r.widthCm, numeric: true },
+        {
+          header: 'Forma del contenedor',
+          value: (r) => {
+            const shape = toContainerShape(r.containerShape);
+            return shape ? LABELS.containerShape[shape] : null;
+          },
+        },
         // ADR-081: tempo di preparazione, proveedor habitual, durata e raggio dei servizi.
         { header: 'Tiempo de preparación (min)', value: (r) => r.prepMinutes, numeric: true },
         { header: 'proveedor_id', value: (r) => r.supplierId },

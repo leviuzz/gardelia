@@ -80,6 +80,9 @@ export type ConflictReason =
   | 'builder_configuration_archived'
   | 'builder_configuration_outdated'
   | 'builder_configuration_in_use'
+  // Copertina del disegno (ADR-098): la foto vera non c'è; l'immagine non è della composizione di oggi.
+  | 'builder_cover_no_photo'
+  | 'builder_cover_outdated'
   | 'ai_preview_in_progress'
   | 'ai_unavailable'
   | 'ai_quota_exhausted'

@@ -253,7 +253,9 @@
       "quote_email_limit": "Ya enviaste esta cotización por correo 5 veces.",
       "quote_email_too_soon": "Acabas de enviarla: espera 10 minutos para volver a enviarla.",
       "quote_email_failed": "El correo no salió. Inténtalo de nuevo en un momento.",
-      "quote_valid_until_passed": "La fecha «Válida hasta» ya pasó: cámbiala antes de enviar la cotización."
+      "quote_valid_until_passed": "La fecha «Válida hasta» ya pasó: cámbiala antes de enviar la cotización.",
+      "builder_cover_no_photo": "Este diseño ya no tiene foto del ramo: súbela de nuevo para usarla como portada.",
+      "builder_cover_outdated": "Esta imagen es de una composición anterior: elige una imagen de las flores de ahora."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -1652,7 +1654,8 @@
       "photo_added": "{actor} subió la foto del ramo «{name}»",
       "photo_removed": "{actor} quitó la foto del ramo «{name}»",
       "style_reference_added": "{actor} agregó una foto a «Mis ramos»",
-      "style_reference_archived": "{actor} quitó una foto de «Mis ramos»"
+      "style_reference_archived": "{actor} quitó una foto de «Mis ramos»",
+      "cover_set": "{actor} cambió la portada del diseño «{name}»"
     },
     "ai": {
       "preview_requested": "{actor} pidió una vista previa con IA"
@@ -1937,7 +1940,10 @@
       "serviceRadius": "Hasta cuántos km lo haces",
       "serviceRadiusHint": "En línea recta desde tu florería. Si un pedido queda más lejos, te avisamos.",
       "occasions": "Ocasiones",
-      "occasionsHint": "Ayudan a encontrarlo en tu tienda en línea y en la búsqueda de Gardelia."
+      "occasionsHint": "Ayudan a encontrarlo en tu tienda en línea y en la búsqueda de Gardelia.",
+      "containerShape": "Forma",
+      "containerShapeHint": "Así se dibuja en el boceto del Diseñador. Con alto y ancho, también sus proporciones.",
+      "containerShapeAuto": "Según el nombre: {shape}"
     },
     "wizard": {
       "stepWhat": "Qué es",
@@ -2108,6 +2114,12 @@
       "withdraw": "Quitar de «Diseña tu ramo»",
       "priceVisible": "Tus clientes verán el precio por pieza.",
       "settingsLink": "Ajustes de «Diseña tu ramo»"
+    },
+    "containerShapes": {
+      "VASE": "Florero",
+      "BOX": "Caja",
+      "BASKET": "Canasta",
+      "POT": "Maceta"
     }
   },
   "recipe": {
@@ -4002,25 +4014,55 @@
       "anotherFailed": "No se pudo generar otra versión: sigue la anterior y no se descontó ningún crédito.",
       "credits": "{count, plural, one {Te queda # crédito} other {Te quedan # créditos}}",
       "creditsEmpty": "No tienes créditos para generar vistas previas.",
-      "creditsWhatsapp": "Comprar créditos por WhatsApp"
+      "creditsWhatsapp": "Comprar créditos por WhatsApp",
+      "sketchHeight": "Alto aprox. {cm} cm"
     },
     "photo": {
       "choose": "¿Cómo quieres la foto del ramo?",
       "tabAi": "Foto con IA",
       "tabOwn": "Tu foto",
-      "ownIntro": "Sube una foto de este ramo hecho por tu florería: aparece en las cotizaciones en lugar de la foto con IA.",
+      "ownIntro": "Sube una foto de este ramo hecho por tu florería: será la portada del diseño en las cotizaciones, salvo que elijas otra.",
       "file": "Foto del ramo",
       "fileHint": "JPG, PNG o WEBP. Se reduce antes de enviarla.",
       "addToReferences": "Agregarla también a «Mis ramos». Confirmo que es un ramo hecho por mi florería y autorizo usarla como referencia de estilo para las vistas previas con IA.",
       "upload": "Subir foto",
       "cancel": "Cancelar",
       "alt": "Foto del ramo «{name}»",
-      "inQuotes": "Esta foto aparece en las cotizaciones nuevas de este diseño, en lugar de la foto con IA.",
+      "inQuotes": "Es la portada: aparece en las cotizaciones nuevas de este diseño.",
       "change": "Cambiar foto",
       "remove": "Quitar foto",
       "removeTitle": "¿Quitar la foto de este diseño?",
       "removeBody": "Las cotizaciones que ya la tienen la conservan.",
-      "removed": "Foto quitada"
+      "removed": "Foto quitada",
+      "allVersions": "Todas las versiones",
+      "notCover": "Las cotizaciones nuevas llevan la portada elegida. Para usar esta foto, toca «Usar como portada»."
+    },
+    "cover": {
+      "badge": "Portada",
+      "badgeAuto": "Portada automática",
+      "use": "Usar como portada",
+      "reset": "Volver a automática",
+      "chosen": "Portada elegida",
+      "resetDone": "La portada vuelve a ser automática"
+    },
+    "versions": {
+      "title": "Todas las versiones",
+      "subtitle": "Las imágenes del diseño «{name}», de la más nueva a la más antigua.",
+      "back": "Volver al diseño",
+      "photoTitle": "Tu foto del ramo",
+      "imagesTitle": "Imágenes con IA",
+      "emptyTitle": "Todavía no hay imágenes con IA",
+      "emptyBody": "Las imágenes de este diseño aparecen aquí. Créalas en el paso «Foto».",
+      "exactVerified": "Exacta · conteo verificado",
+      "exact": "Exacta",
+      "prompt": "Descrita con palabras",
+      "previous": "Composición anterior",
+      "previousHint": "Una imagen de una composición anterior (antes de cambiar las flores) no se puede usar como portada.",
+      "simulated": "Simulación",
+      "alt": "Imagen del diseño «{name}» del {date}",
+      "open": "Abrir",
+      "download": "Descargar",
+      "more": "Aquí están las últimas {count} imágenes."
     }
   },
   "photos": {

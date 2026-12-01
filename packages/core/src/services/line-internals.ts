@@ -24,7 +24,7 @@ import {
 } from '@floral/domain';
 import type { TenantContext } from '../context';
 import { ConflictError, ValidationError } from '../errors';
-import { currentPreviewJobId } from './ai-previews';
+import { designCoverTx } from './design-covers';
 import {
   laborFee,
   loadComponents,
@@ -261,8 +261,10 @@ export function customLineDraft(input: {
 
 /**
  * Ramo composto nel Diseñador: prezzo ricalcolato ADESSO dal catalogo, distinta esatta nello
- * snapshot, immagine del ramo se già generata e foto vera se caricata. `null` se il disegno non c'è (o è archiviato);
- * `builder_configuration_outdated` se il catalogo è cambiato e il disegno non è più valido.
+ * snapshot e la copertina del disegno (ADR-098: la foto vera o un'immagine dell'IA, quella scelta
+ * o automatica), che resta con la riga anche se poi il disegno cambia. `null` se il disegno non
+ * c'è (o è archiviato); `builder_configuration_outdated` se il catalogo è cambiato e il disegno non
+ * è più valido.
  */
 export async function configurationLineDraft(
   tx: TransactionClient,
@@ -293,10 +295,7 @@ export async function configurationLineDraft(
     throw error;
   }
   const pricing = priceComponents(components, await laborFee(tx, ctx));
-  const ownPhoto = await tx.bouquetPhoto.findFirst({
-    where: { tenantId: ctx.tenantId, configurationId: config.id, status: 'ACTIVE' },
-    select: { id: true },
-  });
+  const cover = await designCoverTx(tx, ctx, config.id);
 
   const snapshot = {
     version: 1,
@@ -332,9 +331,9 @@ export async function configurationLineDraft(
     kind: 'BUILDER',
     catalogItemId: null,
     bouquetConfigurationId: config.id,
-    // L'immagine resta con la riga anche se poi il disegno cambia (ADR-035).
-    previewJobId: await currentPreviewJobId(tx, ctx, config.id),
-    bouquetPhotoId: ownPhoto?.id ?? null,
+    // Solo la copertina; resta con la riga anche se poi il disegno cambia (ADR-035, ADR-098).
+    previewJobId: cover?.kind === 'AI' ? cover.jobId : null,
+    bouquetPhotoId: cover?.kind === 'PHOTO' ? cover.photoId : null,
     description: config.name,
     unitPriceMinor: pricing.totalMinor,
     // Costo dei materiali: l'armado è un ricavo del fiorista, non un costo stimato.

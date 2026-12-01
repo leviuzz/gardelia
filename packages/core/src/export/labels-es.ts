@@ -42,6 +42,7 @@ import {
   formatTimeOfDay,
   parseServiceRequestAnswers,
   type CareChargeStatus,
+  type ContainerShape,
   type EventType,
   type ServiceDeclineReason,
   type ServiceRequestStatus,
@@ -81,6 +82,13 @@ export const LABELS = {
     SERVICE: 'Servicio',
     SERVICE_ADDON: 'Complemento de servicio',
   } satisfies Record<CatalogItemType, string>,
+  // Contenitori (ADR-098): la forma con cui il boceto li disegna.
+  containerShape: {
+    VASE: 'Florero',
+    BOX: 'Caja',
+    BASKET: 'Canasta',
+    POT: 'Maceta',
+  } satisfies Record<ContainerShape, string>,
   unit: { STEM: 'tallo', BUNCH: 'manojo', PIECE: 'pieza', SERVICE: 'servicio' } satisfies Record<
     SaleUnit,
     string

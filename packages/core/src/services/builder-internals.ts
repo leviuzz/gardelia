@@ -32,6 +32,10 @@ export const componentSelect = {
   colors: true,
   status: true,
   isBuilderEnabled: true,
+  // Contenitori (ADR-098): la forma e le misure per il boceto.
+  containerShape: true,
+  widthCm: true,
+  heightCm: true,
 } satisfies Prisma.CatalogItemSelect;
 
 export type ComponentItem = Prisma.CatalogItemGetPayload<{ select: typeof componentSelect }>;
@@ -53,6 +57,12 @@ export interface PricedComponent {
   readonly color: string | null;
 }
 
+export interface ComponentLine {
+  readonly catalogItemId: string;
+  readonly quantity: number;
+  readonly color?: string | null;
+}
+
 /**
  * Rilegge dal DB del tenant gli articoli richiesti, verifica che siano utilizzabili e
  * applica le regole di composizione. Gli ID di altri tenant semplicemente non esistono.
@@ -60,17 +70,23 @@ export interface PricedComponent {
 export async function loadComponents(
   tx: TransactionClient,
   ctx: TenantContext,
-  lines: readonly {
-    readonly catalogItemId: string;
-    readonly quantity: number;
-    readonly color?: string | null;
-  }[],
+  lines: readonly ComponentLine[],
 ): Promise<PricedComponent[]> {
   const items = await tx.catalogItem.findMany({
     where: { tenantId: ctx.tenantId, id: { in: lines.map((line) => line.catalogItemId) } },
     select: componentSelect,
   });
-  const byId = new Map(items.map((item) => [item.id, item]));
+  return componentsOf(lines, new Map(items.map((item) => [item.id, item])));
+}
+
+/**
+ * Le regole di `loadComponents` sugli articoli già letti dal tenant (per esempio per tutti i
+ * disegni di una pagina dell'elenco insieme). `ValidationError` se il ramo non vale più.
+ */
+export function componentsOf(
+  lines: readonly ComponentLine[],
+  byId: ReadonlyMap<string, ComponentItem>,
+): PricedComponent[] {
   const components = lines.map((line) => {
     const item = byId.get(line.catalogItemId);
     const role = item ? builderRoleOf(item.type) : null;

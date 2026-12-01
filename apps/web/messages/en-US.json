@@ -253,7 +253,9 @@
       "quote_email_limit": "You’ve already emailed this quote 5 times.",
       "quote_email_too_soon": "You just sent it: wait 10 minutes to send it again.",
       "quote_email_failed": "The email didn’t go out. Try again in a moment.",
-      "quote_valid_until_passed": "The “Valid until” date has passed: change it before sending the quote."
+      "quote_valid_until_passed": "The “Valid until” date has passed: change it before sending the quote.",
+      "builder_cover_no_photo": "This design no longer has a bouquet photo: upload it again to use it as the cover.",
+      "builder_cover_outdated": "This image is from an earlier composition: choose an image of the current flowers."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -1652,7 +1654,8 @@
       "photo_added": "{actor} uploaded the photo of the bouquet “{name}”",
       "photo_removed": "{actor} removed the photo of the bouquet “{name}”",
       "style_reference_added": "{actor} added a photo to “My bouquets”",
-      "style_reference_archived": "{actor} removed a photo from “My bouquets”"
+      "style_reference_archived": "{actor} removed a photo from “My bouquets”",
+      "cover_set": "{actor} changed the cover of the design «{name}»"
     },
     "ai": {
       "preview_requested": "{actor} requested an AI preview"
@@ -1937,7 +1940,10 @@
       "serviceRadius": "How far you go (km)",
       "serviceRadiusHint": "Straight-line distance from your shop. We'll warn you if an order is farther.",
       "occasions": "Occasions",
-      "occasionsHint": "They help buyers find it in your online shop and in Gardelia’s search."
+      "occasionsHint": "They help buyers find it in your online shop and in Gardelia’s search.",
+      "containerShape": "Shape",
+      "containerShapeHint": "How it’s drawn in the designer’s sketch. With height and width, also its proportions.",
+      "containerShapeAuto": "From the name: {shape}"
     },
     "wizard": {
       "stepWhat": "What it is",
@@ -2108,6 +2114,12 @@
       "withdraw": "Remove from «Design your bouquet»",
       "priceVisible": "Customers will see the price per piece.",
       "settingsLink": "«Design your bouquet» settings"
+    },
+    "containerShapes": {
+      "VASE": "Vase",
+      "BOX": "Box",
+      "BASKET": "Basket",
+      "POT": "Pot"
     }
   },
   "recipe": {
@@ -4002,25 +4014,55 @@
       "anotherFailed": "Another version couldn’t be generated: the previous one stays and no credit was used.",
       "credits": "{count, plural, one {# credit left} other {# credits left}}",
       "creditsEmpty": "You have no credits to generate previews.",
-      "creditsWhatsapp": "Buy credits on WhatsApp"
+      "creditsWhatsapp": "Buy credits on WhatsApp",
+      "sketchHeight": "About {cm} cm tall"
     },
     "photo": {
       "choose": "How do you want the bouquet photo?",
       "tabAi": "AI photo",
       "tabOwn": "Your photo",
-      "ownIntro": "Upload a photo of this bouquet made by your shop: it appears in quotes instead of the AI photo.",
+      "ownIntro": "Upload a photo of this bouquet made by your shop: it becomes the design’s cover in quotes, unless you choose another.",
       "file": "Bouquet photo",
       "fileHint": "JPG, PNG or WEBP. It’s reduced before sending.",
       "addToReferences": "Also add it to “My bouquets”. I confirm it’s a bouquet made by my shop and I allow it to be used as a style reference for AI previews.",
       "upload": "Upload photo",
       "cancel": "Cancel",
       "alt": "Photo of the bouquet “{name}”",
-      "inQuotes": "This photo appears in new quotes for this design, instead of the AI photo.",
+      "inQuotes": "It’s the cover: it appears in new quotes for this design.",
       "change": "Change photo",
       "remove": "Remove photo",
       "removeTitle": "Remove the photo from this design?",
       "removeBody": "Quotes that already have it keep it.",
-      "removed": "Photo removed"
+      "removed": "Photo removed",
+      "allVersions": "All versions",
+      "notCover": "New quotes use the chosen cover. To use this photo, tap “Use as cover”."
+    },
+    "cover": {
+      "badge": "Cover",
+      "badgeAuto": "Automatic cover",
+      "use": "Use as cover",
+      "reset": "Back to automatic",
+      "chosen": "Cover chosen",
+      "resetDone": "The cover is automatic again"
+    },
+    "versions": {
+      "title": "All versions",
+      "subtitle": "The images of the design “{name}”, newest first.",
+      "back": "Back to the design",
+      "photoTitle": "Your bouquet photo",
+      "imagesTitle": "AI images",
+      "emptyTitle": "No AI images yet",
+      "emptyBody": "This design’s images appear here. Create them in the “Photo” step.",
+      "exactVerified": "Exact · count checked",
+      "exact": "Exact",
+      "prompt": "From a description",
+      "previous": "Earlier composition",
+      "previousHint": "An image of an earlier composition (before the flowers changed) can’t be the cover.",
+      "simulated": "Simulation",
+      "alt": "Image of the design “{name}” from {date}",
+      "open": "Open",
+      "download": "Download",
+      "more": "Showing the latest {count} images."
     }
   },
   "photos": {

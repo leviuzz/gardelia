@@ -62,6 +62,17 @@ export type BuilderStyle = (typeof BUILDER_STYLES)[number];
 export const BUILDER_SIZES = ['SMALL', 'MEDIUM', 'LARGE', 'EXTRA_LARGE'] as const;
 export type BuilderSize = (typeof BUILDER_SIZES)[number];
 
+/**
+ * Altezza indicativa di ogni misura (cm): la stessa del prompt (`SIZE_TEXT`) e la scritta «Alto
+ * aprox.» sotto il boceto (ADR-098).
+ */
+export const BOUQUET_SIZE_HEIGHT_CM: Readonly<Record<BuilderSize, number>> = {
+  SMALL: 25,
+  MEDIUM: 35,
+  LARGE: 45,
+  EXTRA_LARGE: 60,
+};
+
 export const BUILDER_LIMITS = {
   lines: 30,
   quantityMax: 300,

@@ -20,10 +20,12 @@ import {
   CATALOG_OCCASIONS,
   CATALOG_ITEM_TYPES,
   CATALOG_LIMITS,
+  CONTAINER_SHAPES,
   DEFAULT_UNIT_BY_TYPE,
   SERVICE_DURATION_OPTIONS,
   allowsPhotos,
   canShowOnline,
+  containerShapeOf,
   hasSupplier,
   isBuilderComponentType,
   isCanonicalLinkable,
@@ -64,6 +66,8 @@ export interface ItemFormDefaults {
   readonly prepMinutes: string;
   readonly heightCm: string;
   readonly widthCm: string;
+  /** Contenitori (ADR-098): la forma nel boceto; '' = la dice il nome. */
+  readonly containerShape: string;
   /** Proveedor habitual (ADR-081). */
   readonly supplierId: string;
   /** Servizi (ADR-081): durata in minuti e raggio in km. */
@@ -105,6 +109,7 @@ const EMPTY: ItemFormDefaults = {
   prepMinutes: '',
   heightCm: '',
   widthCm: '',
+  containerShape: '',
   supplierId: '',
   serviceDurationMinutes: '',
   serviceRadiusKm: '',
@@ -132,6 +137,7 @@ const STEP_FIELDS: readonly (readonly string[])[] = [
     'tags',
     'isBuilderEnabled',
     'prepMinutes',
+    'containerShape',
     'heightCm',
     'widthCm',
   ],
@@ -145,6 +151,7 @@ const MORE_FIELDS = [
   'tags',
   'isBuilderEnabled',
   'prepMinutes',
+  'containerShape',
   'heightCm',
   'widthCm',
 ];
@@ -187,6 +194,8 @@ export function ItemForm({
   const [type, setType] = useState<CatalogItemType>(defaults.type);
   const [saleUnit, setSaleUnit] = useState<SaleUnit>(defaults.saleUnit);
   const [productName, setProductName] = useState(defaults.name);
+  // La forma di un contenitore si legge da nome e varietà, come nel boceto (ADR-098).
+  const [productVariety, setProductVariety] = useState(defaults.variety);
   const err = (field: string) => fieldError(state, field);
 
   const wizard = mode === 'create';
@@ -360,6 +369,7 @@ export function ItemForm({
           {...controlProps('variety', err('variety'))}
           name="variety"
           defaultValue={defaults.variety}
+          onChange={(event) => setProductVariety(event.target.value)}
           placeholder={t('form.varietyPlaceholder')}
           maxLength={80}
         />
@@ -655,6 +665,35 @@ export function ItemForm({
           />
         </Field>
       )}
+      {type === 'CONTAINER' ? (
+        <Field
+          id="containerShape"
+          label={t('form.containerShape')}
+          hint={t('form.containerShapeHint')}
+          error={err('containerShape')}
+          className="sm:col-span-2"
+        >
+          <NativeSelect
+            {...controlProps('containerShape', err('containerShape'), true)}
+            name="containerShape"
+            defaultValue={defaults.containerShape}
+          >
+            {/* Vuota: la forma la dice il nome («Caja redonda» → Caja), se no florero. */}
+            <option value="">
+              {t('form.containerShapeAuto', {
+                shape: t(
+                  `containerShapes.${containerShapeOf({ name: productName, variety: productVariety })}`,
+                ),
+              })}
+            </option>
+            {CONTAINER_SHAPES.map((shape) => (
+              <option key={shape} value={shape}>
+                {t(`containerShapes.${shape}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      ) : null}
       <Field id="heightCm" label={t('form.heightCm')} error={err('heightCm')}>
         <Input
           {...controlProps('heightCm', err('heightCm'))}
