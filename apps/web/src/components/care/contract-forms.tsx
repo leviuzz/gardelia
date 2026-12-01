@@ -548,7 +548,7 @@ export function CareContractForm({
             </span>
           </label>
         ) : defaults.assistant ? (
-          <p className="text-sm text-warning" role="alert">
+          <p className="text-sm text-warning-foreground" role="alert">
             {t('assistantGone')}
           </p>
         ) : null}
@@ -1214,7 +1214,11 @@ export function CarePauseDialog({
             {skipped > 0 ? t('skipped', { count: skipped }) : t('noneSkipped')}
           </p>
           {extras > 0 ? (
-            <p className="text-sm text-warning" role="alert" data-testid="care-pause-extras">
+            <p
+              className="text-sm text-warning-foreground"
+              role="alert"
+              data-testid="care-pause-extras"
+            >
               {t('extras', { count: extras })}
             </p>
           ) : null}

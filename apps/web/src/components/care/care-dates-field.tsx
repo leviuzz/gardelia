@@ -177,9 +177,9 @@ export function CareDatesField({
         ) : (
           <fieldset className="grid gap-2">
             <legend className="text-sm font-medium">{t('slots')}</legend>
-            {found.closed ? <p className="text-sm text-warning">{t('closed')}</p> : null}
-            {found.used ? <p className="text-sm text-warning">{t('used')}</p> : null}
-            {found.paused ? <p className="text-sm text-warning">{t('paused')}</p> : null}
+            {found.closed ? <p className="text-sm text-warning-foreground">{t('closed')}</p> : null}
+            {found.used ? <p className="text-sm text-warning-foreground">{t('used')}</p> : null}
+            {found.paused ? <p className="text-sm text-warning-foreground">{t('paused')}</p> : null}
             {found.slots.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('noSlots')}</p>
             ) : (

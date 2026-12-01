@@ -27,6 +27,7 @@ import { platformWhatsappLink } from '@/lib/platform-contact';
 import { accountRoutes, appRoutes, platformRoutes, tenantRoutes } from '@/lib/routes';
 import { requireUser } from '@/lib/session';
 import { restoreShopAction } from './actions';
+import { Main } from '@/components/common/main';
 
 /**
  * Ingresso nell'app: nessuna fioreria → "Mi cuenta" per chi compra (ha già aperto il conto
@@ -56,7 +57,7 @@ export default async function AppIndexPage({ searchParams }: PageProps<'/app'>) 
   const contactLink =
     suspended.length > 0 ? platformWhatsappLink(t('onboarding.suspended.whatsappText')) : null;
   return (
-    <main className="mx-auto max-w-lg px-4 py-10">
+    <Main className="mx-auto max-w-lg px-4 py-10">
       <Logo />
       {platformAdmin ? (
         <Link
@@ -189,6 +190,6 @@ export default async function AppIndexPage({ searchParams }: PageProps<'/app'>) 
           {t('onboarding.createAnother')}
         </Link>
       </Button>
-    </main>
+    </Main>
   );
 }

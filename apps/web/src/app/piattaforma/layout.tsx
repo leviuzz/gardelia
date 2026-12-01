@@ -6,6 +6,7 @@ import { LanguageSwitcher } from '@/components/i18n/language-switcher';
 import { PlatformTabs } from '@/components/platform/platform-tabs';
 import { getPlatformAccess } from '@/lib/platform';
 import { appRoutes, platformRoutes } from '@/lib/routes';
+import { Main } from '@/components/common/main';
 
 /**
  * Cornice del pannello della piattaforma (ADR-099), come quella di «Seguridad» ma larga. NON
@@ -44,7 +45,7 @@ export default async function PlatformLayout({ children }: LayoutProps<'/piattaf
         </div>
         {access.kind === 'admin' ? <PlatformTabs tabs={tabs} label={t('tabs.label')} /> : null}
       </header>
-      <main className="mx-auto max-w-5xl px-4 pt-6 pb-16">{children}</main>
+      <Main className="mx-auto max-w-5xl px-4 pt-6 pb-16">{children}</Main>
     </div>
   );
 }

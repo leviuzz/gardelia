@@ -30,6 +30,8 @@
   --success: oklch(0.52 0.12 152);
   --success-soft: oklch(0.95 0.04 152);
   --warning: oklch(0.6 0.13 70);
+  /* Il testo d'avviso: `--warning` va per icone e stelle (3:1), un testo vuole 4.5:1 (ADR-101). */
+  --warning-foreground: oklch(0.45 0.1 65);
   --warning-soft: oklch(0.96 0.05 85);
   --danger-soft: oklch(0.95 0.03 25);
   --info-soft: oklch(0.95 0.025 240);
@@ -64,6 +66,7 @@
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-warning-soft: var(--warning-soft);
   --color-danger-soft: var(--danger-soft);
   --color-info-soft: var(--info-soft);

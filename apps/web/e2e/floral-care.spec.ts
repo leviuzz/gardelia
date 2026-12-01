@@ -278,7 +278,8 @@ test.describe('Floral Care: la visita dal telefono', () => {
 
     await phone.getByTestId('care-photo-gallery').setInputFiles('e2e/fixtures/ramo.jpg');
     await expect(phone.getByText('Se subió 1 foto')).toBeVisible();
-    await expect(phone.getByRole('img', { name: 'Foto de la visita' })).toBeVisible();
+    // Ogni foto ha il suo testo per i lettori di schermo, con il numero (ADR-101).
+    await expect(phone.getByRole('img', { name: /^Foto \d+ de \d+ de la visita$/ })).toBeVisible();
 
     await phone
       .locator('#visit-note')
@@ -308,7 +309,7 @@ test.describe('Floral Care: la visita dal telefono', () => {
       visitor.getByRole('heading', { level: 1, name: 'Reporte de tu visita' }),
     ).toBeVisible();
     await expect(visitor.getByText(/hojas amarillas/)).toBeVisible();
-    await expect(visitor.getByRole('img', { name: 'Foto de la visita' }).first()).toBeVisible();
+    await expect(visitor.getByRole('img', { name: /foto \d+ de \d+/i }).first()).toBeVisible();
     await expect(visitor.getByText(request)).toHaveCount(0);
     await anonymous.close();
     await staffContext.close();

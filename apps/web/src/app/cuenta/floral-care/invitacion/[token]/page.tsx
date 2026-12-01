@@ -51,7 +51,7 @@ export default async function CarePortalInvitePage({
     return (
       <Card className="mx-auto max-w-md">
         <CardHeader>
-          <CardTitle>{t('account.care.invite.invalidTitle')}</CardTitle>
+          <CardTitle as="h1">{t('account.care.invite.invalidTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
           <Alert variant={status === 'ACCEPTED' ? 'info' : 'destructive'}>
@@ -134,7 +134,7 @@ export default async function CarePortalInvitePage({
   return (
     <Card className="mx-auto max-w-md" data-testid="care-portal-invite">
       <CardHeader>
-        <CardTitle>{t('account.care.invite.title', { shop: preview.shopName })}</CardTitle>
+        <CardTitle as="h1">{t('account.care.invite.title', { shop: preview.shopName })}</CardTitle>
       </CardHeader>
       <CardContent>
         {intro}

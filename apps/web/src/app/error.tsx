@@ -2,6 +2,7 @@
 
 import { ErrorState } from '@/components/common/error-state';
 import { buyerRoutes } from '@/lib/routes';
+import { Main } from '@/components/common/main';
 
 /**
  * Errore di una pagina senza un'area sua (home, ricerca, link pubblici): nessun dettaglio tecnico,
@@ -15,8 +16,8 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   return (
-    <main className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center px-4">
+    <Main className="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center px-4">
       <ErrorState error={error} reset={reset} homeHref={buyerRoutes.home} body="errorBody" />
-    </main>
+    </Main>
   );
 }

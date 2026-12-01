@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
 import { LanguageSwitcher } from '@/components/i18n/language-switcher';
+import { Main } from '@/components/common/main';
 
 /** Cornice della sicurezza del conto (ADR-077): vale per fioristi e per chi compra. */
 export default function SecurityLayout({ children }: LayoutProps<'/seguridad'>) {
@@ -12,7 +13,7 @@ export default function SecurityLayout({ children }: LayoutProps<'/seguridad'>) 
         </Link>
         <LanguageSwitcher />
       </header>
-      <main className="mx-auto max-w-2xl px-4 pt-6 pb-10">{children}</main>
+      <Main className="mx-auto max-w-2xl px-4 pt-6 pb-10">{children}</Main>
     </div>
   );
 }

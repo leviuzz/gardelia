@@ -30,7 +30,7 @@ export default async function ConfirmDeletePage({ searchParams }: PageProps<'/cu
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('confirmTitle')}</CardTitle>
+        <CardTitle as="h1">{t('confirmTitle')}</CardTitle>
         <CardDescription>{t('confirmBody')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

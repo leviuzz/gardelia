@@ -9,6 +9,7 @@ import { LanguageSwitcher } from '@/components/i18n/language-switcher';
 import { requireUser } from '@/lib/session';
 import { createTenantAction } from './actions';
 import { OnboardingForm } from './onboarding-form';
+import { Main } from '@/components/common/main';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('onboarding');
@@ -28,7 +29,7 @@ export default async function OnboardingPage() {
         </Link>
         <LanguageSwitcher />
       </header>
-      <main className="mx-auto max-w-2xl px-4 pt-6 pb-16">
+      <Main className="mx-auto max-w-2xl px-4 pt-6 pb-16">
         <h1 className="font-display text-3xl font-semibold tracking-tight">
           {t('onboarding.title')}
         </h1>
@@ -42,7 +43,7 @@ export default async function OnboardingPage() {
             defaultContactEmail={user.email}
           />
         </PlacesConfigProvider>
-      </main>
+      </Main>
     </div>
   );
 }

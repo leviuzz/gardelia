@@ -24,9 +24,18 @@ export function CardHeader({ className, ...props }: React.ComponentProps<'div'>)
   );
 }
 
-export function CardTitle({ className, ...props }: React.ComponentProps<'h3'>) {
+/**
+ * Il titolo di una scheda è un `h2` (ADR-101): le schede stanno sotto l'`h1` della pagina, e un `h3`
+ * faceva saltare un livello ai lettori di schermo. `as` per una scheda dentro una sezione con il suo
+ * `h2` (`h3`) o per la scheda che è tutta la pagina (`h1`).
+ */
+export function CardTitle({
+  as: Heading = 'h2',
+  className,
+  ...props
+}: React.ComponentProps<'h2'> & { readonly as?: 'h1' | 'h2' | 'h3' }) {
   return (
-    <h3
+    <Heading
       data-slot="card-title"
       className={cn('leading-tight font-semibold', className)}
       {...props}

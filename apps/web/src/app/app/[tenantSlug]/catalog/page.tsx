@@ -379,10 +379,7 @@ export default async function CatalogPage({
                   <tr key={item.id} className="group transition-colors hover:bg-muted/30">
                     {result.canWrite ? <td className="w-10 py-3 pl-4">{select(item)}</td> : null}
                     <td className="px-4 py-3">
-                      <Link
-                        href={routes.catalog.item(item.id)}
-                        className="block focus-visible:outline-none"
-                      >
+                      <Link href={routes.catalog.item(item.id)} className="block rounded-sm">
                         <ItemName item={item} routes={routes} />
                       </Link>
                     </td>

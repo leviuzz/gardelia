@@ -7,6 +7,7 @@ import { SubmitButton } from '@/components/form/submit-button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { serverEnv } from '@/lib/env';
 import { unsubscribeAction } from './actions';
+import { Main } from '@/components/common/main';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -60,7 +61,7 @@ export default async function UnsubscribePage({ params }: PageProps<'/unsubscrib
 
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_at_top,oklch(0.95_0.025_150),transparent_60%)]">
-      <main className="mx-auto w-full max-w-md px-4 pt-12 pb-16">
+      <Main className="mx-auto w-full max-w-md px-4 pt-12 pb-16">
         <p className="mb-6 flex items-center gap-2 text-sm font-medium tracking-wide text-primary uppercase">
           <Flower2 className="size-4" aria-hidden="true" />
           {info?.shopName ?? BRAND.productName}
@@ -69,7 +70,7 @@ export default async function UnsubscribePage({ params }: PageProps<'/unsubscrib
         <p className="mt-6 text-center text-xs text-muted-foreground">
           {t('poweredBy', { brand: BRAND.productName })}
         </p>
-      </main>
+      </Main>
     </div>
   );
 }

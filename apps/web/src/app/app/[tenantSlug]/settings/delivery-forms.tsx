@@ -499,12 +499,15 @@ export function DeliveryClosuresEditor({
                 <span className="font-medium">{closure.rangeLabel}</span>
                 <span className="text-sm break-words text-muted-foreground">{closure.note}</span>
                 {closure.openOrders > 0 ? (
-                  <span className="text-sm text-warning">
+                  <span className="text-sm text-warning-foreground">
                     {t('closureOrders', { count: closure.openOrders })}
                   </span>
                 ) : null}
                 {closure.subscriptionDeliveries > 0 ? (
-                  <span className="text-sm text-warning" data-testid="closure-subscriptions">
+                  <span
+                    className="text-sm text-warning-foreground"
+                    data-testid="closure-subscriptions"
+                  >
                     {t('closureSubscriptions', { count: closure.subscriptionDeliveries })}
                   </span>
                 ) : null}

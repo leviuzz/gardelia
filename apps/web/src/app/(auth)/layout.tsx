@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
 import { LanguageSwitcher } from '@/components/i18n/language-switcher';
+import { Main } from '@/components/common/main';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -11,7 +12,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </Link>
         <LanguageSwitcher />
       </header>
-      <main className="mx-auto w-full max-w-md flex-1 px-4 pb-16">{children}</main>
+      <Main className="mx-auto w-full max-w-md flex-1 px-4 pb-16">{children}</Main>
     </div>
   );
 }

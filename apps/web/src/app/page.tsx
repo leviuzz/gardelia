@@ -19,6 +19,7 @@ import { serverEnv } from '@/lib/env';
 import { publicPageIndexing } from '@/lib/indexing';
 import { accountRoutes, buyerRoutes, withQuery } from '@/lib/routes';
 import { getSession } from '@/lib/session';
+import { Main } from '@/components/common/main';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('home');
@@ -61,7 +62,7 @@ export default async function BuyerHomePage() {
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_at_top,oklch(0.95_0.03_12),transparent_60%)]">
       <BuyerHeader />
-      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:pt-14">
+      <Main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:pt-14">
         <section className="max-w-2xl">
           <h1 className="font-display text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
             {t('title')}
@@ -191,7 +192,7 @@ export default async function BuyerHomePage() {
             <Link href={buyerRoutes.florists}>{t('floristCta')}</Link>
           </Button>
         </section>
-      </main>
+      </Main>
       <footer className="pb-8">
         <LegalLinks audience="buyer" />
       </footer>

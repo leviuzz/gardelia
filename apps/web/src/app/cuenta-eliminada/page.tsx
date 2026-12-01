@@ -6,6 +6,7 @@ import { Logo } from '@/components/brand/logo';
 import { LegalLinks } from '@/components/legal/legal-links';
 import { Button } from '@/components/ui/button';
 import { buyerRoutes } from '@/lib/routes';
+import { Main } from '@/components/common/main';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('account.privacy');
@@ -22,7 +23,7 @@ export default async function AccountDeletedPage() {
           <Logo />
         </Link>
       </header>
-      <main className="mx-auto max-w-2xl px-4 pt-6 pb-10">
+      <Main className="mx-auto max-w-2xl px-4 pt-6 pb-10">
         <div className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm">
           <CircleCheck className="size-8 text-primary" aria-hidden="true" />
           <h1 className="font-display text-2xl font-semibold tracking-tight">
@@ -33,7 +34,7 @@ export default async function AccountDeletedPage() {
             <Link href={buyerRoutes.home}>{t('backHome')}</Link>
           </Button>
         </div>
-      </main>
+      </Main>
       <footer className="pb-8">
         <LegalLinks audience="buyer" />
       </footer>

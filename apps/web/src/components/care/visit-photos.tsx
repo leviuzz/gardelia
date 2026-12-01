@@ -136,12 +136,20 @@ export function VisitPhotos({
     <div className="grid gap-4">
       {photos.length > 0 ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {photos.map((photo) => (
+          {photos.map((photo, index) => (
             <li key={photo.id} className="relative overflow-hidden rounded-xl border bg-muted">
               <a href={photo.fullUrl} target="_blank" rel="noreferrer" className="block">
                 <PrivateImage
                   src={photo.thumbUrl}
-                  alt={photo.plantName ?? t('photoAlt')}
+                  alt={
+                    photo.plantName
+                      ? t('photoAltPlant', {
+                          plant: photo.plantName,
+                          index: index + 1,
+                          count: photos.length,
+                        })
+                      : t('photoAltNumbered', { index: index + 1, count: photos.length })
+                  }
                   className="aspect-square w-full object-cover"
                 />
               </a>

@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { BRAND } from '@floral/domain';
+import { MAIN_CONTENT_ID } from '@/components/common/main';
 import { NavigationProgress } from '@/components/common/navigation-progress';
 import { Toaster } from '@/components/ui/toaster';
 import { roboto } from './fonts';
@@ -28,9 +29,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Leggere gli header rende il rendering dinamico: necessario per il nonce del CSP (proxy.ts).
   await headers();
   const locale = await getLocale();
+  const t = await getTranslations('common');
   return (
     <html lang={locale} className={roboto.variable}>
       <body className="min-h-dvh">
+        {/* Il primo tasto Tab porta qui: chi usa la tastiera salta menu e intestazione (ADR-101). */}
+        <a
+          href={`#${MAIN_CONTENT_ID}`}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[110] focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring focus:outline-none"
+        >
+          {t('skipToContent')}
+        </a>
         <NextIntlClientProvider>
           {/* Il confine contiene solo la barra (legge l'indirizzo), mai la pagina: un notFound()
               della pagina risponde sempre 404 (ADR-101). */}

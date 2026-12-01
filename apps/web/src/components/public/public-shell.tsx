@@ -1,6 +1,7 @@
 import { Flower2, MessageCircle } from 'lucide-react';
 import { BRAND, whatsappLink } from '@floral/domain';
 import { Button } from '@/components/ui/button';
+import { Main } from '@/components/common/main';
 
 /**
  * Cornice delle pagine aperte dal cliente senza account (link pubblici, disiscrizione): nome
@@ -30,7 +31,7 @@ export function PublicShell({
 }) {
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_at_top,oklch(0.95_0.025_150),transparent_60%)]">
-      <main className="mx-auto w-full max-w-2xl px-4 pt-10 pb-16">
+      <Main className="mx-auto w-full max-w-2xl px-4 pt-10 pb-16">
         <p className="mb-6 flex items-center gap-2 text-sm font-medium tracking-wide text-primary uppercase">
           {logoSrc ? (
             // eslint-disable-next-line @next/next/no-img-element -- logo servito dall'app; il nome accanto basta.
@@ -61,7 +62,7 @@ export function PublicShell({
         ) : null}
         <p className="mt-6 text-center text-xs text-muted-foreground">{footer}</p>
         {legal ? <div className="mt-2">{legal}</div> : null}
-      </main>
+      </Main>
     </div>
   );
 }

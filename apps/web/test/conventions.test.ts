@@ -66,6 +66,22 @@ describe('convenzioni del web', () => {
     expect(root).toContain('<NavigationProgress />');
   });
 
+  it('la zona principale è sempre Main, la meta di «Saltar al contenido» (ADR-101)', () => {
+    // Un `<main>` scritto a mano non ha l'id del link del layout principale: da tastiera il salto
+    // non porterebbe da nessuna parte. Fa eccezione global-error.tsx, che ha il suo `<html>`.
+    const raw = sourceFiles(src).filter(
+      (file) =>
+        file.endsWith('.tsx') &&
+        !file.endsWith(join('components', 'common', 'main.tsx')) &&
+        !file.endsWith(join('app', 'global-error.tsx')) &&
+        /<main[\s>]/.test(read(file)),
+    );
+    expect(raw.map((file) => relative(src, file))).toEqual([]);
+    const root = read(join(src, 'app', 'layout.tsx'));
+    expect(root).toContain('href={`#${MAIN_CONTENT_ID}`}');
+    expect(read(join(src, 'components', 'common', 'main.tsx'))).toContain('id={MAIN_CONTENT_ID}');
+  });
+
   it('ogni server action della fioreria passa da runTenantAction (contesto per primo)', () => {
     const actionFiles = sourceFiles(join(src, 'app/app/[tenantSlug]')).filter((file) =>
       read(file).startsWith("'use server';"),
