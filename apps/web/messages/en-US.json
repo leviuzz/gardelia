@@ -2124,6 +2124,7 @@
       "offeredBadge": "Offered",
       "notOfferedBadge": "Not offered",
       "subtitle": "Your customers can choose it when they put together their own bouquet in your online store.",
+      "planMissing": "Your tier doesn’t include «Design your bouquet» (it comes with {plan}): your customers don’t see this item there. Here you can only remove it.",
       "problem": {
         "designer_item_type": "Only flowers, foliage, paper, vases and accessories can be offered.",
         "designer_item_archived": "It's archived: restore it to offer it.",
@@ -7206,6 +7207,8 @@
     "noDescription": "No description",
     "careNotReady": "To add it to your store, first save your rates and at least one visit slot.",
     "goToCare": "Go to Floral Care",
+    "weeklyNotIncluded": "«Weekly flowers» comes with {plan}, together with Floral Care: with your tier your customers don’t see it.",
+    "seePlan": "See my plan",
     "edit": "Edit",
     "publish": "Add to store",
     "unpublish": "Remove from store",

@@ -5744,6 +5744,31 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   «Fiori ogni settimana»; `billing.test.ts`; `storefront-designer-plan.test.ts` senza mock);
   testi (`plan-tier-texts.test.ts`); E2E `plan-tiers.spec.ts` a 320 px e il pannello
   (`platform-panel.spec.ts`).
+- **Revisione (01/12, rilettura del diff con gli angoli di `/code-review xhigh` e l'elenco fisso,
+  più l'E2E):** 6 punti corretti, ognuno con una prova:
+  1. il Catalogo offriva ancora «Offri in "Disegna il tuo ramo"» (scheda dell'articolo e azioni
+     insieme) con il solo Designer nel livello: nel Profesional «Attivo» il server rifiutava. Ora
+     decide `designerItemAccess` (dominio, con il suo test): con «Disegna il tuo ramo» si offre e si
+     toglie; senza, un articolo già offerto si può solo togliere, con l'avviso del livello; gli
+     altri non mostrano niente (E2E `plan-tiers.spec.ts`);
+  2. in Impostazioni → Negozio online → Servizi «Fiori ogni settimana» si poteva accendere senza
+     Floral Care nel livello (poi l'errore): ora l'avviso con il livello giusto e «Vedi il mio
+     piano», e «Pubblica» spento; se era già pubblicato si può solo togliere (E2E);
+  3. l'E2E del piano cercava «Incluido» in ogni riga d'elenco, e il confronto dei livelli ne
+     aggiunge altre: ora legge le righe delle funzioni; quello del Designer contava ancora 25
+     immagini del mese (ora 15 nel Profesional);
+  4. Impostazioni → Negozio online leggeva il livello da nominare anche quando «Disegna il tuo
+     ramo» c'è (5 letture insieme): ora solo quando manca.
+  5. (E2E a 320 px, c'era da ADR-101) con un nome di fioreria lungo la pagina scorreva di lato di
+     4 px: il testo nascosto ", Cambiar de florería" del selettore della fioreria (e quello del menu
+     del conto) è assoluto e usciva dal nome troncato. Ora il nome troncato è `relative` e lo
+     contiene;
+  6. (E2E) invitando l'ultimo utente del livello il modulo d'invito lascia il posto all'avviso
+     «Hai tutti gli utenti» e il messaggio «Invitación enviada» non compariva (era legato al
+     modulo): ora parte quando l'azione finisce (`useToastActionState`, ADR-022).
+- **Limite noto:** il blocco del cambio di livello conta contratti e abbonamenti senza un lock: un
+  contratto confermato nello stesso istante in cui il livello scende resta aperto (caso raro: si
+  termina a mano, o si rimette il livello).
 
 ## 3. Proposte da approvare
 

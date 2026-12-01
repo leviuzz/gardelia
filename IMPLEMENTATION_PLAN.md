@@ -1799,8 +1799,13 @@ founder il 26/11, in cinque passi come M3-1.
   filtro di «Fiori ogni settimana».
 - **PROPOSTO e DA VALIDARE:** in ADR-102, con le due domande al founder (il Premium al lancio;
   Floral Care e «Fiori ogni settimana» nel Profesional).
-- **Prossimo:** revisione minuziosa, controlli completi ed E2E completo, CI, staging, nota del
-  rilascio e recap; poi Stripe in modalità di prova quando c'è il conto del founder.
+- **Revisione (01/12):** 6 punti corretti, ognuno con una prova (l'elenco in ADR-102): il Catalogo
+  che offriva «Disegna il tuo ramo» fuori livello, «Fiori ogni settimana» pubblicabile senza Floral
+  Care, due E2E che leggevano le righe sbagliate, una lettura in più nelle Impostazioni del
+  negozio, il testo nascosto del selettore della fioreria che allargava la pagina a 320 px con un
+  nome lungo, il messaggio dell'invito perso con l'ultimo posto.
+- **Prossimo:** controlli completi ed E2E completo, CI, staging, nota del rilascio e recap; poi
+  Stripe in modalità di prova quando c'è il conto del founder.
 
 ### Rifinitura generale (01/12, ADR-101) — su staging
 

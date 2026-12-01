@@ -77,13 +77,14 @@ export default async function StoreSettingsPage({
   const { tenantSlug } = await params;
   const ctx = await getTenantContext(tenantSlug);
   if (!hasPermission(ctx, 'tenant:settings:update')) return <Forbidden />;
-  const [settings, featured, serviceSettings, designer, designerPlan] = await Promise.all([
+  const [settings, featured, serviceSettings, designer] = await Promise.all([
     getOnlineStoreSettings(ctx),
     listFeaturedItems(ctx),
     getStorefrontServicesSettings(ctx),
     getStoreDesignerSettings(ctx),
-    upgradePlanCode(ctx, 'storefrontDesigner'),
   ]);
+  // Il livello da nominare solo se «Disegna il tuo ramo» manca (una lettura in meno, ADR-102).
+  const designerPlan = designer.included ? null : await upgradePlanCode(ctx, 'storefrontDesigner');
   const services = {
     published: [...serviceSettings.presets, ...serviceSettings.custom].filter(
       (service) => service.isPublished,
@@ -343,7 +344,7 @@ export default async function StoreSettingsPage({
                 <CircleAlert aria-hidden="true" />
                 <AlertDescription>
                   {t('store.designer.planMissing', {
-                    plan: `${BRAND.productName} ${t(`plans.names.${designerPlan}`)}`,
+                    plan: `${BRAND.productName} ${t(`plans.names.${designerPlan ?? 'PREMIUM'}`)}`,
                   })}
                 </AlertDescription>
               </Alert>

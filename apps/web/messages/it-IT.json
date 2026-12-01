@@ -2124,6 +2124,7 @@
       "offeredBadge": "Offerto",
       "notOfferedBadge": "Non offerto",
       "subtitle": "I tuoi clienti possono sceglierlo quando compongono il loro ramo nel tuo negozio online.",
+      "planMissing": "Il tuo livello non include «Disegna il tuo ramo» (è nel {plan}): i clienti non vedono questo articolo lì. Qui puoi solo toglierlo.",
       "problem": {
         "designer_item_type": "Si offrono solo fiori, verde, carta, vasi e accessori.",
         "designer_item_archived": "È archiviato: ripristinalo per offrirlo.",
@@ -7206,6 +7207,8 @@
     "noDescription": "Senza descrizione",
     "careNotReady": "Per metterlo in vetrina salva prima le tariffe e almeno una fascia di visita.",
     "goToCare": "Vai a Floral Care",
+    "weeklyNotIncluded": "«Fiori ogni settimana» è incluso nel {plan}, insieme a Floral Care: con il tuo livello i clienti non lo vedono.",
+    "seePlan": "Vedi il mio piano",
     "edit": "Modifica",
     "publish": "Metti in vetrina",
     "unpublish": "Togli dalla vetrina",

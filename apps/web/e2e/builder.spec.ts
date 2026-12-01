@@ -126,7 +126,7 @@ test.describe('anteprima AI (provider simulato)', () => {
     browser,
   }) => {
     await saveDesign(page, `Girasoles IA ${Date.now()}`);
-    await expect(page.getByText(/Este mes: quedan \d+ de 25/)).toBeVisible();
+    await expect(page.getByText(/Este mes: quedan \d+ de 15/)).toBeVisible();
     const generate = page.getByRole('button', { name: 'Generar vista previa' });
     if (await generate.isVisible()) await generate.click();
     const image = page.getByRole('img', { name: /Vista previa ilustrativa del ramo/ });

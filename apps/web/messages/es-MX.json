@@ -2124,6 +2124,7 @@
       "offeredBadge": "Ofrecido",
       "notOfferedBadge": "No ofrecido",
       "subtitle": "Tus clientes pueden elegirlo al armar su propio ramo en tu tienda en línea.",
+      "planMissing": "Tu nivel no incluye «Diseña tu ramo» (viene en {plan}): tus clientes no ven este artículo ahí. Aquí solo puedes quitarlo.",
       "problem": {
         "designer_item_type": "Solo se ofrecen flores, follaje, papel, floreros y accesorios.",
         "designer_item_archived": "Está archivado: restáuralo para ofrecerlo.",
@@ -7206,6 +7207,8 @@
     "noDescription": "Sin descripción",
     "careNotReady": "Para ponerlo en tu tienda, primero guarda tus tarifas y al menos un horario de visita.",
     "goToCare": "Ir a Floral Care",
+    "weeklyNotIncluded": "«Flores cada semana» viene con {plan}, junto con Floral Care: con tu nivel tus clientes no lo ven.",
+    "seePlan": "Ver mi plan",
     "edit": "Editar",
     "publish": "Poner en la tienda",
     "unpublish": "Quitar de la tienda",

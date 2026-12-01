@@ -7,7 +7,7 @@ import {
   hasPermission,
   type StorefrontServiceDto,
 } from '@floral/core';
-import { STOREFRONT_SERVICE_LIMITS } from '@floral/domain';
+import { BRAND, STOREFRONT_SERVICE_LIMITS } from '@floral/domain';
 import { PrivateImage } from '@/components/common/private-image';
 import { ActionButton } from '@/components/form/action-button';
 import { Forbidden } from '@/components/forbidden';
@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { upgradePlanCode } from '@/lib/plan-tiers';
 import { tenantRoutes } from '@/lib/routes';
 import { storefrontServiceKey } from '@/lib/storefront-services';
 import { getTenantContext } from '@/lib/tenant';
@@ -41,6 +42,8 @@ export default async function StoreServicesPage({
   const ctx = await getTenantContext(tenantSlug);
   if (!hasPermission(ctx, 'tenant:settings:update')) return <Forbidden />;
   const settings = await getStorefrontServicesSettings(ctx);
+  // «Fiori ogni settimana» vuole Floral Care nel livello (ADR-102): il livello da nominare.
+  const weeklyPlan = settings.weeklyIncluded ? null : await upgradePlanCode(ctx, 'floralCare');
   const t = await getTranslations();
   const slug = ctx.tenantSlug;
   const routes = tenantRoutes(slug);
@@ -51,6 +54,9 @@ export default async function StoreServicesPage({
     const testKey = service.kind === 'CUSTOM' ? key : service.kind.toLowerCase();
     const name = service.name ?? t(`serviceNames.${service.kind}`);
     const careBlocked = service.kind === 'CARE' && !settings.careReady && !service.isPublished;
+    // Fuori dal livello si può solo togliere dalla vetrina (i clienti già non lo vedono).
+    const weeklyBlocked = service.kind === 'WEEKLY' && !settings.weeklyIncluded;
+    const publishBlocked = careBlocked || (weeklyBlocked && !service.isPublished);
     const photo = service.photos[0];
     return (
       <li
@@ -92,6 +98,21 @@ export default async function StoreServicesPage({
               </Link>
             </p>
           ) : null}
+          {weeklyBlocked ? (
+            <p className="mt-1 text-sm text-muted-foreground" data-testid="service-weekly-plan">
+              {t('storeServices.weeklyNotIncluded', {
+                plan: `${BRAND.productName} ${t(`plans.names.${weeklyPlan ?? 'PROFESSIONAL'}`)}`,
+              })}{' '}
+              {hasPermission(ctx, 'billing:read') ? (
+                <Link
+                  href={routes.settings.plan}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {t('storeServices.seePlan')}
+                </Link>
+              ) : null}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {move ? (
@@ -126,7 +147,7 @@ export default async function StoreServicesPage({
             action={setStorefrontServicePublishedAction.bind(null, slug, key, !service.isPublished)}
             variant={service.isPublished ? 'outline' : 'default'}
             size="sm"
-            disabled={careBlocked}
+            disabled={publishBlocked}
             icon={service.isPublished ? <EyeOff /> : <Eye />}
             data-testid={`service-toggle-${testKey}`}
           >

@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { fieldError, idleState, type ActionState } from '@/lib/action-state';
 import { preserveOnSubmit } from '@/lib/preserve-on-submit';
-import { useActionToast } from '@/lib/use-action-toast';
+import { useActionToast, useToastActionState } from '@/lib/use-action-toast';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -25,12 +25,9 @@ export function InviteForm({
 }) {
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, formAction] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await action(prev, formData);
-    if (result.status === 'success') formRef.current?.reset();
-    return result;
-  }, idleState);
-  useActionToast(state);
+  // Il messaggio parte quando l'azione finisce (ADR-022): con l'ultimo posto del livello il modulo
+  // lascia il posto all'avviso «Hai tutti gli utenti» e un effetto del modulo non arriverebbe mai.
+  const [state, formAction] = useToastActionState(action, () => formRef.current?.reset());
   const err = (field: string) => fieldError(state, field);
 
   return (

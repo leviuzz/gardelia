@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createProduct } from './support/catalog';
 import { uniqueEmail } from './support/mailbox';
 import { signUpWithNewShop } from './support/shop';
 import { runSystemSql } from './support/sql';
@@ -7,8 +8,9 @@ import { runSystemSql } from './support/sql';
  * I livelli del piano (D-23, ADR-102): un livello «Attivo» vale anche nella fase di prova. Una
  * fioreria nuova con l'Esencial vede il confronto, l'invito all'inventario «En Profesional» e il
  * Team pieno al secondo utente; passata al Profesional con un utente extra l'inventario si apre e
- * gli inviti tornano. Tutto a 320 px. Il livello si assegna con il SQL di prova: dal pannello lo
- * prova `platform-panel.spec.ts`.
+ * gli inviti tornano. «Fiori ogni settimana» non si pubblica senza Floral Care nel livello, e nel
+ * Profesional un articolo già in «Disegna il tuo ramo» si può solo togliere. Tutto a 320 px. Il
+ * livello si assegna con il SQL di prova: dal pannello lo prova `platform-panel.spec.ts`.
  */
 const PHONE = { width: 320, height: 720 };
 
@@ -22,8 +24,8 @@ async function expectNoSideScroll(page: Page): Promise<void> {
 /** Assegna un livello «Attivo» alla fioreria, come farebbe la piattaforma. */
 function assignPlan(slug: string, plan: string, extraUsers: number): void {
   runSystemSql(`
-    INSERT INTO "TenantSubscription" ("tenantId", "planId", status, source, "extraUsers", "updatedAt")
-    SELECT t.id, p.id, 'ACTIVE', 'MANUAL', ${extraUsers}, now()
+    INSERT INTO "TenantSubscription" (id, "tenantId", "planId", status, source, "extraUsers", "updatedAt")
+    SELECT gen_random_uuid(), t.id, p.id, 'ACTIVE', 'MANUAL', ${extraUsers}, now()
     FROM "Tenant" t, "SaasPlan" p
     WHERE t.slug = '${slug}' AND p.code = '${plan}'
     ON CONFLICT ("tenantId") DO UPDATE
@@ -87,6 +89,15 @@ test('i livelli del piano: Esencial, poi Profesional con un utente extra', async
   );
   await expectNoSideScroll(page);
 
+  // «Flores cada semana» vuole Floral Care nel livello: si spiega e non si pubblica.
+  await page.goto(`/app/${slug}/settings/store/services`);
+  const weekly = page.getByTestId('service-row-weekly');
+  await expect(weekly.getByTestId('service-weekly-plan')).toContainText(
+    '«Flores cada semana» viene con Gardelia Profesional',
+  );
+  await expect(page.getByTestId('service-toggle-weekly')).toBeDisabled();
+  await expectNoSideScroll(page);
+
   // Profesional con un utente extra: l'inventario si apre e si può invitare di nuovo.
   assignPlan(slug, 'PROFESSIONAL', 1);
   await page.goto(`/app/${slug}/inventory`);
@@ -97,6 +108,29 @@ test('i livelli del piano: Esencial, poi Profesional con un utente extra', async
     'Usuarios: 2 de 4 (las invitaciones pendientes cuentan).',
   );
   await expect(page.getByRole('button', { name: 'Enviar invitación' })).toBeVisible();
+  // «Diseña tu ramo» è del Premium: nel Profesional niente «Ofrecer»; uno già offerto si toglie.
+  await page.goto(`/app/${slug}/catalog/new`);
+  const flower = `Rosa del nivel ${stamp}`;
+  await createProduct(page, { name: flower, price: '35', colors: ['Rojo'] });
+  const itemId = runSystemSql(`SELECT id FROM "CatalogItem" WHERE "name" = '${flower}';`)
+    .trim()
+    .split('\n')
+    .pop();
+  expect(itemId).toMatch(/^[0-9a-f-]{36}$/);
+  await page.goto(`/app/${slug}/catalog/${itemId}`);
+  await expect(page.getByRole('heading', { level: 1, name: flower })).toBeVisible();
+  await expect(page.getByTestId('catalog-designer')).toHaveCount(0);
+  runSystemSql(`UPDATE "CatalogItem" SET "isDesignerOnline" = true WHERE id = '${itemId}';`);
+  await page.reload();
+  const designer = page.getByTestId('catalog-designer');
+  await expect(designer.getByTestId('catalog-designer-plan')).toContainText(
+    'Tu nivel no incluye «Diseña tu ramo» (viene en Gardelia Premium)',
+  );
+  await expect(designer.getByRole('button', { name: /^Ofrecer/ })).toHaveCount(0);
+  await designer.getByRole('button', { name: 'Quitar de «Diseña tu ramo»' }).click();
+  await expect(page.getByTestId('catalog-designer')).toHaveCount(0);
+  await expectNoSideScroll(page);
+
   await page.goto(`/app/${slug}/settings/plan`);
   await expect(page.getByTestId('current-plan')).toHaveText('Gardelia Profesional');
   await expect(page.getByTestId('plan-tier-PROFESSIONAL')).toContainText('Tu nivel');

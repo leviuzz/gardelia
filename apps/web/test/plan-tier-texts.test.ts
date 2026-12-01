@@ -80,6 +80,9 @@ describe('i testi dei livelli del piano', () => {
       'platform.shop.plan.extraUsersLabel',
       'platform.shop.plan.seats',
       'platform.shop.plan.seatsUnlimited',
+      'catalog.designer.planMissing',
+      'storeServices.weeklyNotIncluded',
+      'storeServices.seePlan',
     ]) {
       expect(has(messages, key), key).toBe(true);
     }

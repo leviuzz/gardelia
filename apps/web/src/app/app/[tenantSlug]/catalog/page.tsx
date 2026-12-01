@@ -10,6 +10,7 @@ import {
   CATALOG_ONLINE_FILTERS,
   canShowOnline,
   catalogListFiltersSchema,
+  designerItemAccess,
   isDesignerItemType,
 } from '@floral/domain';
 import { AvailabilityBadge } from '@/components/common/status-badges';
@@ -68,6 +69,10 @@ export default async function CatalogPage({
   ]);
   // «Disegna il tuo ramo» (M9-1) vive con il Designer di bouquet: senza, niente filtro né azioni.
   const designerAvailable = entitlements.bouquetBuilder;
+  // Offrire vuole «Disegna il tuo ramo» nel livello (ADR-102); togliere si può sempre.
+  const designerIncluded = entitlements.storefrontDesigner;
+  const designerAccess = (item: CatalogItemDto) =>
+    designerItemAccess({ ...entitlements, isDesignerOnline: item.isDesignerOnline });
   const t = await getTranslations('catalog');
   const routes = tenantRoutes(ctx.tenantSlug);
   const hasFilters = Boolean(
@@ -118,12 +123,13 @@ export default async function CatalogPage({
   );
 
   // «Disegna il tuo ramo» (M9-1): i componenti del Diseñador attivi, non le misure.
-  const canOffer = (item: CatalogItemDto) =>
-    result.canWrite &&
-    designerAvailable &&
-    isDesignerItemType(item.type) &&
-    item.status === 'ACTIVE' &&
-    item.sizeOf === null;
+  const canOffer = (item: CatalogItemDto) => {
+    if (!result.canWrite || !isDesignerItemType(item.type)) return false;
+    const access = designerAccess(item);
+    return access === 'manage'
+      ? item.status === 'ACTIVE' && item.sizeOf === null
+      : access === 'withdrawOnly';
+  };
   const designerBadge = (item: CatalogItemDto) =>
     designerAvailable && item.isDesignerOnline ? (
       <Badge variant="info" className="gap-1" data-testid="catalog-designer-badge">
@@ -283,7 +289,9 @@ export default async function CatalogPage({
           designerActions={
             designerAvailable
               ? {
-                  offer: setItemsInDesignerAction.bind(null, ctx.tenantSlug, true),
+                  offer: designerIncluded
+                    ? setItemsInDesignerAction.bind(null, ctx.tenantSlug, true)
+                    : undefined,
                   withdraw: setItemsInDesignerAction.bind(null, ctx.tenantSlug, false),
                 }
               : undefined

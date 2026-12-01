@@ -33,8 +33,10 @@ export function TenantSwitcher({
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
           <Store className="size-4" aria-hidden="true" />
         </span>
-        {/* Il nome per i lettori di schermo comincia con quello che si vede (ADR-101, WCAG 2.5.3). */}
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+        {/* Il nome per i lettori di schermo comincia con quello che si vede (ADR-101, WCAG 2.5.3).
+            `relative`: il testo nascosto (assoluto) resta dentro il nome troncato e non allarga
+            la pagina con un nome lungo. */}
+        <span className="relative min-w-0 flex-1 truncate text-sm font-semibold">
           {current.displayName}
           <span className="sr-only">{`, ${t('switchShop')}`}</span>
         </span>
