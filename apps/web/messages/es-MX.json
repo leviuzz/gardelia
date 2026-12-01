@@ -6825,7 +6825,8 @@
       "percent": "{percent}%",
       "partial": "Calculado solo sobre el {percent}% de tus ventas de productos ({covered} de {total}): {count, plural, one {# concepto no tiene costo y no cuenta} other {# conceptos no tienen costo y no cuentan}}.",
       "complete": "Costo de lo vendido: {cost}.",
-      "note": "No incluye el envío. Los descuentos se reparten entre los productos del pedido."
+      "note": "No incluye el envío. Los descuentos se reparten entre los productos del pedido.",
+      "byProduct": "Ver por producto y por pedido"
     },
     "waste": {
       "title": "Mermas",
@@ -6855,6 +6856,9 @@
     "tabs": {
       "label": "Vistas de los reportes",
       "sales": "Ventas",
+      "margins": "Márgenes",
+      "quotes": "Cotizaciones",
+      "customers": "Clientes",
       "online": "Tienda en línea",
       "subscriptions": "Suscripciones"
     },
@@ -6956,6 +6960,152 @@
         "hint": "En el mes en curso cuentan también las entregas de los próximos días ya saltadas o en pausa."
       },
       "forecastHint": "Próximos {days} días: las entregas programadas al precio de hoy de cada suscripción, más los pedidos ya creados que aún no se entregan. Es una estimación: pausas, saltos y cambios la mueven."
+    },
+    "export": {
+      "sales": "Descargar ventas (CSV)",
+      "products": "Descargar productos (CSV)",
+      "orders": "Descargar pedidos (CSV)",
+      "quotes": "Descargar cotizaciones (CSV)",
+      "customers": "Descargar clientes (CSV)",
+      "hint": "El archivo se abre con Excel o Google Sheets."
+    },
+    "margins": {
+      "title": "Márgenes",
+      "subtitle": "Lo que ganas con cada producto y con cada pedido entregado o recogido, solo donde los productos tienen costo.",
+      "kpi": {
+        "sales": "Ventas de productos",
+        "salesHint": "Con los descuentos repartidos, sin el envío",
+        "cost": "Costo de lo vendido",
+        "costHint": "{percent}% de las ventas tiene costo",
+        "margin": "Margen bruto",
+        "marginHint": "{percent}% sobre lo vendido con costo",
+        "noMargin": "Sin costos en el periodo"
+      },
+      "products": {
+        "title": "Por producto",
+        "subtitle": "Todo lo vendido en el periodo, con el costo del día del pedido.",
+        "empty": "Sin ventas en este periodo.",
+        "designs": "Diseños del Diseñador",
+        "sold": "{count, plural, one {# vendido} other {# vendidos}}",
+        "sales": "Ventas {amount}",
+        "cost": "Costo {amount}",
+        "margin": "Margen {amount} ({percent}%)",
+        "marginNoPercent": "Margen {amount}",
+        "noCost": "Falta el costo",
+        "partial": "Calculado en {covered} de {total} vendidos",
+        "more": "{count, plural, one {Hay # producto más en el CSV.} other {Hay # productos más en el CSV.}}"
+      },
+      "orders": {
+        "title": "Por pedido",
+        "subtitle": "Los pedidos con el total más alto. El margen solo si todos sus productos tienen costo; el envío no cuenta.",
+        "empty": "Sin pedidos entregados en este periodo.",
+        "total": "Total {amount}",
+        "products": "Productos {amount}",
+        "cost": "Costo {amount}",
+        "margin": "Margen {amount} ({percent}%)",
+        "incomplete": "{count, plural, one {Costo incompleto: # concepto sin costo} other {Costo incompleto: # conceptos sin costo}}",
+        "more": "{count, plural, one {Hay # pedido más en el CSV.} other {Hay # pedidos más en el CSV.}}"
+      }
+    },
+    "quotes": {
+      "title": "Cotizaciones",
+      "subtitle": "De la cotización al pedido: las cotizaciones hechas en el periodo y cómo les fue.",
+      "empty": "No hiciste cotizaciones en este periodo.",
+      "kpi": {
+        "created": "Cotizaciones hechas",
+        "value": "Por {amount}",
+        "sent": "Enviadas al cliente",
+        "accepted": "Aceptadas",
+        "acceptRate": "{rate}% de las enviadas",
+        "noSent": "Ninguna enviada en el periodo",
+        "ordered": "Convertidas en pedido"
+      },
+      "outcomes": {
+        "title": "Cómo les fue",
+        "subtitle": "Las cotizaciones hechas en el periodo, como están hoy.",
+        "DRAFT": "Borradores (sin enviar)",
+        "WAITING": "Esperando respuesta",
+        "ACCEPTED": "Aceptadas, pedido por crear",
+        "ORDERED": "Convertidas en pedido o suscripción",
+        "REJECTED": "Rechazadas",
+        "EXPIRED": "Vencidas",
+        "CANCELLED": "Canceladas"
+      },
+      "decision": {
+        "title": "El cliente decide en",
+        "subtitle": "Del envío de la cotización al sí (la mediana).",
+        "hours": "{count, plural, one {# hora} other {# horas}}",
+        "days": "{count, plural, one {# día} other {# días}}",
+        "within": "{count} de {decided} en {days} días o menos",
+        "none": "Todavía no hay cotizaciones aceptadas en el periodo."
+      },
+      "origins": {
+        "title": "De dónde vienen",
+        "subtitle": "Hechas, enviadas, aceptadas y convertidas en pedido, por origen.",
+        "COUNTER": "De la florería",
+        "REQUEST": "Solicitudes de la tienda en línea",
+        "CARE": "Floral Care",
+        "line": "{created} hechas · {sent} enviadas · {accepted} aceptadas · {ordered} pedidos"
+      },
+      "requests": {
+        "title": "Solicitudes de la tienda en línea",
+        "subtitle": "Las que llegaron en el periodo y cómo van hoy.",
+        "arrived": "Llegadas",
+        "NEW": "Por responder",
+        "QUOTED": "Con cotización",
+        "ACCEPTED": "Aceptadas, pedido por crear",
+        "ORDERED": "Cerradas con pedido",
+        "CLOSED": "Cerradas sin pedido",
+        "DECLINED": "La florería no pudo",
+        "CANCELLED": "Canceladas por el cliente"
+      }
+    },
+    "customers": {
+      "title": "Clientes",
+      "subtitle": "Quién te compró en el periodo, cuántos regresan y cuánto vale un cliente.",
+      "note": "Cuentan los pedidos entregados o recogidos; Floral Care está en Ventas.",
+      "empty": "Todavía no hay pedidos entregados en este periodo.",
+      "kpi": {
+        "customers": "Clientes que compraron",
+        "split": "{new} nuevos · {returning} regresaron",
+        "new": "Clientes nuevos",
+        "returning": "Clientes que regresaron",
+        "bought": "Compraron {amount}",
+        "average": "Venta por cliente",
+        "averageHint": "En el periodo"
+      },
+      "cohorts": {
+        "title": "Cuántos regresan",
+        "subtitle": "Por mes de la primera compra: cuántos volvieron a comprar dentro de 90, 180 y 365 días.",
+        "caption": "Clientes por mes de la primera compra y cuántos regresaron",
+        "month": "Primera compra",
+        "customers": "Nuevos",
+        "days": "{days} días",
+        "soFar": "hasta hoy",
+        "soFarLegend": "En gris: el plazo todavía no termina, el número puede crecer."
+      },
+      "value": {
+        "title": "Valor de los clientes",
+        "subtitle": "Todos los pedidos entregados o recogidos hasta el fin del periodo.",
+        "average": "Gasto promedio por cliente",
+        "orders": "Pedidos por cliente",
+        "customers": "Clientes con al menos un pedido"
+      },
+      "top": {
+        "title": "Los clientes que más compraron",
+        "subtitle": "En el periodo, con lo que llevan desde siempre.",
+        "orders": "{count, plural, one {# pedido} other {# pedidos}}",
+        "period": "{amount} en el periodo",
+        "lifetime": "{amount} desde siempre",
+        "since": "Cliente desde el {date}"
+      },
+      "channels": {
+        "title": "Cómo te conocieron los nuevos",
+        "subtitle": "Lo que dice la ficha de cada cliente nuevo del periodo.",
+        "empty": "Sin clientes nuevos en el periodo.",
+        "gardelia": "Gardelia (marketplace)",
+        "unknown": "Sin indicar"
+      }
     }
   },
   "duration": {

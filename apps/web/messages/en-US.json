@@ -6825,7 +6825,8 @@
       "percent": "{percent}%",
       "partial": "Calculated only on {percent}% of your product sales ({covered} of {total}): {count, plural, one {# item has no cost and is not counted} other {# items have no cost and are not counted}}.",
       "complete": "Cost of goods sold: {cost}.",
-      "note": "Delivery is not included. Discounts are spread across the order’s products."
+      "note": "Delivery is not included. Discounts are spread across the order’s products.",
+      "byProduct": "See by product and by order"
     },
     "waste": {
       "title": "Waste",
@@ -6855,6 +6856,9 @@
     "tabs": {
       "label": "Report views",
       "sales": "Sales",
+      "margins": "Margins",
+      "quotes": "Quotes",
+      "customers": "Customers",
       "online": "Online store",
       "subscriptions": "Subscriptions"
     },
@@ -6956,6 +6960,152 @@
         "hint": "In the current month, upcoming deliveries already skipped or paused count too."
       },
       "forecastHint": "Next {days} days: planned deliveries at each subscription's current price, plus orders already created and not yet delivered. It's an estimate: pauses, skips and changes move it."
+    },
+    "export": {
+      "sales": "Download sales (CSV)",
+      "products": "Download products (CSV)",
+      "orders": "Download orders (CSV)",
+      "quotes": "Download quotes (CSV)",
+      "customers": "Download customers (CSV)",
+      "hint": "The file opens in Excel or Google Sheets."
+    },
+    "margins": {
+      "title": "Margins",
+      "subtitle": "What you earn on each product and on each delivered or picked-up order, only where products have a cost.",
+      "kpi": {
+        "sales": "Product sales",
+        "salesHint": "With discounts shared out, without delivery",
+        "cost": "Cost of goods sold",
+        "costHint": "{percent}% of sales have a cost",
+        "margin": "Gross margin",
+        "marginHint": "{percent}% on the sales with a cost",
+        "noMargin": "No costs in the period"
+      },
+      "products": {
+        "title": "By product",
+        "subtitle": "Everything sold in the period, with the cost on the day of the order.",
+        "empty": "No sales in this period.",
+        "designs": "Designer designs",
+        "sold": "{count, plural, one {# sold} other {# sold}}",
+        "sales": "Sales {amount}",
+        "cost": "Cost {amount}",
+        "margin": "Margin {amount} ({percent}%)",
+        "marginNoPercent": "Margin {amount}",
+        "noCost": "Cost missing",
+        "partial": "Based on {covered} of {total} sold",
+        "more": "{count, plural, one {# more product in the CSV.} other {# more products in the CSV.}}"
+      },
+      "orders": {
+        "title": "By order",
+        "subtitle": "The orders with the highest total. The margin only when every product has a cost; delivery does not count.",
+        "empty": "No delivered orders in this period.",
+        "total": "Total {amount}",
+        "products": "Products {amount}",
+        "cost": "Cost {amount}",
+        "margin": "Margin {amount} ({percent}%)",
+        "incomplete": "{count, plural, one {Incomplete cost: # item without cost} other {Incomplete cost: # items without cost}}",
+        "more": "{count, plural, one {# more order in the CSV.} other {# more orders in the CSV.}}"
+      }
+    },
+    "quotes": {
+      "title": "Quotes",
+      "subtitle": "From quote to order: the quotes made in the period and how they went.",
+      "empty": "You made no quotes in this period.",
+      "kpi": {
+        "created": "Quotes made",
+        "value": "Worth {amount}",
+        "sent": "Sent to the customer",
+        "accepted": "Accepted",
+        "acceptRate": "{rate}% of those sent",
+        "noSent": "None sent in the period",
+        "ordered": "Turned into orders"
+      },
+      "outcomes": {
+        "title": "How they went",
+        "subtitle": "The quotes made in the period, as they are today.",
+        "DRAFT": "Drafts (never sent)",
+        "WAITING": "Waiting for the customer",
+        "ACCEPTED": "Accepted, order to create",
+        "ORDERED": "Turned into orders or subscriptions",
+        "REJECTED": "Rejected",
+        "EXPIRED": "Expired",
+        "CANCELLED": "Cancelled"
+      },
+      "decision": {
+        "title": "The customer decides in",
+        "subtitle": "From sending the quote to the yes (the median).",
+        "hours": "{count, plural, one {# hour} other {# hours}}",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "within": "{count} of {decided} within {days} days",
+        "none": "No accepted quotes in the period yet."
+      },
+      "origins": {
+        "title": "Where they come from",
+        "subtitle": "Made, sent, accepted and turned into orders, by origin.",
+        "COUNTER": "From the shop",
+        "REQUEST": "Online store requests",
+        "CARE": "Floral Care",
+        "line": "{created} made · {sent} sent · {accepted} accepted · {ordered} orders"
+      },
+      "requests": {
+        "title": "Online store requests",
+        "subtitle": "The ones that arrived in the period and how they stand today.",
+        "arrived": "Arrived",
+        "NEW": "To answer",
+        "QUOTED": "With a quote",
+        "ACCEPTED": "Accepted, order to create",
+        "ORDERED": "Closed with an order",
+        "CLOSED": "Closed without an order",
+        "DECLINED": "Declined by the shop",
+        "CANCELLED": "Cancelled by the customer"
+      }
+    },
+    "customers": {
+      "title": "Customers",
+      "subtitle": "Who bought in the period, how many come back and what a customer is worth.",
+      "note": "Delivered or picked-up orders count; Floral Care is under Sales.",
+      "empty": "No delivered orders in this period yet.",
+      "kpi": {
+        "customers": "Customers who bought",
+        "split": "{new} new · {returning} returning",
+        "new": "New customers",
+        "returning": "Returning customers",
+        "bought": "Bought {amount}",
+        "average": "Sales per customer",
+        "averageHint": "In the period"
+      },
+      "cohorts": {
+        "title": "How many come back",
+        "subtitle": "By month of the first purchase: how many bought again within 90, 180 and 365 days.",
+        "caption": "Customers by month of first purchase and how many came back",
+        "month": "First purchase",
+        "customers": "New",
+        "days": "{days} days",
+        "soFar": "so far",
+        "soFarLegend": "In grey: the window is not over yet, the number may grow."
+      },
+      "value": {
+        "title": "Customer value",
+        "subtitle": "All delivered or picked-up orders up to the end of the period.",
+        "average": "Average spend per customer",
+        "orders": "Orders per customer",
+        "customers": "Customers with at least one order"
+      },
+      "top": {
+        "title": "Top customers",
+        "subtitle": "In the period, with what they have spent overall.",
+        "orders": "{count, plural, one {# order} other {# orders}}",
+        "period": "{amount} in the period",
+        "lifetime": "{amount} overall",
+        "since": "Customer since {date}"
+      },
+      "channels": {
+        "title": "How new customers found you",
+        "subtitle": "What the card of each new customer of the period says.",
+        "empty": "No new customers in the period.",
+        "gardelia": "Gardelia (marketplace)",
+        "unknown": "Not stated"
+      }
     }
   },
   "duration": {

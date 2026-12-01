@@ -94,6 +94,18 @@ export function tenantRoutes(slug: string) {
     /** M7-2: Report → «Abbonamenti» (stesso mese o anno dei Report). */
     reportsSubscriptions: (query?: { readonly mes?: string; readonly ano?: string }) =>
       withQuery(`${home}/reports/subscriptions`, query),
+    /** ADR-103: Report → «Margini» (per prodotto e per ordine), stesso mese o anno dei Report. */
+    reportsMargins: (query?: { readonly mes?: string; readonly ano?: string }) =>
+      withQuery(`${home}/reports/margins`, query),
+    /** ADR-103: Report → «Preventivi» (dal preventivo all'ordine). */
+    reportsQuotes: (query?: { readonly mes?: string; readonly ano?: string }) =>
+      withQuery(`${home}/reports/quotes`, query),
+    /** ADR-103: Report → «Clienti» (nuovi, che tornano, valore). */
+    reportsCustomers: (query?: { readonly mes?: string; readonly ano?: string }) =>
+      withQuery(`${home}/reports/customers`, query),
+    /** ADR-103: «Scarica CSV» di una tabella dei Report (`sales`, `products`, `orders`…). */
+    reportsExport: (kind: string, query?: { readonly mes?: string; readonly ano?: string }) =>
+      withQuery(`${home}/reports/export/${segment(kind)}`, query),
     /** ADR-096: «Le mie notifiche» di chi è collegato (il riassunto del giorno per email). */
     notifications: `${home}/notifications`,
     /** Calendario delle date speciali dei clienti (`view`: month, week, day, agenda). */

@@ -91,18 +91,22 @@ export async function ReportPeriodNav({
 }
 
 /**
- * Le schede dei Report (M8-2): «Vendite» e «Negozio online», sullo stesso periodo (il mese o l'anno
- * scelto resta passando da una all'altra).
+ * Le schede dei Report (M8-2, M7-2, ADR-103): Vendite, Margini, Preventivi, Clienti, Negozio online
+ * e Abbonamenti, sullo stesso periodo (il mese o l'anno scelto resta passando da una all'altra). A
+ * 320 px vanno a capo, come le schede di Ordini.
  */
 export async function ReportsTabs({
   current,
   period,
   routes,
 }: {
-  readonly current: 'sales' | 'online' | 'subscriptions';
+  readonly current: 'sales' | 'margins' | 'quotes' | 'customers' | 'online' | 'subscriptions';
   readonly period: ReportPeriod;
   readonly routes: {
     readonly reports: (query?: PeriodQuery) => string;
+    readonly reportsMargins: (query?: PeriodQuery) => string;
+    readonly reportsQuotes: (query?: PeriodQuery) => string;
+    readonly reportsCustomers: (query?: PeriodQuery) => string;
     readonly reportsOnline: (query?: PeriodQuery) => string;
     readonly reportsSubscriptions: (query?: PeriodQuery) => string;
   };
@@ -117,6 +121,9 @@ export async function ReportsTabs({
         : { mes: period.param };
   const tabs = [
     { key: 'sales', href: routes.reports(query) },
+    { key: 'margins', href: routes.reportsMargins(query) },
+    { key: 'quotes', href: routes.reportsQuotes(query) },
+    { key: 'customers', href: routes.reportsCustomers(query) },
     { key: 'online', href: routes.reportsOnline(query) },
     { key: 'subscriptions', href: routes.reportsSubscriptions(query) },
   ] as const;
