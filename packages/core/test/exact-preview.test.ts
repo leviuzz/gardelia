@@ -26,6 +26,7 @@ import {
   setBackgroundRemover,
   setFlowerCounter,
   setObjectStorage,
+  updateCatalogItem,
   type AiImageProvider,
   type CatalogItemDto,
   type FlowerCounter,
@@ -228,6 +229,55 @@ describe('boceto esatto', () => {
     // Cambia la composizione → cambia la versione (URL dell'immagine).
     const bigger = await rosesWithWrap(kit, 5);
     expect((await getBouquetSketchPlan(kit.shop.owner, bigger.id)).version).not.toBe(plan.version);
+  });
+
+  it('forma del vaso e misura del ramo cambiano il boceto e il suo ?v=, non le foto', async () => {
+    const kit = await createKit('Florería Florero');
+    const vaseInput = (containerShape?: 'BOX') =>
+      itemInput({
+        name: 'Florero de vidrio',
+        type: 'CONTAINER',
+        saleUnit: 'PIECE',
+        variety: null,
+        colors: ['transparent'],
+        heightCm: 30,
+        widthCm: 12,
+        ...(containerShape ? { containerShape } : {}),
+      });
+    const vase = await createCatalogItem(kit.shop.owner, vaseInput());
+    const designInput = (size: 'MEDIUM' | 'LARGE') => ({
+      name: 'Ramo en florero',
+      style: 'GARDEN',
+      size,
+      budget: '',
+      notes: '',
+      lines: [
+        { catalogItemId: kit.rose.id, quantity: 3, color: null },
+        { catalogItemId: vase.id, quantity: 1, color: null },
+      ],
+    });
+    const design = await saveBouquetConfiguration(kit.shop.owner, designInput('MEDIUM'));
+    const glass = await getBouquetSketchPlan(kit.shop.owner, design.id);
+    expect(glass.eligible).toBe(true);
+    counter.script = ['exact'];
+    const requested = await requestBouquetPreview(kit.shop.owner, design.id);
+    expect(await runOnce(kit)).toBe('succeeded');
+
+    // La forma scelta nel catalogo: un altro boceto (e un altro ?v=), la stessa foto dell'IA.
+    await updateCatalogItem(kit.shop.owner, vase.id, vaseInput('BOX'));
+    const box = await getBouquetSketchPlan(kit.shop.owner, design.id);
+    expect(box.version).toMatch(/^[0-9a-f]{16}$/);
+    expect(box.version).not.toBe(glass.version);
+    expect(await requestBouquetPreview(kit.shop.owner, design.id)).toMatchObject({
+      jobId: requested.jobId,
+      reused: true,
+    });
+    expect((await getBouquetSketch(kit.shop.owner, design.id)).contentType).toBe('image/png');
+
+    // La misura del ramo: un altro boceto.
+    await saveBouquetConfiguration(kit.shop.owner, designInput('LARGE'), design.id);
+    const large = await getBouquetSketchPlan(kit.shop.owner, design.id);
+    expect(large.version).not.toBe(box.version);
   });
 
   it('avvisa dei fiori di cui la foto realistica non saprebbe la specie', async () => {

@@ -147,6 +147,11 @@ export function containerShapeOf(item: {
   );
 }
 
+/** La forma salvata (testo del database) se è una delle quattro, se no null. */
+export function toContainerShape(value: unknown): ContainerShape | null {
+  return CONTAINER_SHAPES.find((shape) => shape === value) ?? null;
+}
+
 /** Servizi e servizi aggiuntivi: hanno durata e zona, non un proveedor (ADR-081). */
 export const SERVICE_TYPES = [
   'SERVICE',

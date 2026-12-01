@@ -15,6 +15,7 @@ import {
   containerShapeFromName,
   containerShapeOf,
   layoutBouquetSketch,
+  toContainerShape,
   type BouquetPreviewSpec,
   type PreviewComponentInput,
 } from '../src';
@@ -111,6 +112,14 @@ describe('la forma dei contenitori', () => {
     expect(containerShapeOf({ name: 'Contenedor', variety: 'canasta' })).toBe('BASKET');
     expect(containerShapeOf({ name: 'Contenedor 3' })).toBe('VASE');
     expect([...CONTAINER_SHAPES]).toEqual(['VASE', 'BOX', 'BASKET', 'POT']);
+  });
+
+  it('dal database si accetta solo una delle quattro forme', () => {
+    expect(toContainerShape('BOX')).toBe('BOX');
+    expect(toContainerShape(null)).toBeNull();
+    expect(toContainerShape('box')).toBeNull();
+    expect(toContainerShape('CUP')).toBeNull();
+    expect(toContainerShape(undefined)).toBeNull();
   });
 
   it('nel catalogo la forma vale solo per i contenitori', () => {

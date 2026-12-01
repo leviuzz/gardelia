@@ -30,11 +30,13 @@ import {
   sizeGroupFull,
   sizeItemName,
   speciesOption,
+  toContainerShape,
   toFieldErrors,
   type Availability,
   type CatalogItemInput,
   type CatalogItemType,
   type CatalogOccasion,
+  type ContainerShape,
   type RecordStatus,
   type SaleUnit,
   type SpeciesOption,
@@ -65,6 +67,8 @@ export interface CatalogItemDto {
   readonly prepMinutes: number | null;
   readonly heightCm: number | null;
   readonly widthCm: number | null;
+  /** Contenitori (ADR-098): la forma scelta per il boceto; null = dal nome, se no florero. */
+  readonly containerShape: ContainerShape | null;
   /** Proveedor habitual (ADR-081). */
   readonly supplierId: string | null;
   readonly supplierName: string | null;
@@ -142,6 +146,7 @@ function toDto(item: ItemWithRelations, ctx: TenantContext): CatalogItemDto {
     prepMinutes: item.prepMinutes,
     heightCm: item.heightCm,
     widthCm: item.widthCm,
+    containerShape: toContainerShape(item.containerShape),
     supplierId: item.supplierId,
     supplierName: item.supplier?.name ?? null,
     serviceDurationMinutes: item.serviceDurationMinutes,
@@ -325,6 +330,8 @@ function optionalItemData(input: CatalogItemInput) {
       : {}),
     ...(input.serviceRadiusKm !== undefined ? { serviceRadiusKm: input.serviceRadiusKm } : {}),
     ...(input.occasions !== undefined ? { occasions: [...input.occasions] } : {}),
+    // La forma del contenitore (ADR-098): assente nel modulo = non cambiarla.
+    ...(input.containerShape !== undefined ? { containerShape: input.containerShape } : {}),
   };
 }
 
@@ -402,6 +409,7 @@ const AUDITED_FIELDS = [
   'prepMinutes',
   'heightCm',
   'widthCm',
+  'containerShape',
   'supplierId',
   'serviceDurationMinutes',
   'serviceRadiusKm',

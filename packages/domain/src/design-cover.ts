@@ -35,6 +35,11 @@ export type DesignCover =
   | { readonly kind: 'PHOTO'; readonly photoId: string; readonly automatic: boolean }
   | { readonly kind: 'AI'; readonly jobId: string; readonly automatic: boolean };
 
+/** La scelta salvata (testo del database) se è `PHOTO` o `AI`, se no null (automatica). */
+export function toDesignCoverKind(value: unknown): DesignCoverKind | null {
+  return DESIGN_COVER_KINDS.find((kind) => kind === value) ?? null;
+}
+
 /** La copertina da mostrare (o null: nessuna immagine). */
 export function designCover(
   choice: DesignCoverChoice,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designCover, designCoverSchema } from '../src';
+import { designCover, designCoverSchema, toDesignCoverKind } from '../src';
 
 /** La copertina di un disegno (ADR-098): automatica o scelta, mai un'immagine di prima. */
 
@@ -59,5 +59,15 @@ describe('la copertina', () => {
     expect(missing.error?.issues[0]).toMatchObject({ path: ['jobId'], message: 'required' });
     expect(designCoverSchema.safeParse({ kind: 'SKETCH' }).success).toBe(false);
     expect(designCoverSchema.safeParse({ kind: 'AI', jobId: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('la scelta salvata', () => {
+  it('vale solo PHOTO o AI; il resto è automatica', () => {
+    expect(toDesignCoverKind('PHOTO')).toBe('PHOTO');
+    expect(toDesignCoverKind('AI')).toBe('AI');
+    expect(toDesignCoverKind(null)).toBeNull();
+    expect(toDesignCoverKind('AUTO')).toBeNull();
+    expect(toDesignCoverKind('ai')).toBeNull();
   });
 });

@@ -9,8 +9,9 @@
  *  - Tetto di spesa mensile della piattaforma controllato prima di accodare.
  *  - L'immagine è illustrativa: non modifica prezzo, distinta o preventivi.
  *  - Anteprima esatta (ADR-034): se ogni fiore contato ha una foto senza fondo, il boceto
- *    (esatto per costruzione) è gratis e immediato; la foto realistica parte dal boceto e si
- *    mostra solo se un modello di visione ritrova gli stessi numeri.
+ *    (esatto per costruzione) è gratis e immediato; la foto realistica nasce dalle stesse foto dei
+ *    fiori (v9; fino alla v8 dal boceto) e si mostra solo se un modello di visione ritrova gli
+ *    stessi numeri.
  */
 import { createHash } from 'node:crypto';
 import { getDb, withTenantContext, type Prisma, type TransactionClient } from '@floral/db';
@@ -26,10 +27,12 @@ import {
   aiQuotaPeriod,
   buildPreviewSpec,
   canonicalPreviewInput,
+  canonicalSketchInput,
   computeAiQuota,
   countMismatchSummary,
   isBouquetPreviewSpec,
   isUuid,
+  toContainerShape,
   type AiQuota,
   type BouquetPreviewSpec,
   type CountMismatchSummary,
@@ -44,8 +47,15 @@ import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { getEntitlements, requireEntitlement } from './billing';
-import { loadComponents, type PricedComponent } from './builder-internals';
+import {
+  componentsOf,
+  loadComponents,
+  type ComponentItem,
+  type PricedComponent,
+} from './builder-internals';
+import { thumbnailOf } from '../media/images';
 import { readStoredImage } from '../media/stored-files';
+import { logger } from '../logger';
 
 export type AiPreviewStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 
@@ -58,7 +68,7 @@ export interface AiPreviewDto {
   readonly reused: boolean;
   /** true se l'immagine ha usato lo stile di "Mis ramos" (descritto a parole, ADR-032). */
   readonly styled: boolean;
-  /** EXACT: foto realistica dal boceto esatto (ADR-034); PROMPT: descritta a parole. */
+  /** EXACT: foto realistica dalle foto dei fiori, con i numeri verificati (ADR-034); PROMPT: a parole. */
   readonly mode: PreviewMode;
   /** Numero di fiori ricontrollato da un modello di visione; null = non verificato. */
   readonly verified: boolean | null;
@@ -97,7 +107,7 @@ export interface BouquetPreviewStateDto {
 }
 
 export interface BouquetSketchPlanDto {
-  /** true = il boceto esatto si può disegnare (e la foto realistica partirà da lì). */
+  /** true = il boceto esatto si può disegnare (e la foto realistica userà gli stessi ritagli). */
   readonly eligible: boolean;
   readonly reason: ExactPreviewBlocker | 'outdated' | null;
   readonly stems: number;
@@ -122,6 +132,22 @@ function previewHash(spec: BouquetPreviewSpec, provider: AiImageProvider): strin
     .digest('hex');
 }
 
+/** Come è nata un'immagine: esatta o a parole, conteggio verificato, simulata, con lo stile. */
+export function previewImageFacts(job: {
+  readonly provider: string | null;
+  readonly input: Prisma.JsonValue | null;
+  readonly output: Prisma.JsonValue | null;
+}): { mode: PreviewMode; verified: boolean | null; simulated: boolean; styled: boolean } {
+  const output = job.output as { styleApplied?: unknown; verified?: unknown } | null;
+  const input = job.input as { mode?: unknown } | null;
+  return {
+    mode: input?.mode === 'EXACT' ? 'EXACT' : 'PROMPT',
+    verified: typeof output?.verified === 'boolean' ? output.verified : null,
+    simulated: job.provider === 'simulated',
+    styled: output?.styleApplied === true,
+  };
+}
+
 function toDto(
   job: {
     id: string;
@@ -135,18 +161,17 @@ function toDto(
   },
   reused: boolean,
 ): AiPreviewDto {
-  const output = job.output as { styleApplied?: unknown; verified?: unknown } | null;
-  const input = job.input as { mode?: unknown } | null;
+  const facts = previewImageFacts(job);
   const status: AiPreviewStatus =
     job.status === 'CANCELLED' ? 'FAILED' : (job.status as AiPreviewStatus);
   return {
     jobId: job.id,
     status,
-    simulated: job.provider === 'simulated',
+    simulated: facts.simulated,
     reused,
-    styled: output?.styleApplied === true,
-    mode: input?.mode === 'EXACT' ? 'EXACT' : 'PROMPT',
-    verified: typeof output?.verified === 'boolean' ? output.verified : null,
+    styled: facts.styled,
+    mode: facts.mode,
+    verified: facts.verified,
     errorCode: job.errorCode,
     countCheck:
       job.errorCode === 'count_mismatch' && isBouquetPreviewSpec(job.input)
@@ -200,6 +225,98 @@ function englishName(names: Prisma.JsonValue | undefined): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
+/** Nome comune e ritagli degli articoli di uno o più rami, letti una volta. */
+interface SpecLookups {
+  readonly commonNames: ReadonlyMap<string, string | null>;
+  readonly cutoutsByItem: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * Il nome comune dalla tassonomia e fino a 3 ritagli pronti per fiori e verde, di frente per
+ * primi, per tutti gli articoli dei componenti (anche di più disegni insieme). Nel contesto della
+ * fioreria.
+ */
+async function loadSpecLookupsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  components: readonly PricedComponent[],
+): Promise<SpecLookups> {
+  const itemIds = [...new Set(components.map((component) => component.item.id))];
+  // Nome comune dalla tassonomia globale (leggibile da tutti, ADR-014).
+  const taxonomy =
+    itemIds.length > 0
+      ? await tx.catalogItem.findMany({
+          where: { tenantId, id: { in: itemIds } },
+          select: { id: true, canonicalFlower: { select: { names: true } } },
+        })
+      : [];
+  // Foto senza fondo per il boceto (ADR-034): di frente se c'è, poi le altre viste.
+  const sketchableIds = [
+    ...new Set(
+      components
+        .filter((component) => component.role === 'FLOWER' || component.role === 'FOLIAGE')
+        .map((component) => component.item.id),
+    ),
+  ];
+  const cutouts =
+    sketchableIds.length > 0
+      ? await tx.catalogItemPhoto.findMany({
+          where: {
+            tenantId,
+            catalogItemId: { in: sketchableIds },
+            status: 'ACTIVE',
+            cutoutStatus: 'READY',
+          },
+          select: { id: true, catalogItemId: true },
+          orderBy: [{ view: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        })
+      : [];
+  // Fino a 3 angolazioni per prodotto: la prima è la principale, le altre si alternano.
+  const cutoutsByItem = new Map<string, string[]>();
+  for (const photo of cutouts) {
+    const list = cutoutsByItem.get(photo.catalogItemId) ?? [];
+    if (list.length < 3) list.push(photo.id);
+    cutoutsByItem.set(photo.catalogItemId, list);
+  }
+  return {
+    commonNames: new Map(taxonomy.map((row) => [row.id, englishName(row.canonicalFlower?.names)])),
+    cutoutsByItem,
+  };
+}
+
+/** La descrizione del ramo dai componenti verificati e dalle letture fatte prima. */
+function specFromLookups(
+  components: readonly PricedComponent[],
+  lookups: SpecLookups,
+  options: {
+    readonly style: Parameters<typeof buildPreviewSpec>[0]['style'];
+    readonly size: Parameters<typeof buildPreviewSpec>[0]['size'];
+  },
+): BouquetPreviewSpec {
+  return buildPreviewSpec({
+    style: options.style,
+    size: options.size,
+    components: components.map((component) => ({
+      catalogItemId: component.item.id,
+      role: component.role,
+      quantity: component.quantity,
+      name: component.item.name,
+      variety: component.item.variety,
+      saleUnit: component.item.saleUnit,
+      // Carta o nastro: solo il colore scelto (cambia anche la chiave di cache).
+      colors: component.color ? [component.color] : component.item.colors,
+      commonName: lookups.commonNames.get(component.item.id) ?? null,
+      itemType: component.item.type,
+      // Contenitori (ADR-098): forma e misure per il boceto (fuori dalla chiave dell'IA).
+      containerShape: toContainerShape(component.item.containerShape),
+      widthCm: component.item.widthCm,
+      heightCm: component.item.heightCm,
+      cutoutPhotoId: lookups.cutoutsByItem.get(component.item.id)?.[0] ?? null,
+      altCutoutPhotoIds: lookups.cutoutsByItem.get(component.item.id)?.slice(1) ?? [],
+    })),
+  });
+}
+
 /**
  * La descrizione del ramo (per il modello e per il boceto) dai componenti già verificati: il nome
  * comune dalla tassonomia e fino a 3 ritagli pronti per fiori e verde, di frente per primi. La usa
@@ -215,56 +332,7 @@ export async function previewSpecForComponentsTx(
     readonly size: Parameters<typeof buildPreviewSpec>[0]['size'];
   },
 ): Promise<BouquetPreviewSpec> {
-  // Nome comune dalla tassonomia globale (leggibile da tutti, ADR-014).
-  const taxonomy = await tx.catalogItem.findMany({
-    where: { tenantId, id: { in: components.map((component) => component.item.id) } },
-    select: { id: true, canonicalFlower: { select: { names: true } } },
-  });
-  const commonNames = new Map(
-    taxonomy.map((row) => [row.id, englishName(row.canonicalFlower?.names)]),
-  );
-  // Foto senza fondo per il boceto (ADR-034): di frente se c'è, poi le altre viste.
-  const sketchable = components.filter(
-    (component) => component.role === 'FLOWER' || component.role === 'FOLIAGE',
-  );
-  const cutouts =
-    sketchable.length > 0
-      ? await tx.catalogItemPhoto.findMany({
-          where: {
-            tenantId,
-            catalogItemId: { in: sketchable.map((component) => component.item.id) },
-            status: 'ACTIVE',
-            cutoutStatus: 'READY',
-          },
-          select: { id: true, catalogItemId: true },
-          orderBy: [{ view: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-        })
-      : [];
-  // Fino a 3 angolazioni per prodotto: la prima è la principale, le altre si alternano.
-  const cutoutsByItem = new Map<string, string[]>();
-  for (const photo of cutouts) {
-    const list = cutoutsByItem.get(photo.catalogItemId) ?? [];
-    if (list.length < 3) list.push(photo.id);
-    cutoutsByItem.set(photo.catalogItemId, list);
-  }
-  return buildPreviewSpec({
-    style: options.style,
-    size: options.size,
-    components: components.map((component) => ({
-      catalogItemId: component.item.id,
-      role: component.role,
-      quantity: component.quantity,
-      name: component.item.name,
-      variety: component.item.variety,
-      saleUnit: component.item.saleUnit,
-      // Carta o nastro: solo il colore scelto (cambia anche la chiave di cache).
-      colors: component.color ? [component.color] : component.item.colors,
-      commonName: commonNames.get(component.item.id) ?? null,
-      itemType: component.item.type,
-      cutoutPhotoId: cutoutsByItem.get(component.item.id)?.[0] ?? null,
-      altCutoutPhotoIds: cutoutsByItem.get(component.item.id)?.slice(1) ?? [],
-    })),
-  });
+  return specFromLookups(components, await loadSpecLookupsTx(tx, tenantId, components), options);
 }
 
 /**
@@ -321,11 +389,21 @@ async function selectStyleReference(
   ctx: TenantContext,
   style: BouquetPreviewSpec['style'],
 ): Promise<string | null> {
-  const references = await tx.styleReferencePhoto.findMany({
+  return pickStyleReference(await loadStyleReferencesTx(tx, ctx), style);
+}
+
+function loadStyleReferencesTx(tx: TransactionClient, ctx: TenantContext) {
+  return tx.styleReferencePhoto.findMany({
     where: { tenantId: ctx.tenantId, status: 'ACTIVE' },
     select: { id: true, style: true },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
+}
+
+function pickStyleReference(
+  references: readonly { readonly id: string; readonly style: string | null }[],
+  style: BouquetPreviewSpec['style'],
+): string | null {
   const sameStyle = style ? references.find((reference) => reference.style === style) : undefined;
   return (sameStyle ?? references[0])?.id ?? null;
 }
@@ -376,31 +454,83 @@ async function countMismatches(tx: TransactionClient, ctx: TenantContext, inputH
   });
 }
 
+/** Un disegno con le sue righe e gli articoli già letti (stesso tenant, FK composita). */
+export interface DesignForImages {
+  readonly id: string;
+  readonly style: BouquetPreviewSpec['style'];
+  readonly size: BouquetPreviewSpec['size'];
+  readonly lines: readonly {
+    readonly catalogItemId: string;
+    readonly quantity: number;
+    readonly color: string | null;
+    readonly catalogItem: ComponentItem;
+  }[];
+}
+
+export interface DesignImages {
+  /** La chiave della composizione di oggi (stesso ramo, stesso modello); null se superata. */
+  readonly inputHash: string | null;
+  /** Le immagini RIUSCITE di quella composizione, dalla più nuova (anche di disegni uguali). */
+  readonly jobIds: readonly string[];
+}
+
+const NO_IMAGES: DesignImages = { inputHash: null, jobIds: [] };
+
 /**
- * Anteprima RIUSCITA del disegno così com'è ora (stesso ramo, stesso modello), da agganciare a
- * una riga di preventivo nel momento in cui nasce (ADR-035); null se non c'è.
+ * Le immagini della composizione di oggi di ogni disegno (ADR-098): quelle che possono fare da
+ * copertina, e l'ultima che il Diseñador mostra. Poche letture anche per una pagina intera
+ * dell'elenco, con le stesse regole dell'anteprima (stessa chiave). Senza generatore configurato
+ * nessuna, come l'anteprima.
  */
-export async function currentPreviewJobId(
+export async function currentDesignImagesTx(
   tx: TransactionClient,
   ctx: TenantContext,
-  configurationId: string,
-): Promise<string | null> {
+  designs: readonly DesignForImages[],
+): Promise<ReadonlyMap<string, DesignImages>> {
+  const result = new Map<string, DesignImages>(designs.map((design) => [design.id, NO_IMAGES]));
   const provider = getAiProvider();
-  if (!provider) return null;
-  const config = await specForConfiguration(tx, ctx, configurationId);
-  if (!config?.spec) return null;
-  const spec = withMode(await styledSpec(tx, ctx, config.spec), provider);
-  const job = await tx.aiJob.findFirst({
+  if (!provider || designs.length === 0) return result;
+  const prepared: { design: DesignForImages; components: PricedComponent[] }[] = [];
+  for (const design of designs) {
+    try {
+      const byId = new Map(design.lines.map((line) => [line.catalogItemId, line.catalogItem]));
+      prepared.push({ design, components: componentsOf(design.lines, byId) });
+    } catch (error) {
+      // Il catalogo è cambiato e il disegno non vale più: nessuna immagine «di oggi».
+      if (!(error instanceof ValidationError)) throw error;
+    }
+  }
+  if (prepared.length === 0) return result;
+  const lookups = await loadSpecLookupsTx(
+    tx,
+    ctx.tenantId,
+    prepared.flatMap((entry) => entry.components),
+  );
+  const references = await loadStyleReferencesTx(tx, ctx);
+  const hashes = new Map<string, string>();
+  for (const { design, components } of prepared) {
+    const spec = specFromLookups(components, lookups, { style: design.style, size: design.size });
+    const styled = { ...spec, styleReferenceId: pickStyleReference(references, spec.style) };
+    hashes.set(design.id, previewHash(withMode(styled, provider), provider));
+  }
+  const jobs = await tx.aiJob.findMany({
     where: {
       tenantId: ctx.tenantId,
       feature: FEATURE,
-      inputHash: previewHash(spec, provider),
       status: 'SUCCEEDED',
+      outputKey: { not: null },
+      inputHash: { in: [...new Set(hashes.values())] },
     },
-    orderBy: { createdAt: 'desc' },
-    select: { id: true },
+    select: { id: true, inputHash: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
-  return job?.id ?? null;
+  for (const [designId, inputHash] of hashes) {
+    result.set(designId, {
+      inputHash,
+      jobIds: jobs.filter((job) => job.inputHash === inputHash).map((job) => job.id),
+    });
+  }
+  return result;
 }
 
 /**
@@ -703,10 +833,15 @@ export async function requestBouquetPreview(
   return toDto(result.job, result.reused);
 }
 
-/** Byte dell'immagine generata, solo per il tenant che la possiede. */
+/**
+ * Byte dell'immagine generata, solo per il tenant che la possiede. `thumb` (ADR-098): la miniatura
+ * per l'elenco dei disegni e «Tutte le versioni», ridotta al volo (il file di un ID non cambia: la
+ * cache del browser la tiene).
+ */
 export async function getAiPreviewImage(
   ctx: TenantContext,
   jobId: string,
+  variant: 'thumb' | 'full' = 'full',
 ): Promise<{ bytes: Uint8Array; contentType: string }> {
   requirePermission(ctx, 'builder:use');
   if (!isUuid(jobId)) throw new NotFoundError('AiJob');
@@ -718,18 +853,25 @@ export async function getAiPreviewImage(
     });
   });
   if (!job?.outputKey) return notFound(ctx, 'AiJob', jobId);
-  return readStoredImage(job.outputKey, job.outputContentType ?? 'image/png', 'AiJob');
+  const image = await readStoredImage(job.outputKey, job.outputContentType ?? 'image/png', 'AiJob');
+  if (variant === 'full') return image;
+  try {
+    const thumb = await thumbnailOf(image.bytes);
+    return { bytes: thumb.bytes, contentType: thumb.contentType };
+  } catch (error) {
+    // Un'immagine che non si sa ridurre si mostra com'è (è comunque nostra e già controllata).
+    logger.warn({ err: error, jobId }, 'miniatura di un’anteprima non riuscita');
+    return image;
+  }
 }
 
 // -----------------------------------------------------------------------------
 // Boceto esatto (ADR-034): gratis, immediato, esatto per costruzione
 // -----------------------------------------------------------------------------
 
+/** Il `?v=` del boceto: cambia con il disegno (anche la sua versione), mai con le foto dell'IA. */
 function sketchVersion(spec: BouquetPreviewSpec): string {
-  return createHash('sha256')
-    .update(canonicalPreviewInput({ ...spec, mode: 'EXACT' }, { provider: 'sketch', model: '' }))
-    .digest('hex')
-    .slice(0, 16);
+  return createHash('sha256').update(canonicalSketchInput(spec)).digest('hex').slice(0, 16);
 }
 
 /** Si può disegnare il boceto del disegno salvato? Se no, perché e quali foto mancano. */

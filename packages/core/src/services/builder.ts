@@ -37,6 +37,7 @@ import { deleteUnusedFiles } from '../media/stored-files';
 import { releaseConfigurationPreviews } from './ai-previews';
 import type { BouquetPhotoDto } from './bouquet-photos';
 import { requireEntitlement } from './billing';
+import { designCoversTx, designLinesInclude, type DesignCover } from './design-covers';
 import {
   componentSelect,
   isUsable,
@@ -108,6 +109,11 @@ export interface BouquetConfigurationSummaryDto {
   readonly flowerCount: number;
   readonly status: RecordStatus;
   readonly updatedAt: Date;
+  /**
+   * La copertina (ADR-098): la foto vera o un'immagine dell'IA, scelta o automatica; null se il
+   * disegno non ha ancora immagini.
+   */
+  readonly cover: DesignCover | null;
 }
 
 export interface BouquetConfigurationDto extends BouquetConfigurationSummaryDto {
@@ -202,10 +208,13 @@ export async function getBuilderCatalog(ctx: TenantContext): Promise<BuilderCata
 }
 
 type ConfigurationWithLines = Prisma.BouquetConfigurationGetPayload<{
-  include: { lines: { include: { catalogItem: { select: typeof componentSelect } } } };
+  include: ReturnType<typeof designLinesInclude>;
 }>;
 
-function toSummary(config: ConfigurationWithLines): BouquetConfigurationSummaryDto {
+function toSummary(
+  config: ConfigurationWithLines,
+  cover: DesignCover | null,
+): BouquetConfigurationSummaryDto {
   return {
     id: config.id,
     name: config.name,
@@ -219,6 +228,7 @@ function toSummary(config: ConfigurationWithLines): BouquetConfigurationSummaryD
       .reduce((sum, line) => sum + line.quantity, 0),
     status: config.status,
     updatedAt: config.updatedAt,
+    cover,
   };
 }
 
@@ -237,17 +247,19 @@ export async function listBouquetConfigurations(
     const page = Math.min(Math.max(1, Math.trunc(options.page ?? 1)), pageCount);
     const configs = await tx.bouquetConfiguration.findMany({
       where,
-      include: {
-        lines: {
-          where: { tenantId: ctx.tenantId },
-          include: { catalogItem: { select: componentSelect } },
-        },
-      },
+      include: designLinesInclude(ctx.tenantId),
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * BUILDER_PAGE_SIZE,
       take: BUILDER_PAGE_SIZE,
     });
-    return { items: configs.map(toSummary), total, page, pageCount };
+    // La miniatura di ogni riga: poche letture per tutta la pagina (ADR-098).
+    const covers = await designCoversTx(tx, ctx, configs);
+    return {
+      items: configs.map((config) => toSummary(config, covers.get(config.id) ?? null)),
+      total,
+      page,
+      pageCount,
+    };
   });
 }
 
@@ -262,26 +274,22 @@ export async function getBouquetConfiguration(
     await requireEntitlement(ctx, 'bouquetBuilder', tx);
     const config = await tx.bouquetConfiguration.findFirst({
       where: { id: configurationId, tenantId: ctx.tenantId, origin: 'SHOP' },
-      include: {
-        lines: {
-          where: { tenantId: ctx.tenantId },
-          include: { catalogItem: { select: componentSelect } },
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-        },
-      },
+      include: designLinesInclude(ctx.tenantId),
     });
     if (!config) return null;
     const inUse = await isConfigurationInUse(tx, ctx, config.id);
     const photo = await tx.bouquetPhoto.findFirst({
       where: { tenantId: ctx.tenantId, configurationId: config.id, status: 'ACTIVE' },
       select: { id: true, width: true, height: true, createdAt: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    return { config, inUse, photo };
+    const cover = (await designCoversTx(tx, ctx, [config])).get(config.id) ?? null;
+    return { config, inUse, photo, cover };
   });
   if (!found) return notFound(ctx, 'BouquetConfiguration', configurationId);
-  const { config, inUse, photo } = found;
+  const { config, inUse, photo, cover } = found;
   return {
-    ...toSummary(config),
+    ...toSummary(config, cover),
     budgetMinor: config.budgetMinor,
     notes: config.notes,
     componentsMinor: config.componentsMinor,

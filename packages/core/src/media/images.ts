@@ -65,6 +65,14 @@ export async function downscaleForModel(
 }
 
 /**
+ * La miniatura di un'immagine già nostra (un'anteprima dell'IA salvata), per gli elenchi
+ * (ADR-098): JPEG con il lato lungo come le miniature delle foto.
+ */
+export async function thumbnailOf(input: Uint8Array): Promise<ProcessedImage> {
+  return toJpeg(input, PHOTO_LIMITS.thumbMaxSide, 80);
+}
+
+/**
  * Valida e normalizza una foto caricata. Lancia `ValidationError` con codici traducibili
  * (`file_required`, `file_too_large`, `invalid_image`, `image_too_small`) sul campo indicato.
  */

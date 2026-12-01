@@ -388,6 +388,13 @@ export * from './services/bouquet-photos';
 export { normalizeUploadedPhoto, sniffImageType } from './media/images';
 export * from './services/billing';
 export * from './services/builder';
+// Copertina e versioni dei disegni (ADR-098); le letture interne (`…Tx`) restano nel pacchetto.
+export {
+  listDesignVersions,
+  setDesignCover,
+  type DesignVersionDto,
+  type DesignVersionsDto,
+} from './services/design-covers';
 export * from './services/buyer-account';
 export * from './services/buyer-occasions';
 export * from './services/buyer-promotions';

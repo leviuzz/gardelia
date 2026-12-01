@@ -253,7 +253,9 @@
       "quote_email_limit": "Ya enviaste esta cotización por correo 5 veces.",
       "quote_email_too_soon": "Acabas de enviarla: espera 10 minutos para volver a enviarla.",
       "quote_email_failed": "El correo no salió. Inténtalo de nuevo en un momento.",
-      "quote_valid_until_passed": "La fecha «Válida hasta» ya pasó: cámbiala antes de enviar la cotización."
+      "quote_valid_until_passed": "La fecha «Válida hasta» ya pasó: cámbiala antes de enviar la cotización.",
+      "builder_cover_no_photo": "Este diseño ya no tiene foto del ramo: súbela de nuevo para usarla como portada.",
+      "builder_cover_outdated": "Esta imagen es de una composición anterior: elige una imagen de las flores de ahora."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",

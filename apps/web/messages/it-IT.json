@@ -253,7 +253,9 @@
       "quote_email_limit": "Hai già mandato questo preventivo per email 5 volte.",
       "quote_email_too_soon": "L’hai appena mandato: aspetta 10 minuti per rimandarlo.",
       "quote_email_failed": "L’email non è partita. Riprova fra poco.",
-      "quote_valid_until_passed": "La data «Valido fino al» è già passata: cambiala prima di inviare il preventivo."
+      "quote_valid_until_passed": "La data «Valido fino al» è già passata: cambiala prima di inviare il preventivo.",
+      "builder_cover_no_photo": "Questo disegno non ha più la foto del mazzo: caricala di nuovo per usarla come copertina.",
+      "builder_cover_outdated": "Questa immagine è di una composizione di prima: scegli un'immagine dei fiori di adesso."
     },
     "pageNotFoundTitle": "Pagina non trovata",
     "pageNotFoundBody": "La pagina non esiste o non hai accesso.",

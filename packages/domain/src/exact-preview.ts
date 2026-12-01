@@ -474,7 +474,7 @@ function joinWithAnd(parts: readonly string[]): string {
 /**
  * Seconda passata sulla stessa foto quando ha SOLO fiori in più dei tipi della distinta (es. un
  * tulipano di troppo): si chiede di toglierli lasciando il resto com'è. null se mancano fiori o ce
- * ne sono di estranei: lì si rifà la foto dal boceto (aggiungere è meno affidabile che togliere).
+ * ne sono di estranei: lì si rifà la foto da capo (aggiungere è meno affidabile che togliere).
  * Prova del 23/11 su foto naturali sbagliate del ramo del founder: 2 su 3 corrette.
  */
 /**
