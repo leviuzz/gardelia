@@ -9,6 +9,7 @@
 import { getDb, withSystemContext } from '@floral/db';
 import {
   AUDIT_ACTIONS,
+  PLATFORM_NOTE_MAX_LENGTH,
   isPlanCode,
   isSubscriptionStatus,
   type PlanCode,
@@ -17,7 +18,8 @@ import {
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { logger } from '../logger';
 
-export const PLATFORM_NOTE_MAX_LENGTH = 200;
+/** Il limite della nota sta nel dominio (pannello della piattaforma, ADR-099); qui per la CLI. */
+export { PLATFORM_NOTE_MAX_LENGTH };
 
 export interface AssignPlanInput {
   /** Email di un utente con ruolo di piattaforma SUPER_ADMIN (responsabile dell'operazione). */

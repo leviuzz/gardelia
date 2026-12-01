@@ -16,7 +16,8 @@ import {
   verificationEmail,
 } from '@floral/core';
 import { getDb } from '@floral/db';
-import { AUDIT_ACTIONS, BRAND, TWO_FACTOR_POLICY, newId } from '@floral/domain';
+import { BRAND, TWO_FACTOR_POLICY, newId } from '@floral/domain';
+import { accountSecurityEventFor } from './auth-events';
 import { googleCredentials, serverEnv } from './env';
 import { orderMailDeps } from './order-mail';
 import { accountRoutes } from './routes';
@@ -176,16 +177,9 @@ function createAuth() {
         if (isAPIError(ctx.context.returned)) return;
         const userId = ctx.context.session?.user.id;
         if (!userId) return;
-        // Con una sessione già aperta "verify-totp" conferma l'attivazione; all'accesso la
-        // sessione ancora non c'è (solo il cookie del secondo passaggio).
-        const action =
-          ctx.path === '/two-factor/verify-totp'
-            ? AUDIT_ACTIONS.securityTwoFactorEnabled
-            : ctx.path === '/two-factor/disable'
-              ? AUDIT_ACTIONS.securityTwoFactorDisabled
-              : ctx.path === '/two-factor/generate-backup-codes'
-                ? AUDIT_ACTIONS.securityBackupCodesRegenerated
-                : null;
+        // Con una sessione già aperta "verify-totp" dal browser conferma l'attivazione; dal
+        // server è il codice a ogni modifica del pannello della piattaforma (ADR-099).
+        const action = accountSecurityEventFor(ctx.path, ctx.request !== undefined);
         if (!action) return;
         try {
           await recordAccountSecurityEvent(userId, action);

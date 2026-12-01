@@ -1576,7 +1576,9 @@
       "promo_updated": "{actor} changed the special dates promotion",
       "deletion_requested": "{actor} scheduled the deletion of the shop",
       "deletion_cancelled": "{actor} restored the shop",
-      "data_exported": "{actor} downloaded the shop’s data"
+      "data_exported": "{actor} downloaded the shop’s data",
+      "suspended": "The platform suspended the shop",
+      "reactivated": "The platform reactivated the shop"
     },
     "location": {
       "updated": "{actor} updated the store address"

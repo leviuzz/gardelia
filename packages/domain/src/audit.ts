@@ -41,6 +41,9 @@ export const AUDIT_ACTIONS = {
   tenantPromoUpdated: 'tenant.promo_updated',
   /** Eliminazione programmata e annullata (ADR-074). */
   tenantDeletionRequested: 'tenant.deletion_requested',
+  /** La piattaforma ha sospeso o riattivato la fioreria (ADR-099): il motivo resta nel registro. */
+  tenantSuspended: 'tenant.suspended',
+  tenantReactivated: 'tenant.reactivated',
   tenantDeletionCancelled: 'tenant.deletion_cancelled',
   /** Dati della fioreria scaricati dal titolare (ADR-079): solo i conteggi nei metadati. */
   tenantDataExported: 'tenant.data_exported',
@@ -283,6 +286,17 @@ export const AUDIT_ACTIONS = {
   platformTwoFactorReset: 'platform.two_factor_reset',
   /** Persona aggiunta al team dall'amministratore della piattaforma (ADR-050). */
   memberAddedByPlatform: 'member.added_by_platform',
+  /** Pannello della piattaforma (ADR-099): persona sospesa o riattivata, interruttori. */
+  platformUserSuspended: 'platform.user_suspended',
+  platformUserReactivated: 'platform.user_reactivated',
+  platformSwitchChanged: 'platform.switch_changed',
+  /** Aperta la scheda di una fioreria o di una persona (accesso ai dati tracciato, solo ID). */
+  platformTenantViewed: 'platform.tenant_viewed',
+  platformPersonViewed: 'platform.person_viewed',
+  /** Chi non è amministratore ha provato ad aprire il pannello. */
+  securityPlatformAccessDenied: 'security.platform_access_denied',
+  /** Codice dell'app sbagliato su una modifica del pannello (conta per il blocco dei 15 minuti). */
+  securityPlatformStepUpFailed: 'security.platform_step_up_failed',
   /** Floral Care (ADR-075): offerta, servizi, fasce, contratti, piante e visite. */
   careSettingsUpdated: 'care.settings_updated',
   careServiceCreated: 'care.service_created',

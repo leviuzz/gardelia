@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { config as loadEnv } from 'dotenv';
 import { disconnectDb } from '@floral/db';
+import { platformPeriodEnd } from '@floral/domain';
 import { AppError, ValidationError } from '../src/errors';
 import { assignTenantPlan } from '../src/platform';
 
@@ -24,9 +25,8 @@ const USAGE = `Uso:
 function parseUntil(value: string | undefined): Date | null {
   if (!value) return null;
   // Data semplice: fine del giorno a Città del Messico (UTC−6, senza ora legale dal 2022).
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const parsed = new Date(dateOnly ? `${value}T23:59:59.999-06:00` : value);
-  if (Number.isNaN(parsed.getTime())) throw new ValidationError({ until: 'invalid_date' });
+  const parsed = platformPeriodEnd(value);
+  if (!parsed) throw new ValidationError({ until: 'invalid_date' });
   return parsed;
 }
 

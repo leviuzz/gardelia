@@ -1576,7 +1576,9 @@
       "promo_updated": "{actor} ha cambiato la promozione delle date speciali",
       "deletion_requested": "{actor} ha programmato l’eliminazione della fioreria",
       "deletion_cancelled": "{actor} ha recuperato la fioreria",
-      "data_exported": "{actor} ha scaricato i dati della fioreria"
+      "data_exported": "{actor} ha scaricato i dati della fioreria",
+      "suspended": "La piattaforma ha sospeso la fioreria",
+      "reactivated": "La piattaforma ha riattivato la fioreria"
     },
     "location": {
       "updated": "{actor} ha aggiornato l’indirizzo del negozio"
