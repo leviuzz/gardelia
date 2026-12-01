@@ -3303,19 +3303,22 @@ model CustomerSubscriptionSkip {
 /// finché non si riprende). Ripresa prima o annullata prima di cominciare: `resumeDate` spostata e
 /// `endedAt`. L'abbonamento resta attivo e la sua fine non si sposta (PROPOSTO).
 model CustomerSubscriptionPause {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  tenantId       String    @db.Uuid
-  subscriptionId String    @db.Uuid
-  startDate      DateTime  @db.Date
-  resumeDate     DateTime? @db.Date
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String    @db.Uuid
+  subscriptionId     String    @db.Uuid
+  startDate          DateTime  @db.Date
+  resumeDate         DateTime? @db.Date
   /// SHOP | BUYER (CHECK nel SQL).
-  createdByKind  String
-  createdById    String?   @db.Uuid
-  createdAt      DateTime  @default(now())
-  endedAt        DateTime?
+  createdByKind      String
+  createdById        String?   @db.Uuid
+  createdAt          DateTime  @default(now())
+  endedAt            DateTime?
   /// SHOP | BUYER: chi l'ha ripresa o annullata.
-  endedByKind    String?
-  endedById      String?   @db.Uuid
+  endedByKind        String?
+  endedById          String?   @db.Uuid
+  /// ADR-097: Floral Care, fin dove le visite erano già create quando la pausa è nata
+  /// (`generatedUntil`); «Riprendi» rigenera solo i giorni dopo. Vuota per le consegne.
+  careGeneratedUntil DateTime? @db.Date
 
   tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)

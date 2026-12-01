@@ -227,6 +227,7 @@ async function visitsOf(subscriptionId: string) {
       select: {
         id: true,
         isExtra: true,
+        scheduleVersion: true,
         originalDate: true,
         scheduledDate: true,
         slotId: true,
@@ -796,6 +797,33 @@ describe('la pausa dei contratti di Floral Care (ADR-097)', () => {
       scheduled: expect.any(Number),
     });
     expect((await getCareContract(owner, kit.subscriptionId)).scheduleVersion).toBe(2);
+  });
+
+  it('una pausa dopo un cambio di calendario che parte più avanti: «Riprendi» non anticipa il calendario nuovo', async () => {
+    const kit = await weeklyContract(owner, 'Oficina Cambio y Pausa');
+    const newDay = await nextSlot(owner, dayOfWeek(addDays(today(), 2)));
+    const effective = addDays(today(), 10);
+    await changeCareSchedule(owner, kit.subscriptionId, {
+      frequency: 'WEEKLY',
+      slotIds: [newDay],
+      startDate: iso(effective),
+      seats: '',
+      customerNotified: 'on',
+    });
+    const open = async () =>
+      (await visitsOf(kit.subscriptionId))
+        .filter((visit) => visit.status === 'SCHEDULED')
+        .map((visit) => [iso(dayOf(visit.scheduledDate!)), visit.scheduleVersion] as const);
+    const before = await open();
+    // Le visite del calendario di prima fino al giorno scelto, quelle nuove da lì.
+    expect(before.some(([, version]) => version === 1)).toBe(true);
+    expect(before.some(([day, version]) => version === 2 && day < iso(effective))).toBe(false);
+
+    await pauseCareContract(owner, kit.subscriptionId, pauseInput(addDays(today(), 1), null));
+    const resumed = await resumeCareContract(owner, kit.subscriptionId, notice);
+    expect(resumed.cancelledBeforeStart).toBe(true);
+    // Tornano le stesse visite, ognuna con la sua versione; nessuna del calendario nuovo prima.
+    expect(await open()).toEqual(before);
   });
 
   it('una visita extra nei giorni della pausa la ferma; il modulo la mostra', async () => {

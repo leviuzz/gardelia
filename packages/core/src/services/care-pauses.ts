@@ -12,8 +12,9 @@
  *   salta i giorni di pausa e nessuna visita ci si sposta.
  * - **Ripresa:** la pausa finisce oggi (o, se non è ancora cominciata, diventa vuota). Tornano
  *   proprio le visite che questa pausa aveva annullato, dal giorno della ripresa, nel loro giorno e
- *   nella loro fascia; con un calendario che si ripete, poi, la generazione riparte dal giorno della
- *   ripresa per i giorni che la pausa le aveva fatto saltare.
+ *   nella loro fascia; con un calendario che si ripete, poi, la generazione crea i giorni che la
+ *   pausa le aveva fatto saltare (dopo il punto dove le visite c'erano già quando è nata:
+ *   `careGeneratedUntil`).
  *
  * Sempre con «Sì, ho avvisato il cliente» (cambia il servizio, come ogni cambio che tocca le
  * visite), senza email automatiche. Lock: il contratto, poi le fasce (come la fine del contratto).
@@ -220,7 +221,7 @@ export async function pauseCareContract(
     await lockCareSlots(tx, ctx.tenantId);
     const subscription = await tx.customerSubscription.findFirst({
       where: { tenantId: ctx.tenantId, id: subscriptionId, kind: 'CARE' },
-      select: { id: true, number: true, status: true, endDate: true },
+      select: { id: true, number: true, status: true, endDate: true, generatedUntil: true },
     });
     if (!subscription) return null;
     if (subscription.status !== 'ACTIVE') throw new ConflictError('care_contract_not_editable');
@@ -259,6 +260,8 @@ export async function pauseCareContract(
         resumeDate: resumeDate ? dbDate(resumeDate) : null,
         createdByKind: 'SHOP',
         createdById: ctx.userId,
+        // Fin dove le visite c'erano già: «Riprendi» rigenera solo i giorni dopo.
+        careGeneratedUntil: subscription.generatedUntil,
       },
       select: { id: true },
     });
@@ -310,17 +313,13 @@ interface RestoreCounts {
  * stessa data del calendario e la stessa persona; se la fascia è piena, un'altra lo stesso giorno,
  * se no «Da riprogrammare»; in un giorno chiuso segue il blocco, come la generazione («Mover»: il
  * giorno libero più vicino del mese; «Cancelar»: annullata dalla fioreria). Righe nuove: quelle
- * annullate restano (cargos e storia). Una data del calendario che ha già una visita non torna due
- * volte.
+ * annullate restano (cargos e storia). Ogni visita torna con la sua versione del calendario; una
+ * data del calendario che ha già una visita non torna due volte.
  */
 async function restorePausedVisitsTx(
   tx: TransactionClient,
   ctx: TenantContext,
-  subscription: {
-    readonly id: string;
-    readonly scheduleVersion: number;
-    readonly endDate: Date | null;
-  },
+  subscription: { readonly id: string; readonly endDate: Date | null },
   pauseId: string,
   resume: CalendarDate,
 ): Promise<RestoreCounts> {
@@ -338,6 +337,7 @@ async function restorePausedVisitsTx(
     },
     orderBy: [{ scheduledDate: { sort: 'asc', nulls: 'last' } }, { originalDate: 'asc' }],
     select: {
+      scheduleVersion: true,
       originalDate: true,
       scheduledDate: true,
       slotId: true,
@@ -347,19 +347,21 @@ async function restorePausedVisitsTx(
     },
   });
   if (rows.length === 0) return counts;
-  // La chiave delle visite (versione e data del calendario): una data con già una visita non torna.
+  // La chiave delle visite (versione e data del calendario): ogni visita torna con la sua versione
+  // (anche una di prima di un cambio di calendario), e una data con già una visita non torna.
+  const keyOf = (row: { readonly scheduleVersion: number; readonly originalDate: Date }) =>
+    `${row.scheduleVersion}|${toIsoDate(requiredParts(row.originalDate))}`;
   const live = await tx.careVisit.findMany({
     where: {
       tenantId,
       subscriptionId: subscription.id,
       isExtra: false,
-      scheduleVersion: subscription.scheduleVersion,
       originalDate: { in: rows.map((row) => row.originalDate) },
       OR: [{ cancelReason: null }, { cancelReason: { not: 'PAUSE' } }],
     },
-    select: { originalDate: true },
+    select: { scheduleVersion: true, originalDate: true },
   });
-  const taken = new Set(live.map((row) => toIsoDate(requiredParts(row.originalDate))));
+  const taken = new Set(live.map(keyOf));
   const last = rows.reduce((latest, row) => {
     const date = dateToParts(row.scheduledDate);
     return date ? laterDate(latest, date) : latest;
@@ -371,13 +373,13 @@ async function restorePausedVisitsTx(
     ) ?? new Set<string>();
   const data: Prisma.CareVisitCreateManyInput[] = [];
   for (const row of rows) {
-    const original = toIsoDate(requiredParts(row.originalDate));
-    if (taken.has(original)) continue;
-    taken.add(original);
+    const key = keyOf(row);
+    if (taken.has(key)) continue;
+    taken.add(key);
     const base = {
       tenantId,
       subscriptionId: subscription.id,
-      scheduleVersion: subscription.scheduleVersion,
+      scheduleVersion: row.scheduleVersion,
       originalDate: row.originalDate,
       seats: row.seats,
       assignedMembershipId: row.assignedMembershipId,
@@ -476,7 +478,6 @@ export async function resumeCareContract(
         number: true,
         status: true,
         frequency: true,
-        scheduleVersion: true,
         endDate: true,
         generatedUntil: true,
       },
@@ -503,13 +504,21 @@ export async function resumeCareContract(
 
     const counts = await restorePausedVisitsTx(tx, ctx, subscription, pause.id, resume);
     if (subscription.frequency !== 'CUSTOM') {
-      // I giorni che la generazione aveva saltato per la pausa: riparte dal giorno della ripresa
-      // (le date con già una visita, anche annullata, non si creano di nuovo).
+      // I giorni che la generazione aveva saltato per la pausa: quelli dopo il punto dove le visite
+      // erano già create quando la pausa è nata (le altre le ha rimesse `restorePausedVisitsTx`), e
+      // dal giorno della ripresa. Mai prima: un calendario cambiato che parte più avanti resta lì.
+      const { careGeneratedUntil } = await tx.customerSubscriptionPause.findFirstOrThrow({
+        where: { tenantId: ctx.tenantId, id: pause.id },
+        select: { careGeneratedUntil: true },
+      });
+      const dayBefore = addDays(resume, -1);
+      const before = dateToParts(careGeneratedUntil);
+      const floor = before ? laterDate(dayBefore, before) : dayBefore;
       const generated = dateToParts(subscription.generatedUntil);
-      if (generated && compareDates(generated, resume) >= 0) {
+      if (generated && compareDates(generated, floor) > 0) {
         await tx.customerSubscription.update({
           where: { id: subscription.id, tenantId: ctx.tenantId },
-          data: { generatedUntil: dbDate(addDays(resume, -1)) },
+          data: { generatedUntil: dbDate(floor) },
         });
       }
       const more = await extendCareVisitsTx(tx, memberScope(ctx), subscription.id);

@@ -1785,8 +1785,8 @@ founder il 26/11, in cinque passi come M3-1.
   non propone i giorni di pausa.
 - **Sotto:** migrazioni `care_pause_enum` (`PAUSE` fra i motivi di annullamento e di credito) e
   `care_pauses` (la chiave delle visite generate senza le righe della pausa, `portal_read` sulla
-  tabella delle pause), poi `care_pause_visits` dalla revisione (la pausa su ogni visita che ha
-  annullato); il dominio `floral-care-pause.ts`; i servizi `care-pauses.ts` con i giorni
+  tabella delle pause), poi `care_pause_visits` e `care_pause_generated` dalla revisione (la pausa
+  su ogni visita che ha annullato, e fin dove le visite c'erano già quando è nata); il dominio `floral-care-pause.ts`; i servizi `care-pauses.ts` con i giorni
   di pausa evitati in ogni posto che cerca un giorno; `floral_care_pausas.csv` nell'esportazione.
   Commit `7f0c5ca` (dominio), `7d38a64` (migrazioni), `dd7ceaa` (servizi e
   `care-pause.test.ts`), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px),
@@ -1799,8 +1799,11 @@ founder il 26/11, in cinque passi come M3-1.
   pausa (il dialogo lo dice); durante una pausa il calendario non si cambia («Cambia calendario»
   non c'è). Poi: una fine prima di una pausa in programma la toglie, le visite tornate in un giorno
   chiuso si contano nel messaggio, la cronologia dice «ripresa» per una pausa da oggi ripresa oggi.
-  Test: `care-pause.test.ts` 19 (8 nuovi, con la prova di mutazione sui tre più delicati), i testi
-  della pausa nelle tre lingue in `care-pause-texts.test.ts`.
+  Dal ripasso con l'elenco fisso un decimo punto: una pausa dopo un cambio di calendario che parte
+  più avanti creava alla ripresa le visite del calendario nuovo prima del suo giorno; ora la pausa
+  ricorda fin dove le visite c'erano già (migrazione `care_pause_generated`) e ogni visita torna con
+  la sua versione. Test: `care-pause.test.ts` 20 (9 nuovi, con la prova di mutazione sui più
+  delicati), i testi della pausa nelle tre lingue in `care-pause-texts.test.ts`.
 - **PROPOSTO e DA VALIDARE:** in ADR-097 (niente di nuovo da validare).
 - **Prossimo:** i controlli completi ed E2E completo, CI, staging, la nota del rilascio e il recap
   al founder; poi il piano di dettaglio del blocco dopo (Diseñador: vasi e misura nel boceto, foto

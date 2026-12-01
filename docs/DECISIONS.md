@@ -4965,7 +4965,9 @@ Corretti, ognuno con il suo test:
   Dopo la revisione, `care_pause_visits`: ogni visita annullata dalla pausa porta la sua pausa
   (`CareVisit.pauseId`, chiave composita verso `CustomerSubscriptionPause` con `NO ACTION`, così la
   cancellazione della fioreria con le cascate non si blocca; CHECK `CareVisit_pause_check`: solo
-  sulle visite annullate con il motivo `PAUSE`).
+  sulle visite annullate con il motivo `PAUSE`) e `care_pause_generated`
+  (`CustomerSubscriptionPause.careGeneratedUntil`: fin dove le visite erano già create quando la
+  pausa è nata; vuota per le consegne).
 - **Servizi:** dominio `floral-care-pause.ts` (schema, problemi, giorno della ripresa, vista); core
   `services/care-pauses.ts` (`pauseCareContract`, `resumeCareContract`: `subscriptions:write`,
   Floral Care nel piano, lock del contratto e poi delle fasce, una pausa alla volta, registro
@@ -4981,9 +4983,10 @@ Corretti, ognuno con il suo test:
   (anche se spostata), con la stessa data del calendario e la stessa persona; con la fascia piena
   un'altra fascia dello stesso giorno, se no «Da riprogrammare»; in un giorno chiuso segue il
   blocco («Mover»: il giorno libero più vicino del mese; «Cancelar»: annullata dalla fioreria e
-  contata a parte nel messaggio e nel registro). Una data del calendario che ha già una visita non
-  torna due volte. Con un calendario che si ripete, poi, la generazione riparte dal giorno della
-  ripresa per i giorni che la pausa le aveva fatto saltare.
+  contata a parte nel messaggio e nel registro). Ogni visita torna con la sua versione del
+  calendario; una data del calendario che ha già una visita non torna due volte. Con un calendario
+  che si ripete, poi, la generazione crea i giorni che la pausa le aveva fatto saltare: dal giorno
+  della ripresa e dopo il punto dove le visite c'erano già quando la pausa è nata.
 - **PROPOSTO (da confermare in staging):**
   1. la pausa è un periodo (come le consegne): il contratto resta attivo e la fine non si sposta;
   2. la mette e la toglie la fioreria (proprietario e gerente), sempre con «Sì, ho avvisato il
@@ -5033,6 +5036,12 @@ Corretti, ognuno con il suo test:
      campo è rinominato e i giorni di pausa vengono da `pausedDaysBetween`, usata dalla
      generazione;
   9. la cronologia leggeva due volte il piano della fioreria: ora una.
+- **Ripasso con l'elenco fisso (30/11):** un decimo punto. Una pausa messa dopo un cambio di
+  calendario che parte più avanti, ripresa prima di quel giorno, creava già le visite del calendario
+  nuovo (visite in più, pagate) e rimetteva le visite di prima con la versione nuova. Ora la pausa
+  ricorda fin dove le visite c'erano già quando è nata (`CustomerSubscriptionPause.careGeneratedUntil`,
+  migrazione `care_pause_generated`): «Riprendi» rigenera solo i giorni dopo, e ogni visita torna con
+  la sua versione del calendario (test con la prova di mutazione).
 
 ## 3. Proposte da approvare
 
