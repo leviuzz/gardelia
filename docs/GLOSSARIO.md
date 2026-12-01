@@ -127,3 +127,14 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **Dependabot e scansione dei segreti:** due controlli di GitHub. Il primo avvisa quando una
   libreria che usiamo ha un problema di sicurezza noto; il secondo blocca un push che contiene per
   sbaglio una chiave o una password.
+- **DSN:** l'indirizzo che dice all'app a quale progetto di Sentry mandare gli errori. Non è un
+  segreto (lo vede anche il browser), ma è diverso per ogni ambiente.
+- **Redeploy:** su Vercel, ripubblicare l'ultima versione del sito senza cambiare il codice; serve
+  dopo aver cambiato una variabile, perché le variabili valgono dal deploy successivo.
+- **Lint:** il controllo automatico del codice che trova errori comuni e regole del progetto non
+  rispettate, prima ancora dei test.
+- **Accessibilità:** che l'app si usi anche da tastiera, con un lettore di schermo (il programma che
+  legge la pagina ad alta voce a chi non vede) o con la vista debole: titoli in ordine, pulsanti con
+  un nome, il punto in cui si è sempre visibile, colori con abbastanza contrasto.
+- **Cache:** una copia già pronta di una pagina o di una foto, tenuta più vicino a chi la apre (nel
+  telefono o nella rete di Vercel), così la seconda volta arriva subito.
