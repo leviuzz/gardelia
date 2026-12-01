@@ -2990,7 +2990,9 @@ un'email per ognuno").
   intatta;
 - **mix dei modelli** (dati della prova in `docs/AI_BENCHMARK.md`): riconoscimento della foto con
   Opus 5.5, risposte di cura con Haiku 5.5, risposte su un problema con Opus 5.5; niente Sonnet;
-- budget di piattaforma, come rete di sicurezza: 2 USD fino al 1° dicembre, poi 10 USD al mese;
+- budget di piattaforma, come rete di sicurezza: 2 USD fino al 1° dicembre, poi 10 USD al mese
+  (dal 01/12 è anche il valore predefinito nel codice quando `ASSISTANT_MONTHLY_BUDGET_USD` manca;
+  prima era 20);
 - prompt v2 dopo la prova: luce bassa «tollera poca luce, ma cresce meglio con luce indiretta
   brillante» (non più «lontano dalle finestre»), pubblico = il cliente, «tú», risposte più brevi,
   piante in terra o in fioriera.
@@ -3316,7 +3318,9 @@ niente codice nuovo»):**
   revisione) su staging il 01/12; la rifinitura generale (passo 10 della V1: stati, accessibilità,
   velocità, stampa e testi; ADR-101, con la revisione) su staging il 01/12; i livelli del piano
   (passo 8 della V1, prima metà: Esencial, Profesional e Premium senza pagamenti; ADR-102, con la
-  revisione) su staging il 01/12.
+  revisione) su staging il 01/12; i Report P1 (riga 11 della V1: margini per prodotto e per ordine,
+  dal preventivo all'ordine, clienti che tornano e i CSV; ADR-103, con la revisione) su staging il
+  01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5778,7 +5782,7 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   suo livello (Basic diventa Esencial, Plus diventa Profesional); con «Pilota» o senza piano ha
   tutto, come prima. CI run 485 verde su `staging` (E2E compreso).
 
-### ADR-103 — Report P1: margini per prodotto e per ordine, dal preventivo all'ordine, clienti che tornano e i CSV — SUL RAMO DI LAVORO (01/12/2026)
+### ADR-103 — Report P1: margini per prodotto e per ordine, dal preventivo all'ordine, clienti che tornano e i CSV — SU STAGING (01/12/2026)
 
 Riga 11 di `docs/V1_SCOPE.md`: i P1 di BI-01 che mancavano alla V1 («funnel cotización → pedido,
 retention e valore dei clienti, profitto per ramo») e l'export dei report (ADR-080, «Non fatto»).
@@ -5867,6 +5871,12 @@ Nessuna decisione del founder serve: sono letture dei dati della fioreria, per c
   merce («Por pedir» e gli apartados ci sono, una previsione vera vuole mesi di vendite); il costo
   reale dall'inventario per ordine.
 - **DA VALIDARE:** niente di nuovo.
+- **Rilascio:** in locale lint, formato, tipi, test (tutti i progetti, integrazione compresa: 2636),
+  build, E2E completo (161 su 161: quello della capienza rifatto su un database pulito, perché i
+  giri di prima avevano riempito tutti i giorni del database locale delle prove). CI run 490 verde
+  su `94a966c` (E2E compreso; la 489 su `271fdc5` era rossa solo per il formato di un file di prova,
+  corretto in `94a966c`); merge `d8797dd` su `staging`, CI run 491 verde su `staging`. La
+  migrazione `quote_sent_at` la applica il deploy di Vercel. Nessuna variabile nuova.
 
 ## 3. Proposte da approvare
 

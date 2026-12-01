@@ -5,7 +5,8 @@ Requisiti: [`docs/FLORAL_OS_MASTER_SPEC.md`](docs/FLORAL_OS_MASTER_SPEC.md) · D
 [`docs/DECISIONS.md`](docs/DECISIONS.md) · Architettura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
 Legenda: ✅ fatto e testato · 🟡 parziale · ⬜ da fare · ⛔ bloccato da una decisione aperta ·
-le parole usate qui sono spiegate in [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md)
+le parole usate qui sono spiegate in [`docs/GLOSSARIO.md`](docs/GLOSSARIO.md) · cosa serve dal
+founder: [`docs/DA_FARE_FOUNDER.md`](docs/DA_FARE_FOUNDER.md)
 
 ---
 
@@ -1771,7 +1772,26 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Report P1 (01/12, ADR-103) — sul ramo di lavoro
+### Cosa serve dal founder (01/12) — sul ramo di lavoro
+
+- **Perché:** dopo i Report P1 il codice della V1 che non dipende dal founder è finito. Il founder
+  ha chiesto l'elenco passo passo di cosa serve da lui: è in `docs/DA_FARE_FOUNDER.md` (le cose da
+  fare con i nomi dell'app in italiano, le domande con la proposta, le prove su staging, i
+  professionisti).
+- **Fatto senza aspettare le risposte:**
+  - il budget dell'assistente è 10 USD al mese anche quando `ASSISTANT_MONTHLY_BUDGET_USD` manca
+    (decisione del 25/11: 2 USD fino al 1° dicembre, poi 10; prima il valore di riserva era 20):
+    `packages/domain/src/plant-assistant.ts`, la prova in `plant-assistant-adapter.test.ts`,
+    `.env.example`, `docs/CONFIGURATION.md` e la nota in ADR-085. Così su Vercel bastano
+    `ASSISTANT_PROVIDER` e `ANTHROPIC_API_KEY`;
+  - `docs/GLOSSARIO.md`: le parole delle impostazioni (i servizi, la verifica in due passaggi, la
+    variabile, chiave API e token, segreti e variabili di GitHub, workflow, contenitore, connection
+    pooling, monitor Uptime, indirizzo di ritorno, inoltro delle email) e delle domande aperte
+    (OXXO, contador, IVA e CFDI, PROFECO, aviso de privacidad, IMPI ed EUIPO).
+- **Prossimo:** aspetta il founder (`docs/DA_FARE_FOUNDER.md`); a ogni risposta il blocco che
+  sblocca, con il suo piano di dettaglio prima di partire.
+
+### Report P1 (01/12, ADR-103) — su staging
 
 - **Perché:** riga 11 di `docs/V1_SCOPE.md`, i P1 di BI-01 che mancavano alla V1 (dal preventivo
   all'ordine, clienti che tornano e il loro valore, profitto per ramo e per commessa) e l'export dei
@@ -1801,7 +1821,16 @@ founder il 26/11, in cinque passi come M3-1.
   sempre» con tutti gli ordini, il tempo del test del recupero, l'ordine per numero a parità di
   totale); 2 scritti in ADR-103 senza cambiare il codice (l'ordine annullato resta convertito; il
   preventivo inviato durante il deploy). In più il nome dei disegni nel CSV dei prodotti.
-- **Prossimo:** controlli completi ed E2E completo, CI, staging, nota del rilascio e recap.
+- **Controlli e rilascio:** in locale lint, formato, tipi, test (tutti i progetti, integrazione
+  compresa: 2636), build, E2E completo (161 su 161; quello della capienza rifatto su un database
+  pulito: i giri di prima avevano riempito tutti i giorni del database locale). CI run 490 verde su
+  `94a966c` (E2E compreso; la 489 su `271fdc5` era rossa solo per il formato di un file di prova).
+  Merge `d8797dd` su `staging`, CI run 491 verde su `staging`; la migrazione `quote_sent_at` la
+  applica il deploy di Vercel. Nessuna variabile nuova.
+- **Prossimo:** quello che resta della V1 aspetta il founder o i professionisti: il conto Stripe di
+  prova con O-02, O-06 e O-12 per l'abbonamento a pagamento; le tre risposte sui costi per M9-2; il
+  sì alla distanza su strada (costa le API di Google); la revisione dei fiori (O-09); avvocato e
+  contador; la prova con i tester. Più le due domande dei livelli (ADR-102).
 
 ### Livelli del piano (01/12, ADR-102) — su staging
 
