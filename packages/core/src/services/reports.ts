@@ -8,7 +8,6 @@
 import { getDb, withTenantContext } from '@floral/db';
 import {
   addDays,
-  catalogItemDisplayName,
   bucketOf,
   changePercent,
   marginSummary,
@@ -28,9 +27,9 @@ import { hasPermission, requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { getEntitlements } from './billing';
 import { dateToParts, partsToDate } from './quote-internals';
+import { COMPLETED_ORDER_STATUSES, loadCompletedSalesTx } from './report-internals';
 
-/** Pedidos chiusi bene: contano nelle vendite. */
-const COMPLETED = ['DELIVERED', 'PICKED_UP'] as const;
+const COMPLETED = COMPLETED_ORDER_STATUSES;
 /** Pedidos confermati ma non ancora consegnati. */
 const TO_DELIVER = ['CONFIRMED', 'IN_PREPARATION', 'READY', 'OUT_FOR_DELIVERY'] as const;
 const TOP_PRODUCTS = 10;
@@ -114,21 +113,7 @@ export async function getSalesReport(
   const upcomingTo = addDays(today, UPCOMING_DAYS);
 
   const data = await withTenantContext(getDb(), ctx, async (tx) => {
-    const [orders, previous, toDeliver, payments, upcomingOrders] = await Promise.all([
-      tx.order.findMany({
-        where: {
-          tenantId,
-          status: { in: [...COMPLETED] },
-          scheduledDate: range(period.from, period.to),
-        },
-        select: {
-          id: true,
-          scheduledDate: true,
-          totalMinor: true,
-          subtotalMinor: true,
-          discountMinor: true,
-        },
-      }),
+    const [previous, toDeliver, payments, upcomingOrders] = await Promise.all([
       tx.order.aggregate({
         where: {
           tenantId,
@@ -160,33 +145,8 @@ export async function getSalesReport(
         },
       }),
     ]);
-    const lines = await tx.orderLine.findMany({
-      where: { tenantId, orderId: { in: orders.map((order) => order.id) } },
-      select: {
-        orderId: true,
-        catalogItemId: true,
-        kind: true,
-        description: true,
-        quantity: true,
-        lineTotalMinor: true,
-        unitCostMinor: true,
-      },
-    });
-    const itemIds = [
-      ...new Set(lines.map((line) => line.catalogItemId).filter((id): id is string => !!id)),
-    ];
-    const items = await tx.catalogItem.findMany({
-      where: { tenantId, id: { in: itemIds } },
-      // Con il tamaño (M2-1): il principale di un gruppo con tamaños attivi si chiama «Ramo
-      // Clásico · Chico».
-      select: {
-        id: true,
-        name: true,
-        sizeLabel: true,
-        sizeOfItemId: true,
-        _count: { select: { sizes: { where: { status: 'ACTIVE' } } } },
-      },
-    });
+    // I pedidos consegnati o ritirati del periodo con le righe (nome di oggi), come Margini.
+    const sales = await loadCompletedSalesTx(tx, tenantId, period);
 
     const fromIso = toIsoDate(period.from);
     const toIso = toIsoDate(period.to);
@@ -245,20 +205,18 @@ export async function getSalesReport(
           ])
         : null;
     return {
-      orders,
+      sales,
       previous,
       toDeliver,
       payments,
       upcomingOrders,
-      lines,
-      items,
       waste,
       visits,
       care,
     };
   });
 
-  const salesOrders = data.orders.map((order) => ({
+  const salesOrders = data.sales.orders.map((order) => ({
     // I pedidos chiusi hanno sempre il giorno (si chiede alla conferma).
     date: toIsoDate(dateToParts(order.scheduledDate) ?? today),
     totalMinor: order.totalMinor,
@@ -279,23 +237,8 @@ export async function getSalesReport(
     buckets.set(key, (buckets.get(key) ?? 0) + order.totalMinor);
   }
 
-  const names = new Map(
-    data.items.map((item) => [
-      item.id,
-      catalogItemDisplayName({ ...item, activeSizes: item._count.sizes }),
-    ]),
-  );
-  const reportLines = data.lines.map((line) => ({
-    ...line,
-    // Il nome attuale del prodotto; per i concetti liberi e i disegni, la descrizione della riga.
-    description: (line.catalogItemId && names.get(line.catalogItemId)) || line.description,
-  }));
-  const orderTotals = new Map(
-    data.orders.map((order) => [
-      order.id,
-      { subtotalMinor: order.subtotalMinor, discountMinor: order.discountMinor },
-    ]),
-  );
+  const reportLines = data.sales.lines;
+  const orderTotals = data.sales.totals;
 
   // Gli importi sono già col segno: gli storni sono salvati negativi (CHECK `OrderPayment_amount_check`).
   const collectedMinor = data.payments.reduce(

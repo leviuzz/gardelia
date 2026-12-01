@@ -703,6 +703,26 @@ export * from './services/letterhead';
 export * from './services/opening-hours';
 export * from './services/reports';
 export * from './services/online-report';
+// Report P1 (ADR-103): solo i servizi e i tipi, non le letture `…Tx`.
+export {
+  getMarginReport,
+  MARGIN_REPORT_LIMITS,
+  type MarginReportDto,
+  type OrderMarginRow,
+} from './services/margin-report';
+export { getQuoteReport, type QuoteReportDto } from './services/quote-report';
+export {
+  getCustomerReport,
+  type CustomerReportDto,
+  type TopCustomerRow,
+} from './services/customer-report';
+export {
+  exportReport,
+  isReportExportKind,
+  REPORT_EXPORT_KINDS,
+  type ReportExportFile,
+  type ReportExportKind,
+} from './services/report-export';
 export * from './services/order-repeat';
 export * from './services/tenant-export';
 export * from './services/tenants';

@@ -40,6 +40,9 @@ import type {
 import {
   STOREFRONT_SERVICE_PRESET_NAMES_ES,
   formatTimeOfDay,
+  type AcquisitionChannel,
+  type QuoteOrigin,
+  type QuoteOutcome,
   parseServiceRequestAnswers,
   type CareChargeStatus,
   type ContainerShape,
@@ -107,6 +110,36 @@ export const LABELS = {
     EXPIRED: 'Vencida',
     CANCELLED: 'Cancelada',
   } satisfies Record<QuoteStatus, string>,
+  /** Report → «Preventivi» (ADR-103): com'è andato un preventivo, oggi. */
+  quoteOutcome: {
+    DRAFT: 'Borrador (sin enviar)',
+    WAITING: 'Esperando respuesta',
+    ACCEPTED: 'Aceptada, sin pedido',
+    ORDERED: 'Pedido creado',
+    REJECTED: 'Rechazada',
+    EXPIRED: 'Vencida',
+    CANCELLED: 'Cancelada',
+  } satisfies Record<QuoteOutcome, string>,
+  quoteOrigin: {
+    COUNTER: 'De la florería',
+    REQUEST: 'Solicitud de la tienda en línea',
+    CARE: 'Floral Care',
+  } satisfies Record<QuoteOrigin, string>,
+  /** «Cómo nos conoció» (come `customers.channels` dell'app), più Gardelia e «sin indicar». */
+  customerChannel: {
+    walk_in: 'En tienda',
+    phone: 'Llamada',
+    whatsapp: 'WhatsApp',
+    instagram: 'Instagram',
+    facebook: 'Facebook',
+    website: 'Sitio web',
+    referral: 'Recomendación',
+    event: 'Evento',
+    online_store: 'Tienda en línea',
+    other: 'Otro',
+    gardelia: 'Gardelia (marketplace)',
+    unknown: 'Sin indicar',
+  } satisfies Record<AcquisitionChannel | 'gardelia' | 'unknown', string>,
   lineKind: {
     CATALOG_ITEM: 'Catálogo',
     CUSTOM: 'Concepto libre',
