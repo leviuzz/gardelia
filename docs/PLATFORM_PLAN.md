@@ -377,9 +377,9 @@ componenti condivisi → divisione dei file grandi insieme alle funzionalità ch
    errore del fornitore mostrato tale e quale all'utente.
 5. **Log strutturati** (pino, già): livello, ID richiesta, ID fioreria, mai email, token o dati
    fiscali.
-6. **Sentry (fase 1):** gli errori imprevisti di web e worker arrivano con ID richiesta, versione
-   e ambiente; avvisi per errori nuovi o in aumento. Il codice avrà già un adattatore (P-05), quindi
-   attivarlo sarà solo una chiave.
+6. ✅ **Sentry** (ADR-100, 01/12/2026): gli errori del server (pagine, azioni, rotte, lavori: ogni
+   `logger.error`) e del browser arrivano con ID richiesta, versione e ambiente, ripuliti dai dati
+   personali prima dell'invio; email per gli errori nuovi. Si accende con `SENTRY_DSN`.
 7. **Mai fallire in silenzio:** niente `catch` vuoti; un'operazione non riuscita lascia uno stato
    visibile (job FAILED con codice, foto "no se pudo", ecc.), come già facciamo nelle code AI.
 
@@ -397,22 +397,30 @@ componenti condivisi → divisione dei file grandi insieme alle funzionalità ch
   già fatto (ADR-036: collegamento solo con email verificate, un client OAuth per ambiente, spento
   nelle anteprime per PR).
 - **Intestazioni di sicurezza** (CSP, HSTS, frame) e controllo delle origini.
-- **Dipendenze aggiornate** in automatico (Renovate o Dependabot) e scansione dei segreti su GitHub.
-- **Backup con prova di ripristino** trimestrale; registro di audit (già) per le azioni sensibili.
-- **Runbook** degli incidenti: chi avvisare, come fare rollback, come comunicare alle fiorerie.
+- ✅ (ADR-100) **Dipendenze controllate:** `pnpm audit` a ogni push e ogni lunedì; avvisi di
+  Dependabot e scansione dei segreti con il blocco del push (impostazioni di GitHub, li accende il
+  founder). Niente PR automatiche: gli aggiornamenti si fanno nei blocchi di lavoro, con i controlli.
+- ✅ (ADR-100) **Backup ogni notte con la prova di ripristino a ogni backup**, cifrato, 30 giorni in
+  un archivio R2 a parte, con un ruolo in sola lettura; registro di audit (già) per le azioni
+  sensibili.
+- ✅ (ADR-100) **Runbook** degli incidenti (`docs/RUNBOOK.md`): sito giù, rollback, migrazione
+  fallita, ripristino, segreto uscito, spesa IA, coda ferma, conto sospetto. Come comunicare alle
+  fiorerie: da scrivere con i primi clienti.
 
 ---
 
 ## 8. Osservabilità e operatività
 
-- **Salute:** `/api/health` (già) controllato ogni minuto da un monitor esterno; la funzione dei
-  job AI scrive un "battito" e la lunghezza della coda, con avviso se si ferma.
-- **Log** raccolti e cercabili (drain dei log di Vercel verso un servizio di log, perché il piano
-  Pro li conserva 1 giorno), con avvisi su errori ripetuti.
+- ✅ (ADR-100) **Salute:** `/api/health` controllato dal monitor del sito di Sentry; la manutenzione
+  di ogni giorno e il backup di ogni notte con i monitor dei cron di Sentry; la coda delle immagini
+  (in attesa, in corso, ferme) nella «Panoramica» del pannello, con un avviso se è ferma da un'ora.
+- **Log:** gli errori stanno su Sentry (ADR-100). Il drain dei log di Vercel verso un servizio di
+  log vuole il piano Pro: dopo.
 - **Metriche di business** semplici: anteprime generate e scartate, costo AI del mese per
   fioreria, preventivi creati e accettati.
-- **Avvisi** (email/WhatsApp del team): sito giù, job AI fermi, coda lunga, spesa AI oltre l'80%
-  del tetto, migrazione fallita.
+- ✅ (ADR-100) **Avvisi** per email di Sentry: sito giù, manutenzione o backup che non girano o
+  falliscono, coda delle immagini ferma, spesa IA oltre l'80% e il 100% del tetto, test di fumo
+  rosso dopo un deploy. Una migrazione fallita ferma il deploy (email di Vercel). WhatsApp dopo.
 
 ---
 
@@ -457,11 +465,13 @@ componenti condivisi → divisione dei file grandi insieme alle funzionalità ch
    account del founder, anteprime e staging, integrazione Neon (branch per anteprima), dominio
    email verificato.
 5. In parte (22/11): CI vera a ogni push (lint, tipi, unit, integrazione, migrazioni ↔ schema,
-   audit, E2E). Mancano: anteprima per PR, deploy automatico su staging, test di fumo, rilascio
-   in produzione approvato.
+   audit, E2E, dal 01/12 anche il backup con la prova di ripristino). ✅ Test di fumo dopo ogni
+   deploy (ADR-100). Mancano: anteprima per PR (con Vercel Pro) e il rilascio in produzione
+   approvato.
 6. Gestione errori uniforme e refactor dei componenti ripetuti, nell'ordine della sezione 5.
-7. Monitor di disponibilità, drain dei log, avvisi base; backup con primo test di ripristino.
-8. Intestazioni di sicurezza, aggiornamento automatico delle dipendenze, runbook.
+7. ✅ (ADR-100) Monitor di disponibilità e dei cron, avvisi, backup ogni notte con la prova di
+   ripristino. Il drain dei log dopo (Vercel Pro).
+8. ✅ Intestazioni di sicurezza (già); controllo delle dipendenze e runbook (ADR-100).
 
 ### Fase 1 — V1 completa, prima di qualsiasi cliente (D-22)
 

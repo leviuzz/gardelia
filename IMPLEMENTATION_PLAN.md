@@ -1771,6 +1771,51 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Affidabilità (01/12, ADR-100) — sul ramo di lavoro
+
+- **Perché:** V1 riga 16 (`docs/V1_SCOPE.md`): «Sentry e monitor, backup con prova di ripristino,
+  scansione dei segreti e aggiornamenti». Prima: errori solo nei log di Vercel (con Hobby poche ore),
+  nessun backup nostro, nessuno sapeva se i cron giravano, nessun avviso sulla spesa IA, nessun
+  controllo dopo un deploy.
+- **Il founder:** ogni errore del sito e del telefono arriva su Sentry (email al primo errore
+  nuovo), senza email, telefoni, token, testi e IP; monitor del sito, della manutenzione del mattino
+  e del backup della notte; avvisi all'80% e al 100% della spesa IA del mese e con la coda delle
+  immagini ferma da un'ora. Nella «Panoramica» del pannello la scheda «Controlli» (coda delle
+  immagini e «Manda un errore di prova»). Ogni notte una copia del database, ripristinata e
+  confrontata in un database vuoto, poi cifrata e messa in un archivio R2 a parte per 30 giorni.
+  Dopo ogni deploy di staging un test di fumo; ogni lunedì il controllo delle dipendenze. Cosa fare
+  quando qualcosa non va: `docs/RUNBOOK.md`. Fioristi e clienti non vedono niente di nuovo.
+- **Sotto:**
+  - A1 `e2740e3`: il «reporter» del core e il ponte dal logger, le regole pure di pulizia
+    (`privacy-scrub.ts`, server e browser) e degli avvisi (`platformSpendAlert`,
+    `platformQueueAlert`);
+  - A2 `0e0ffc2` e `0a0aee1`: `@sentry/nextjs` 11 (server all'avvio solo con il DSN, browser con
+    `import()` dopo la pagina, confini d'errore, monitor della manutenzione, CSP, variabili);
+  - `29e3d72`: le righe di codice dello stack e i nomi dei file ripuliti, trovato provando le buste
+    vere contro un Sentry finto in locale;
+  - A3 `3345e6e`: migrazione `platform_health` (`app_ai_queue_health`, solo numeri), il passo
+    degli avvisi nella manutenzione (`platformAlerts`), «Controlli» nella «Panoramica»;
+  - A4 `a51b168`: `pnpm db:backup` (fotografia, `pg_dump` con il ruolo in sola lettura e
+    `app.bypass_rls=on` nella connessione, ripristino, confronto; log senza indirizzi, righe contate
+    o valori), il ruolo `floral_backup`/`gardelia_backup`, il backup con il ripristino anche in CI a
+    ogni push, i lavori `backup.yml`, `smoke.yml`, `audit.yml`;
+  - A5: questi documenti (ADR-100, `docs/RUNBOOK.md`, DEPLOY_VERCEL §13, CONFIGURATION, PLATFORM_PLAN,
+    V1_SCOPE riga 16, ARCHITECTURE, GLOSSARIO, CLAUDE.md §5, README) e l'aviso de privacidad in bozza
+    con Sentry e i 30 giorni dei backup (`legal:sync`).
+- **Prove fatte a ogni passo:** lint, formato, tipi, test (domain, web, db e i test nuovi del core:
+  1403 dopo A3, più 25 dei backup e dei lavori), migrazioni uguali allo schema, actionlint sui
+  lavori, il backup su `floral_dev` con i casi rotti (database di prova non vuoto, tabella non
+  leggibile, password sbagliata, variabile mancante, righe nascoste a pg_dump), il test di fumo
+  contro la build di produzione, E2E del pannello e degli errori.
+- **Passi del founder:** `docs/DEPLOY_VERCEL.md` §13 (account Sentry e DSN su Vercel e GitHub, il
+  monitor del sito, il ruolo del backup su Neon, l'archivio R2 e i sei segreti, `SMOKE_URL`, gli
+  avvisi di Dependabot e la scansione dei segreti).
+- **PROPOSTO e DA VALIDARE:** in ADR-100 (Sentry e i 30 giorni dei backup nell'aviso: domande in
+  `docs/legal/README.md`).
+- **Prossimo:** la revisione minuziosa del blocco, i controlli completi con l'E2E completo, la CI,
+  staging e il recap; poi Stripe in modalità di prova quando c'è il conto del founder, e la
+  rifinitura generale.
+
 ### Pannello della piattaforma (01/12, ADR-099) — su staging
 
 - **Perché:** V1 riga 14 (`docs/V1_SCOPE.md`): «pannello: fiorerie, piani, supporto, audit,

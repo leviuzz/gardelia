@@ -200,6 +200,15 @@ che si registra con ogni ordine online.
   aperto con una fioreria sospesa non vede più la pagina dell'ordine: cosa va detto o garantito per
   PROFECO (rimborsi, contatto)? Per quanto si possono tenere l'IP e le note del registro?
 
+- **Affidabilità: errori su Sentry e backup (ADR-100, 01/12/2026):** gli errori dell'app vanno a
+  Sentry (Functional Software, Inc., Stati Uniti) per la diagnosi, dopo aver tolto email, telefoni,
+  token, testi scritti dalle persone e indirizzi IP; ogni notte una copia cifrata del database va in
+  un archivio R2 separato e si cancella dopo 30 giorni, quindi un dato cancellato nell'app può
+  restare in quelle copie fino a 30 giorni. Domande: Sentry va fra i destinatari dell'aviso come
+  encargado, e come si informa il trasferimento negli Stati Uniti? I 30 giorni dei backup dopo una
+  cancellazione o l'eliminazione del conto vanno bene per la LFPDPPP (diritto di cancellazione), e
+  come si dice nell'aviso e nei termini per le fiorerie?
+
 ## Prima del lancio (V1, `docs/V1_SCOPE.md` §2.15)
 
 - Revisione dell'avvocato e testi definitivi (senza riquadro "BORRADOR") sulle pagine già pronte.

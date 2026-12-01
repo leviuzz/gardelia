@@ -106,3 +106,24 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **Registro:** l'elenco di chi ha fatto cosa e quando: gli eventi di sicurezza e le operazioni
   della piattaforma, dal pannello o da GitHub. Nei dettagli e nelle note mai dati personali come
   email o telefoni; chi ha fatto l'azione si vede, con la sua email, solo nel pannello.
+- **Sentry:** il servizio che raccoglie gli errori del sito e del telefono e manda un'email quando
+  ne arriva uno nuovo. Prima di mandarglieli togliamo email, telefoni, password e indirizzi IP.
+- **Monitor:** un controllo automatico di Sentry: quello del sito apre `/api/health` ogni pochi
+  minuti; quelli dei lavori di ogni giorno (la manutenzione del mattino, il backup della notte)
+  aspettano un segnale a un'ora precisa e mandano un'email se non arriva o se dice «errore».
+- **Backup:** una copia di sicurezza di tutto il database, fatta ogni notte, cifrata e tenuta 30
+  giorni in un archivio a parte.
+- **Prova di ripristino:** a ogni backup la copia si rimette in un database vuoto e si controlla che
+  torni tutto uguale (tabelle, righe, regole di accesso). Un backup mai provato potrebbe non
+  servire proprio quando serve.
+- **Passphrase:** la frase segreta che chiude e apre i backup cifrati. La sai solo tu: senza, i
+  backup non si aprono.
+- **Test di fumo:** dopo ogni pubblicazione GitHub apre il sito e controlla le cose essenziali (che
+  risponda, le protezioni, che Google non lo veda). Come quando si accende una macchina nuova e si
+  guarda che non esca fumo.
+- **Rollback:** tornare con un clic alla versione di prima del sito (Vercel → Deployments → Instant
+  Rollback), quando una pubblicazione rompe qualcosa.
+- **Runbook:** il foglio con cosa fare quando qualcosa non va (`docs/RUNBOOK.md`).
+- **Dependabot e scansione dei segreti:** due controlli di GitHub. Il primo avvisa quando una
+  libreria che usiamo ha un problema di sicurezza noto; il secondo blocca un push che contiene per
+  sbaglio una chiave o una password.

@@ -5323,6 +5323,144 @@ Corretti, ognuno con il suo test:
   `062e2b5` (correzioni della revisione). Su staging: merge `a66fbc2`, CI run 458 verde sul
   ramo e 459 su `staging`.
 
+### ADR-100 — Affidabilità: errori su Sentry, avvisi, backup con prova di ripristino, test di fumo — FATTO SUL RAMO DI LAVORO (01/12/2026)
+
+- **Contesto:** riga 16 di `docs/V1_SCOPE.md` («Sentry e monitor, backup con prova di ripristino,
+  scansione dei segreti e aggiornamenti»); `docs/PLATFORM_PLAN.md` §6.6, §7, §8 e la fase 0 (punti
+  7 e 8). Prima di questo blocco: gli errori erano solo nei log di Vercel (con Hobby poche ore,
+  niente log drain), nessun backup nostro (solo il ripristino nel tempo di Neon), nessuno sapeva se
+  i cron giravano, la spesa IA non dava avvisi e dopo un deploy nessuno controllava il sito.
+- **Errori su Sentry (`@sentry/nextjs` 11, piano gratuito):**
+  - **server:** `register()` chiama `initServerSentry` solo con `SENTRY_DSN`. Il core ha un
+    «reporter» (`setErrorReporter`, `packages/core/src/observability.ts`): il logger gli passa le
+    righe `error` e `fatal` e le righe `warn` con il campo `alert`. Così ogni `logger.error` del
+    codice (anche `onRequestError` → `reportRequestError`) arriva su Sentry una volta sola, con gli
+    stessi campi della riga di log; senza reporter (test, CLI, sviluppo) non cambia niente;
+  - **browser:** `instrumentation-client.ts` carica `lib/sentry-client.ts` con `import()` dopo
+    l'evento `load` e solo con `NEXT_PUBLIC_SENTRY_DSN` (messo nella build da `SENTRY_DSN`): senza
+    DSN nessun byte di Sentry. I confini d'errore (`error.tsx`, `global-error.tsx`) mandano
+    l'errore, tranne quelli già del server (con `digest`) e quelli di una versione vecchia;
+  - niente tracce delle prestazioni né registrazioni delle sessioni; `sendDefaultPii: false`; 30
+    breadcrumb; ambiente `SENTRY_ENVIRONMENT` (`staging`, poi `production`), versione = il commit
+    di Vercel; CSP: `connect-src` con l'origine del DSN solo quando c'è;
+  - **privacy prima dell'invio** (`packages/domain/src/privacy-scrub.ts`, le stesse regole su server
+    e browser): `beforeSend` e `beforeBreadcrumb` passano da `scrubEvent`, che toglie email,
+    telefoni (anche +52 e di altri paesi, mai le date), token nei percorsi (`/pedido/…`,
+    `/cotizacion/…`) e nelle query, IP, valori di Prisma e di Postgres negli errori, e le chiavi
+    vietate (password, token, cookie, authorization, email, phone…); `extra`, `tags`, `data` e
+    `request` tengono solo valori semplici; `request` perde cookie, intestazioni, corpo e query;
+    `user` tiene solo l'id; le righe di codice dello stack e i nomi dei file si ripuliscono come il
+    resto. I campi del logger passano da `reportFieldsOf` (valori semplici, stringhe ripulite e
+    corte, al massimo 30; gli identificativi restano).
+  - **Provato con un Sentry finto** (un server locale che salva le buste): il messaggio arriva come
+    «Fallo para [email] tel [phone] en /pedido/[token]», con l'ID della richiesta e il «Referencia».
+    La prova ha trovato le righe di codice dello stack che uscivano com'erano (`29e3d72`, ora
+    ripulite, con un test).
+- **Monitor:**
+  - **manutenzione di ogni giorno:** check-in di Sentry Crons (`withCronCheckIn`) con il suo
+    programma (`7 15 * * *` UTC), margine di 60 minuti (con Hobby il cron parte in un momento
+    qualsiasi dell'ora) e durata massima di 5 minuti: se non parte o fallisce, email;
+  - **sito:** un monitor di Sentry su `/api/health` (lo crea il founder);
+  - **backup di ogni notte:** un check-in «a battito» dal lavoro di GitHub (`nightly-backup`,
+    `apps/web/scripts/sentry-ci.mjs`), con la variabile `SENTRY_DSN` del repository. Le email di
+    GitHub per un lavoro fallito vanno a chi ha scritto il file del lavoro, non al founder: Sentry
+    sì.
+- **Avvisi della piattaforma:** il primo passo della manutenzione (`checkPlatformHealth`, che non
+  ferma gli altri se fallisce) legge la spesa del mese di immagini e assistente contro i tetti
+  (`AI_MONTHLY_BUDGET_USD`, `ASSISTANT_MONTHLY_BUDGET_USD`) e la coda delle immagini
+  (`app_ai_queue_health`, migrazione `platform_health`: DEFINER, solo numeri delle fiorerie
+  attive). All'80% e al 100% del tetto (confronto in interi) e con immagini pronte da almeno 60
+  minuti o in corso con il turno scaduto da 60 minuti scrive una riga `alert` del logger; con le
+  immagini in pausa la coda aspetta apposta e non c'è avviso. Su Sentry diventa un problema
+  raggruppato per chiave: uno per soglia e mese (`ai_images_spend:80:2026-12`), uno al giorno per la
+  coda. La manutenzione ha il contatore nuovo `platformAlerts`.
+- **«Panoramica» del pannello (ADR-099):** la scheda «Controlli» con la coda delle immagini
+  («Scorre», «Ferma», «In pausa»; in attesa, in corso, ferme; da quanto aspetta la più vecchia) e
+  «Manda un errore di prova» (`runPlatformQuery`, senza codice: non cambia niente), un errore finto
+  con un'email e un telefono finti per vedere su Sentry che arriva e senza quei dati. Senza Sentry
+  il pannello dice che l'errore è solo nel log.
+- **Backup con la prova di ripristino** (`packages/db/scripts/backup.ts`, `pnpm db:backup`;
+  `.github/workflows/backup.yml`, ogni notte alle 07:23 UTC e a mano):
+  1. una fotografia coerente (`pg_export_snapshot` in una transazione REPEATABLE READ, READ ONLY)
+     e, nella stessa fotografia, le righe di ogni tabella, le policy, le tabelle con la RLS forzata,
+     le funzioni e l'ultima migrazione; se `app_rls_bypass()` non è vero si ferma (fotografia e
+     copia vedrebbero tutte e due zero righe e il confronto tornerebbe lo stesso);
+  2. `pg_dump --snapshot --enable-row-security --format=custom` con `options=-c app.bypass_rls=on`
+     nella connessione (la password in `PGPASSWORD`, mai sulla riga di comando);
+  3. `pg_restore --no-owner --no-acl --exit-on-error` in un database vuoto: nel lavoro un Postgres
+     della stessa versione principale del database, con il client della stessa versione. Poi lo
+     stesso inventario e il confronto: tabelle, righe, policy, RLS forzata, funzioni, ultima
+     migrazione. Se non torna è rosso; è solo un avviso se il database non è all'ultima migrazione
+     del repository (un deploy in corso o fallito) o ne ha una a metà;
+  4. la cifratura con `gpg --symmetric` (AES-256, SHA-512, molte iterazioni) e la passphrase del
+     founder, provata subito: la copia decifrata in memoria deve avere la stessa impronta (sha256);
+  5. un archivio R2 a parte (non quello delle foto), una cartella per ambiente (`BACKUP_NAME`), un
+     file per notte; le copie oltre 30 giorni si tolgono, le ultime 7 restano sempre.
+  - **Ruolo in sola lettura:** `gardelia_backup` su Neon (`packages/db/scripts/setup-backup-role.sql`,
+    lo lancia il founder una volta): solo SELECT, transazioni in sola lettura, niente BYPASSRLS;
+    vede tutte le righe solo con l'opzione della connessione. Se il suo indirizzo uscisse, con lui
+    non si cambia niente. In locale e in CI `floral_backup`.
+  - **Log pubblici:** il repository è pubblico e i log di GitHub li legge chiunque. Lo script stampa
+    solo quante tabelle, policy e funzioni ha confrontato, i nomi delle tabelle che non tornano e
+    l'ultima migrazione; mai indirizzi, host, utenti, database, righe contate (direbbero quanti
+    ordini o clienti ci sono) né valori: le righe DETAIL e CONTEXT di Postgres non si stampano, i
+    valori citati si tagliano e il resto passa da `scrubText`. Host, endpoint, utente e database si
+    mascherano anche con `::add-mask::`.
+  - **La CI** fa lo stesso backup con il ripristino a ogni push, dopo gli E2E e sul loro database,
+    con il ruolo in sola lettura: una migrazione che non si lascia copiare o ripristinare si scopre
+    lì, non di notte.
+  - **Casi rotti provati in locale:** database di prova non vuoto, una tabella che il ruolo non
+    legge, password sbagliata, variabile mancante, righe nascoste a pg_dump (in una tabella con
+    riferimenti fallisce il ripristino, in una senza fallisce il confronto): tutti rossi, con
+    messaggi puliti.
+  - Senza i segreti, di notte il lavoro si salta con un avviso; lanciato a mano o con i segreti a
+    metà è rosso.
+- **Test di fumo** (`.github/workflows/smoke.yml`, `apps/web/scripts/smoke-test.mjs`): quando un
+  deploy di produzione del progetto Vercel (oggi staging) è pronto, con la variabile `SMOKE_URL`:
+  `/api/health` (fino a 6 tentativi), le intestazioni di sicurezza della home (CSP con il nonce,
+  `frame-ancestors 'none'`, nosniff, DENY, referrer, permessi, HSTS su https, niente
+  X-Powered-By), Google tenuto fuori finché `SMOKE_EXPECT_INDEXING` non è `on` (noindex e
+  robots.txt), l'accesso 200, una pagina che non esiste 404, la manutenzione senza il segreto 404.
+  Un controllo fallito va anche a Sentry. Provato contro la build di produzione in locale.
+- **Dipendenze:** `.github/workflows/audit.yml` ogni lunedì (`pnpm audit --prod --audit-level
+high`, come la CI a ogni push); avvisi di Dependabot e scansione dei segreti con il blocco del
+  push accesi dal founder nelle impostazioni di GitHub. Niente PR automatiche: il ramo principale
+  del repository è `staging` e finirebbero lì e su Vercel; gli aggiornamenti si fanno nei blocchi,
+  con tutti i controlli.
+- **Runbook:** `docs/RUNBOOK.md`: sito giù, deploy rotto e rollback di Vercel, migrazione fallita,
+  ripristino di un backup, backup rosso, segreto uscito, spesa IA, coda ferma, conto sospetto.
+- **Variabili:** su Vercel `SENTRY_DSN` e `SENTRY_ENVIRONMENT` (`env.ts`, `.env.example`); su GitHub
+  i segreti `BACKUP_DATABASE_URL`, `BACKUP_PASSPHRASE`, `BACKUP_R2_ACCOUNT_ID`,
+  `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY`, `BACKUP_R2_BUCKET` e le variabili
+  `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SMOKE_URL`, `SMOKE_EXPECT_INDEXING`, `BACKUP_NAME`
+  (`docs/CONFIGURATION.md`). I passi del founder sono in `docs/DEPLOY_VERCEL.md` §13.
+- **PROPOSTO (da confermare):**
+  1. Sentry sul piano gratuito per errori, monitor del sito e dei cron; niente tracce delle
+     prestazioni né registrazioni delle sessioni; un progetto con gli ambienti staging e produzione.
+  2. Nel browser Sentry si carica solo con il DSN, dopo la pagina.
+  3. Prima dell'invio si tolgono email, telefoni, token, cookie, IP e testi dei moduli.
+  4. Avvisi all'80% e al 100% del tetto della spesa IA e per le immagini ferme da più di un'ora,
+     come problemi su Sentry (niente email nostre).
+  5. Backup ogni notte con la prova di ripristino a ogni backup, cifrato, 30 giorni (le ultime 7
+     copie sempre) in un archivio R2 a parte, con un ruolo in sola lettura; le foto non si copiano.
+  6. Test di fumo dopo ogni deploy; `pnpm audit` ogni settimana; solo avvisi di Dependabot.
+  7. Anteprime per PR e log drain dopo, con Vercel Pro.
+- **DA VALIDARE (avvocato):** Sentry (Stati Uniti) fra i fornitori dell'aviso, per la diagnosi
+  degli errori con i dati personali tolti; i backup tenuti 30 giorni anche dopo una cancellazione.
+  Bozza aggiornata e domande in `docs/legal/README.md`.
+- **Scartato:** tracce delle prestazioni e registrazioni delle sessioni (costo, dati personali
+  nelle registrazioni); le mappe del codice caricate su Sentry (servirebbe un token nella build; le
+  righe di codice del server arrivano già: si potrà aggiungere); il log drain (solo con Vercel Pro:
+  gli errori li tiene Sentry); le anteprime per PR (con Hobby si pubblicano solo i commit del
+  titolare e ogni anteprima vorrebbe un database suo); la copia delle foto di R2 (terrebbe foto che
+  promettiamo di cancellare, ADR-078, 084, 088, 089: da rivedere con l'avvocato); un check-in «in
+  corso» del backup (senza lo stesso id alla fine Sentry vedrebbe il lavoro mai finito e darebbe un
+  falso allarme ogni notte); gli avvisi su WhatsApp.
+- **Commit:** `e2740e3` (reporter, logger, pulizia e regole degli avvisi), `0e0ffc2` e `0a0aee1`
+  (Sentry nel web), `29e3d72` (righe di codice dello stack ripulite), `3345e6e` (avvisi, migrazione
+  `platform_health`, «Controlli» nel pannello), `a51b168` (backup, test di fumo, controllo delle
+  dipendenze), poi i documenti.
+
 ## 3. Proposte da approvare
 
 | ID   | Proposta                                                                                                                                                                               | Motivazione                                                                                                                                  | Quando serve                 |
@@ -5331,7 +5469,7 @@ Corretti, ognuno con il suo test:
 | P-02 | ✅ **ADOTTATA** (delegata dal founder, 21/11/2026) — Object storage S3-compatibile (**Cloudflare R2**) con chiavi per tenant; vedi ADR-025                                             | Nessun costo di egress per le immagini; standard S3                                                                                          | Sprint 1 (immagini catalogo) |
 | P-03 | ✅ **ADOTTATA** (founder, 22/11/2026) — **Vercel + Neon** in regione US-East, dettagli in `docs/PLATFORM_PLAN.md`; per ora un solo ambiente online di prova, budget 20 USD/mese (O-04) | Next.js nativo, anteprima con database per ogni PR, rollback istantaneo; job AI in funzioni su coda Postgres; latenza buona verso il Messico | Prima del pilota             |
 | P-04 | **Stripe Billing** per il canone SaaS (adattatore `payments`); Mercado Pago valutato per gli incassi dei fioristi verso i loro clienti                                                 | Stripe è più completo per abbonamenti SaaS; MP è più diffuso fra i consumatori MX                                                            | Sprint 4                     |
-| P-05 | Error tracking con Sentry (adattatore, DSN facoltativo)                                                                                                                                | Diagnosi errori in produzione                                                                                                                | Prima del pilota             |
+| P-05 | ✅ **FATTA** nel codice (ADR-100, 01/12/2026) — Error tracking con Sentry (adattatore, DSN facoltativo); l'account lo apre il founder                                                  | Diagnosi errori in produzione                                                                                                                | Prima del pilota             |
 | P-06 | Prezzi di catalogo intesi **IVA inclusa**, aliquota configurabile per tenant                                                                                                           | Prassi consumer in Messico; da validare con un contador                                                                                      | Sprint 1 (preventivi)        |
 | P-07 | Provider email transazionale con dominio verificato (SPF/DKIM/DMARC)                                                                                                                   | Recapito affidabile di verifiche e inviti                                                                                                    | Prima del pilota             |
 | P-08 | Numerazione preventivi/ordini per tenant con contatore transazionale (`COT-0001`)                                                                                                      | Numeri leggibili e senza buchi per il fiorista                                                                                               | Sprint 1                     |

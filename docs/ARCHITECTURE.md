@@ -774,3 +774,17 @@ Guida passo passo per l'ambiente online su Vercel + Neon: `docs/DEPLOY_VERCEL.md
    (`.github/workflows/platform-ops.yml`). Il primo amministratore si nomina solo dalla CLI
    (`bootstrap-admin`).
 6. Mai eseguire il seed demo in produzione (lo script si rifiuta con `NODE_ENV=production`).
+7. Affidabilità (ADR-100, cosa fare quando qualcosa non va in `docs/RUNBOOK.md`):
+   - **errori:** il logger del core passa a un «reporter» le righe `error`, `fatal` e gli avvisi
+     (`warn` con `alert`); nel web il reporter è Sentry (`lib/sentry-server.ts`, solo con
+     `SENTRY_DSN`), nel browser Sentry si carica solo con il DSN e dopo la pagina. Prima
+     dell'invio `scrubEvent` del dominio (`privacy-scrub.ts`) toglie i dati personali;
+   - **monitor:** la manutenzione manda i check-in di Sentry Crons (`withCronCheckIn`); il primo
+     passo controlla spesa IA e coda delle immagini e scrive gli avvisi (`checkPlatformHealth`);
+   - **backup:** `packages/db/scripts/backup.ts` (fotografia, `pg_dump` con il ruolo in sola
+     lettura e `app.bypass_rls=on` nella connessione, ripristino in un database vuoto, confronto),
+     ogni notte da `.github/workflows/backup.yml` (cifrato, archivio R2 a parte, 30 giorni) e a
+     ogni push nella CI dopo gli E2E;
+   - **dopo il deploy:** il test di fumo (`.github/workflows/smoke.yml`,
+     `apps/web/scripts/smoke-test.mjs`); ogni lunedì il controllo delle dipendenze
+     (`.github/workflows/audit.yml`).

@@ -316,8 +316,9 @@ tenere); la chiave non arriva mai al browser.
   `Invalid origin`: `APP_URL` e `BETTER_AUTH_URL` non sono l'indirizzo da cui apri l'app.
   Mettili uguali all'indirizzo vero (`https://…`, senza `/` finale) e ridistribuisci: le
   variabili nuove valgono solo dal deploy successivo.
-- **Errore nell'app:** la pagina mostra un "Referencia". Su Vercel, in **Logs**, cerca quel codice:
-  trovi la riga con l'errore. Mandami il codice, mai le chiavi.
+- **Errore nell'app:** la pagina mostra un "Referencia". Con Sentry acceso (sezione 13) l'errore è
+  lì, con quel codice; se no su Vercel, in **Logs**, cerca il codice: trovi la riga con l'errore.
+  Mandami il codice, mai le chiavi. Per gli altri problemi: `docs/RUNBOOK.md`.
 - **Le immagini AI non arrivano:** controlla `FAL_KEY`, il credito su fal e `CRON_SECRET`. Si
   sbloccano anche riaprendo la pagina del ramo.
 - **Le email non arrivano:** con `onboarding@resend.dev` arrivano solo al tuo indirizzo di Resend;
@@ -333,7 +334,8 @@ tenere); la chiave non arriva mai al browser.
   - piano Neon a pagamento (backup e ripristino più lunghi);
   - `gardelia.co` e `www.gardelia.co` sul progetto di produzione (sezione 12, "Dopo");
   - progetto `gardelia-production` (database e chiavi propri) che pubblica il ramo `prod`;
-  - Sentry;
+  - Sentry anche per la produzione (sezione 13, con `SENTRY_ENVIRONMENT=production`) e un
+    secondo lavoro del backup con i segreti della produzione (lo preparo io);
   - client OAuth di Google (ADR-036).
 
 ## 12. Il dominio gardelia.co (Cloudflare)
@@ -431,3 +433,72 @@ I due SPF non si toccano: quello di Email Routing sta su `gardelia.co`, quello d
   progetto `gardelia-production` al lancio (ADR-041). Fino ad allora **non puntarli a staging**:
   chi arriva penserebbe che sia il prodotto (D-22).
 - La chiave di Google Places non cambia: la usa solo il server.
+
+## 13. Affidabilità: Sentry, backup e controlli (ADR-100)
+
+Quattro cose da fare una volta, nell'ordine. Cosa fare poi quando qualcosa non va: `docs/RUNBOOK.md`.
+Funzionano solo dopo che il blocco «Affidabilità» è su staging.
+
+### 13.1 Sentry: gli errori e i monitor (15 minuti)
+
+1. Su `sentry.io` crea l'account, piano gratuito («Developer»), con la verifica in due passaggi.
+2. **Create Project** → piattaforma **Next.js** → nome `gardelia`. Salta la guida
+   d'installazione: il codice c'è già.
+3. **Settings → Projects → gardelia → Client Keys (DSN)**: copia il DSN
+   (`https://…@….ingest….sentry.io/…`). Non è un segreto, ma tienilo per te.
+4. **Settings → Projects → gardelia → Security & Privacy**: accendi **Prevent Storing of IP
+   Addresses**; lascia accesi **Data Scrubber** e **Use Default Scrubbers**.
+5. Vercel → progetto `gardelia-staging` → **Settings → Environment Variables** (Production):
+   `SENTRY_DSN` = il DSN; `SENTRY_ENVIRONMENT` = `staging`. Poi **Deployments → ⋯ → Redeploy**.
+6. GitHub → il repository → **Settings → Secrets and variables → Actions → Variables** → **New
+   repository variable**: `SENTRY_DSN` (lo stesso DSN) e `SENTRY_ENVIRONMENT` = `staging`. Servono
+   al backup e al test di fumo.
+7. **La prova:** pannello della piattaforma → **Panoramica** → **Manda un errore di prova**. Fra un
+   minuto su Sentry, in **Issues**, c'è «Errore di prova dal pannello della piattaforma» con
+   `[email]` e `[phone]` al posto dell'email e del telefono finti.
+8. **Il monitor del sito:** in Sentry, la sezione **Uptime** → aggiungi un monitor su
+   `https://staging.gardelia.co/api/health`. Se il sito non risponde, email.
+9. **I monitor dei lavori di ogni giorno** compaiono da soli in **Crons**: `daily-maintenance` dopo
+   la prima manutenzione del mattino e `nightly-backup` dopo il primo backup (13.2). Aprili e
+   controlla che le email degli avvisi arrivino a te.
+
+### 13.2 Il backup di ogni notte (20 minuti)
+
+1. **La passphrase dei backup:** una frase lunga che inventi tu (per esempio sei parole a caso,
+   almeno 20 caratteri), salvata nel gestore delle password. **Senza, i backup non si aprono**; io
+   non la vedo mai.
+2. **Il ruolo del backup su Neon:** genera una password (sezione 6). Neon → **SQL Editor** →
+   incolla `packages/db/scripts/setup-backup-role.sql`, con la password al posto di
+   `SOSTITUISCI-CON-LA-PASSWORD-GENERATA` → **Run**. È un ruolo che legge e basta.
+3. **L'indirizzo:** Neon → **Connect** → ruolo `gardelia_backup`, con **Connection pooling**
+   spento: l'host **non** deve avere `-pooler`. Copialo.
+4. **L'archivio:** Cloudflare → **R2** → **Create bucket** → `gardelia-backups` (un archivio a
+   parte, non quello delle foto). Poi **Manage API tokens → Create API token**: permessi «Object
+   Read & Write», solo per `gardelia-backups`. Copia **Access Key ID** e **Secret Access Key**;
+   l'**Account ID** è nella pagina di R2.
+5. GitHub → **Settings → Secrets and variables → Actions → Secrets** → **New repository secret**,
+   sei volte:
+   - `BACKUP_DATABASE_URL` = l'indirizzo del punto 3;
+   - `BACKUP_PASSPHRASE` = la passphrase del punto 1;
+   - `BACKUP_R2_ACCOUNT_ID`, `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY`;
+   - `BACKUP_R2_BUCKET` = `gardelia-backups`.
+6. **La prova:** GitHub → **Actions** → «Backup del database» → **Run workflow** (ramo `staging`).
+   Dopo qualche minuto è verde e il riassunto dice «✅ Backup fatto e ripristino verificato»; in R2,
+   nella cartella `staging`, c'è il file della copia cifrata. Da lì parte da solo ogni notte.
+
+### 13.3 Il test di fumo dopo ogni deploy (2 minuti)
+
+GitHub → **Settings → Secrets and variables → Actions → Variables** → `SMOKE_URL` =
+`https://staging.gardelia.co`. Dal deploy dopo, in **Actions** compare «Test di fumo dopo il
+deploy»; si lancia anche a mano con **Run workflow**.
+
+### 13.4 GitHub: avvisi delle dipendenze e scansione dei segreti (3 minuti)
+
+GitHub → il repository → **Settings → Advanced Security** (o «Code security»):
+
+- accendi **Dependabot alerts**;
+- accendi **Secret Protection** (la scansione dei segreti) con **Push protection**;
+- **non** accendere «Dependabot security updates» né «version updates»: aprirebbero pull request
+  verso `staging`. Gli aggiornamenti li faccio io nei blocchi di lavoro, con i controlli.
+
+Le email degli avvisi: la tua foto → **Settings → Notifications → Dependabot alerts**.

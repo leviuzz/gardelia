@@ -89,7 +89,8 @@ http://localhost:8025**. Senza `SMTP_URL`, in sviluppo vengono scritte nel log d
 ### PostgreSQL senza Docker
 
 Esegui una volta, come superuser: `psql -U postgres -f packages/db/scripts/setup-local-roles.sql`
-(crea i ruoli `floral_owner`/`floral_app` e i database `floral_dev`/`floral_test`).
+(crea i ruoli `floral_owner`, `floral_app` e `floral_backup` e i database `floral_dev`/`floral_test`;
+è idempotente: rilancialo quando cambiano i ruoli, come per quello del backup di ADR-100).
 
 ### Account demo (dopo `pnpm db:seed`)
 
