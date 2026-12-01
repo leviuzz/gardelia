@@ -539,6 +539,38 @@ export const securityRoutes = {
     withQuery('/verificacion', { next: next === '/app' ? undefined : next }),
 } as const;
 
+/** I filtri dell'elenco delle fiorerie del pannello (`parsePlatformShopQuery`). */
+export type PlatformShopsLinkQuery = {
+  readonly q?: string;
+  /** Stato della fioreria: ACTIVE, SUSPENDED, ARCHIVED. */
+  readonly stato?: string;
+  /** LIVE (vera) o DEMO. */
+  readonly modo?: string;
+  readonly pagina?: number;
+};
+
+/** Il filtro del registro del pannello (`parsePlatformLogQuery`). */
+export type PlatformLogLinkQuery = {
+  /** all, security, changes. */
+  readonly tipo?: string;
+  readonly pagina?: number;
+};
+
+/**
+ * Il pannello della piattaforma (ADR-099): solo per l'amministratore della piattaforma, che lo usa
+ * in italiano (gli indirizzi sono in italiano). Le schede si aprono per ID; l'email di una persona
+ * non va mai nell'indirizzo («Cerca per email» è un POST).
+ */
+export const platformRoutes = {
+  home: '/piattaforma',
+  shops: (query?: PlatformShopsLinkQuery) => withQuery('/piattaforma/fiorerie', query),
+  shop: (tenantId: string) => `/piattaforma/fiorerie/${segment(tenantId)}`,
+  people: '/piattaforma/persone',
+  person: (userId: string) => `/piattaforma/persone/${segment(userId)}`,
+  reviews: '/piattaforma/opinioni',
+  log: (query?: PlatformLogLinkQuery) => withQuery('/piattaforma/registro', query),
+} as const;
+
 /** Documenti legali (bozze finché non li rivede un avvocato, ADR-068). */
 export const legalRoutes = {
   privacy: '/privacidad',

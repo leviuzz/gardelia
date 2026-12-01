@@ -6,6 +6,7 @@ import {
   ImageIcon,
   LoaderCircle,
   MessageCircle,
+  Pause,
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
@@ -25,6 +26,11 @@ import { CoverControl, type CoverControlData } from './cover-control';
 
 export interface PreviewPanelData {
   readonly simulated: boolean;
+  /**
+   * La piattaforma ha messo in pausa le immagini con l'IA (ADR-099): niente immagini nuove (i
+   * pulsanti sono spenti), quelle già fatte restano.
+   */
+  readonly paused: boolean;
   readonly outdated: boolean;
   /** Modalità della prossima richiesta: EXACT = dalle foto dei fiori, con i numeri verificati. */
   readonly mode: 'EXACT' | 'PROMPT' | null;
@@ -100,15 +106,17 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
   const sketchUrl = data.sketch.url;
   const mismatch = status === 'FAILED' && data.preview?.errorCode === 'count_mismatch';
 
-  // Mentre il job è in coda o in corso, aggiorna la pagina finché cambia stato.
+  // Mentre il job è in coda o in corso, aggiorna la pagina finché cambia stato. Con le immagini in
+  // pausa (ADR-099) un job in coda non parte fino alla ripresa: niente ricariche a vuoto ogni 2 s.
+  const waiting = inProgress && !(data.paused && status === 'QUEUED');
   useEffect(() => {
-    if (!inProgress) return;
+    if (!waiting) return;
     const timer = setInterval(() => router.refresh(), 2000);
     return () => clearInterval(timer);
-  }, [inProgress, router]);
+  }, [waiting, router]);
 
   const showButton = (status === null || status === 'FAILED') && !data.retryLimitReached;
-  const blocked = dirty || data.outdated || data.quota.remaining === 0;
+  const blocked = dirty || data.outdated || data.quota.remaining === 0 || data.paused;
   const sketchImage = (className: string) =>
     sketchUrl ? (
       <PrivateImage
@@ -133,6 +141,12 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
           <Alert variant="warning">
             <FlaskConical aria-hidden="true" />
             <AlertDescription>{t('simulated')}</AlertDescription>
+          </Alert>
+        ) : null}
+        {data.paused ? (
+          <Alert variant="warning" data-testid="ai-paused">
+            <Pause aria-hidden="true" />
+            <AlertDescription>{t('paused')}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -196,12 +210,7 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
                 <ConfirmActionDialog
                   action={data.anotherAction}
                   trigger={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      disabled={dirty || data.outdated || data.quota.remaining === 0}
-                    >
+                    <Button type="button" variant="outline" className="w-full" disabled={blocked}>
                       <RefreshCw aria-hidden="true" />
                       {t('another')}
                     </Button>

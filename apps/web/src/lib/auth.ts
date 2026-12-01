@@ -1,6 +1,6 @@
 import 'server-only';
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import { twoFactor } from 'better-auth/plugins';
@@ -17,7 +17,7 @@ import {
 } from '@floral/core';
 import { getDb } from '@floral/db';
 import { BRAND, TWO_FACTOR_POLICY, newId } from '@floral/domain';
-import { accountSecurityEventFor } from './auth-events';
+import { TOTP_VERIFY_PATH, accountSecurityEventFor, blocksBrowserTotpCheck } from './auth-events';
 import { googleCredentials, serverEnv } from './env';
 import { orderMailDeps } from './order-mail';
 import { accountRoutes } from './routes';
@@ -146,6 +146,9 @@ function createAuth() {
         '/request-password-reset': { window: 300, max: 5 },
         '/send-verification-email': { window: 300, max: 5 },
         '/delete-user': { window: 300, max: 3 },
+        // Il codice dell'app via HTTP (accesso e attivazione): 10 tentativi al minuto per IP. Il
+        // pannello della piattaforma lo controlla dal server, con il suo blocco (ADR-099).
+        [TOTP_VERIFY_PATH]: { window: 60, max: 10 },
       },
     },
     advanced: {
@@ -171,8 +174,33 @@ function createAuth() {
         },
       },
     },
-    // Eventi di sicurezza del conto (ADR-077): solo le operazioni riuscite, solo ID.
     hooks: {
+      // Il codice dell'app via HTTP solo all'accesso e all'attivazione (ADR-099): con la verifica
+      // già attiva e una sessione aperta nessuno prova codici dal browser. Il pannello della
+      // piattaforma chiama `verifyTOTP` dal server (senza `ctx.request`) e passa.
+      before: createAuthMiddleware(async (ctx) => {
+        const fromBrowser = ctx.request !== undefined;
+        // Le altre chiamate non pagano la lettura della sessione.
+        if (ctx.path !== TOTP_VERIFY_PATH || !fromBrowser) return;
+        // Dal database e non dal cookie della sessione: dopo un cambio da un altro dispositivo
+        // il cookie può restare indietro fino a 5 minuti.
+        const session = await getSessionFromCtx<{ twoFactorEnabled?: boolean | null }>(ctx, {
+          disableCookieCache: true,
+        });
+        const blocked = blocksBrowserTotpCheck({
+          path: ctx.path,
+          fromBrowser,
+          hasSession: session !== null,
+          twoFactorEnabled: session?.user.twoFactorEnabled === true,
+        });
+        if (blocked) {
+          throw new APIError('FORBIDDEN', {
+            message: 'Two-factor code check not allowed with an active session',
+            code: 'TOTP_CHECK_NOT_ALLOWED',
+          });
+        }
+      }),
+      // Eventi di sicurezza del conto (ADR-077): solo le operazioni riuscite, solo ID.
       after: createAuthMiddleware(async (ctx) => {
         if (isAPIError(ctx.context.returned)) return;
         const userId = ctx.context.session?.user.id;

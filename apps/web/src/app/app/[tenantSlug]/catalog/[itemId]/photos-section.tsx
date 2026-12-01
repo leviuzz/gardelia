@@ -1,6 +1,15 @@
-import { ArrowLeft, ArrowRight, ImageIcon, LoaderCircle, Scissors, Star } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ImageIcon,
+  LoaderCircle,
+  Pause,
+  Scissors,
+  Star,
+} from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import {
+  getPlatformPauses,
   hasPermission,
   listCatalogItemPhotos,
   photoCutoutsAvailable,
@@ -12,6 +21,7 @@ import { ColorSwatch } from '@/components/common/color-swatch';
 import { CutoutAutoRefresh, RequestCutoutButton } from '@/components/photos/cutout-parts';
 import { ActionButton } from '@/components/form/action-button';
 import { RemovePhotoButton } from '@/components/photos/photo-upload-parts';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { tenantRoutes } from '@/lib/routes';
@@ -37,13 +47,15 @@ export async function PhotosSection({ ctx, item }: { ctx: TenantContext; item: C
   const photos = await listCatalogItemPhotos(ctx, item.id);
   const canWrite = hasPermission(ctx, 'catalog:write') && item.status === 'ACTIVE';
   const cutouts = photoCutoutsAvailable();
+  // ADR-099: con le immagini con l'IA in pausa i ritagli aspettano la ripresa.
+  const cutoutsPaused = cutouts && (await getPlatformPauses(ctx)).aiImagesPaused;
   const byColor = photoByColor(item.type);
   const remaining = Math.max(0, PHOTO_LIMITS.perItem - photos.length);
   const slug = ctx.tenantSlug;
   const colorLabel = (color: string) => t(`catalog.colors.${color}`);
   const anyPending = photos.some((photo) => photo.cutoutStatus === 'PENDING');
   // Su Vercel uno scontorno rimasto indietro riparte mentre la pagina lo aspetta (ADR-037).
-  kickAiDrainWhileWaiting(anyPending);
+  kickAiDrainWhileWaiting(anyPending && !cutoutsPaused);
 
   return (
     <Card>
@@ -65,7 +77,14 @@ export async function PhotosSection({ ctx, item }: { ctx: TenantContext; item: C
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <CutoutAutoRefresh active={anyPending} />
+        {/* In pausa i ritagli in coda non partono: niente ricariche a vuoto. */}
+        <CutoutAutoRefresh active={anyPending && !cutoutsPaused} />
+        {cutoutsPaused ? (
+          <Alert variant="warning" data-testid="cutouts-paused">
+            <Pause aria-hidden="true" />
+            <AlertDescription>{t('photos.cutoutPaused')}</AlertDescription>
+          </Alert>
+        ) : null}
         {photos.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">
             <ImageIcon className="size-6" aria-hidden="true" />

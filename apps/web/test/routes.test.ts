@@ -5,6 +5,7 @@ import {
   dailySummaryOffRoutes,
   isAccountPath,
   legalRoutes,
+  platformRoutes,
   previewStoreLinks,
   publicStoreLinks,
   publicStoreRoutes,
@@ -368,5 +369,30 @@ describe('conto del cliente (routes.ts)', () => {
       '/terminos',
       '/terminos/compradores',
     ]);
+  });
+});
+
+describe('pannello della piattaforma (ADR-099)', () => {
+  it('panoramica, persone e opinioni hanno un indirizzo fisso', () => {
+    expect(platformRoutes.home).toBe('/piattaforma');
+    expect(platformRoutes.people).toBe('/piattaforma/persone');
+    expect(platformRoutes.reviews).toBe('/piattaforma/opinioni');
+  });
+
+  it('le schede si aprono per ID, codificato', () => {
+    expect(platformRoutes.shop('t/1')).toBe('/piattaforma/fiorerie/t%2F1');
+    expect(platformRoutes.person('u1')).toBe('/piattaforma/persone/u1');
+  });
+
+  it('i filtri delle fiorerie e del registro vanno nella query, solo se ci sono', () => {
+    expect(platformRoutes.shops()).toBe('/piattaforma/fiorerie');
+    expect(platformRoutes.shops({ q: 'Las Camelias', stato: 'SUSPENDED', modo: 'LIVE' })).toBe(
+      '/piattaforma/fiorerie?q=Las+Camelias&stato=SUSPENDED&modo=LIVE',
+    );
+    expect(platformRoutes.shops({ q: '', pagina: 2 })).toBe('/piattaforma/fiorerie?pagina=2');
+    expect(platformRoutes.log()).toBe('/piattaforma/registro');
+    expect(platformRoutes.log({ tipo: 'security', pagina: 3 })).toBe(
+      '/piattaforma/registro?tipo=security&pagina=3',
+    );
   });
 });

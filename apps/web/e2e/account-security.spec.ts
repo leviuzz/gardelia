@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signUpWithNewShop } from './support/shop';
 import { runSystemSql } from './support/sql';
 import { totpCode } from './support/totp';
+import { enableTwoFactor } from './support/two-factor';
 
 /**
  * Sicurezza del conto (ADR-077): il titolare attiva la verifica in due passaggi (QR, primo codice,
@@ -35,28 +36,24 @@ test('verificación en dos pasos: activar, entrar con el código y cerrar otro d
     page.getByRole('heading', { level: 1, name: 'Seguridad de la cuenta' }),
   ).toBeVisible();
 
-  // Password → QR e chiave → primo codice → codici di respaldo.
+  // Una password sbagliata non va avanti; si annulla e si riparte.
   await page.getByRole('button', { name: 'Activar verificación en dos pasos' }).click();
   await page.getByLabel('Tu contraseña').fill('no-es-mi-clave');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByText('Contraseña incorrecta.')).toBeVisible();
-  await page.getByLabel('Tu contraseña').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(
-    page.getByRole('img', { name: 'Código QR para tu app de autenticación' }),
-  ).toBeVisible();
-  const secret = (await page.getByTestId('totp-secret').textContent()) ?? '';
-  await page.getByLabel('Código de la app').fill(totpCode(secret));
-  await page.getByRole('button', { name: 'Activar', exact: true }).click();
-  const codes = page.getByTestId('backup-codes');
-  await expect(codes).toContainText('Listo: la verificación en dos pasos está activa.');
-  const backupCodes = await codes.locator('li').allTextContents();
-  expect(backupCodes).toHaveLength(10);
-  const listo = page.getByRole('button', { name: 'Listo' });
-  await expect(listo).toBeDisabled();
-  await page.getByLabel('Guardé mis códigos en un lugar seguro').check();
-  await listo.click();
-  await expect(page.getByText('Activa', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+
+  // Password → QR e chiave → primo codice → codici di respaldo.
+  const { secret, backupCodes } = await enableTwoFactor(page, PASSWORD);
+
+  // Con la verifica già attiva, il controllo del codice via HTTP con la sessione è rifiutato
+  // (ADR-099): da fuori nessuno prova codici; il pannello della piattaforma lo fa dal server.
+  const probe = await page.request.post('/api/auth/two-factor/verify-totp', {
+    data: { code: totpCode(secret) },
+    headers: { origin: new URL(page.url()).origin },
+  });
+  expect(probe.status()).toBe(403);
+  expect(await probe.json()).toMatchObject({ code: 'TOTP_CHECK_NOT_ALLOWED' });
 
   // L'avviso nel pannello sparisce.
   await page.goto(`/app/${slug}`);

@@ -10,7 +10,11 @@ export {
   type PlatformContext,
   type ResolvePlatformAccessInput,
 } from './context';
-export { platformStepUpLockedUntil, recordPlatformStepUpFailure } from './step-up';
+export {
+  checkPlatformStepUp,
+  platformStepUpLockedUntil,
+  type PlatformStepUpResult,
+} from './step-up';
 export { getPlatformOverview, type PlatformOverviewDto, type PlatformSpendDto } from './overview';
 export {
   changePlatformShopPlan,

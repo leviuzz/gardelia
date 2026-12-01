@@ -1,5 +1,5 @@
 import 'server-only';
-import { Leaf, MessageSquarePlus, Plus } from 'lucide-react';
+import { Leaf, MessageSquarePlus, Pause, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getMyAssistant, type BuyerContext } from '@floral/core';
@@ -9,6 +9,7 @@ import {
   requestMyAssistantPackAction,
 } from '@/app/cuenta/floral-care/[subscriptionId]/asistente/actions';
 import { ActionButton } from '@/components/form/action-button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,7 +21,8 @@ import { MyAssistantPackDialog } from './my-assistant-pack-dialog';
  * «Asistente de plantas» nella pagina del contratto di Mi Floral Care (ADR-085, blocco 6b): le
  * consultas che restano, «Nueva consulta» e le ultime della persona; senza crediti, «Pedir
  * consultas» alla fioreria. Non c'è se l'assistente non è configurato, né a contratto finito senza
- * consultas da rileggere.
+ * consultas da rileggere. Con l'assistente in pausa (ADR-099) un avviso e niente «Nueva
+ * consulta»; crediti, domande del mese e pacchetti si vedono come sempre.
  */
 export async function MyAssistantCard({
   ctx,
@@ -61,6 +63,12 @@ export async function MyAssistantCard({
         <CardDescription>{t('assistant.sectionDescription')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {data.open && data.paused ? (
+          <Alert variant="warning" data-testid="my-assistant-paused">
+            <Pause aria-hidden="true" />
+            <AlertDescription>{t('assistant.paused')}</AlertDescription>
+          </Alert>
+        ) : null}
         {data.open ? (
           <p className="font-medium" data-testid="my-assistant-credits">
             {t('assistant.credits', { count: data.credits.remaining })}
@@ -132,7 +140,7 @@ export async function MyAssistantCard({
             </ActionButton>
           </div>
         ) : null}
-        {data.open && data.credits.remaining > 0 ? (
+        {data.open && data.credits.remaining > 0 && !data.paused ? (
           <Button asChild className="w-full sm:w-auto">
             <Link href={routes.assistant(subscriptionId)}>
               <Plus aria-hidden="true" />

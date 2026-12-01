@@ -1,48 +1,125 @@
 /**
- * Il codice dell'app di autenticazione a ogni modifica del pannello (ADR-099). Il controllo del codice
- * lo fa il web (Better Auth); qui il contatore dei codici sbagliati: righe del registro senza
+ * Il codice dell'app di autenticazione a ogni modifica del pannello (ADR-099). Il controllo del
+ * codice lo fa il web (Better Auth); qui il contatore dei codici sbagliati: righe del registro senza
  * fioreria (`security.platform_step_up_failed`), 5 in 15 minuti bloccano le modifiche per 15 minuti
  * (`stepUpLockedUntil`, PROPOSTO). Durante il blocco il codice non si controlla.
+ *
+ * Un tentativo alla volta per amministratore (`checkPlatformStepUp`): blocco, controllo del codice e
+ * registro dell'errore stanno sotto lo stesso lock, così con richieste in parallelo nessuno prova più
+ * di 5 codici prima del blocco (il sesto aspetta il quinto e trova le modifiche bloccate).
  */
-import { getDb, withSystemContext } from '@floral/db';
-import { AUDIT_ACTIONS, stepUpLockedUntil, stepUpLookbackStart } from '@floral/domain';
-import { recordPlatformSecurityEvent } from '../audit';
+import { getDb, withSystemContext, type TransactionClient } from '@floral/db';
+import {
+  AUDIT_ACTIONS,
+  platformStepUpCode,
+  stepUpLockedUntil,
+  stepUpLookbackStart,
+} from '@floral/domain';
+import { logger } from '../logger';
 import { assertPlatformContext, type PlatformContext } from './context';
 
-/** Fino a quando le modifiche sono bloccate per i codici sbagliati; null se non lo sono. */
-export async function platformStepUpLockedUntil(
+/**
+ * L'esito di un codice: giusto; dal formato sbagliato (non conta: un errore di battitura);
+ * sbagliato (contato); o modifiche bloccate fino a `until` (il codice non si guarda nemmeno).
+ */
+export type PlatformStepUpResult =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'malformed' }
+  | { readonly kind: 'wrong' }
+  | { readonly kind: 'locked'; readonly until: Date };
+
+async function lockedUntilTx(
+  tx: TransactionClient,
   pctx: PlatformContext,
-  now: Date = new Date(),
+  now: Date,
 ): Promise<Date | null> {
-  assertPlatformContext(pctx);
-  const failures = await withSystemContext(
-    getDb(),
-    { reason: 'platform: codici sbagliati del pannello' },
-    (tx) =>
-      tx.auditLog.findMany({
-        where: {
-          tenantId: null,
-          actorUserId: pctx.userId,
-          action: AUDIT_ACTIONS.securityPlatformStepUpFailed,
-          createdAt: { gte: stepUpLookbackStart(now) },
-        },
-        select: { createdAt: true },
-      }),
-  );
+  const failures = await tx.auditLog.findMany({
+    where: {
+      tenantId: null,
+      actorUserId: pctx.userId,
+      action: AUDIT_ACTIONS.securityPlatformStepUpFailed,
+      createdAt: { gte: stepUpLookbackStart(now) },
+    },
+    select: { createdAt: true },
+  });
   return stepUpLockedUntil(
     failures.map((row) => row.createdAt),
     now,
   );
 }
 
-/** Un codice sbagliato: conta per il blocco ed è un evento di sicurezza (solo ID, mai il codice). */
-export async function recordPlatformStepUpFailure(pctx: PlatformContext): Promise<void> {
+/**
+ * L'ora del database adesso (`clock_timestamp()`, non `now()`: quella è l'inizio della transazione,
+ * prima dell'attesa del lock). I codici sbagliati portano l'ora del database (`createdAt`), e la
+ * regola ignora gli errori «nel futuro»: con l'ora di chi chiama, letta prima di mettersi in coda,
+ * un tentativo in attesa non vedrebbe gli errori scritti mentre aspettava.
+ */
+async function databaseNowTx(tx: TransactionClient): Promise<Date> {
+  const rows = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
+  return rows[0]?.now ?? new Date();
+}
+
+/**
+ * Fino a quando le modifiche sono bloccate per i codici sbagliati; null se non lo sono. `now` solo
+ * per i test (un istante diverso da adesso); di norma l'ora del database.
+ */
+export async function platformStepUpLockedUntil(
+  pctx: PlatformContext,
+  now?: Date,
+): Promise<Date | null> {
   assertPlatformContext(pctx);
-  await recordPlatformSecurityEvent({
-    action: AUDIT_ACTIONS.securityPlatformStepUpFailed,
-    actorUserId: pctx.userId,
-    entityType: 'User',
-    entityId: pctx.userId,
-    request: { requestId: pctx.requestId ?? undefined, ipAddress: pctx.ip ?? undefined },
-  });
+  return withSystemContext(
+    getDb(),
+    { reason: 'platform: codici sbagliati del pannello' },
+    async (tx) => lockedUntilTx(tx, pctx, now ?? (await databaseNowTx(tx))),
+  );
+}
+
+/**
+ * Il codice di una modifica, nell'ordine del pannello: se le modifiche sono bloccate non si guarda;
+ * un formato sbagliato (non 6 cifre) non conta; se `verify` dice che è sbagliato si conta (evento di
+ * sicurezza, solo ID: mai il codice). `verify` è il controllo di Better Auth, chiamato con il codice
+ * già pulito sotto il lock dell'amministratore (tiene una connessione mentre aspetta).
+ */
+export async function checkPlatformStepUp(
+  pctx: PlatformContext,
+  rawCode: unknown,
+  verify: (code: string) => Promise<boolean>,
+  /** Solo per i test (un istante diverso da adesso); di norma l'ora del database, dopo il lock. */
+  now?: Date,
+): Promise<PlatformStepUpResult> {
+  assertPlatformContext(pctx);
+  return withSystemContext(
+    getDb(),
+    { reason: 'platform: codice del pannello' },
+    async (tx): Promise<PlatformStepUpResult> => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('floral:platform-step-up'), hashtext(${pctx.userId}))`;
+      const until = await lockedUntilTx(tx, pctx, now ?? (await databaseNowTx(tx)));
+      if (until) return { kind: 'locked', until };
+      const code = platformStepUpCode(rawCode);
+      if (!code) return { kind: 'malformed' };
+      if (await verify(code)) return { kind: 'ok' };
+      // Nella transazione del lock: chi aspetta lo trova già scritto.
+      await tx.auditLog.create({
+        data: {
+          tenantId: null,
+          actorUserId: pctx.userId,
+          action: AUDIT_ACTIONS.securityPlatformStepUpFailed,
+          entityType: 'User',
+          entityId: pctx.userId,
+          requestId: pctx.requestId,
+          ipAddress: pctx.ip,
+        },
+      });
+      logger.warn(
+        {
+          action: AUDIT_ACTIONS.securityPlatformStepUpFailed,
+          actorUserId: pctx.userId,
+          requestId: pctx.requestId,
+        },
+        'evento di sicurezza',
+      );
+      return { kind: 'wrong' };
+    },
+  );
 }

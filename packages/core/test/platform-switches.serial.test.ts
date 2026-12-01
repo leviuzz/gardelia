@@ -35,6 +35,7 @@ import {
   getBouquetPreview,
   getCareSettings,
   getMyAssistant,
+  getPlatformPauses,
   giveAssistantCredits,
   inviteCarePortal,
   requestBouquetPreview,
@@ -152,6 +153,29 @@ describe('gli interruttori', () => {
       { switch: 'AI_IMAGES', paused: false, via: 'platform-cli' },
     ]);
     expect(rows[0]).toMatchObject({ entityType: 'PlatformSettings', entityId: null });
+  });
+
+  it('la fioreria vede le pause, staff compreso; il permesso si controlla per primo', async () => {
+    const shop = await createTestShop('Florería Ve Pausas');
+    expect(await getPlatformPauses(shop.staff)).toEqual({
+      aiImagesPaused: false,
+      plantAssistantPaused: false,
+    });
+    await setPlatformSwitch(ctx, { switchName: 'AI_IMAGES', paused: 'true' });
+    expect(await getPlatformPauses(shop.owner)).toEqual({
+      aiImagesPaused: true,
+      plantAssistantPaused: false,
+    });
+    await setPlatformSwitch(ctx, { switchName: 'PLANT_ASSISTANT', paused: 'true' });
+    await setPlatformSwitch(ctx, { switchName: 'AI_IMAGES', paused: 'false' });
+    expect(await getPlatformPauses(shop.staff)).toEqual({
+      aiImagesPaused: false,
+      plantAssistantPaused: true,
+    });
+    // Un ruolo senza `tenant:read` non arriva alla lettura.
+    await expect(
+      getPlatformPauses({ ...shop.staff, role: 'NONE' } as unknown as TenantContext),
+    ).rejects.toMatchObject({ reason: 'tenant:read' });
   });
 });
 

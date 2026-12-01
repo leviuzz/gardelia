@@ -5,6 +5,7 @@ import { AUDIT_ACTIONS, PLATFORM_STEP_UP } from '@floral/domain';
 import {
   addPlatformPersonToShop,
   changePlatformShopPlan,
+  checkPlatformStepUp,
   confirmPlatformPersonEmail,
   findPlatformPersonByEmail,
   getPlatformOverview,
@@ -19,7 +20,6 @@ import {
   platformStepUpLockedUntil,
   reactivatePlatformPerson,
   reactivatePlatformShop,
-  recordPlatformStepUpFailure,
   resetPlatformPersonTwoFactor,
   resolvePlatformAccess,
   setPlatformSwitch,
@@ -128,7 +128,7 @@ describe('un contesto costruito altrove', () => {
     };
     const calls: [string, () => Promise<unknown>][] = [
       ['platformStepUpLockedUntil', () => platformStepUpLockedUntil(forged)],
-      ['recordPlatformStepUpFailure', () => recordPlatformStepUpFailure(forged)],
+      ['checkPlatformStepUp', () => checkPlatformStepUp(forged, '123456', async () => true)],
       ['getPlatformOverview', () => getPlatformOverview(forged)],
       [
         'listPlatformShops',
@@ -199,18 +199,49 @@ describe('il codice dell’app a ogni modifica', () => {
     const admin = await createPanelAdmin('Admin Códigos');
     const ctx = await panelContext(admin, { requestId: 'r-step-up' });
     expect(await platformStepUpLockedUntil(ctx)).toBeNull();
+    expect(await checkPlatformStepUp(ctx, '123456', async () => true)).toEqual({ kind: 'ok' });
+    // Un formato sbagliato non arriva al controllo e non conta.
+    const never = async () => {
+      throw new Error('mai chiamato');
+    };
+    for (const raw of ['', '12345', 'abcdef', '1234567', null]) {
+      expect(await checkPlatformStepUp(ctx, raw, never)).toEqual({ kind: 'malformed' });
+    }
+    // Gli spazi si ignorano, come li mostra l'app («246 810»).
+    let received: string | null = null;
+    await checkPlatformStepUp(ctx, '246 810', async (code) => {
+      received = code;
+      return true;
+    });
+    expect(received).toBe('246810');
     for (let i = 1; i < PLATFORM_STEP_UP.maxFailures; i += 1) {
-      await recordPlatformStepUpFailure(ctx);
+      expect(await checkPlatformStepUp(ctx, '000000', async () => false)).toEqual({
+        kind: 'wrong',
+      });
     }
     expect(await platformStepUpLockedUntil(ctx)).toBeNull();
-    await recordPlatformStepUpFailure(ctx);
+    expect(await checkPlatformStepUp(ctx, '000000', async () => false)).toEqual({ kind: 'wrong' });
     const until = await platformStepUpLockedUntil(ctx);
     expect(until).toBeInstanceOf(Date);
     const remaining = until!.getTime() - Date.now();
     expect(remaining).toBeGreaterThan(14 * 60_000);
     expect(remaining).toBeLessThanOrEqual(PLATFORM_STEP_UP.windowMinutes * 60_000);
+
+    // Bloccate: il codice non si controlla nemmeno (anche se giusto) e non conta un errore in più.
+    let checked = false;
+    const verify = async () => {
+      checked = true;
+      return true;
+    };
+    expect(await checkPlatformStepUp(ctx, '123456', verify)).toEqual({ kind: 'locked', until });
+    expect(checked).toBe(false);
     // Dopo 15 minuti il blocco finisce da solo.
     expect(await platformStepUpLockedUntil(ctx, new Date(until!.getTime() + 1))).toBeNull();
+    expect(
+      await checkPlatformStepUp(ctx, '123456', verify, new Date(until!.getTime() + 1)),
+    ).toEqual({
+      kind: 'ok',
+    });
 
     const failures = await auditRows({
       tenantId: null,
@@ -224,6 +255,35 @@ describe('il codice dell’app a ogni modifica', () => {
     // Un altro amministratore non è bloccato dagli errori del primo.
     const other = await panelContext(await createPanelAdmin('Admin Libre'));
     expect(await platformStepUpLockedUntil(other)).toBeNull();
+  });
+
+  it('con tanti codici insieme se ne provano al massimo 5: gli altri trovano il blocco', async () => {
+    const admin = await createPanelAdmin('Admin En Paralelo');
+    const ctx = await panelContext(admin);
+    let verified = 0;
+    const wrong = async () => {
+      verified += 1;
+      // Un controllo che non è istantaneo, come quello di Better Auth.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return false;
+    };
+    const attempts = 12;
+    const results = await Promise.all(
+      Array.from({ length: attempts }, () => checkPlatformStepUp(ctx, '000000', wrong)),
+    );
+    expect(verified).toBe(PLATFORM_STEP_UP.maxFailures);
+    expect(results.filter((result) => result.kind === 'wrong')).toHaveLength(
+      PLATFORM_STEP_UP.maxFailures,
+    );
+    expect(results.filter((result) => result.kind === 'locked')).toHaveLength(
+      attempts - PLATFORM_STEP_UP.maxFailures,
+    );
+    const failures = await auditRows({
+      tenantId: null,
+      actorUserId: admin.id,
+      action: AUDIT_ACTIONS.securityPlatformStepUpFailed,
+    });
+    expect(failures).toHaveLength(PLATFORM_STEP_UP.maxFailures);
   });
 });
 

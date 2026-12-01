@@ -255,7 +255,11 @@
       "quote_email_failed": "The email didn’t go out. Try again in a moment.",
       "quote_valid_until_passed": "The “Valid until” date has passed: change it before sending the quote.",
       "builder_cover_no_photo": "This design no longer has a bouquet photo: upload it again to use it as the cover.",
-      "builder_cover_outdated": "This image is from an earlier composition: choose an image of the current flowers."
+      "builder_cover_outdated": "This image is from an earlier composition: choose an image of the current flowers.",
+      "ai_paused": "AI images are paused: try again later.",
+      "tenant_not_active": "Only an active shop can be suspended.",
+      "tenant_not_suspended": "The shop isn’t suspended.",
+      "tenant_owner_suspended": "One of your shops is suspended: meanwhile you can’t open another one."
     },
     "pageNotFoundTitle": "Page not found",
     "pageNotFoundBody": "The page doesn’t exist or you don’t have access to it.",
@@ -457,6 +461,13 @@
       "restore": "Restore",
       "restoreNamed": "Restore {name}",
       "scheduled": "The deletion is scheduled. If you change your mind, restore the shop here before the date."
+    },
+    "suspended": {
+      "title": "Suspended shops",
+      "body": "Gardelia suspended this shop: the team can’t get in and customers can’t see it.",
+      "write": "Write to Gardelia",
+      "writeNoLink": "To find out more, write to the Gardelia team.",
+      "whatsappText": "Hi, I’m writing about my shop’s suspension on Gardelia."
     }
   },
   "places": {
@@ -4017,7 +4028,8 @@
       "credits": "{count, plural, one {# credit left} other {# credits left}}",
       "creditsEmpty": "You have no credits to generate previews.",
       "creditsWhatsapp": "Buy credits on WhatsApp",
-      "sketchHeight": "About {cm} cm tall"
+      "sketchHeight": "About {cm} cm tall",
+      "paused": "AI images are paused: try again later. The ones already made stay here."
     },
     "photo": {
       "choose": "How do you want the bouquet photo?",
@@ -4120,7 +4132,8 @@
     "moveEarlier": "Move photo {index} earlier",
     "moveLater": "Move photo {index} later",
     "coverSet": "Cover changed: this is how it shows in your shop and catalog.",
-    "moved": "Photo order changed."
+    "moved": "Photo order changed.",
+    "cutoutPaused": "Cutouts start when AI images resume."
   },
   "styleReferences": {
     "title": "My bouquets",
@@ -7018,7 +7031,8 @@
       "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care.",
       "pack_unavailable": "Your shop doesn't offer question packs for this service.",
       "pack_pending": "You already requested questions: your shop is reviewing it.",
-      "pack_not_pending": "This request was already answered or cancelled."
+      "pack_not_pending": "This request was already answered or cancelled.",
+      "paused": "The plant assistant is paused for now: try again later."
     },
     "credits": "{count, plural, =0 {You have no questions left} one {You have # question left} other {You have # questions left}}",
     "creditsHint": "Each answer uses 1 question. Analyzing the photo doesn't count, and neither does an answer that fails.",
@@ -7062,7 +7076,8 @@
       "approved": "Your shop approved your {count, plural, one {# question} other {# questions}}: the cost goes on your next charge.",
       "declined": "Your shop didn't approve the {count, plural, one {# question} other {# questions}} you requested.",
       "reason": "Reason: {reason}"
-    }
+    },
+    "paused": "The assistant is paused for now: try again later. Your consultations and credits don’t change."
   },
   "occasions": {
     "BIRTHDAY": "Birthday",
@@ -7618,5 +7633,429 @@
     "openSettings": "Go to “My notifications”",
     "invalidTitle": "This link isn’t valid",
     "invalid": "The link is incomplete or no longer exists. You can change your notifications in the app, under “My notifications”."
+  },
+  "platform": {
+    "title": "Platform panel",
+    "menu": "Platform panel",
+    "entry": "Gardelia shops, plans, people, switches and log.",
+    "backToApp": "Back to Gardelia",
+    "twoFactorOn": "Two-step verification on",
+    "twoFactorOff": "No two-step verification",
+    "emailNotVerified": "Email not confirmed",
+    "tabs": {
+      "label": "Panel sections",
+      "overview": "Overview",
+      "shops": "Shops",
+      "people": "People",
+      "reviews": "Reviews",
+      "log": "Log"
+    },
+    "stepUp": {
+      "codeLabel": "Authenticator app code",
+      "codeHint": "The 6 digits your app shows now. Every change goes in the log.",
+      "format": "Enter the 6 digits from your app.",
+      "wrong": "Wrong code: nothing changed.",
+      "locked": "Changes locked until {time}: too many wrong codes."
+    },
+    "needsTwoFactor": {
+      "title": "First, two-step verification",
+      "subtitle": "The panel only opens with two-step verification on: every change asks for your authenticator app code.",
+      "passwordStep": "You sign in with Google: first create a password for your email with",
+      "forgotPassword": "Forgot your password?",
+      "activateStep": "Open “Account security” and turn on verification with the authenticator app on your phone.",
+      "returnStep": "Come back here: the panel opens.",
+      "action": "Go to Account security"
+    },
+    "overview": {
+      "title": "Overview",
+      "subtitle": "How Gardelia is doing today: shops, AI spend, switches and what to look at.",
+      "shops": {
+        "title": "Shops",
+        "total": "{count, plural, one {# shop in total} other {# shops in total}}",
+        "byStatus": {
+          "ACTIVE": "Active",
+          "SUSPENDED": "Suspended",
+          "ARCHIVED": "Archived"
+        },
+        "byMode": {
+          "LIVE": "Real",
+          "DEMO": "Demo"
+        },
+        "newLast30Days": "New in the last 30 days",
+        "deletionPending": "Being deleted",
+        "seeAll": "See all"
+      },
+      "spend": {
+        "title": "This month's spend",
+        "subtitle": "Since {date}, against the monthly cap.",
+        "ofBudget": "{spent} of {budget}",
+        "noBudget": "{spent} · no cap",
+        "percent": "{percent}% of the cap"
+      },
+      "attention": {
+        "title": "To look at",
+        "reviews": "{count, plural, =0 {No reported reviews to decide} one {# reported review to decide} other {# reported reviews to decide}}",
+        "security": "{count, plural, =0 {No security events in the last 7 days} one {# security event in the last 7 days} other {# security events in the last 7 days}}"
+      }
+    },
+    "switches": {
+      "title": "Switches",
+      "subtitle": "They apply to every shop, right away.",
+      "names": {
+        "AI_IMAGES": "AI images",
+        "PLANT_ASSISTANT": "Plant assistant"
+      },
+      "describe": {
+        "AI_IMAGES": "Designer previews and catalog photo cutouts.",
+        "PLANT_ASSISTANT": "Floral Care customers' consultations."
+      },
+      "on": "Running",
+      "paused": "Paused",
+      "pause": "Pause",
+      "resume": "Resume",
+      "pauseTitle": {
+        "AI_IMAGES": "Pause AI images?",
+        "PLANT_ASSISTANT": "Pause the plant assistant?"
+      },
+      "resumeTitle": {
+        "AI_IMAGES": "Resume AI images?",
+        "PLANT_ASSISTANT": "Resume the plant assistant?"
+      },
+      "pauseSummary": {
+        "AI_IMAGES": "No shop can ask for new images. Images already made or in progress stay; queued jobs (photo cutouts too) wait for the resume and no credit is used.",
+        "PLANT_ASSISTANT": "Customers can’t open new consultations or ask questions. Credits, monthly questions, packs and “Send to the flower shop” don’t change."
+      },
+      "resumeSummary": {
+        "AI_IMAGES": "Shops can ask for images again and queued jobs start.",
+        "PLANT_ASSISTANT": "Customers can consult again with the credits they had."
+      },
+      "updatedAt": "Last change: {date}",
+      "pausedToast": "{name}: paused",
+      "resumedToast": "{name}: running again",
+      "unchanged": "{name} was already like that: nothing changed."
+    },
+    "statuses": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "ARCHIVED": "Archived"
+    },
+    "modes": {
+      "LIVE": "Real",
+      "DEMO": "Demo"
+    },
+    "personStatuses": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended"
+    },
+    "shops": {
+      "title": "Shops",
+      "subtitle": "Every Gardelia shop: search by name or address and open its page.",
+      "searchPlaceholder": "Name or address (las-camelias)",
+      "filterStatus": "Status",
+      "filterMode": "Type",
+      "allStatuses": "All statuses",
+      "allModes": "Real and demo",
+      "noResults": "No shops match these filters",
+      "noResultsBody": "Change the search or clear the filters.",
+      "empty": "No shops yet",
+      "count": "{count, plural, one {# shop} other {# shops}}",
+      "plan": "Plan",
+      "noPlan": "Base plan (never assigned)",
+      "until": "until {date}",
+      "members": "Team",
+      "store": "Online shop",
+      "storePublished": "Published",
+      "storeHidden": "Not published",
+      "created": "Created",
+      "deletionPending": "Being deleted"
+    },
+    "shop": {
+      "title": "Shop page",
+      "reasonLabel": "Reason",
+      "noteLabel": "Note",
+      "noteHint": "Optional, only for the log: never personal data.",
+      "plan": {
+        "change": "Change plan",
+        "title": "Change the plan of {shop}",
+        "summary": "The new plan applies right away. With “Until”, access ends that day at 11:59 pm (Mexico City time); empty means no end date.",
+        "confirm": "Change plan",
+        "planLabel": "Plan",
+        "statusLabel": "Status",
+        "untilLabel": "Until",
+        "untilHint": "Optional: leave it empty for a plan with no end date.",
+        "changed": "Plan changed",
+        "cardTitle": "Plan and features",
+        "allIncluded": "Trial phase: every feature included except AI images (with credits).",
+        "effective": "Plan in use: {plan}",
+        "subscription": "Assigned: {plan} · {status},",
+        "until": "until {date}",
+        "noEnd": "no end date",
+        "lapsed": "no longer valid",
+        "none": "Never assigned: the base plan applies.",
+        "features": {
+          "bouquetBuilder": "Designer",
+          "inventory": "Inventory",
+          "floralCare": "Floral Care"
+        },
+        "aiPerMonth": "{count, plural, =0 {No AI images included} one {# AI image a month} other {# AI images a month}}"
+      },
+      "credits": {
+        "add": "Add credits",
+        "title": "Add credits to {shop}",
+        "summary": "To record what the shop has already paid: credits don’t expire and show up right away in its plan.",
+        "confirm": "Add credits",
+        "featureLabel": "Credits for",
+        "features": {
+          "BOUQUET_PREVIEW": "AI images",
+          "PLANT_ASSISTANT": "Plant assistant"
+        },
+        "unitsLabel": "How many",
+        "granted": {
+          "BOUQUET_PREVIEW": "{count, plural, one {Added # AI image} other {Added # AI images}}",
+          "PLANT_ASSISTANT": "{count, plural, one {Added # plant assistant question} other {Added # plant assistant questions}}"
+        },
+        "cardTitle": "Credits",
+        "included": "Included this month",
+        "usedOf": "{used} of {limit} used",
+        "extraGranted": "Extra bought",
+        "extraUsed": "Extra used",
+        "remaining": "Left",
+        "period": "Current month",
+        "purchased": "Bought",
+        "allocated": "Given to contracts",
+        "available": "Still to give"
+      },
+      "suspend": {
+        "action": "Suspend the shop",
+        "title": "Suspend {shop}?",
+        "summary": "Only for serious abuse. The team can no longer get in; the online shop, search, public links and customers’ order pages disappear; daily jobs skip it. Once reactivated, everything is back as before.",
+        "email": "Owners get an email, without the reason.",
+        "confirm": "Suspend",
+        "reasonHint": "Required, only for the log: the shop never sees it.",
+        "done": "Shop suspended: owners get the email"
+      },
+      "reactivate": {
+        "action": "Reactivate",
+        "title": "Reactivate {shop}?",
+        "summary": "Everything is back as before: the team gets in and customers see the shop again. Owners get an email.",
+        "confirm": "Reactivate",
+        "done": "Shop active again"
+      },
+      "data": {
+        "title": "Details",
+        "legalName": "Legal name",
+        "contactEmail": "Contact email",
+        "contactPhone": "Phone",
+        "market": "Country, currency and time zone",
+        "created": "Created",
+        "deleteAfter": "Deleted on"
+      },
+      "counts": {
+        "title": "Numbers",
+        "orders": "Orders (30 days)",
+        "ordersValue": "{count} · {online} online",
+        "customers": "Customers",
+        "catalog": "Products",
+        "care": "Floral Care contracts",
+        "deliveries": "Delivery subscriptions"
+      },
+      "store": {
+        "title": "Online shop",
+        "orders": "Online orders: {value}",
+        "designer": "Design your bouquet: {value}",
+        "none": "Never set up."
+      },
+      "team": {
+        "title": "Team",
+        "deactivated": "Deactivated in the shop"
+      },
+      "history": {
+        "title": "Platform history",
+        "subtitle": "Platform changes on this shop, from the panel or GitHub (most recent first).",
+        "empty": "No platform changes yet."
+      }
+    },
+    "people": {
+      "title": "People",
+      "subtitle": "Find a person by email to open their page.",
+      "searchLabel": "Email",
+      "searchHint": "The exact email, in any case. It never ends up in the page address.",
+      "search": "Search",
+      "fromShops": "You can also reach people from each shop’s team."
+    },
+    "person": {
+      "title": "Person page",
+      "admin": "Platform admin",
+      "blockers": {
+        "platform_person_self": "It’s your account: the panel doesn’t suspend it or reset its verification (if you lose your phone, use the GitHub fallback).",
+        "platform_person_admin": "It’s another platform admin: the panel doesn’t suspend them or reset their verification."
+      },
+      "confirmEmail": {
+        "action": "Confirm email",
+        "title": "Confirm the email?",
+        "summary": "Only if you know this person: {email} will be able to sign in without the confirmation email.",
+        "done": "Email confirmed",
+        "already": "The email was already confirmed"
+      },
+      "addToShop": {
+        "action": "Add to a shop",
+        "title": "Add to a shop",
+        "summary": "Joins the team as manager or staff, never as owner. If already in the team, the role stays the same.",
+        "confirm": "Add",
+        "slugLabel": "Shop address",
+        "slugHint": "The part after /app/, for example las-camelias.",
+        "roleLabel": "Role",
+        "added": "Added to {shop} as {role}",
+        "already": "Already in the team of {shop}: the role stays {role}"
+      },
+      "resetTwoFactor": {
+        "action": "Reset two-step verification",
+        "title": "Reset two-step verification?",
+        "summary": "For someone who lost their phone and backup codes: verification is removed and all their sessions close; next time the password is enough.",
+        "confirm": "Reset verification",
+        "identityLabel": "I checked who they are",
+        "identityHint": "Outside the app: by phone or in person, with details only that person knows.",
+        "done": "{count, plural, =0 {Verification reset} one {Verification reset: # session closed} other {Verification reset: # sessions closed}}",
+        "wasOff": "{count, plural, =0 {Verification was not on} one {Verification was not on: # session closed} other {Verification was not on: # sessions closed}}"
+      },
+      "suspend": {
+        "action": "Suspend",
+        "title": "Suspend this person?",
+        "summary": "They can no longer sign in (they see the generic sign-in message) and their sessions close. No email is sent.",
+        "confirm": "Suspend",
+        "reasonHint": "Required, only for the log: the person never sees it.",
+        "done": "{count, plural, =0 {Person suspended} one {Person suspended: # session closed} other {Person suspended: # sessions closed}}"
+      },
+      "reactivate": {
+        "action": "Reactivate",
+        "title": "Reactivate this person?",
+        "summary": "They can sign in again as before.",
+        "confirm": "Reactivate",
+        "done": "Person active again"
+      },
+      "data": {
+        "title": "Account",
+        "emailVerified": "Email confirmed",
+        "twoFactor": "Two-step verification",
+        "password": "Sign-in",
+        "passwordYes": "Email and password",
+        "googleOnly": "Google only",
+        "created": "Created",
+        "lastActive": "Last activity",
+        "noSessions": "No open sessions"
+      },
+      "shops": {
+        "title": "Shops",
+        "empty": "Not part of any shop."
+      }
+    },
+    "reviews": {
+      "title": "Reported reviews",
+      "subtitle": "Reviews shops reported to Gardelia, oldest first: hide or keep them.",
+      "empty": "No reviews to decide",
+      "emptyBody": "When a shop reports a review, it shows up here.",
+      "stars": "{rating} out of 5 stars",
+      "written": "{author} · {date}",
+      "deletedAuthor": "Deleted account",
+      "noComment": "Stars only, no comment.",
+      "reported": "Reported on {date}:",
+      "reportNote": "Shop note: {note}",
+      "shop": "Shop:",
+      "actions": {
+        "HIDE": "Hide",
+        "KEEP": "Keep"
+      },
+      "titles": {
+        "HIDE": "Hide this review?",
+        "KEEP": "Keep this review?"
+      },
+      "summaries": {
+        "HIDE": "It no longer shows in the online shop. The shop sees the decision in its activity.",
+        "KEEP": "It stays visible in the online shop and is no longer pending."
+      },
+      "noteHint": "Optional: kept on the review, never in the log.",
+      "hidden": "Review hidden",
+      "kept": "Review kept",
+      "decisions": {
+        "HIDE": "Hidden",
+        "KEEP": "Kept"
+      }
+    },
+    "log": {
+      "title": "Log",
+      "subtitle": "Security events and platform changes, from the panel or GitHub, newest first.",
+      "kindsLabel": "What to show",
+      "kinds": {
+        "all": "All",
+        "security": "Security",
+        "changes": "Changes"
+      },
+      "empty": "Nothing in the log with this filter",
+      "count": "{count, plural, one {# event} other {# events}}",
+      "unknownAction": "Other action ({action})",
+      "noActor": "No person",
+      "via": {
+        "platform-cli": "GitHub",
+        "platform-panel": "Panel"
+      },
+      "note": "Note: {note}",
+      "details": {
+        "switch": "{name}: {state}",
+        "credits": "{count, plural, one {+# credit} other {+# credits}}"
+      },
+      "actions": {
+        "tenant": {
+          "suspended": "Shop suspended",
+          "reactivated": "Shop reactivated"
+        },
+        "subscription": {
+          "assigned": "Plan assigned"
+        },
+        "ai_credits": {
+          "granted": "AI image credits added",
+          "assistant_granted": "Plant assistant credits added"
+        },
+        "member": {
+          "added_by_platform": "Person added to the team"
+        },
+        "order": {
+          "review_moderated": "Decision on a review"
+        },
+        "platform": {
+          "user_suspended": "Person suspended",
+          "user_reactivated": "Person reactivated",
+          "switch_changed": "Switch changed",
+          "tenant_viewed": "Shop page opened",
+          "person_viewed": "Person page opened",
+          "user_email_confirmed": "Email confirmed by hand",
+          "two_factor_reset": "Two-step verification reset",
+          "tenant_purged": "Shop permanently deleted",
+          "admin_bootstrapped": "First admin created",
+          "buyer_account_deleted": "Customer account deleted"
+        },
+        "security": {
+          "platform_access_denied": "Attempt to open the panel without permission",
+          "platform_step_up_failed": "Wrong code on a panel change",
+          "tenant_access_denied": "Attempt to open someone else’s shop",
+          "two_factor_enabled": "Two-step verification turned on",
+          "two_factor_disabled": "Two-step verification turned off",
+          "backup_codes_regenerated": "New backup codes",
+          "session_revoked": "Session closed from another device",
+          "other_sessions_revoked": "Other sessions closed",
+          "cross_tenant_access_attempt": "Attempt to access another shop’s data"
+        }
+      }
+    },
+    "conflict": {
+      "person_self": "Not allowed on your own account.",
+      "person_admin": "Not allowed on another platform admin.",
+      "person_not_active": "The person isn’t active.",
+      "person_not_suspended": "The person isn’t suspended."
+    },
+    "validation": {
+      "person_not_found": "No one with this email.",
+      "identity_unchecked": "First check who they are and tick the box.",
+      "shop_unknown": "No active shop with this address."
+    }
   }
 }

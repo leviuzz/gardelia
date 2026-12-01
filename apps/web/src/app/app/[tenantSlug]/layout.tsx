@@ -5,6 +5,7 @@ import {
   countPendingOnlineOrders,
   getAddressSearchSettings,
   hasPermission,
+  isPlatformAdmin,
   listUserTenants,
   serviceRequestsMenuCount,
 } from '@floral/core';
@@ -14,7 +15,7 @@ import { TenantSwitcher } from '@/components/app-shell/tenant-switcher';
 import { PlacesConfigProvider } from '@/components/form/address-search';
 import { UserMenu } from '@/components/app-shell/user-menu';
 import { LogoMark } from '@/components/brand/logo';
-import { securityRoutes, tenantRoutes } from '@/lib/routes';
+import { platformRoutes, securityRoutes, tenantRoutes } from '@/lib/routes';
 import { requireUser } from '@/lib/session';
 import { getTenantContext, getTwoFactorStatus } from '@/lib/tenant';
 
@@ -22,18 +23,22 @@ export default async function TenantLayout({ children, params }: LayoutProps<'/a
   const { tenantSlug } = await params;
   const ctx = await getTenantContext(tenantSlug);
   const user = await requireUser();
-  const [shops, addressSearch, twoFactor, pendingOnline, newRequests] = await Promise.all([
-    listUserTenants(user.id),
-    getAddressSearchSettings(ctx),
-    // Solo i titolari hanno l'obbligo (ADR-077): gli altri non pagano la query.
-    ctx.role === 'OWNER' ? getTwoFactorStatus(user.id) : null,
-    // Il numero su «Ordini» (M3): gli ordini online da accettare, per chi li può accettare. Il
-    // layout non si ricarica a ogni cambio di pagina, quindi niente numeri che cambiano spesso
-    // (i messaggi da leggere stanno in «Da gestire» e sulle righe degli ordini).
-    countPendingOnlineOrders(ctx),
-    // M5: le richieste nuove dei servizi, per chi può rispondere (proprietario e gerente).
-    hasPermission(ctx, 'requests:read') ? serviceRequestsMenuCount(ctx) : 0,
-  ]);
+  const [shops, addressSearch, twoFactor, pendingOnline, newRequests, platformAdmin] =
+    await Promise.all([
+      listUserTenants(user.id),
+      getAddressSearchSettings(ctx),
+      // Solo i titolari hanno l'obbligo (ADR-077): gli altri non pagano la query.
+      ctx.role === 'OWNER' ? getTwoFactorStatus(user.id) : null,
+      // Il numero su «Ordini» (M3): gli ordini online da accettare, per chi li può accettare. Il
+      // layout non si ricarica a ogni cambio di pagina, quindi niente numeri che cambiano spesso
+      // (i messaggi da leggere stanno in «Da gestire» e sulle righe degli ordini).
+      countPendingOnlineOrders(ctx),
+      // M5: le richieste nuove dei servizi, per chi può rispondere (proprietario e gerente).
+      hasPermission(ctx, 'requests:read') ? serviceRequestsMenuCount(ctx) : 0,
+      // ADR-099: «Pannello della piattaforma» nel menu della persona, solo per l'amministratore.
+      isPlatformAdmin(user.id),
+    ]);
+  const platformHref = platformAdmin ? platformRoutes.home : null;
   const t = await getTranslations();
   const format = await getFormatter();
 
@@ -164,6 +169,7 @@ export default async function TenantLayout({ children, params }: LayoutProps<'/a
             email={user.email}
             roleLabel={roleLabel}
             notificationsHref={routes.notifications}
+            platformHref={platformHref}
           />
         </div>
       </aside>
@@ -181,6 +187,7 @@ export default async function TenantLayout({ children, params }: LayoutProps<'/a
             email={user.email}
             roleLabel={roleLabel}
             notificationsHref={routes.notifications}
+            platformHref={platformHref}
             compact
           />
         </header>

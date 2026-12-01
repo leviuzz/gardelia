@@ -4,9 +4,9 @@ import type { TestUser } from '@floral/db/testing';
 import { AUDIT_ACTIONS, PLATFORM_LIMITS, type PlatformLogKind } from '@floral/domain';
 import {
   changePlatformShopPlan,
+  checkPlatformStepUp,
   getPlatformShop,
   listPlatformLog,
-  recordPlatformStepUpFailure,
   type PlatformContext,
   type PlatformLogRowDto,
 } from '../src/admin';
@@ -49,7 +49,7 @@ beforeAll(async () => {
   // Una scheda aperta, una modifica dal pannello, un codice sbagliato, una modifica da GitHub.
   await getPlatformShop(ctx, shop.tenant.tenantId);
   await changePlatformShopPlan(ctx, shop.tenant.tenantId, { planCode: 'PLUS', status: 'PILOT' });
-  await recordPlatformStepUpFailure(ctx);
+  await checkPlatformStepUp(ctx, '000000', async () => false);
   await assignTenantPlan({
     operatorEmail: admin.email,
     tenantSlug: shop.tenant.slug,
