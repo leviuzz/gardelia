@@ -2434,10 +2434,10 @@ mostra vendite, margini e costi.
   all'Agenda.
 - **IVA:** gli importi sono quelli dei pedidos, senza scorporo (O-06, ADR-076); la pagina lo dice.
 - **Non fatto (P1 dello spec):**
-  - funnel cotización → pedido, retention, valore dei clienti;
-  - profitto per ramo;
+  - funnel cotización → pedido, retention, valore dei clienti (fatti il 01/12, ADR-103);
+  - profitto per ramo (fatto il 01/12: margini per prodotto e per ordine, ADR-103);
   - confronto fra sedi;
-  - export dei report (i dati grezzi ci sono già, ADR-079).
+  - export dei report (i dati grezzi ci sono già, ADR-079; i CSV delle schede il 01/12, ADR-103).
 
 ### ADR-081 — Catalogo completo: sostituto quando manca un fiore, servizi con durata e zona, proveedor habitual e tempi, elenco dei fiori — ADOTTATO (24/11/2026)
 
@@ -5776,7 +5776,73 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   su `staging`. Le migrazioni `plan_tiers_enum` e `plan_tiers` le applica il deploy di Vercel.
   Nessuna variabile nuova. Su staging una fioreria con un piano «Attivo» o «Prova» vede subito il
   suo livello (Basic diventa Esencial, Plus diventa Profesional); con «Pilota» o senza piano ha
-  tutto, come prima.
+  tutto, come prima. CI run 485 verde su `staging` (E2E compreso).
+
+### ADR-103 — Report P1: margini per prodotto e per ordine, dal preventivo all'ordine, clienti che tornano e i CSV — SUL RAMO DI LAVORO (01/12/2026)
+
+Riga 11 di `docs/V1_SCOPE.md`: i P1 di BI-01 che mancavano alla V1 («funnel cotización → pedido,
+retention e valore dei clienti, profitto per ramo») e l'export dei report (ADR-080, «Non fatto»).
+Nessuna decisione del founder serve: sono letture dei dati della fioreria, per chi la gestisce.
+
+- **Dove:** nei Report, tre schede nuove sullo stesso mese o anno delle altre: **Margini**,
+  **Preventivi**, **Clienti** (le schede diventano sei e a 320 px vanno a capo come quelle di
+  Ordini). Solo `reports:read` (proprietario e gerente), come i Report di ADR-080.
+- **Margini** (il «profitto per bouquet/commessa» dello spec):
+  - per prodotto: tutto il venduto del periodo (pedidos consegnati o ritirati), con le vendite dopo
+    lo sconto ripartito, il costo fotografato all'ordine e il margine **solo sulle righe con il
+    costo**; un prodotto con il costo su una parte dei pezzi dice «su 8 di 10 venduti», senza costo
+    «Manca il costo» (spec 5.8: niente margini che sembrano esatti). Nella pagina i primi 50;
+  - per ordine: i 20 ordini dal totale più alto; il margine solo se **ogni** riga con un importo ha
+    il costo, altrimenti «Costo incompleto: N voci senza costo»; la consegna non entra (come il
+    margine del periodo, che resta lo stesso numero della scheda Vendite);
+  - il costo reale dell'inventario resta nel riepilogo dell'inventario (ADR-063).
+- **Preventivi** (il «funnel preventivo→ordine»), sui preventivi **fatti** nel periodo (il giorno
+  della fioreria):
+  - fatti, inviati al cliente, accettati, diventati ordini o abbonamenti, con il valore (il totale
+    del preventivo; per «Fiori ogni settimana» il prezzo di una consegna); il tasso di accettazione è
+    sugli inviati;
+  - com'è andato ognuno oggi: bozza, in attesa, accettato con l'ordine da creare, diventato ordine,
+    rifiutato, scaduto, annullato; da dove arriva (dalla fioreria, dalle richieste della vetrina, da
+    Floral Care); quanto ci mette il cliente a dire sì (la mediana fra l'invio e il sì, e quanti
+    entro 3 giorni); le richieste della vetrina arrivate nel periodo (M5) e com'è andata;
+  - **`Quote.sentAt`** (migrazione `quote_sent_at`): la prima volta che il preventivo è stato
+    inviato, scritta da `applyQuoteTransitionTx` (un nuovo invio dopo il ritorno in bozza non la
+    sposta). Un preventivo annullato dopo l'invio resta «inviato». Per i preventivi di prima la data
+    viene dalla prima riga del registro `quote.status_changed` verso «Inviato»; senza registro (dati
+    di prova scritti a mano) un inviato prende l'ultimo cambio di stato e gli altri arrivati al
+    cliente il giorno in cui sono nati: un'approssimazione.
+- **Clienti** (la «cohort retention» e il «valore clienti»):
+  - chi ha comprato nel periodo: **nuovi** (il primo ordine consegnato o ritirato è nel periodo) e
+    **che tornano**, le loro vendite e la vendita per cliente;
+  - **quanti tornano:** per ogni mese del primo acquisto (i 12 mesi fino alla fine del periodo)
+    quanti hanno ricomprato entro 90, 180 e 365 giorni dal primo ordine (lo stesso giorno non
+    conta); una finestra non ancora finita per tutti i clienti del mese è «finora» (in grigio, e lo
+    dice il lettore di schermo); i ritorni dopo la fine del periodo contano (si segue il cliente
+    fino a oggi);
+  - il valore: quanto spende in media un cliente da quando compra e quanti ordini fa (gli ordini
+    fino alla fine del periodo); i 10 clienti migliori del periodo con il nome; come hanno
+    conosciuto la fioreria i nuovi («Da Gardelia» per i clienti del marketplace, poi il canale
+    della scheda, poi «non indicato»);
+  - contano gli ordini consegnati o ritirati: Floral Care resta nella scheda Vendite (ADR-082).
+- **«Scarica CSV»** in ogni scheda (anche Vendite): la tabella principale per Excel, tutte le righe
+  (non solo quelle della pagina), con le intestazioni nella lingua del mercato come lo ZIP della
+  fioreria (ADR-079) e le formule disinnescate. La rotta `reports/export/[kind]` risponde 404 a chi
+  non può e ai tipi che non esistono, come lo ZIP.
+- **Sotto:** regole pure in `packages/domain/src/reports.ts` (`netLineMinor`, `marginByProduct`,
+  `marginByOrder`), `quote-report.ts` e `customer-report.ts`; letture in
+  `core/src/services/report-internals.ts` (i pedidos chiusi del periodo con le righe, comuni a
+  Vendite e Margini), `margin-report.ts`, `quote-report.ts`, `customer-report.ts` e
+  `report-export.ts` (le etichette in spagnolo in `core/src/export/labels-es.ts`, non nel dominio
+  come diceva il piano: lì stanno quelle dello ZIP).
+- **PROPOSTO (da confermare in staging):** le tre schede e i CSV; il margine per prodotto sulle sole
+  righe con il costo e per ordine solo con tutti i costi; il funnel dai preventivi fatti nel periodo
+  con il tasso sugli inviati e la data d'invio ricostruita; nuovo e «torna» come sopra, con le
+  finestre di 90, 180 e 365 giorni; i 10 clienti migliori con il nome; i CSV in spagnolo.
+- **Fuori:** il confronto fra sedi (una sola sede per fioreria; la sede extra è dopo il lancio,
+  D-23); il ROI degli abbonamenti (non registriamo il costo delle visite); la previsione della
+  merce («Por pedir» e gli apartados ci sono, una previsione vera vuole mesi di vendite); il costo
+  reale dall'inventario per ordine.
+- **DA VALIDARE:** niente di nuovo.
 
 ## 3. Proposte da approvare
 

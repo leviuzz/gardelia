@@ -518,6 +518,17 @@ cambio di livello che toglie Floral Care si ferma con contratti o abbonamenti at
 (`planChangeBlockers`, nel pannello e nella CLI). Il catalogo dei livelli (`getPlanCatalog`) serve
 alla pagina «Piano e funzioni» e agli avvisi (`lowestPlanWith`).
 
+Report (ADR-080, ADR-094, ADR-095, ADR-103): sei schede sullo stesso mese o anno, solo
+`reports:read`. Le regole sono pure nel dominio (`reports.ts`, `online-report.ts`,
+`quote-report.ts`, `customer-report.ts`); il core legge nel contesto della fioreria con `tenantId`
+esplicito. Vendite e Margini partono dalla stessa lettura dei pedidos chiusi del periodo con le
+righe (`core/src/services/report-internals.ts`); Preventivi legge i preventivi fatti nel periodo
+(nell'ora della fioreria, con `Quote.sentAt` per l'invio) e le richieste della vetrina; Clienti fa
+una sola lettura raggruppata per cliente e giorno di tutti gli ordini consegnati o ritirati e lascia
+coorti, valore e migliori al dominio. I CSV (`report-export.ts`) rifanno le stesse letture senza i
+limiti della pagina e passano da `toCsv` (BOM, formule disinnescate); la rotta
+`reports/export/[kind]` risponde 404 a chi non può, come lo ZIP.
+
 Anteprime AI (Sprint 2, ADR-024/025): il Diseñador chiede l'anteprima del disegno **salvato** →
 il servizio calcola la descrizione del ramo (solo composizione) e la sua impronta → se la stessa
 fioreria ha già quell'immagine la riusa, altrimenti prenota un credito (prima quota del mese, poi
