@@ -1809,10 +1809,17 @@ founder il 26/11, in cinque passi come M3-1.
   12 tentativi insieme → 5 controllati, 5 sbagliati, 7 bloccati), build, E2E dei flussi toccati
   36/36 (pannello, sicurezza del conto, Designer, foto, assistente, accesso con Google, eliminazione
   della fioreria, onboarding, errori).
+- **Revisione** (`/code-review xhigh` più l'elenco fisso): 7 punti, tutti corretti (elenco in
+  ADR-099), con un test dove c'è un comportamento. I più importanti: la panoramica mostrava l'inizio
+  della spesa del mese il giorno prima (il mese dei tetti è in UTC); i codici sbagliati si
+  scrivevano con l'ora del server dell'app e il blocco li leggeva con quella del database (con
+  l'orologio dell'app avanti un tentativo poteva non vedere l'errore appena scritto); il «Mese in
+  corso» dei crediti finiva il primo del mese dopo. In più: errori del controllo del codice nel
+  dialogo, anteprime ferme che non fanno più ricaricare la pagina durante la pausa,
+  `DATABASE_POOL_MAX` almeno 2, l'eccezione di `PlatformSettings` scritta in CLAUDE.md §4.3.
 - **PROPOSTO e DA VALIDARE:** in ADR-099 (le domande per l'avvocato in `docs/legal/README.md`).
-- **Prossimo:** la revisione minuziosa del blocco (`/code-review xhigh` più l'elenco fisso), l'E2E
-  completo, la CI, staging e il recap; poi Stripe in modalità di prova (serve il conto Stripe di
-  prova del founder) e la rifinitura con Sentry e i backup.
+- **Prossimo:** l'E2E completo, la CI, staging e il recap; poi Stripe in modalità di prova (serve il
+  conto Stripe di prova del founder) e la rifinitura con Sentry e i backup.
 
 ### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — su staging
 

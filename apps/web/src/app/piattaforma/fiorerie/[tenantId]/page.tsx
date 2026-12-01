@@ -33,7 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { orNotFound } from '@/lib/care-portal';
 import { getPlatformContext, platformMetadata } from '@/lib/platform';
-import { platformDateInputValue } from '@/lib/platform-ui';
+import { periodLastInstant, platformDateInputValue } from '@/lib/platform-ui';
 import { platformRoutes } from '@/lib/routes';
 import { PlatformLogRows } from '../../log-rows';
 import {
@@ -64,6 +64,9 @@ export default async function PlatformShopPage({
     getFormatter(),
   ]);
   const date = (value: Date) => format.dateTime(value, { dateStyle: 'medium' });
+  // Il mese dei crediti è quello della fioreria (`aiQuotaPeriod`), nel suo fuso.
+  const shopDay = (value: Date) =>
+    format.dateTime(value, { dateStyle: 'medium', timeZone: shop.timezone });
   const subscription = shop.plan.subscription;
   const now = new Date();
   const planName = (code: string) => tAll(`plans.names.${code}`);
@@ -314,7 +317,7 @@ export default async function PlatformShopPage({
                 <Item label={t('shop.credits.remaining')} value={String(images.remaining)} />
                 <Item
                   label={t('shop.credits.period')}
-                  value={`${date(images.periodStart)} – ${date(images.periodEnd)}`}
+                  value={`${shopDay(images.periodStart)} – ${shopDay(periodLastInstant(images.periodEnd))}`}
                 />
               </dl>
             </div>

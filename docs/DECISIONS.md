@@ -5295,6 +5295,26 @@ Corretti, ognuno con il suo test:
   contatore del pannello); un ruolo di piattaforma nella tabella dei ruoli della fioreria (i
   permessi della fioreria restano separati); interruttori per fioreria (non richiesti: si sospende
   la fioreria).
+- **Revisione (01/12, `/code-review xhigh` più l'elenco fisso): 7 punti, tutti corretti, con un
+  test ciascuno dove c'è un comportamento:**
+  1. la panoramica diceva che la spesa del mese partiva il giorno prima («Dal 30 novembre» a
+     dicembre): il mese dei tetti comincia a mezzanotte UTC e si mostrava nel fuso del Messico; ora
+     in UTC;
+  2. i codici sbagliati si scrivevano con l'ora del server dell'app (Prisma), il blocco li leggeva
+     con quella del database: con l'orologio dell'app avanti un tentativo in attesa non vedeva
+     l'errore appena scritto. Ora l'errore si scrive con l'ora del database (test con l'orologio
+     dell'app un'ora avanti);
+  3. il «Mese in corso» dei crediti nella scheda della fioreria finiva il primo del mese dopo e si
+     mostrava nel fuso del Messico: ora dal primo all'ultimo giorno, nel fuso della fioreria;
+  4. un errore del controllo del codice (database, Better Auth) apriva la pagina d'errore: ora è un
+     errore nel dialogo;
+  5. con le immagini in pausa, un'anteprima rimasta «in corso» con la funzione interrotta faceva
+     ricaricare la pagina del Designer ogni 2 secondi: ora l'anteprima ferma (`stalled`) non si
+     aspetta e, in pausa, la coda non si avvia;
+  6. il controllo del codice tiene una connessione mentre Better Auth ne usa un'altra:
+     `DATABASE_POOL_MAX` ora vuole almeno 2 (controllato all'avvio);
+  7. `PlatformSettings` si legge anche dal portale senza una policy `portal_read`: come `SaasPlan`
+     è una tabella globale senza dati di nessuno; l'eccezione è scritta in CLAUDE.md §4.3.
 - **Commit:** `dceab39` (dominio e l'evento della verifica), `07285b7` (migrazione `platform_panel`
   con i test RLS), `9acdb95` (modulo `admin` del core, operazioni condivise con la CLI, pause e
   sospensioni, con i test d'integrazione), `2f6f0ca` (pagine, codice a ogni modifica, messaggi di

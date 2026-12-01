@@ -11,6 +11,21 @@ import { formatMoney } from '@floral/domain';
 export const PLATFORM_TIME_ZONE = 'America/Mexico_City';
 
 /**
+ * Il fuso del mese dei tetti di spesa dell'IA: comincia a mezzanotte UTC del primo del mese
+ * (`budgetMonthStart` del core). Si mostra in UTC: nel fuso del Messico sarebbe il giorno prima
+ * («Dal 30 novembre» per la spesa di dicembre).
+ */
+export const BUDGET_TIME_ZONE = 'UTC';
+
+/**
+ * L'ultimo istante di un periodo che finisce «escluso» (`aiQuotaPeriod`: la fine è l'inizio del
+ * mese dopo), da mostrare come ultimo giorno: un millisecondo prima della fine.
+ */
+export function periodLastInstant(endExclusive: Date): Date {
+  return new Date(endExclusive.getTime() - 1);
+}
+
+/**
  * Il giorno di un istante nel fuso del Messico, come lo vuole un campo `type="date"`
  * («2027-01-31»): il «fino al» di un piano si sceglie a giorni e finisce alle 23:59 di quel giorno.
  */

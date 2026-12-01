@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import type { ActionState } from '@/lib/action-state';
+import { previewWaiting } from '@/lib/preview-waiting';
 import { useToastActionState } from '@/lib/use-action-toast';
 import { PrivateImage } from '@/components/common/private-image';
 import { CoverControl, type CoverControlData } from './cover-control';
@@ -57,6 +58,8 @@ export interface PreviewPanelData {
     readonly verified: boolean | null;
     readonly errorCode: string | null;
     readonly imageUrl: string | null;
+    /** In corso ma fermo (lease scaduto): con le immagini in pausa riparte solo alla ripresa. */
+    readonly stalled: boolean;
     /** Foto scartata: cosa ha contato il controllo nell'ultima foto (fiore, trovati, attesi). */
     readonly countCheck: {
       readonly lines: readonly {
@@ -107,8 +110,12 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
   const mismatch = status === 'FAILED' && data.preview?.errorCode === 'count_mismatch';
 
   // Mentre il job è in coda o in corso, aggiorna la pagina finché cambia stato. Con le immagini in
-  // pausa (ADR-099) un job in coda non parte fino alla ripresa: niente ricariche a vuoto ogni 2 s.
-  const waiting = inProgress && !(data.paused && status === 'QUEUED');
+  // pausa (ADR-099) un job in coda o fermo non parte fino alla ripresa: niente ricariche a vuoto.
+  const waiting = previewWaiting({
+    status,
+    stalled: data.preview?.stalled ?? false,
+    paused: data.paused,
+  }).refresh;
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => router.refresh(), 2000);

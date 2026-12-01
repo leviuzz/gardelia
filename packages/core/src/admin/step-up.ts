@@ -50,9 +50,10 @@ async function lockedUntilTx(
 
 /**
  * L'ora del database adesso (`clock_timestamp()`, non `now()`: quella è l'inizio della transazione,
- * prima dell'attesa del lock). I codici sbagliati portano l'ora del database (`createdAt`), e la
- * regola ignora gli errori «nel futuro»: con l'ora di chi chiama, letta prima di mettersi in coda,
- * un tentativo in attesa non vedrebbe gli errori scritti mentre aspettava.
+ * prima dell'attesa del lock). Una sola ora per il blocco e per gli errori: `checkPlatformStepUp`
+ * scrive l'errore con questa (`createdAt`), perché Prisma da solo metterebbe l'ora del server
+ * dell'app, e la regola ignora gli errori «nel futuro». Con due orologi, o con l'ora letta prima di
+ * mettersi in coda, un tentativo in attesa non vedrebbe gli errori scritti mentre aspettava.
  */
 async function databaseNowTx(tx: TransactionClient): Promise<Date> {
   const rows = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
@@ -94,7 +95,9 @@ export async function checkPlatformStepUp(
     { reason: 'platform: codice del pannello' },
     async (tx): Promise<PlatformStepUpResult> => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('floral:platform-step-up'), hashtext(${pctx.userId}))`;
-      const until = await lockedUntilTx(tx, pctx, now ?? (await databaseNowTx(tx)));
+      // L'ora del database dopo il lock: per il blocco e per l'errore che si scrive.
+      const at = now ?? (await databaseNowTx(tx));
+      const until = await lockedUntilTx(tx, pctx, at);
       if (until) return { kind: 'locked', until };
       const code = platformStepUpCode(rawCode);
       if (!code) return { kind: 'malformed' };
@@ -109,6 +112,7 @@ export async function checkPlatformStepUp(
           entityId: pctx.userId,
           requestId: pctx.requestId,
           ipAddress: pctx.ip,
+          createdAt: at,
         },
       });
       logger.warn(

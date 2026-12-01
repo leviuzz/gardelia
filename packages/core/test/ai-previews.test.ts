@@ -588,6 +588,36 @@ describe('job su funzioni (Vercel, ADR-037)', () => {
     // Con il limite predefinito (8) il job in attesa parte.
     expect(await processNextAiJob({ onlyTenantId: kit.shop.tenant.tenantId })).toBe('succeeded');
   });
+
+  it('un job in corso col lease scaduto è «fermo» (stalled) finché la coda non lo riprende', async () => {
+    const kit = await createKit();
+    const design = await save(kit, 4);
+    await requestBouquetPreview(kit.shop.owner, design.id);
+    const claimed = await db.$queryRaw<{ job_id: string }[]>`
+      SELECT * FROM app_claim_ai_job(300, ${kit.shop.tenant.tenantId}::uuid, NULL)`;
+    expect(claimed).toHaveLength(1);
+    expect((await getBouquetPreview(kit.shop.owner, design.id)).preview).toMatchObject({
+      status: 'RUNNING',
+      stalled: false,
+    });
+    // La funzione che lo faceva si è interrotta: il lease è scaduto.
+    await withSystemContext(db, { reason: 'test: lease scaduto' }, (tx) =>
+      tx.aiJob.update({
+        where: { id: claimed[0]!.job_id },
+        data: { lockedUntil: new Date(Date.now() - 1000) },
+      }),
+    );
+    expect((await getBouquetPreview(kit.shop.owner, design.id)).preview).toMatchObject({
+      status: 'RUNNING',
+      stalled: true,
+    });
+    // Senza pausa la coda lo riprende e finisce.
+    expect(await processNextAiJob({ onlyTenantId: kit.shop.tenant.tenantId })).toBe('succeeded');
+    expect((await getBouquetPreview(kit.shop.owner, design.id)).preview).toMatchObject({
+      status: 'SUCCEEDED',
+      stalled: false,
+    });
+  });
 });
 
 describe('quota, pacchetti e tetto di spesa', () => {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { aiQuotaPeriod } from '@floral/domain';
 import {
+  BUDGET_TIME_ZONE,
+  PLATFORM_TIME_ZONE,
   formatUsdFromMicros,
+  periodLastInstant,
   platformDateInputValue,
   platformLogActionKey,
   platformLogNote,
@@ -68,5 +72,37 @@ describe('le righe del registro', () => {
     expect(platformLogNote({ note: '' })).toBeNull();
     expect(platformLogNote({ note: null })).toBeNull();
     expect(platformLogNote({})).toBeNull();
+  });
+});
+
+describe('le date dei periodi nel pannello', () => {
+  const day = (at: Date, timeZone: string) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(at);
+
+  it('il mese della spesa dell’IA comincia il primo a mezzanotte UTC: si mostra in UTC', () => {
+    // Come `budgetMonthStart` del core il 1° dicembre.
+    const monthStart = new Date(Date.UTC(2026, 11, 1));
+    expect(day(monthStart, BUDGET_TIME_ZONE)).toBe('2026-12-01');
+    // Nel fuso del Messico sarebbe il giorno prima («Dal 30 novembre»).
+    expect(day(monthStart, PLATFORM_TIME_ZONE)).toBe('2026-11-30');
+  });
+
+  it('il mese dei crediti di una fioreria va dal primo all’ultimo giorno, nel suo fuso', () => {
+    const now = new Date('2026-12-15T12:00:00.000Z');
+    const mexico = aiQuotaPeriod('America/Mexico_City', now);
+    expect(day(mexico.start, 'America/Mexico_City')).toBe('2026-12-01');
+    // La fine è esclusa (il 1° gennaio): l'ultimo giorno è il 31 dicembre.
+    expect(day(mexico.end, 'America/Mexico_City')).toBe('2027-01-01');
+    expect(day(periodLastInstant(mexico.end), 'America/Mexico_City')).toBe('2026-12-31');
+    // Cancún (UTC−5): nel fuso di Città del Messico l'inizio cadrebbe il 30 novembre.
+    const cancun = aiQuotaPeriod('America/Cancun', now);
+    expect(day(cancun.start, 'America/Mexico_City')).toBe('2026-11-30');
+    expect(day(cancun.start, 'America/Cancun')).toBe('2026-12-01');
+    expect(day(periodLastInstant(cancun.end), 'America/Cancun')).toBe('2026-12-31');
   });
 });

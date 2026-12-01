@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { disconnectDb, getDb } from '@floral/db';
 import { createTestUser } from '@floral/db/testing';
 import { AUDIT_ACTIONS, PLATFORM_STEP_UP } from '@floral/domain';
@@ -255,6 +255,31 @@ describe('il codice dell’app a ogni modifica', () => {
     // Un altro amministratore non è bloccato dagli errori del primo.
     const other = await panelContext(await createPanelAdmin('Admin Libre'));
     expect(await platformStepUpLockedUntil(other)).toBeNull();
+  });
+
+  it('con l’orologio del server dell’app avanti, il blocco vale lo stesso: una sola ora, quella del database', async () => {
+    const admin = await createPanelAdmin('Admin Reloj');
+    const ctx = await panelContext(admin);
+    // Il processo dell'app un'ora avanti rispetto al database (Prisma mette da sé `createdAt` con
+    // l'ora del processo): gli errori scritti non devono sembrare «nel futuro» al controllo.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(Date.now() + 60 * 60_000));
+    try {
+      for (let i = 0; i < PLATFORM_STEP_UP.maxFailures; i += 1) {
+        expect(await checkPlatformStepUp(ctx, '000000', async () => false)).toEqual({
+          kind: 'wrong',
+        });
+      }
+      let checked = false;
+      const result = await checkPlatformStepUp(ctx, '123456', async () => {
+        checked = true;
+        return true;
+      });
+      expect(result.kind).toBe('locked');
+      expect(checked).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('con tanti codici insieme se ne provano al massimo 5: gli altri trovano il blocco', async () => {

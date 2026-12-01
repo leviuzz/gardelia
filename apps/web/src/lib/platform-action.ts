@@ -69,8 +69,15 @@ export async function executePlatformAction(
 ): Promise<ActionState> {
   // 1. Fuori dal try: 404 e rimandi di Next devono propagarsi così come sono.
   const pctx = await deps.resolveContext();
-  // 2-4. Blocco, formato e codice, uno alla volta per amministratore.
-  const check = await deps.checkCode(pctx, formData.get('code'));
+  // 2-4. Blocco, formato e codice, uno alla volta per amministratore. Un errore del controllo
+  // (database, Better Auth) diventa lo stato del modulo, come gli errori del lavoro: il dialogo
+  // resta aperto con il messaggio, mai la pagina d'errore.
+  let check: PlatformStepUpResult;
+  try {
+    check = await deps.checkCode(pctx, formData.get('code'));
+  } catch (error) {
+    return deps.toErrorState(error);
+  }
   switch (check.kind) {
     case 'locked': {
       // Il codice non si è controllato (non nascono errori nuovi, la fine non si sposta).

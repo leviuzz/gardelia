@@ -106,6 +106,14 @@ test('pannello della piattaforma: accesso, interruttori, fiorerie, persone, regi
   await page.getByRole('button', { name: 'Italiano' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'it-IT');
   await expect(page.getByRole('heading', { level: 1, name: 'Panoramica' })).toBeVisible();
+  // La spesa del mese conta dal primo del mese (mezzanotte UTC), non dal giorno prima.
+  const today = new Date();
+  const budgetMonth = new Intl.DateTimeFormat('it-IT', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)));
+  await expect(page.getByText(`Dal ${budgetMonth}, contro il tetto del mese.`)).toBeVisible();
   const tabs = page.getByRole('navigation', { name: 'Sezioni del pannello' });
   await expect(tabs.getByRole('link', { name: 'Panoramica' })).toHaveAttribute(
     'aria-current',
@@ -176,6 +184,21 @@ test('pannello della piattaforma: accesso, interruttori, fiorerie, persone, regi
   await page.getByRole('link', { name: otherShop }).click();
   await expect(page.getByRole('heading', { level: 1, name: otherShop })).toBeVisible();
   await expect(page.getByTestId('platform-shop-team')).toContainText(other.email);
+  // Il mese dei crediti della fioreria: dal primo all'ultimo giorno, nel suo fuso (la fine del
+  // periodo è il primo del mese dopo, esclusa).
+  const shopMonth = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Mexico_City',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(today);
+  const year = Number(shopMonth.find((part) => part.type === 'year')?.value);
+  const month = Number(shopMonth.find((part) => part.type === 'month')?.value);
+  const medium = new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeZone: 'UTC' });
+  await expect(
+    page.getByText(
+      `${medium.format(new Date(Date.UTC(year, month - 1, 1)))} – ${medium.format(new Date(Date.UTC(year, month, 0)))}`,
+    ),
+  ).toBeVisible();
   await expectNoSideScroll(page);
 
   const until = new Date(stamp + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

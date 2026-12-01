@@ -143,6 +143,20 @@ describe('ossatura delle modifiche del pannello (runPlatformAction)', () => {
     expect(work).not.toHaveBeenCalled();
   });
 
+  it('un errore del controllo del codice (database, Better Auth) è lo stato del modulo, senza lavoro', async () => {
+    const work = vi.fn(async () => ({ revalidate: '/piattaforma' }));
+    const { deps, calls } = fakeDeps({
+      checkCode: async () => {
+        calls.push('check');
+        throw new Error('connection timeout');
+      },
+    });
+    const state = await executePlatformAction(deps, form(RIGHT), work);
+    expect(state).toEqual({ status: 'error', message: 'tradotto: connection timeout' });
+    expect(calls).toEqual(['context', 'check', 'error']);
+    expect(work).not.toHaveBeenCalled();
+  });
+
   it('un errore del lavoro diventa lo stato del modulo, senza ricaricare', async () => {
     const { deps, calls } = fakeDeps();
     const state = await executePlatformAction(deps, form(RIGHT), async () => {

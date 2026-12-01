@@ -26,7 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getPlatformAccess, platformMetadata } from '@/lib/platform';
-import { formatUsdFromMicros, spendPercent } from '@/lib/platform-ui';
+import { BUDGET_TIME_ZONE, formatUsdFromMicros, spendPercent } from '@/lib/platform-ui';
 import { platformRoutes, securityRoutes } from '@/lib/routes';
 import { setPlatformSwitchAction } from './actions';
 
@@ -180,7 +180,11 @@ export default async function PlatformOverviewPage() {
             </CardTitle>
             <CardDescription>
               {t('overview.spend.subtitle', {
-                date: format.dateTime(spend.monthStart, { day: 'numeric', month: 'long' }),
+                date: format.dateTime(spend.monthStart, {
+                  day: 'numeric',
+                  month: 'long',
+                  timeZone: BUDGET_TIME_ZONE,
+                }),
               })}
             </CardDescription>
           </CardHeader>

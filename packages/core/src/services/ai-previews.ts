@@ -80,6 +80,12 @@ export interface AiPreviewDto {
    * nell'ultima foto, per dire al fiorista perché non si mostra. null negli altri casi.
    */
   readonly countCheck: CountMismatchSummary | null;
+  /**
+   * In corso ma fermo: la funzione che lo faceva si è interrotta (lease scaduto) e il lavoro aspetta
+   * che la coda lo riprenda. Con le immagini in pausa (ADR-099) la coda non prende niente: la pagina
+   * non lo aspetta finché non si riprende.
+   */
+  readonly stalled: boolean;
   readonly createdAt: Date;
   readonly finishedAt: Date | null;
 }
@@ -163,10 +169,12 @@ function toDto(
     errorCode: string | null;
     input: Prisma.JsonValue | null;
     output: Prisma.JsonValue | null;
+    lockedUntil: Date | null;
     createdAt: Date;
     finishedAt: Date | null;
   },
   reused: boolean,
+  now: Date = new Date(),
 ): AiPreviewDto {
   const facts = previewImageFacts(job);
   const status: AiPreviewStatus =
@@ -184,6 +192,8 @@ function toDto(
       job.errorCode === 'count_mismatch' && isBouquetPreviewSpec(job.input)
         ? countMismatchSummary(job.input, job.output)
         : null,
+    stalled:
+      status === 'RUNNING' && job.lockedUntil !== null && job.lockedUntil.getTime() < now.getTime(),
     createdAt: job.createdAt,
     finishedAt: job.finishedAt,
   };
