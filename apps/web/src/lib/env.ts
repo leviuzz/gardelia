@@ -39,6 +39,19 @@ export const serverEnvSchema = z
       .min(32, 'deve avere almeno 32 caratteri (generala con: openssl rand -base64 32)'),
     BETTER_AUTH_URL: z.url().optional(),
     DATABASE_URL: z.string().min(1),
+    // Connessioni al database per processo (facoltativa: 10 nel client). Almeno 2: il pannello della
+    // piattaforma controlla il codice dell'app (Better Auth) mentre la sua transazione tiene il lock
+    // dell'amministratore, quindi usa due connessioni insieme (ADR-099).
+    DATABASE_POOL_MAX: optionalText.pipe(
+      z
+        .string()
+        .regex(/^\d+$/, 'un numero intero')
+        .transform(Number)
+        .pipe(
+          z.number().min(2, 'almeno 2: il pannello della piattaforma usa due connessioni insieme'),
+        )
+        .optional(),
+    ),
     TRUSTED_IP_HEADER: z.string().default('x-forwarded-for'),
     // Login con Google (ADR-036): facoltativo, entrambe le chiavi o nessuna.
     GOOGLE_CLIENT_ID: optionalText,

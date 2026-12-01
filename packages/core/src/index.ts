@@ -7,6 +7,8 @@ export {
   type PlatformConfig,
 } from './config';
 export {
+  isPlatformAdmin,
+  listSuspendedTenants,
   listTenantsPendingDeletion,
   listUserTenants,
   resolveTenantContext,
@@ -15,6 +17,10 @@ export {
   type ResolveTenantContextInput,
   type TenantContext,
 } from './context';
+// Gli interruttori del pannello della piattaforma (ADR-099): il web li riceve dai DTO dei servizi
+// (`paused`) o da `getPlatformPauses`; la lettura (`readPlatformSwitchesTx`) resta nel pacchetto.
+export type { PlatformSwitchesDto } from './platform-switches';
+export { getPlatformPauses, type PlatformPausesDto } from './services/platform-pauses';
 export { hasPermission, requirePermission } from './authorization';
 export {
   MAINTENANCE_INTERVAL_MS,

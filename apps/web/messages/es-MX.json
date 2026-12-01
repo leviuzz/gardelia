@@ -255,7 +255,11 @@
       "quote_email_failed": "El correo no salió. Inténtalo de nuevo en un momento.",
       "quote_valid_until_passed": "La fecha «Válida hasta» ya pasó: cámbiala antes de enviar la cotización.",
       "builder_cover_no_photo": "Este diseño ya no tiene foto del ramo: súbela de nuevo para usarla como portada.",
-      "builder_cover_outdated": "Esta imagen es de una composición anterior: elige una imagen de las flores de ahora."
+      "builder_cover_outdated": "Esta imagen es de una composición anterior: elige una imagen de las flores de ahora.",
+      "ai_paused": "Las imágenes con IA están en pausa: inténtalo más tarde.",
+      "tenant_not_active": "Solo se suspende una florería activa.",
+      "tenant_not_suspended": "La florería no está suspendida.",
+      "tenant_owner_suspended": "Una florería tuya está suspendida: mientras tanto no puedes abrir otra."
     },
     "pageNotFoundTitle": "Página no encontrada",
     "pageNotFoundBody": "La página no existe o no tienes acceso a ella.",
@@ -457,6 +461,13 @@
       "restore": "Recuperar",
       "restoreNamed": "Recuperar {name}",
       "scheduled": "La eliminación quedó programada. Si cambias de opinión, recupera la florería aquí antes de la fecha."
+    },
+    "suspended": {
+      "title": "Florerías suspendidas",
+      "body": "Gardelia suspendió esta florería: el equipo no entra y los clientes no la ven.",
+      "write": "Escribir a Gardelia",
+      "writeNoLink": "Para saber más, escribe al equipo de Gardelia.",
+      "whatsappText": "Hola, escribo por la suspensión de mi florería en Gardelia."
     }
   },
   "places": {
@@ -1576,7 +1587,9 @@
       "promo_updated": "{actor} cambió la promoción de fechas especiales",
       "deletion_requested": "{actor} programó la eliminación de la florería",
       "deletion_cancelled": "{actor} recuperó la florería",
-      "data_exported": "{actor} descargó los datos de la florería"
+      "data_exported": "{actor} descargó los datos de la florería",
+      "suspended": "La plataforma suspendió la florería",
+      "reactivated": "La plataforma reactivó la florería"
     },
     "location": {
       "updated": "{actor} actualizó la dirección de la tienda"
@@ -4015,7 +4028,8 @@
       "credits": "{count, plural, one {Te queda # crédito} other {Te quedan # créditos}}",
       "creditsEmpty": "No tienes créditos para generar vistas previas.",
       "creditsWhatsapp": "Comprar créditos por WhatsApp",
-      "sketchHeight": "Alto aprox. {cm} cm"
+      "sketchHeight": "Alto aprox. {cm} cm",
+      "paused": "Las imágenes con IA están en pausa: inténtalo más tarde. Las que ya están hechas siguen aquí."
     },
     "photo": {
       "choose": "¿Cómo quieres la foto del ramo?",
@@ -4118,7 +4132,8 @@
     "moveEarlier": "Mover la foto {index} antes",
     "moveLater": "Mover la foto {index} después",
     "coverSet": "Portada cambiada: así se ve en tu tienda y en el catálogo.",
-    "moved": "Orden de las fotos cambiado."
+    "moved": "Orden de las fotos cambiado.",
+    "cutoutPaused": "Los recortes empiezan cuando se reanuden las imágenes con IA."
   },
   "styleReferences": {
     "title": "Mis ramos",
@@ -7016,7 +7031,8 @@
       "not_offered": "Ya no ofreces el Asistente de plantas: quítalo del contrato o vuelve a ofrecerlo en Ajustes → Floral Care.",
       "pack_unavailable": "Tu florería no ofrece paquetes de consultas en este servicio.",
       "pack_pending": "Ya pediste consultas: tu florería lo está revisando.",
-      "pack_not_pending": "Esta solicitud ya se respondió o se canceló."
+      "pack_not_pending": "Esta solicitud ya se respondió o se canceló.",
+      "paused": "El asistente de plantas está en pausa por ahora: inténtalo más tarde."
     },
     "credits": "{count, plural, =0 {No te quedan consultas} one {Te queda # consulta} other {Te quedan # consultas}}",
     "creditsHint": "Cada respuesta usa 1 consulta. Analizar la foto no cuenta, y una respuesta que falla tampoco.",
@@ -7060,7 +7076,8 @@
       "approved": "Tu florería aprobó tus {count, plural, one {# consulta} other {# consultas}}: el costo va en tu próximo cargo.",
       "declined": "Tu florería no aprobó las {count, plural, one {# consulta} other {# consultas}} que pediste.",
       "reason": "Motivo: {reason}"
-    }
+    },
+    "paused": "El asistente está en pausa por ahora: inténtalo más tarde. Tus consultas y tus créditos no cambian."
   },
   "occasions": {
     "BIRTHDAY": "Cumpleaños",
@@ -7616,5 +7633,429 @@
     "openSettings": "Ir a «Mis avisos»",
     "invalidTitle": "Este enlace no es válido",
     "invalid": "El enlace está incompleto o ya no existe. Puedes cambiar tus avisos en la app, en «Mis avisos»."
+  },
+  "platform": {
+    "title": "Panel de la plataforma",
+    "menu": "Panel de la plataforma",
+    "entry": "Florerías, planes, personas, interruptores y registro de Gardelia.",
+    "backToApp": "Volver a Gardelia",
+    "twoFactorOn": "Verificación en dos pasos activa",
+    "twoFactorOff": "Sin verificación en dos pasos",
+    "emailNotVerified": "Correo sin confirmar",
+    "tabs": {
+      "label": "Secciones del panel",
+      "overview": "Resumen",
+      "shops": "Florerías",
+      "people": "Personas",
+      "reviews": "Opiniones",
+      "log": "Registro"
+    },
+    "stepUp": {
+      "codeLabel": "Código de la app de autenticación",
+      "codeHint": "Los 6 números que muestra ahora tu app. Cada cambio queda en el registro.",
+      "format": "Escribe los 6 números de tu app.",
+      "wrong": "Código incorrecto: no cambió nada.",
+      "locked": "Cambios bloqueados hasta las {time}: demasiados códigos incorrectos."
+    },
+    "needsTwoFactor": {
+      "title": "Primero, la verificación en dos pasos",
+      "subtitle": "El panel solo se abre con la verificación en dos pasos activa: cada cambio pide el código de tu app de autenticación.",
+      "passwordStep": "Entras con Google: primero crea una contraseña para tu correo con",
+      "forgotPassword": "¿Olvidaste tu contraseña?",
+      "activateStep": "Abre «Seguridad de la cuenta» y activa la verificación con la app de autenticación de tu teléfono.",
+      "returnStep": "Vuelve aquí: el panel se abre.",
+      "action": "Ir a Seguridad de la cuenta"
+    },
+    "overview": {
+      "title": "Resumen",
+      "subtitle": "Cómo va Gardelia hoy: florerías, gasto de la IA, interruptores y lo que hay que revisar.",
+      "shops": {
+        "title": "Florerías",
+        "total": "{count, plural, one {# florería en total} other {# florerías en total}}",
+        "byStatus": {
+          "ACTIVE": "Activas",
+          "SUSPENDED": "Suspendidas",
+          "ARCHIVED": "Archivadas"
+        },
+        "byMode": {
+          "LIVE": "Reales",
+          "DEMO": "Demo"
+        },
+        "newLast30Days": "Nuevas en los últimos 30 días",
+        "deletionPending": "En eliminación",
+        "seeAll": "Ver todas"
+      },
+      "spend": {
+        "title": "Gasto del mes",
+        "subtitle": "Desde el {date}, contra el tope del mes.",
+        "ofBudget": "{spent} de {budget}",
+        "noBudget": "{spent} · sin tope",
+        "percent": "{percent} % del tope"
+      },
+      "attention": {
+        "title": "Por revisar",
+        "reviews": "{count, plural, =0 {Ninguna opinión reportada por decidir} one {# opinión reportada por decidir} other {# opiniones reportadas por decidir}}",
+        "security": "{count, plural, =0 {Ningún evento de seguridad en los últimos 7 días} one {# evento de seguridad en los últimos 7 días} other {# eventos de seguridad en los últimos 7 días}}"
+      }
+    },
+    "switches": {
+      "title": "Interruptores",
+      "subtitle": "Valen para todas las florerías, desde ahora.",
+      "names": {
+        "AI_IMAGES": "Imágenes con IA",
+        "PLANT_ASSISTANT": "Asistente de plantas"
+      },
+      "describe": {
+        "AI_IMAGES": "Vistas previas del Diseñador y recortes de las fotos del catálogo.",
+        "PLANT_ASSISTANT": "Las consultas de los clientes de Floral Care."
+      },
+      "on": "Funcionando",
+      "paused": "En pausa",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "pauseTitle": {
+        "AI_IMAGES": "¿Pausar las imágenes con IA?",
+        "PLANT_ASSISTANT": "¿Pausar el Asistente de plantas?"
+      },
+      "resumeTitle": {
+        "AI_IMAGES": "¿Reanudar las imágenes con IA?",
+        "PLANT_ASSISTANT": "¿Reanudar el Asistente de plantas?"
+      },
+      "pauseSummary": {
+        "AI_IMAGES": "Ninguna florería podrá pedir imágenes nuevas. Las que ya están hechas o en curso se quedan; los trabajos en cola (también los recortes de las fotos) esperan a que se reanuden y no se gasta ningún crédito.",
+        "PLANT_ASSISTANT": "Los clientes no podrán abrir consultas nuevas ni hacer preguntas. Créditos, preguntas del mes, paquetes y «Enviar a la florería» no cambian."
+      },
+      "resumeSummary": {
+        "AI_IMAGES": "Las florerías vuelven a pedir imágenes y los trabajos en cola empiezan.",
+        "PLANT_ASSISTANT": "Los clientes vuelven a hacer consultas con sus créditos de siempre."
+      },
+      "updatedAt": "Último cambio: {date}",
+      "pausedToast": "{name}: en pausa",
+      "resumedToast": "{name}: funcionando de nuevo",
+      "unchanged": "{name} ya estaba así: no cambió nada."
+    },
+    "statuses": {
+      "ACTIVE": "Activa",
+      "SUSPENDED": "Suspendida",
+      "ARCHIVED": "Archivada"
+    },
+    "modes": {
+      "LIVE": "Real",
+      "DEMO": "Demo"
+    },
+    "personStatuses": {
+      "ACTIVE": "Activa",
+      "SUSPENDED": "Suspendida"
+    },
+    "shops": {
+      "title": "Florerías",
+      "subtitle": "Todas las florerías de Gardelia: busca por nombre o dirección y abre la ficha.",
+      "searchPlaceholder": "Nombre o dirección (las-camelias)",
+      "filterStatus": "Estado",
+      "filterMode": "Tipo",
+      "allStatuses": "Todos los estados",
+      "allModes": "Reales y demo",
+      "noResults": "Ninguna florería con estos filtros",
+      "noResultsBody": "Cambia la búsqueda o quita los filtros.",
+      "empty": "Todavía no hay florerías",
+      "count": "{count, plural, one {# florería} other {# florerías}}",
+      "plan": "Plan",
+      "noPlan": "Plan base (nunca asignado)",
+      "until": "hasta el {date}",
+      "members": "Equipo",
+      "store": "Tienda en línea",
+      "storePublished": "Publicada",
+      "storeHidden": "No publicada",
+      "created": "Creada",
+      "deletionPending": "En eliminación"
+    },
+    "shop": {
+      "title": "Ficha de la florería",
+      "reasonLabel": "Motivo",
+      "noteLabel": "Nota",
+      "noteHint": "Opcional, solo para el registro: nunca datos personales.",
+      "plan": {
+        "change": "Cambiar plan",
+        "title": "Cambiar el plan de {shop}",
+        "summary": "El plan nuevo vale desde ahora. Con «Hasta el», el acceso termina ese día a las 23:59 (hora de Ciudad de México); vacío, no tiene fecha de término.",
+        "confirm": "Cambiar plan",
+        "planLabel": "Plan",
+        "statusLabel": "Estado",
+        "untilLabel": "Hasta el",
+        "untilHint": "Opcional: déjalo vacío para un plan sin fecha de término.",
+        "changed": "Plan cambiado",
+        "cardTitle": "Plan y funciones",
+        "allIncluded": "Fase de prueba: todas las funciones incluidas, salvo las imágenes con IA (con créditos).",
+        "effective": "Plan en uso: {plan}",
+        "subscription": "Asignado: {plan} · {status},",
+        "until": "hasta el {date}",
+        "noEnd": "sin fecha de término",
+        "lapsed": "ya no vigente",
+        "none": "Nunca asignado: vale el plan base.",
+        "features": {
+          "bouquetBuilder": "Diseñador",
+          "inventory": "Inventario",
+          "floralCare": "Floral Care"
+        },
+        "aiPerMonth": "{count, plural, =0 {Sin imágenes con IA incluidas} one {# imagen con IA al mes} other {# imágenes con IA al mes}}"
+      },
+      "credits": {
+        "add": "Agregar créditos",
+        "title": "Agregar créditos a {shop}",
+        "summary": "Para registrar lo que la florería ya pagó: los créditos no caducan y se ven enseguida en su plan.",
+        "confirm": "Agregar créditos",
+        "featureLabel": "Créditos para",
+        "features": {
+          "BOUQUET_PREVIEW": "Imágenes con IA",
+          "PLANT_ASSISTANT": "Asistente de plantas"
+        },
+        "unitsLabel": "Cuántos",
+        "granted": {
+          "BOUQUET_PREVIEW": "{count, plural, one {Se agregó # imagen con IA} other {Se agregaron # imágenes con IA}}",
+          "PLANT_ASSISTANT": "{count, plural, one {Se agregó # consulta del Asistente de plantas} other {Se agregaron # consultas del Asistente de plantas}}"
+        },
+        "cardTitle": "Créditos",
+        "included": "Incluidas en el mes",
+        "usedOf": "{used} de {limit} usadas",
+        "extraGranted": "Extra comprados",
+        "extraUsed": "Extra usados",
+        "remaining": "Quedan",
+        "period": "Mes en curso",
+        "purchased": "Comprados",
+        "allocated": "Dados a los contratos",
+        "available": "Por dar"
+      },
+      "suspend": {
+        "action": "Suspender la florería",
+        "title": "¿Suspender {shop}?",
+        "summary": "Solo para abusos graves. El equipo ya no entra; la tienda en línea, la búsqueda, los enlaces públicos y las páginas de los pedidos de los clientes dejan de verse; los trabajos de cada día la saltan. Al reactivarla, todo vuelve como estaba.",
+        "email": "Los propietarios reciben un correo, sin el motivo.",
+        "confirm": "Suspender",
+        "reasonHint": "Obligatorio, solo para el registro: la florería no lo ve.",
+        "done": "Florería suspendida: los propietarios reciben el correo"
+      },
+      "reactivate": {
+        "action": "Reactivar",
+        "title": "¿Reactivar {shop}?",
+        "summary": "Todo vuelve como estaba: el equipo entra y los clientes vuelven a ver la tienda. Los propietarios reciben un correo.",
+        "confirm": "Reactivar",
+        "done": "Florería activa de nuevo"
+      },
+      "data": {
+        "title": "Datos",
+        "legalName": "Razón social",
+        "contactEmail": "Correo de contacto",
+        "contactPhone": "Teléfono",
+        "market": "País, moneda y zona horaria",
+        "created": "Creada",
+        "deleteAfter": "Se borra el"
+      },
+      "counts": {
+        "title": "Números",
+        "orders": "Pedidos (30 días)",
+        "ordersValue": "{count} · {online} en línea",
+        "customers": "Clientes",
+        "catalog": "Productos",
+        "care": "Contratos de Floral Care",
+        "deliveries": "Suscripciones de entregas"
+      },
+      "store": {
+        "title": "Tienda en línea",
+        "orders": "Pedidos en línea: {value}",
+        "designer": "Diseña tu ramo: {value}",
+        "none": "Nunca configurada."
+      },
+      "team": {
+        "title": "Equipo",
+        "deactivated": "Desactivado en la florería"
+      },
+      "history": {
+        "title": "Historial de la plataforma",
+        "subtitle": "Los cambios de la plataforma en esta florería, desde el panel o desde GitHub (los más recientes).",
+        "empty": "Todavía ningún cambio de la plataforma."
+      }
+    },
+    "people": {
+      "title": "Personas",
+      "subtitle": "Busca a una persona por su correo para abrir su ficha.",
+      "searchLabel": "Correo electrónico",
+      "searchHint": "El correo exacto, con mayúsculas o minúsculas. No queda en la dirección de la página.",
+      "search": "Buscar",
+      "fromShops": "También llegas a las personas desde el equipo de cada florería."
+    },
+    "person": {
+      "title": "Ficha de la persona",
+      "admin": "Administrador de la plataforma",
+      "blockers": {
+        "platform_person_self": "Es tu cuenta: desde el panel no la suspendes ni le quitas la verificación (si pierdes el teléfono, usa la reserva en GitHub).",
+        "platform_person_admin": "Es otro administrador de la plataforma: desde el panel no se suspende ni se le quita la verificación."
+      },
+      "confirmEmail": {
+        "action": "Confirmar el correo",
+        "title": "¿Confirmar el correo?",
+        "summary": "Solo si conoces a esta persona: {email} podrá entrar sin el correo de confirmación.",
+        "done": "Correo confirmado",
+        "already": "El correo ya estaba confirmado"
+      },
+      "addToShop": {
+        "action": "Agregar a una florería",
+        "title": "Agregar a una florería",
+        "summary": "Entra al equipo como gerente o equipo, nunca como propietario. Si ya está en el equipo, se queda con su rol.",
+        "confirm": "Agregar",
+        "slugLabel": "Dirección de la florería",
+        "slugHint": "Lo que va después de /app/, por ejemplo las-camelias.",
+        "roleLabel": "Rol",
+        "added": "Agregada a {shop} como {role}",
+        "already": "Ya estaba en el equipo de {shop}: su rol sigue siendo {role}"
+      },
+      "resetTwoFactor": {
+        "action": "Quitar la verificación en dos pasos",
+        "title": "¿Quitar la verificación en dos pasos?",
+        "summary": "Para quien perdió el teléfono y los códigos de respaldo: se quita la verificación y se cierran todas sus sesiones; al volver a entrar le basta la contraseña.",
+        "confirm": "Quitar la verificación",
+        "identityLabel": "Verifiqué quién es",
+        "identityHint": "Fuera de la app: por teléfono o en persona, con datos que solo esa persona sabe.",
+        "done": "{count, plural, =0 {Verificación quitada} one {Verificación quitada: se cerró # sesión} other {Verificación quitada: se cerraron # sesiones}}",
+        "wasOff": "{count, plural, =0 {No tenía la verificación activa} one {No tenía la verificación activa: se cerró # sesión} other {No tenía la verificación activa: se cerraron # sesiones}}"
+      },
+      "suspend": {
+        "action": "Suspender",
+        "title": "¿Suspender a esta persona?",
+        "summary": "Ya no entra (ve el mensaje genérico del acceso) y sus sesiones se cierran. No recibe ningún correo.",
+        "confirm": "Suspender",
+        "reasonHint": "Obligatorio, solo para el registro: la persona no lo ve.",
+        "done": "{count, plural, =0 {Persona suspendida} one {Persona suspendida: se cerró # sesión} other {Persona suspendida: se cerraron # sesiones}}"
+      },
+      "reactivate": {
+        "action": "Reactivar",
+        "title": "¿Reactivar a esta persona?",
+        "summary": "Vuelve a entrar con su acceso de siempre.",
+        "confirm": "Reactivar",
+        "done": "Persona activa de nuevo"
+      },
+      "data": {
+        "title": "Cuenta",
+        "emailVerified": "Correo confirmado",
+        "twoFactor": "Verificación en dos pasos",
+        "password": "Acceso",
+        "passwordYes": "Correo y contraseña",
+        "googleOnly": "Solo Google",
+        "created": "Creada",
+        "lastActive": "Última actividad",
+        "noSessions": "Ninguna sesión abierta"
+      },
+      "shops": {
+        "title": "Florerías",
+        "empty": "No forma parte de ninguna florería."
+      }
+    },
+    "reviews": {
+      "title": "Opiniones reportadas",
+      "subtitle": "Las opiniones que las florerías reportaron a Gardelia, de la más antigua: ocultarlas o mantenerlas.",
+      "empty": "Ninguna opinión por decidir",
+      "emptyBody": "Cuando una florería reporte una opinión, aparece aquí.",
+      "stars": "{rating} de 5 estrellas",
+      "written": "{author} · {date}",
+      "deletedAuthor": "Cuenta eliminada",
+      "noComment": "Solo estrellas, sin comentario.",
+      "reported": "Reportada el {date}:",
+      "reportNote": "Nota de la florería: {note}",
+      "shop": "Florería:",
+      "actions": {
+        "HIDE": "Ocultar",
+        "KEEP": "Mantener"
+      },
+      "titles": {
+        "HIDE": "¿Ocultar esta opinión?",
+        "KEEP": "¿Mantener esta opinión?"
+      },
+      "summaries": {
+        "HIDE": "Deja de verse en la tienda en línea. La florería ve la decisión en su actividad.",
+        "KEEP": "Sigue visible en la tienda en línea y ya no está por decidir."
+      },
+      "noteHint": "Opcional: se guarda en la opinión, nunca en el registro.",
+      "hidden": "Opinión oculta",
+      "kept": "Opinión mantenida",
+      "decisions": {
+        "HIDE": "Ocultada",
+        "KEEP": "Mantenida"
+      }
+    },
+    "log": {
+      "title": "Registro",
+      "subtitle": "Eventos de seguridad y cambios de la plataforma, desde el panel o desde GitHub, del más reciente.",
+      "kindsLabel": "Qué mostrar",
+      "kinds": {
+        "all": "Todo",
+        "security": "Seguridad",
+        "changes": "Cambios"
+      },
+      "empty": "Nada en el registro con este filtro",
+      "count": "{count, plural, one {# evento} other {# eventos}}",
+      "unknownAction": "Otra acción ({action})",
+      "noActor": "Sin persona",
+      "via": {
+        "platform-cli": "GitHub",
+        "platform-panel": "Panel"
+      },
+      "note": "Nota: {note}",
+      "details": {
+        "switch": "{name}: {state}",
+        "credits": "{count, plural, one {+# crédito} other {+# créditos}}"
+      },
+      "actions": {
+        "tenant": {
+          "suspended": "Florería suspendida",
+          "reactivated": "Florería reactivada"
+        },
+        "subscription": {
+          "assigned": "Plan asignado"
+        },
+        "ai_credits": {
+          "granted": "Créditos de imágenes con IA agregados",
+          "assistant_granted": "Créditos del Asistente de plantas agregados"
+        },
+        "member": {
+          "added_by_platform": "Persona agregada al equipo"
+        },
+        "order": {
+          "review_moderated": "Decisión sobre una opinión"
+        },
+        "platform": {
+          "user_suspended": "Persona suspendida",
+          "user_reactivated": "Persona reactivada",
+          "switch_changed": "Interruptor cambiado",
+          "tenant_viewed": "Ficha de florería abierta",
+          "person_viewed": "Ficha de persona abierta",
+          "user_email_confirmed": "Correo confirmado a mano",
+          "two_factor_reset": "Verificación en dos pasos quitada",
+          "tenant_purged": "Florería borrada definitivamente",
+          "admin_bootstrapped": "Primer administrador creado",
+          "buyer_account_deleted": "Cuenta de cliente eliminada"
+        },
+        "security": {
+          "platform_access_denied": "Intento de abrir el panel sin permiso",
+          "platform_step_up_failed": "Código incorrecto en un cambio del panel",
+          "tenant_access_denied": "Intento de abrir una florería ajena",
+          "two_factor_enabled": "Verificación en dos pasos activada",
+          "two_factor_disabled": "Verificación en dos pasos desactivada",
+          "backup_codes_regenerated": "Códigos de respaldo nuevos",
+          "session_revoked": "Sesión cerrada desde otro dispositivo",
+          "other_sessions_revoked": "Otras sesiones cerradas",
+          "cross_tenant_access_attempt": "Intento de acceso a datos de otra florería"
+        }
+      }
+    },
+    "conflict": {
+      "person_self": "No se puede sobre tu propia cuenta.",
+      "person_admin": "No se puede sobre otro administrador de la plataforma.",
+      "person_not_active": "La persona no está activa.",
+      "person_not_suspended": "La persona no está suspendida."
+    },
+    "validation": {
+      "person_not_found": "Ninguna persona con este correo.",
+      "identity_unchecked": "Primero verifica quién es y marca la casilla.",
+      "shop_unknown": "Ninguna florería activa con esta dirección."
+    }
   }
 }

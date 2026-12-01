@@ -133,9 +133,24 @@ async function reportDeniedTenantAccess(input: ResolveTenantContextInput): Promi
     const target = await withSystemContext(
       getDb(),
       { reason: 'security: verifica accesso negato a tenant' },
-      (tx) => tx.tenant.findUnique({ where: { slug: input.slug }, select: { id: true } }),
+      async (tx) => {
+        const tenant = await tx.tenant.findUnique({
+          where: { slug: input.slug },
+          select: { id: true, status: true },
+        });
+        if (!tenant) return null;
+        // Fioreria sospesa dalla piattaforma (ADR-099): chi ne fa parte non tenta niente, la trova
+        // fra le «Fiorerie sospese» di /app.
+        const ownSuspended =
+          tenant.status === 'SUSPENDED' &&
+          (await tx.membership.count({
+            where: { tenantId: tenant.id, userId: input.userId, status: 'ACTIVE' },
+          })) > 0;
+        return { id: tenant.id, ownSuspended };
+      },
     );
     if (!target) return; // slug inesistente: semplice 404, nessun evento
+    if (target.ownSuspended) return;
     await recordPlatformSecurityEvent({
       action: AUDIT_ACTIONS.securityTenantAccessDenied,
       actorUserId: input.userId,
@@ -173,6 +188,49 @@ export async function listUserTenants(userId: string): Promise<
     role: m.role,
     mode: m.tenant.mode,
   }));
+}
+
+/**
+ * Le fiorerie sospese dalla piattaforma di cui l'utente fa parte (ADR-099): `/app` le mostra in
+ * «Fiorerie sospese» con il contatto di Gardelia, invece di mandare la persona all'onboarding.
+ */
+export async function listSuspendedTenants(userId: string): Promise<
+  readonly {
+    readonly slug: string;
+    readonly displayName: string;
+    readonly role: MembershipRole;
+  }[]
+> {
+  if (!isUuid(userId)) return [];
+  const memberships = await withUserContext(getDb(), userId, (tx) =>
+    tx.membership.findMany({
+      where: { userId, status: 'ACTIVE', tenant: { status: 'SUSPENDED' } },
+      include: { tenant: { select: { slug: true, displayName: true } } },
+      orderBy: { createdAt: 'asc' },
+    }),
+  );
+  return memberships.map((m) => ({
+    slug: m.tenant.slug,
+    displayName: m.tenant.displayName,
+    role: m.role,
+  }));
+}
+
+/**
+ * L'utente è l'amministratore della piattaforma (SUPER_ADMIN, attivo, email confermata): solo per
+ * mostrare la voce «Pannello della piattaforma» nel menu (anche senza la verifica in due passaggi,
+ * che la pagina spiega). Non dà accesso a nulla: il pannello passa sempre da `resolvePlatformAccess`
+ * (`@floral/core/admin`).
+ */
+export async function isPlatformAdmin(userId: string): Promise<boolean> {
+  if (!isUuid(userId)) return false;
+  const user = await withUserContext(getDb(), userId, (tx) =>
+    tx.user.findUnique({
+      where: { id: userId },
+      select: { platformRole: true, status: true, emailVerified: true },
+    }),
+  );
+  return user?.platformRole === 'SUPER_ADMIN' && user.status === 'ACTIVE' && user.emailVerified;
 }
 
 /** Una fioreria in eliminazione che il titolare può ancora recuperare (ADR-074). */

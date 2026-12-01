@@ -1,4 +1,12 @@
-import { AlertTriangle, ArrowLeft, ImageOff, MessageSquarePlus, Plus, Send } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ImageOff,
+  MessageSquarePlus,
+  Pause,
+  Plus,
+  Send,
+} from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -108,7 +116,8 @@ function CaseView({
   ];
   const last = found.answers.at(-1);
   const defaultSlug = last ? (last.species?.slug ?? '') : (candidates[0]?.slug ?? '');
-  const canAsk = panel.open && found.photoUsable && found.answersLeft > 0;
+  // In pausa (ADR-099) niente domande nuove: l'avviso è in cima alla pagina.
+  const canAsk = panel.open && !panel.paused && found.photoUsable && found.answersLeft > 0;
 
   let ask: ReactNode = null;
   if (canAsk) {
@@ -143,7 +152,7 @@ function CaseView({
         </Card>
       );
     }
-  } else if (panel.open && found.photoUsable) {
+  } else if (panel.open && !panel.paused && found.photoUsable) {
     ask = (
       <p className="text-sm text-muted-foreground">
         {t('assistant.case.full', { count: ASSISTANT_LIMITS.answersPerCase })}
@@ -237,7 +246,7 @@ function CaseView({
         </Card>
       ) : null}
 
-      {panel.open ? (
+      {panel.open && !panel.paused ? (
         <Button asChild variant="outline" className="w-full sm:w-auto sm:justify-self-start">
           <Link href={routes.assistant(subscriptionId)}>
             <Plus aria-hidden="true" />
@@ -287,7 +296,7 @@ function NewConsultation({
   }
   return (
     <div className="grid gap-6">
-      {panel.open ? (
+      {panel.open && !panel.paused ? (
         <Card>
           <CardHeader>
             <CardTitle>{t('assistant.new.title')}</CardTitle>
@@ -342,7 +351,8 @@ function NewConsultation({
  * Asistente de plantas del cliente (ADR-085, blocco 6b): una foto → 2–3 specie della nostra lista
  * → «Cómo cuidarla» o «Tiene un problema» → la domanda → risposta breve con i passi, più cura e
  * avviso per cani e gatti dai nostri dati. 1 credito per risposta; «Enviar a la florería» manda il
- * caso nel filo dei messaggi. Senza assistente configurato la pagina lo dice e non offre nulla.
+ * caso nel filo dei messaggi. Senza assistente configurato la pagina lo dice e non offre nulla; in
+ * pausa (ADR-099) un avviso, niente consulta né domanda nuova, il resto come sempre.
  */
 export default async function MyAssistantPage({
   params,
@@ -411,6 +421,13 @@ export default async function MyAssistantPage({
           <AlertDescription>{t('assistant.closed')}</AlertDescription>
         </Alert>
       )}
+      {/* ADR-099: la piattaforma ha messo in pausa l'assistente; crediti e consultas restano. */}
+      {panel.available && panel.open && panel.paused ? (
+        <Alert variant="warning" data-testid="assistant-paused">
+          <Pause aria-hidden="true" />
+          <AlertDescription>{t('assistant.paused')}</AlertDescription>
+        </Alert>
+      ) : null}
       {!panel.available ? null : found ? (
         <CaseView panel={panel} found={found} subscriptionId={subscriptionId} t={t} when={when} />
       ) : (

@@ -56,6 +56,7 @@ export * from './plant-care';
 export * from './plant-assistant';
 export * from './production';
 export * from './plans';
+export * from './platform';
 export * from './promotions';
 export * from './public-link';
 export * from './opening-hours';

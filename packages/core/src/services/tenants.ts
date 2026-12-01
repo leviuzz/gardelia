@@ -57,9 +57,16 @@ export async function createTenant(
   const data = parsed.data;
 
   const db = getDb();
-  const ownedCount = await withUserContext(db, input.userId, (tx) =>
-    tx.membership.count({ where: { userId: input.userId, role: 'OWNER', status: 'ACTIVE' } }),
-  );
+  const { ownedCount, ownsSuspended } = await withUserContext(db, input.userId, async (tx) => {
+    const owned = { userId: input.userId, role: 'OWNER' as const, status: 'ACTIVE' as const };
+    return {
+      ownedCount: await tx.membership.count({ where: owned }),
+      // ADR-099: chi è titolare di una fioreria sospesa dalla piattaforma non ne apre un'altra.
+      ownsSuspended:
+        (await tx.membership.count({ where: { ...owned, tenant: { status: 'SUSPENDED' } } })) > 0,
+    };
+  });
+  if (ownsSuspended) throw new ConflictError('tenant_owner_suspended');
   if (ownedCount >= MAX_OWNED_TENANTS_PER_USER) throw new ConflictError('tenant_limit_reached');
 
   // L'ID è generato PRIMA dell'inserimento: serve per impostare il contesto RLS

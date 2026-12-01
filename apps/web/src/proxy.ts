@@ -1,5 +1,6 @@
 import { getSessionCookie } from 'better-auth/cookies';
 import { NextResponse, type NextRequest } from 'next/server';
+import { platformRoutes } from './lib/routes';
 
 /**
  * Proxy (ex middleware) di Next.js 16:
@@ -10,7 +11,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  * Il punto 3 NON è un controllo di sicurezza: la verifica autorevole di sessione e
  * membership avviene lato server in ogni pagina/server action (lib/session.ts, lib/tenant.ts).
  */
-const PROTECTED_PREFIXES = ['/app', '/onboarding', '/seguridad'];
+const PROTECTED_PREFIXES = ['/app', '/onboarding', '/seguridad', platformRoutes.home];
 
 function buildCsp(nonce: string): string {
   const isDev = process.env.NODE_ENV === 'development';

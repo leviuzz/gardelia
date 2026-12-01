@@ -28,6 +28,7 @@ import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { kickAiDrainWhileWaiting } from '@/lib/ai-kick';
+import { previewWaiting } from '@/lib/preview-waiting';
 import { aiCreditsWhatsappLink } from '@/lib/platform-contact';
 import { tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
@@ -106,9 +107,14 @@ export default async function DesignPage({
   const format = await getFormatter();
   const previewState =
     !archived && isAiPreviewAvailable() ? await getBouquetPreview(ctx, design.id) : null;
-  // Su Vercel un job rimasto indietro riparte mentre la pagina lo aspetta (ADR-037).
+  // Su Vercel un job rimasto indietro riparte mentre la pagina lo aspetta (ADR-037); con le
+  // immagini in pausa (ADR-099) la coda non prende niente: nessun avvio.
   kickAiDrainWhileWaiting(
-    previewState?.preview?.status === 'QUEUED' || previewState?.preview?.status === 'RUNNING',
+    previewWaiting({
+      status: previewState?.preview?.status,
+      stalled: previewState?.preview?.stalled ?? false,
+      paused: previewState?.paused ?? false,
+    }).kick,
   );
   const sketchPlan = previewState?.available ? await getBouquetSketchPlan(ctx, design.id) : null;
   // La copertina (ADR-098): il segno e i pulsanti sull'immagine che la pagina mostra.
@@ -140,6 +146,7 @@ export default async function DesignPage({
     previewState?.available && previewState.quota && sketchPlan
       ? {
           simulated: previewState.simulated,
+          paused: previewState.paused,
           outdated: previewState.outdated,
           mode: previewState.mode,
           retryLimitReached: previewState.retryLimitReached,
@@ -178,6 +185,7 @@ export default async function DesignPage({
                 verified: previewState.preview.verified,
                 errorCode: previewState.preview.errorCode,
                 countCheck: previewState.preview.countCheck,
+                stalled: previewState.preview.stalled,
                 imageUrl:
                   previewState.preview.status === 'SUCCEEDED'
                     ? routes.builder.preview(previewState.preview.jobId)

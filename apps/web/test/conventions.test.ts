@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -99,6 +99,61 @@ describe('convenzioni del web', () => {
       }
     }
     expect(clientForms).toBeGreaterThanOrEqual(7);
+    expect(offenders).toEqual([]);
+  });
+
+  it('ogni server action del pannello della piattaforma passa da runPlatformAction o runPlatformQuery', () => {
+    // ADR-099: contesto del pannello per primo, poi (per le modifiche) blocco e codice dell'app.
+    const actionFiles = sourceFiles(join(src, 'app/piattaforma')).filter((file) =>
+      read(file).startsWith("'use server';"),
+    );
+    expect(actionFiles.length).toBeGreaterThanOrEqual(5);
+    const problems: string[] = [];
+    let actions = 0;
+    for (const file of actionFiles) {
+      const text = read(file);
+      const where = relative(src, file);
+      if (/^export (const|let|default|\{)/m.test(text)) {
+        problems.push(`${where}: export non ammesso`);
+      }
+      const bodies = text.split(/^export async function /m).slice(1);
+      if (bodies.length === 0) problems.push(`${where}: nessuna azione`);
+      for (const body of bodies) {
+        actions += 1;
+        const name = body.slice(0, body.indexOf('('));
+        if (!/^\s*return runPlatform(Action|Query)\(/m.test(body)) {
+          problems.push(`${where}: ${name}`);
+        }
+      }
+    }
+    expect(actions).toBeGreaterThanOrEqual(12);
+    expect(problems).toEqual([]);
+  });
+
+  it('ogni pagina del pannello della piattaforma chiede chi entra (il layout non protegge)', () => {
+    const pages = sourceFiles(join(src, 'app/piattaforma')).filter(
+      (file) => basename(file) === 'page.tsx',
+    );
+    expect(pages.length).toBeGreaterThanOrEqual(7);
+    const offenders = pages
+      .filter((file) => !/\bgetPlatform(Context|Access)\(/.test(read(file)))
+      .map((file) => relative(src, file));
+    expect(offenders).toEqual([]);
+  });
+
+  it('un PlatformContext nasce solo da resolvePlatformAccess: nessun cast nel web', () => {
+    const offenders = sourceFiles(src)
+      .filter((file) => /\bas\s+PlatformContext\b/.test(read(file)))
+      .map((file) => relative(src, file));
+    expect(offenders).toEqual([]);
+  });
+
+  it('nessun percorso /piattaforma scritto a mano fuori da lib/routes.ts', () => {
+    // I tipi delle rotte (`PageProps<'/piattaforma/…'>`) non sono indirizzi.
+    const offenders = sourceFiles(src)
+      .filter((file) => !file.endsWith(join('lib', 'routes.ts')))
+      .filter((file) => /(?<!Props<)['"`]\/piattaforma/.test(read(file)))
+      .map((file) => relative(src, file));
     expect(offenders).toEqual([]);
   });
 

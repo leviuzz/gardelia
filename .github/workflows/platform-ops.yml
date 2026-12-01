@@ -22,16 +22,24 @@ on:
           - reported-reviews
           - hide-review
           - keep-review
+          - suspend-shop
+          - reactivate-shop
+          - suspend-person
+          - reactivate-person
+          - pause-ai-images
+          - resume-ai-images
+          - pause-assistant
+          - resume-assistant
       email:
         description: La tua email (amministratore della piattaforma)
         required: true
         type: string
       person:
-        description: Email della persona (confirm-user, reset-two-factor) o id dell'opinione (hide-review, keep-review)
+        description: Email della persona (confirm-user, reset-two-factor, suspend-person, reactivate-person) o id dell'opinione (hide-review, keep-review)
         required: false
         type: string
       tenant:
-        description: Indirizzo della fioreria, la parte dopo /app/, non un'email (assign-plan, grant-ai-credits, grant-assistant-credits, test-data; facoltativo in confirm-user)
+        description: Indirizzo della fioreria, la parte dopo /app/, non un'email (assign-plan, grant-ai-credits, grant-assistant-credits, test-data, suspend-shop, reactivate-shop; facoltativo in confirm-user)
         required: false
         type: string
       role:
@@ -65,7 +73,7 @@ on:
         required: false
         type: string
       note:
-        description: Nota per il registro, senza dati personali (in hide-review e keep-review resta sull'opinione)
+        description: Nota per il registro, senza dati personali (obbligatoria in suspend-shop e suspend-person; in hide-review e keep-review resta sull'opinione)
         required: false
         type: string
       photos:
@@ -128,9 +136,22 @@ jobs:
               exit 2
             fi
           fi
-          if { [ "${OPERATION}" = "confirm-user" ] || [ "${OPERATION}" = "reset-two-factor" ]; } \
-            && [ -z "${PERSON}" ]; then
-            echo "Scrivi l'email della persona nel campo «Email della persona»." >&2
+          case "${OPERATION}" in
+            confirm-user|reset-two-factor|suspend-person|reactivate-person)
+              if [ -z "${PERSON}" ]; then
+                echo "Scrivi l'email della persona nel campo «Email della persona»." >&2
+                exit 2
+              fi ;;
+            suspend-shop|reactivate-shop)
+              if [ -z "${TENANT}" ]; then
+                echo "Scrivi l'indirizzo della fioreria nel campo «Indirizzo della fioreria»." >&2
+                exit 2
+              fi ;;
+          esac
+          # Pannello della piattaforma (ADR-099): per sospendere serve il motivo (solo per il registro).
+          if { [ "${OPERATION}" = "suspend-shop" ] || [ "${OPERATION}" = "suspend-person" ]; } \
+            && [ -z "${NOTE}" ]; then
+            echo "Scrivi il motivo nel campo «Nota per il registro»." >&2
             exit 2
           fi
           # Le opinioni (M8-2): l'id viene da reported-reviews, nello stesso campo (i campi di un
@@ -171,6 +192,27 @@ jobs:
             keep-review)
               pnpm -s platform:moderate-review --operator "${EMAIL}" --review "${PERSON}" \
                 --decision KEEP "${note_args[@]}" ;;
+            # Riserva del pannello della piattaforma (ADR-099). Da qui nessuna email ai titolari.
+            suspend-shop)
+              pnpm -s platform:shop-status --operator "${EMAIL}" --tenant "${TENANT}" \
+                --action suspend "${note_args[@]}" ;;
+            reactivate-shop)
+              pnpm -s platform:shop-status --operator "${EMAIL}" --tenant "${TENANT}" \
+                --action reactivate "${note_args[@]}" ;;
+            suspend-person)
+              pnpm -s platform:person-status --operator "${EMAIL}" --email "${PERSON}" \
+                --action suspend "${note_args[@]}" ;;
+            reactivate-person)
+              pnpm -s platform:person-status --operator "${EMAIL}" --email "${PERSON}" \
+                --action reactivate "${note_args[@]}" ;;
+            pause-ai-images)
+              pnpm -s platform:switch --operator "${EMAIL}" --switch ai-images --paused true ;;
+            resume-ai-images)
+              pnpm -s platform:switch --operator "${EMAIL}" --switch ai-images --paused false ;;
+            pause-assistant)
+              pnpm -s platform:switch --operator "${EMAIL}" --switch assistant --paused true ;;
+            resume-assistant)
+              pnpm -s platform:switch --operator "${EMAIL}" --switch assistant --paused false ;;
           esac
       - name: Dati di prova
         if: inputs.operation == 'test-data'

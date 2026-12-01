@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, Check, LogOut, ShieldCheck } from 'lucide-react';
+import { Bell, Check, LogOut, ShieldCheck, ShieldUser } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -26,6 +26,7 @@ export function UserMenu({
   email,
   roleLabel,
   notificationsHref = null,
+  platformHref = null,
   compact = false,
 }: {
   name: string;
@@ -33,6 +34,11 @@ export function UserMenu({
   roleLabel: string;
   /** ADR-096: «Le mie notifiche» della fioreria aperta (null fuori da una fioreria). */
   notificationsHref?: string | null;
+  /**
+   * ADR-099: «Pannello della piattaforma», solo per l'amministratore della piattaforma (null per
+   * tutti gli altri). Mostrarla non dà accesso a nulla: il pannello ricontrolla chi entra.
+   */
+  platformHref?: string | null;
   compact?: boolean;
 }) {
   const t = useTranslations();
@@ -107,6 +113,14 @@ export function UserMenu({
             <Link href={notificationsHref}>
               <Bell />
               {t('nav.notifications')}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
+        {platformHref ? (
+          <DropdownMenuItem asChild>
+            <Link href={platformHref}>
+              <ShieldUser />
+              {t('platform.menu')}
             </Link>
           </DropdownMenuItem>
         ) : null}

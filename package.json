@@ -18,7 +18,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:unit": "vitest run --project domain --project web",
-    "test:integration": "vitest run --project db --project core",
+    "test:integration": "vitest run --project db --project core --project core-serial",
     "test:e2e": "pnpm --filter @floral/web test:e2e",
     "db:generate": "pnpm --filter @floral/db run generate",
     "db:migrate": "pnpm --filter @floral/db run migrate:dev",
@@ -33,7 +33,10 @@
     "platform:confirm-user": "pnpm --filter @floral/core run confirm-user",
     "platform:reset-two-factor": "pnpm --filter @floral/core run reset-two-factor",
     "platform:reported-reviews": "pnpm --filter @floral/core run reported-reviews",
-    "platform:moderate-review": "pnpm --filter @floral/core run moderate-review"
+    "platform:moderate-review": "pnpm --filter @floral/core run moderate-review",
+    "platform:shop-status": "pnpm --filter @floral/core run shop-status",
+    "platform:person-status": "pnpm --filter @floral/core run person-status",
+    "platform:switch": "pnpm --filter @floral/core run platform-switch"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

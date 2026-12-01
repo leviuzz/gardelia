@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./admin": "./src/admin/index.ts",
     "./config": "./src/config.ts",
     "./platform": "./src/platform/index.ts",
     "./testing": "./src/testing.ts"
@@ -20,6 +21,9 @@
     "reset-two-factor": "tsx scripts/reset-two-factor.ts",
     "reported-reviews": "tsx scripts/reported-reviews.ts",
     "moderate-review": "tsx scripts/moderate-review.ts",
+    "shop-status": "tsx scripts/shop-status.ts",
+    "person-status": "tsx scripts/person-status.ts",
+    "platform-switch": "tsx scripts/platform-switch.ts",
     "assistant:benchmark": "tsx scripts/assistant-benchmark.ts",
     "assistant:photos": "tsx scripts/assistant-benchmark-photos.ts"
   },

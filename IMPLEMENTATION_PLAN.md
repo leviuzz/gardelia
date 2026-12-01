@@ -1771,7 +1771,57 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — sul ramo di lavoro
+### Pannello della piattaforma (01/12, ADR-099) — sul ramo di lavoro
+
+- **Perché:** V1 riga 14 (`docs/V1_SCOPE.md`): «pannello: fiorerie, piani, supporto, audit,
+  interruttori delle funzioni». Il founder (01/12) ha scelto il pannello che legge e modifica dal
+  web, solo per lui con la verifica in due passaggi e con il codice dell'app a ogni modifica, con
+  GitHub come riserva e quattro interruttori (pausa delle immagini con l'IA, pausa dell'Asistente de
+  plantas, sospendere una fioreria, sospendere una persona).
+- **Il founder (it-IT, `/piattaforma`, dal menu della persona o in cima a `/app`):** «Panoramica»
+  (fiorerie per stato e per modo, spesa dell'IA del mese contro i tetti, i due interruttori con
+  «Metti in pausa» e «Riprendi», opinioni da decidere, eventi di sicurezza della settimana);
+  «Fiorerie» (ricerca, filtri, scheda con piano, crediti, numeri, negozio, squadra e storia;
+  «Cambia piano», «Aggiungi crediti», «Sospendi la fioreria», «Riattiva»); «Persone» («Cerca per
+  email», scheda; «Conferma l'email», «Aggiungi a una fioreria», «Azzera la verifica in due
+  passaggi», «Sospendi», «Riattiva»); «Opinioni» («Nascondi» o «Tieni»); «Registro» (Tutto,
+  Sicurezza, Modifiche). Ogni modifica chiede il codice a 6 cifre dell'app; 5 codici sbagliati in 15
+  minuti bloccano le modifiche per 15 minuti. Senza la verifica, la panoramica spiega come
+  attivarla; chiunque altro riceve 404.
+- **Gli altri:** la squadra di una fioreria sospesa vede «Fiorerie sospese» con «Scrivi a
+  Gardelia» e i titolari ricevono l'email senza il motivo; vetrina, ricerca e pagine di chi compra
+  non la mostrano; una persona sospesa non entra più. Con le immagini in pausa il Designer e le foto
+  del catalogo dicono che sono in pausa (la coda aspetta, nessun credito consumato); con l'assistente
+  in pausa Mi Floral Care lo dice e non apre consulte nuove (i crediti non cambiano).
+- **Sotto:** migrazione `platform_panel` (`PlatformSettings`, la policy che lascia la sospensione
+  alla sola piattaforma, `app_claim_ai_job` con la pausa e solo fiorerie attive, l'indice del
+  registro); il modulo `@floral/core/admin` (`resolvePlatformAccess`, `PlatformContext` con
+  `assertPlatformContext`, servizi delle schede, del registro e delle modifiche, `checkPlatformStepUp`
+  con un tentativo alla volta per amministratore e l'ora del database); le operazioni di oggi su
+  nuclei `…Tx` condivisi con la CLI; le operazioni nuove della riserva su GitHub; nel web
+  `runPlatformAction` e `runPlatformQuery`, il dialogo del codice, `verify-totp` via HTTP rifiutato
+  a chi ha già sessione e verifica. Commit `dceab39` (dominio), `07285b7` (migrazione con i test
+  RLS), `9acdb95` (core, con i test d'integrazione), `2f6f0ca` (pagine, testi ed E2E
+  `platform-panel.spec.ts` a 320 px), poi i documenti (ADR-099, CLAUDE.md §4.8, §4.10 e §4.11,
+  ADR-021 e ADR-038, ARCHITECTURE, V1_SCOPE riga 14, DEPLOY_VERCEL §8 punto 10, GLOSSARIO, domande
+  per l'avvocato).
+- **Controlli di S4:** lint, formato, tipi, 2406 test (anche il nuovo test in parallelo del codice:
+  12 tentativi insieme → 5 controllati, 5 sbagliati, 7 bloccati), build, E2E dei flussi toccati
+  36/36 (pannello, sicurezza del conto, Designer, foto, assistente, accesso con Google, eliminazione
+  della fioreria, onboarding, errori).
+- **Revisione** (`/code-review xhigh` più l'elenco fisso): 7 punti, tutti corretti (elenco in
+  ADR-099), con un test dove c'è un comportamento. I più importanti: la panoramica mostrava l'inizio
+  della spesa del mese il giorno prima (il mese dei tetti è in UTC); i codici sbagliati si
+  scrivevano con l'ora del server dell'app e il blocco li leggeva con quella del database (con
+  l'orologio dell'app avanti un tentativo poteva non vedere l'errore appena scritto); il «Mese in
+  corso» dei crediti finiva il primo del mese dopo. In più: errori del controllo del codice nel
+  dialogo, anteprime ferme che non fanno più ricaricare la pagina durante la pausa,
+  `DATABASE_POOL_MAX` almeno 2, l'eccezione di `PlatformSettings` scritta in CLAUDE.md §4.3.
+- **PROPOSTO e DA VALIDARE:** in ADR-099 (le domande per l'avvocato in `docs/legal/README.md`).
+- **Prossimo:** l'E2E completo, la CI, staging e il recap; poi Stripe in modalità di prova (serve il
+  conto Stripe di prova del founder) e la rifinitura con Sentry e i backup.
+
+### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — su staging
 
 - **Perché:** V1 riga 12 (`docs/V1_SCOPE.md`, spec AI-BQ-11): contenitori e misura del ramo nel
   boceto, la foto di copertina di un disegno e lo storico delle immagini.
@@ -1803,8 +1853,17 @@ founder il 26/11, in cinque passi come M3-1.
 - **PROPOSTO e DA VALIDARE:** in ADR-098 (niente di nuovo da validare).
 - **Restano della riga 12:** la prova da ~100 immagini con foto vere (costa: decide il founder,
   O-01) e M9-2 (le tre domande sui costi).
-- **Prossimo:** revisione minuziosa del blocco, controlli completi ed E2E completo, CI, staging, poi
-  il piano del pannello della piattaforma.
+- **Controlli e staging:** lint, formato, tipi, 2297 test, build ed E2E completo in locale 147/147
+  (la prima corsa si era fermata a 97 prove per un riavvio del container, senza errori); CI run 448
+  verde su `67c9789`, E2E compreso. Merge `99f85e7` su `staging` (a nome del founder). La CI di
+  staging (run 451) è stata rossa per due cause fuori dal blocco: un avviso di sicurezza nuovo su
+  `cross-spawn` (una libreria usata da Prisma: override a `^7.1.0`) e due test di Floral Care che
+  dipendevano dal giorno del mese (il 1° dicembre). Corrette in `2161efc` sul ramo di lavoro (CI
+  run 453 verde, che lo contiene) e portate su staging da sole, sopra il Diseñador, senza il lavoro
+  del pannello: merge `5bfe8e0`, CI run 454 verde. La migrazione `designer_cover_history`
+  la applica il deploy di Vercel. Nessuna variabile nuova.
+- **Prossimo:** il pannello della piattaforma (V1 riga 14, ADR-099): piano approvato il 01/12, S1–S3
+  fatti (dominio, migrazione, servizi del core), poi le pagine.
 
 ### Pausa dei contratti di Floral Care (30/11, ADR-097) — su staging
 
@@ -2569,7 +2628,7 @@ Ordine verso la V1 (dettagli e stato per area in `docs/V1_SCOPE.md`):
    Catalogo completo (ADR-081): fatto; manca la revisione dell'elenco dei fiori da un fiorista.
 7. Impostazioni della fioreria complete (logo, orari, consegne) ed email ai clienti e al team.
 8. Abbonamento a pagamento sui livelli Esencial e Profesional (D-23; Stripe in modalità di prova) e
-   pannello della piattaforma.
+   pannello della piattaforma (fatto: ADR-099).
 9. Privacy nell'app: pagine e diritti di chi compra fatti (ADR-068), eliminazione (ADR-074) ed
    esportazione dei dati della fioreria (ADR-079) fatte; mancano consensi se l'avvocato li chiede e testi definitivi.
 10. Rifinitura generale; Diseñador con foto vere (contenitori, dimensione del ramo, copertina,
