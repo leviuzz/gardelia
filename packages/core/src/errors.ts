@@ -85,6 +85,8 @@ export type ConflictReason =
   | 'builder_cover_outdated'
   | 'ai_preview_in_progress'
   | 'ai_unavailable'
+  /** Pannello della piattaforma (ADR-099): le immagini con l'IA sono in pausa. */
+  | 'ai_paused'
   | 'ai_quota_exhausted'
   | 'ai_budget_reached'
   | 'cutout_unavailable'
@@ -345,6 +347,8 @@ export type ConflictReason =
   | 'care_message_daily_limit'
   // Asistente de plantas (ADR-085): testi in `assistant.conflict.*`.
   | 'assistant_unavailable'
+  /** Pannello della piattaforma (ADR-099): l'assistente è in pausa (i crediti non cambiano). */
+  | 'assistant_paused'
   | 'assistant_daily_limit'
   | 'assistant_budget_reached'
   | 'assistant_photo_unusable'
@@ -413,6 +417,21 @@ export type ConflictReason =
   | 'tenant_deletion_open_orders'
   /** M7-1: abbonamenti di consegne attivi, da terminare prima. */
   | 'tenant_deletion_open_subscriptions'
+  /**
+   * Pannello della piattaforma (ADR-099): si sospende solo una fioreria attiva e si riattiva solo una
+   * sospesa; chi è titolare di una fioreria sospesa non ne apre un'altra.
+   */
+  | 'tenant_not_active'
+  | 'tenant_not_suspended'
+  | 'tenant_owner_suspended'
+  /**
+   * Il pannello non agisce su sé stessi né su un altro amministratore; una persona si sospende solo
+   * se attiva e si riattiva solo se sospesa.
+   */
+  | 'platform_person_self'
+  | 'platform_person_admin'
+  | 'platform_person_not_active'
+  | 'platform_person_not_suspended'
   | 'session_is_current';
 
 export class ConflictError extends AppError {

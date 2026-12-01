@@ -20,7 +20,9 @@ import {
   type AssistantCallResult,
   type PlantAssistants,
 } from '../ai/plant-assistant';
+import { budgetMonthStart } from '../ai/budget';
 import { ConflictError } from '../errors';
+import { readPlatformSwitchesTx } from '../platform-switches';
 
 type Names = Partial<Record<SupportedLocale, string>>;
 
@@ -79,17 +81,28 @@ export function requireAssistants(): PlantAssistants {
   return assistants;
 }
 
-function monthStartUtc(now: Date = new Date()): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+/** Spesa dell'assistente di tutte le fiorerie da `since` (micro-USD, costo vero delle chiamate). */
+export async function assistantSpendSinceTx(tx: TransactionClient, since: Date): Promise<number> {
+  const rows = await tx.$queryRaw<{ spent: bigint | number | null }[]>`
+    SELECT app_assistant_spend_since(${since}) AS spent`;
+  return Number(rows[0]?.spent ?? 0);
 }
 
 /** Il budget mensile di piattaforma (rete di sicurezza, tutte le fiorerie). */
 export async function assertBudgetTx(tx: TransactionClient, model: AssistantModel): Promise<void> {
-  const rows = await tx.$queryRaw<{ spent: bigint | number | null }[]>`
-    SELECT app_assistant_spend_since(${monthStartUtc()}) AS spent`;
-  const spent = Number(rows[0]?.spent ?? 0);
+  const spent = await assistantSpendSinceTx(tx, budgetMonthStart());
   if (spent + assistantEstimatedCostMicros(model) > assistantMonthlyBudgetMicros()) {
     throw new ConflictError('assistant_budget_reached');
+  }
+}
+
+/**
+ * Pausa della piattaforma (ADR-099): con l'assistente in pausa nessuna chiamata al modello. Va prima
+ * di ogni riserva di credito: crediti, domande del mese e pacchetti non cambiano.
+ */
+export async function assertAssistantOpenTx(tx: TransactionClient): Promise<void> {
+  if ((await readPlatformSwitchesTx(tx)).plantAssistantPaused) {
+    throw new ConflictError('assistant_paused');
   }
 }
 

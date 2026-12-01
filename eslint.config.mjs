@@ -19,8 +19,21 @@ const SYSTEM_CONTEXT_RESTRICTION = {
 const PLATFORM_RESTRICTION = {
   name: '@floral/core/platform',
   message:
-    'Le operazioni di piattaforma aggirano la RLS: solo CLI amministrativa, mai dal web (ADR-019).',
+    'Le operazioni di piattaforma aggirano la RLS: solo CLI amministrativa, mai dal web (ADR-021).',
 };
+
+/** Il pannello della piattaforma (ADR-099): solo dalle sue pagine e dalle sue librerie. */
+const ADMIN_RESTRICTION = {
+  name: '@floral/core/admin',
+  message:
+    'Il pannello della piattaforma si usa solo da app/piattaforma/** e lib/platform*.ts (ADR-099).',
+};
+
+/** Dove il web può importare `@floral/core/admin`. */
+const PLATFORM_PANEL_FILES = [
+  'apps/web/src/app/piattaforma/**/*.{ts,tsx}',
+  'apps/web/src/lib/platform*.ts',
+];
 
 /** Le regole Next/React/a11y valgono solo per l'app web. */
 const scopedToWeb = [...nextVitals, ...nextTs]
@@ -72,8 +85,18 @@ export default tseslint.config(
   },
   {
     // Le operazioni di piattaforma (bypass RLS) si usano solo dalla CLI amministrativa,
-    // mai da pagine o server action del web (vedi docs/DECISIONS.md, ADR-019).
+    // mai da pagine o server action del web (vedi docs/DECISIONS.md, ADR-021); il pannello della
+    // piattaforma solo dalle sue pagine (ADR-099).
     files: WEB_FILES,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [SYSTEM_CONTEXT_RESTRICTION, PLATFORM_RESTRICTION, ADMIN_RESTRICTION] },
+      ],
+    },
+  },
+  {
+    files: PLATFORM_PANEL_FILES,
     rules: {
       'no-restricted-imports': [
         'error',
@@ -89,6 +112,7 @@ export default tseslint.config(
       'packages/core/src/context.ts',
       'packages/core/src/services/team.ts',
       'packages/core/src/platform/**',
+      'packages/core/src/admin/**',
       'packages/core/test/**',
       'apps/web/e2e/**',
     ],

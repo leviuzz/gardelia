@@ -66,11 +66,28 @@ export default defineConfig({
           name: 'core',
           root: './packages/core',
           include: ['test/**/*.test.ts'],
+          exclude: ['test/**/*.serial.test.ts'],
           environment: 'node',
           env: integrationEnv,
           globalSetup: ['../db/test/global-setup.ts'],
           testTimeout: 30_000,
           hookTimeout: 120_000,
+        },
+      },
+      {
+        // Test che cambiano lo stato di tutta la piattaforma (gli interruttori del pannello, ADR-099):
+        // un file alla volta e dopo gli altri progetti, così una pausa non tocca i test in parallelo.
+        test: {
+          name: 'core-serial',
+          root: './packages/core',
+          include: ['test/**/*.serial.test.ts'],
+          environment: 'node',
+          env: integrationEnv,
+          globalSetup: ['../db/test/global-setup.ts'],
+          testTimeout: 30_000,
+          hookTimeout: 120_000,
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
         },
       },
     ],

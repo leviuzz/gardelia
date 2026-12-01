@@ -47,7 +47,8 @@ import { notFound, recordAudit } from '../audit';
 import { requirePermission } from '../authorization';
 import type { TenantContext } from '../context';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
-import { getEntitlements, requireEntitlement } from './billing';
+import { readPlatformSwitchesTx } from '../platform-switches';
+import { requireEntitlement, tenantEntitlementsTx } from './billing';
 import {
   componentsOf,
   loadComponents,
@@ -91,6 +92,11 @@ export interface AiQuotaDto extends AiQuota {
 export interface BouquetPreviewStateDto {
   /** false = nessun provider configurato: la funzione non si mostra (mai finta). */
   readonly available: boolean;
+  /**
+   * La piattaforma ha messo in pausa le immagini con l'IA (ADR-099): niente richieste nuove, le
+   * immagini già fatte o in corso restano.
+   */
+  readonly paused: boolean;
   readonly simulated: boolean;
   readonly quota: AiQuotaDto | null;
   readonly preview: AiPreviewDto | null;
@@ -184,10 +190,23 @@ function toDto(
 }
 
 /** Saldo del tenant nel mese corrente (in transazione: serve anche per prenotare). */
-async function quotaFor(tx: TransactionClient, ctx: TenantContext, now: Date): Promise<AiQuotaDto> {
-  const entitlements = await getEntitlements(ctx, tx);
-  const period = aiQuotaPeriod(ctx.timezone, now);
-  const base = { tenantId: ctx.tenantId, feature: FEATURE };
+function quotaFor(tx: TransactionClient, ctx: TenantContext, now: Date): Promise<AiQuotaDto> {
+  return aiQuotaForTenantTx(tx, ctx, now);
+}
+
+/**
+ * Saldo delle immagini di una fioreria nel mese (del suo fuso): incluse nel piano e usate, extra
+ * sbloccati e usati. Senza una persona (anche il pannello della piattaforma, ADR-099), nella
+ * transazione già aperta nel contesto di quella fioreria (o di sistema).
+ */
+export async function aiQuotaForTenantTx(
+  tx: TransactionClient,
+  tenant: { readonly tenantId: string; readonly timezone: string },
+  now: Date = new Date(),
+): Promise<AiQuotaDto> {
+  const entitlements = await tenantEntitlementsTx(tx, tenant.tenantId);
+  const period = aiQuotaPeriod(tenant.timezone, now);
+  const base = { tenantId: tenant.tenantId, feature: FEATURE };
   const inPeriod = { createdAt: { gte: period.start, lt: period.end } };
   const includedDone = await tx.aiJob.aggregate({
     where: { ...base, ...inPeriod, quotaSource: 'INCLUDED', status: 'SUCCEEDED' },
@@ -204,7 +223,7 @@ async function quotaFor(tx: TransactionClient, ctx: TenantContext, now: Date): P
     where: { ...base, quotaSource: 'EXTRA', status: { in: [...IN_FLIGHT] } },
   });
   const granted = await tx.aiCreditGrant.aggregate({
-    where: { tenantId: ctx.tenantId, feature: FEATURE },
+    where: { tenantId: tenant.tenantId, feature: FEATURE },
     _sum: { units: true },
   });
   return {
@@ -719,9 +738,11 @@ export async function getBouquetPreview(
     await requireEntitlement(ctx, 'bouquetBuilder', tx);
     const config = await specForConfiguration(tx, ctx, configurationId);
     if (!config) return null;
+    const { aiImagesPaused: paused } = await readPlatformSwitchesTx(tx);
     if (!provider) {
       return {
         available: false,
+        paused,
         simulated: false,
         quota: null,
         preview: null,
@@ -735,6 +756,7 @@ export async function getBouquetPreview(
     if (!config.spec) {
       return {
         available: true,
+        paused,
         simulated: provider.simulated,
         quota,
         preview: null,
@@ -754,6 +776,7 @@ export async function getBouquetPreview(
     });
     return {
       available: true,
+      paused,
       simulated: provider.simulated,
       quota,
       preview: job ? toDto(job, job.bouquetConfigurationId !== configurationId) : null,
@@ -809,6 +832,10 @@ export async function requestBouquetPreview(
     if (inFlight || (existing?.status === 'SUCCEEDED' && !options.anotherVersion)) {
       return { job: existing, reused: true };
     }
+
+    // Pausa della piattaforma (ADR-099): dopo il riuso, così l'immagine già fatta o in corso si
+    // mostra ancora (senza crediti); niente di nuovo, nemmeno «Genera un'altra versione».
+    if ((await readPlatformSwitchesTx(tx)).aiImagesPaused) throw new ConflictError('ai_paused');
 
     if (
       spec.mode === 'EXACT' &&

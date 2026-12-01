@@ -123,6 +123,18 @@ export async function tenantEntitlementsTx(
   return (await resolvePlan(tx, { tenantId }, new Date())).entitlements;
 }
 
+/**
+ * Piano effettivo, funzioni e abbonamento di una fioreria senza una persona (la scheda del pannello
+ * della piattaforma, ADR-099). Dentro una transazione già nel contesto della fioreria.
+ */
+export async function tenantPlanTx(
+  tx: TransactionClient,
+  tenantId: string,
+  now: Date = new Date(),
+): Promise<TenantPlanDto> {
+  return resolvePlan(tx, { tenantId }, now);
+}
+
 /** Lancia PlanRequiredError se la funzione non è inclusa nel piano effettivo. */
 export async function requireEntitlement(
   ctx: TenantContext,

@@ -150,6 +150,10 @@ export const platformSuspensionSchema = z.object({
 });
 export type PlatformSuspensionInput = z.infer<typeof platformSuspensionSchema>;
 
+/** «Riattiva»: una nota facoltativa, solo per il registro. */
+export const platformReactivationSchema = z.object({ note: noteField });
+export type PlatformReactivationInput = z.infer<typeof platformReactivationSchema>;
+
 /** «Aggiungi a una fioreria»: l'indirizzo della fioreria e il ruolo. */
 export const platformMemberSchema = z.object({
   tenantSlug: z.preprocess(

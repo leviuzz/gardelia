@@ -309,6 +309,8 @@ export async function listBuyerSearchAddresses(
 
 interface BuyerOrderStatusRow {
   readonly shop_name: string;
+  /** La fioreria è attiva (non sospesa dalla piattaforma né in eliminazione). */
+  readonly shop_active: boolean;
   readonly number: number;
   readonly status: string;
   readonly fulfillment_mode: string;
@@ -321,8 +323,8 @@ interface BuyerOrderStatusRow {
 async function buyerOrderRows(tx: TransactionClient): Promise<BuyerOrderStatusRow[]> {
   // L'utente viene solo dal contesto (`app_buyer_orders`, ADR-067).
   return tx.$queryRaw<BuyerOrderStatusRow[]>`
-    SELECT shop_name, number, status, fulfillment_mode, scheduled_date, total_minor, currency,
-           created_at
+    SELECT shop_name, shop_active, number, status, fulfillment_mode, scheduled_date, total_minor,
+           currency, created_at
     FROM app_buyer_orders()`;
 }
 
@@ -1020,7 +1022,9 @@ export async function getBuyerAccountDeletionBlockers(
     return buyerAccountDeletionBlockers({
       memberships,
       platformRole: user.platformRole,
-      orderStatuses: orders.map((order) => order.status),
+      // Gli ordini di una fioreria sospesa (ADR-099) o in eliminazione non trattengono il conto: la
+      // pagina dell'ordine non si apre più e la fioreria non li porta avanti.
+      orderStatuses: orders.filter((order) => order.shop_active).map((order) => order.status),
     });
   });
 }

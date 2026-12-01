@@ -9,6 +9,7 @@ import {
   platformPersonBlocker,
   platformPersonSearchSchema,
   platformPlanSchema,
+  platformReactivationSchema,
   platformStepUpCode,
   platformSuspensionSchema,
   platformSwitchSchema,
@@ -129,6 +130,16 @@ describe('i moduli del pannello', () => {
       note: 'required',
     });
     expect(platformSuspensionSchema.safeParse({ note: 'Abuso' }).data).toEqual({ note: 'Abuso' });
+  });
+
+  it('«Riattiva»: la nota è facoltativa, ma corta', () => {
+    expect(platformReactivationSchema.safeParse({}).data).toEqual({ note: null });
+    expect(platformReactivationSchema.safeParse({ note: ' Aclarado ' }).data).toEqual({
+      note: 'Aclarado',
+    });
+    expect(issues(platformReactivationSchema.safeParse({ note: 'x'.repeat(201) }))).toEqual({
+      note: 'too_long',
+    });
   });
 
   it('«Aggiungi a una fioreria»: indirizzo in minuscolo e ruolo mai titolare', () => {

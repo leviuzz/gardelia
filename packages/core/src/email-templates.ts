@@ -17,7 +17,8 @@ function escapeHtml(value: string): string {
 function layout(
   title: string,
   paragraphs: readonly string[],
-  action: { label: string; url: string },
+  /** null = un'email solo informativa, senza pulsante. */
+  action: { label: string; url: string } | null,
   footer: string,
 ): string {
   const body = paragraphs
@@ -30,11 +31,15 @@ function layout(
 <p style="margin:0 0 24px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#3f6b4f">${escapeHtml(BRAND.productName)}</p>
 <h1 style="margin:0 0 16px;font-size:22px;color:#1f2a22">${escapeHtml(title)}</h1>
 ${body}
-<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;background:#3f6b4f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(action.label)}</a></p>
+${action ? actionBlock(action) : ''}<p style="margin:0;font-size:12px;color:#8a918b">${escapeHtml(footer)}</p>
+</td></tr></table></body></html>`;
+}
+
+function actionBlock(action: { label: string; url: string }): string {
+  return `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;background:#3f6b4f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(action.label)}</a></p>
 <p style="margin:0 0 8px;font-size:13px;color:#6b746d">Si el botón no funciona, copia este enlace en tu navegador:</p>
 <p style="margin:0 0 24px;font-size:13px;word-break:break-all"><a href="${escapeHtml(action.url)}" style="color:#3f6b4f">${escapeHtml(action.url)}</a></p>
-<p style="margin:0;font-size:12px;color:#8a918b">${escapeHtml(footer)}</p>
-</td></tr></table></body></html>`;
+`;
 }
 
 export function verificationEmail(input: { to: string; name: string; url: string }): EmailMessage {
@@ -165,6 +170,80 @@ export function tenantDeletionScheduledEmail(input: {
       ],
       { label: 'Recuperar la florería', url: input.url },
       footer,
+    ),
+  };
+}
+
+const PLATFORM_SUPPORT_LINE = 'Para cualquier duda escríbenos a soporte@gardelia.co.';
+
+/**
+ * Ai titolari quando la piattaforma sospende la fioreria (ADR-099): cosa vuol dire e come scrivere a
+ * Gardelia. Mai il motivo (resta nel registro della piattaforma).
+ */
+export function tenantSuspendedEmail(input: {
+  to: string;
+  name: string;
+  tenantName: string;
+  /** «Escríbenos» (il WhatsApp della piattaforma); null se non configurato. */
+  contactUrl: string | null;
+}): EmailMessage {
+  const title = `${input.tenantName} está suspendida en ${BRAND.productName}`;
+  const paragraphs = [
+    `Suspendimos ${input.tenantName} en ${BRAND.productName}. Mientras dure la suspensión, tu equipo no puede entrar y tus clientes no ven tu tienda en línea ni las páginas de sus pedidos.`,
+    'Tus datos siguen guardados: no se borra nada.',
+    ...(input.contactUrl ? ['Si quieres saber más o crees que es un error, escríbenos.'] : []),
+  ];
+  const action = input.contactUrl ? { label: 'Escríbenos', url: input.contactUrl } : null;
+  return {
+    to: input.to,
+    category: 'tenant_suspended',
+    subject: title,
+    text: [
+      `Hola ${input.name}:`,
+      '',
+      ...paragraphs.flatMap((p) => [p, '']),
+      ...(action ? [`${action.label}: ${action.url}`, ''] : []),
+      PLATFORM_SUPPORT_LINE,
+    ].join('\n'),
+    html: layout(
+      title,
+      [`Hola ${escapeHtml(input.name)}:`, ...paragraphs.map(escapeHtml)],
+      action,
+      PLATFORM_SUPPORT_LINE,
+    ),
+  };
+}
+
+/** Ai titolari quando la piattaforma riattiva la fioreria (ADR-099): tutto torna com'era. */
+export function tenantReactivatedEmail(input: {
+  to: string;
+  name: string;
+  tenantName: string;
+  /** Dove si entra (la scelta della fioreria, `/app`). */
+  url: string;
+}): EmailMessage {
+  const title = `${input.tenantName} está activa de nuevo`;
+  const paragraphs = [
+    `Reactivamos ${input.tenantName} en ${BRAND.productName}: tu equipo ya puede entrar y tus clientes vuelven a ver tu tienda en línea como antes.`,
+  ];
+  const action = { label: `Entrar a ${BRAND.productName}`, url: input.url };
+  return {
+    to: input.to,
+    category: 'tenant_reactivated',
+    subject: title,
+    text: [
+      `Hola ${input.name}:`,
+      '',
+      ...paragraphs.flatMap((p) => [p, '']),
+      `${action.label}: ${action.url}`,
+      '',
+      PLATFORM_SUPPORT_LINE,
+    ].join('\n'),
+    html: layout(
+      title,
+      [`Hola ${escapeHtml(input.name)}:`, ...paragraphs.map(escapeHtml)],
+      action,
+      PLATFORM_SUPPORT_LINE,
     ),
   };
 }

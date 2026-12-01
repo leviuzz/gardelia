@@ -79,8 +79,10 @@ import {
   type MyCareMessagePostResult,
   type MyCarePriceDeps,
 } from './my-floral-care';
+import { readPlatformSwitchesTx } from '../platform-switches';
 import {
   FLOWER_SELECT,
+  assertAssistantOpenTx,
   assertBudgetTx,
   assistantPhotoKeys,
   callRow,
@@ -163,6 +165,11 @@ export interface MyAssistantDto {
   readonly available: boolean;
   /** Assistente finto di sviluppo e test: l'interfaccia lo dice. */
   readonly simulated: boolean;
+  /**
+   * La piattaforma ha messo in pausa l'assistente (ADR-099): un avviso e niente consulte nuove;
+   * crediti, domande del mese, pacchetti e «Enviar a la florería» non cambiano.
+   */
+  readonly paused: boolean;
   readonly shopName: string;
   /** Il fuso della fioreria, per le date. */
   readonly shopTimeZone: string;
@@ -519,12 +526,14 @@ async function loadMyAssistant(
       : [];
     const species = full ? await plantSpeciesTx(tx) : [];
     const packRequest = await lastPackRequestTx(tx, entry, subscriptionId);
-    return { entry, status, contract, credits, cases, plants, species, packRequest };
+    const { plantAssistantPaused: paused } = await readPlatformSwitchesTx(tx);
+    return { entry, status, contract, credits, cases, plants, species, packRequest, paused };
   });
   if (!found) throw new NotFoundError('CustomerSubscription');
   const summary: MyAssistantDto = {
     available: assistants !== null,
     simulated: assistants?.main.simulated ?? false,
+    paused: found.paused,
     shopName: found.entry.shop.name,
     shopTimeZone: found.entry.shop.timezone,
     open: isOpen(found.entry, found.status),
@@ -650,6 +659,7 @@ export async function startMyAssistantCase(
   if (plantId !== null && !isUuid(plantId)) throw new NotFoundError('CarePlant');
 
   const checked = await openPortal(buyer, subscriptionId, async (tx, entry) => {
+    await assertAssistantOpenTx(tx);
     const status = await contractStatusTx(tx, entry, subscriptionId);
     if (!isOpen(entry, status)) throw new ConflictError('assistant_contract_closed');
     const credits = await portalCreditsTx(tx, entry.shop.timezone);
@@ -791,6 +801,7 @@ export async function answerMyAssistantCase(
       },
     });
     if (!found) throw new NotFoundError('AssistantCase');
+    await assertAssistantOpenTx(tx);
     if (!isOpen(entry, status)) throw new ConflictError('assistant_contract_closed');
     if (!found.photoUsable) throw new ConflictError('assistant_photo_unusable');
     if (found.answers.length >= ASSISTANT_LIMITS.answersPerCase) {
