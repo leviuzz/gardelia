@@ -1772,7 +1772,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Cosa serve dal founder (01/12) — sul ramo di lavoro
+### Cosa serve dal founder (01/12) — su staging
 
 - **Perché:** dopo i Report P1 il codice della V1 che non dipende dal founder è finito. Il founder
   ha chiesto l'elenco passo passo di cosa serve da lui: è in `docs/DA_FARE_FOUNDER.md` (le cose da
@@ -1788,6 +1788,11 @@ founder il 26/11, in cinque passi come M3-1.
     variabile, chiave API e token, segreti e variabili di GitHub, workflow, contenitore, connection
     pooling, monitor Uptime, indirizzo di ritorno, inoltro delle email) e delle domande aperte
     (OXXO, contador, IVA e CFDI, PROFECO, aviso de privacidad, IMPI ed EUIPO).
+- **Controlli e rilascio:** ogni nome di pagina e pulsante della lista ricontrollato in
+  `apps/web/messages/it-IT.json` (e i nomi dei workflow, i numeri di D-23, D-24, D-25, O-12, O-13 e
+  di M9-2 nei documenti). In locale lint, formato, tipi e test (tutti i progetti, integrazione
+  compresa: 2636); l'E2E nella CI. CI run 493 verde su `0dff594` (E2E compreso). Merge `b8a2b54` su
+  `staging`, CI run 494 verde su `staging`. Nessuna migrazione né variabile nuova.
 - **Prossimo:** aspetta il founder (`docs/DA_FARE_FOUNDER.md`); a ogni risposta il blocco che
   sblocca, con il suo piano di dettaglio prima di partire.
 
