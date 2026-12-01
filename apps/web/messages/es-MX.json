@@ -7018,15 +7018,15 @@
         "accepted": "Aceptadas",
         "acceptRate": "{rate}% de las enviadas",
         "noSent": "Ninguna enviada en el periodo",
-        "ordered": "Convertidas en pedido"
+        "ordered": "Convertidas en pedido, suscripción o visita"
       },
       "outcomes": {
         "title": "Cómo les fue",
         "subtitle": "Las cotizaciones hechas en el periodo, como están hoy.",
-        "DRAFT": "Borradores (sin enviar)",
+        "DRAFT": "En borrador",
         "WAITING": "Esperando respuesta",
         "ACCEPTED": "Aceptadas, pedido por crear",
-        "ORDERED": "Convertidas en pedido o suscripción",
+        "ORDERED": "Convertidas en pedido, suscripción o visita",
         "REJECTED": "Rechazadas",
         "EXPIRED": "Vencidas",
         "CANCELLED": "Canceladas"
@@ -7041,11 +7041,11 @@
       },
       "origins": {
         "title": "De dónde vienen",
-        "subtitle": "Hechas, enviadas, aceptadas y convertidas en pedido, por origen.",
+        "subtitle": "Hechas, enviadas, aceptadas y convertidas (en pedido, suscripción o visita), por origen.",
         "COUNTER": "De la florería",
         "REQUEST": "Solicitudes de la tienda en línea",
         "CARE": "Floral Care",
-        "line": "{created} hechas · {sent} enviadas · {accepted} aceptadas · {ordered} pedidos"
+        "line": "{created} hechas · {sent} enviadas · {accepted} aceptadas · {ordered} convertidas"
       },
       "requests": {
         "title": "Solicitudes de la tienda en línea",
@@ -7054,8 +7054,8 @@
         "NEW": "Por responder",
         "QUOTED": "Con cotización",
         "ACCEPTED": "Aceptadas, pedido por crear",
-        "ORDERED": "Cerradas con pedido",
-        "CLOSED": "Cerradas sin pedido",
+        "ORDERED": "Cerradas con pedido, suscripción o contrato",
+        "CLOSED": "Cerradas a mano",
         "DECLINED": "La florería no pudo",
         "CANCELLED": "Canceladas por el cliente"
       }

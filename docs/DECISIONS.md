@@ -5792,48 +5792,72 @@ Nessuna decisione del founder serve: sono letture dei dati della fioreria, per c
     lo sconto ripartito, il costo fotografato all'ordine e il margine **solo sulle righe con il
     costo**; un prodotto con il costo su una parte dei pezzi dice «su 8 di 10 venduti», senza costo
     «Manca il costo» (spec 5.8: niente margini che sembrano esatti). Nella pagina i primi 50;
-  - per ordine: i 20 ordini dal totale più alto; il margine solo se **ogni** riga con un importo ha
-    il costo, altrimenti «Costo incompleto: N voci senza costo»; la consegna non entra (come il
-    margine del periodo, che resta lo stesso numero della scheda Vendite);
+  - per ordine: i 20 ordini dal totale più alto (a parità, il numero più alto); il margine solo se
+    **ogni** riga con un importo ha il costo, altrimenti «Costo incompleto: N voci senza costo»; la
+    consegna non entra (come il margine del periodo, che resta lo stesso numero della scheda
+    Vendite);
   - il costo reale dell'inventario resta nel riepilogo dell'inventario (ADR-063).
 - **Preventivi** (il «funnel preventivo→ordine»), sui preventivi **fatti** nel periodo (il giorno
   della fioreria):
-  - fatti, inviati al cliente, accettati, diventati ordini o abbonamenti, con il valore (il totale
-    del preventivo; per «Fiori ogni settimana» il prezzo di una consegna); il tasso di accettazione è
-    sugli inviati;
-  - com'è andato ognuno oggi: bozza, in attesa, accettato con l'ordine da creare, diventato ordine,
-    rifiutato, scaduto, annullato; da dove arriva (dalla fioreria, dalle richieste della vetrina, da
-    Floral Care); quanto ci mette il cliente a dire sì (la mediana fra l'invio e il sì, e quanti
-    entro 3 giorni); le richieste della vetrina arrivate nel periodo (M5) e com'è andata;
+  - fatti, inviati al cliente, accettati, convertiti (diventati ordini, abbonamenti o visite di
+    Floral Care: la visita extra fatta con il preventivo, se non è annullata), con il valore (il
+    totale del preventivo; per «Fiori ogni settimana» il prezzo di una consegna); il tasso di
+    accettazione è sugli inviati;
+  - com'è andato ognuno oggi: in bozza (mai inviato, o tornato in bozza dopo l'invio: nel percorso
+    resta «inviato»), in attesa, accettato con l'ordine da creare, convertito, rifiutato, scaduto,
+    annullato; da dove arriva (dalla fioreria, dalle richieste della vetrina, da Floral Care); quanto
+    ci mette il cliente a dire sì (la mediana fra l'invio e il sì, e quanti entro 3 giorni); le
+    richieste della vetrina arrivate nel periodo (M5) e com'è andata (chiuse con un ordine, un
+    abbonamento o un contratto: la prenotazione di Floral Care accettata, M6; o chiuse a mano);
+  - **un ordine nato dal preventivo e poi annullato** lascia il preventivo «convertito»: il percorso
+    misura il preventivo, l'annullamento si vede in Vendite e negli Ordini (un preventivo ha un
+    ordine solo: «ordine da creare» sarebbe falso). **Una visita annullata** invece non conta: con
+    lo stesso preventivo se ne programma un'altra;
   - **`Quote.sentAt`** (migrazione `quote_sent_at`): la prima volta che il preventivo è stato
     inviato, scritta da `applyQuoteTransitionTx` (un nuovo invio dopo il ritorno in bozza non la
     sposta). Un preventivo annullato dopo l'invio resta «inviato». Per i preventivi di prima la data
     viene dalla prima riga del registro `quote.status_changed` verso «Inviato»; senza registro (dati
     di prova scritti a mano) un inviato prende l'ultimo cambio di stato e gli altri arrivati al
-    cliente il giorno in cui sono nati: un'approssimazione.
+    cliente il giorno in cui sono nati: un'approssimazione;
+  - **limite noto:** un preventivo inviato dal codice vecchio mentre gira il deploy (la migrazione
+    applicata, il codice nuovo non ancora) resta senza la data d'invio: conta come inviato dal suo
+    stato, ma non se poi torna in bozza o si annulla, e non entra in «Il cliente decide in». Può
+    capitare solo su staging: il database di produzione parte con tutte le migrazioni prima del
+    primo cliente.
 - **Clienti** (la «cohort retention» e il «valore clienti»):
   - chi ha comprato nel periodo: **nuovi** (il primo ordine consegnato o ritirato è nel periodo) e
     **che tornano**, le loro vendite e la vendita per cliente;
-  - **quanti tornano:** per ogni mese del primo acquisto (i 12 mesi fino alla fine del periodo)
+  - **quanti tornano:** per ogni mese del primo acquisto (i 12 mesi fino alla fine del periodo, mai
+    dopo il mese di oggi)
     quanti hanno ricomprato entro 90, 180 e 365 giorni dal primo ordine (lo stesso giorno non
     conta); una finestra non ancora finita per tutti i clienti del mese è «finora» (in grigio, e lo
     dice il lettore di schermo); i ritorni dopo la fine del periodo contano (si segue il cliente
     fino a oggi);
   - il valore: quanto spende in media un cliente da quando compra e quanti ordini fa (gli ordini
-    fino alla fine del periodo); i 10 clienti migliori del periodo con il nome; come hanno
+    fino alla fine del periodo); i 10 clienti migliori del periodo con il nome, quanto hanno speso
+    nel periodo e da sempre (tutti gli ordini, anche dopo il periodo); come hanno
     conosciuto la fioreria i nuovi («Da Gardelia» per i clienti del marketplace, poi il canale
     della scheda, poi «non indicato»);
   - contano gli ordini consegnati o ritirati: Floral Care resta nella scheda Vendite (ADR-082).
 - **«Scarica CSV»** in ogni scheda (anche Vendite): la tabella principale per Excel, tutte le righe
   (non solo quelle della pagina), con le intestazioni nella lingua del mercato come lo ZIP della
-  fioreria (ADR-079) e le formule disinnescate. La rotta `reports/export/[kind]` risponde 404 a chi
-  non può e ai tipi che non esistono, come lo ZIP.
+  fioreria (ADR-079) e le formule disinnescate; nei prodotti i disegni del Diseñador sono una riga
+  sola, «Diseños del Diseñador», come nella pagina. La rotta `reports/export/[kind]` risponde 404 a
+  chi non può e ai tipi che non esistono, come lo ZIP.
 - **Sotto:** regole pure in `packages/domain/src/reports.ts` (`netLineMinor`, `marginByProduct`,
   `marginByOrder`), `quote-report.ts` e `customer-report.ts`; letture in
   `core/src/services/report-internals.ts` (i pedidos chiusi del periodo con le righe, comuni a
   Vendite e Margini), `margin-report.ts`, `quote-report.ts`, `customer-report.ts` e
   `report-export.ts` (le etichette in spagnolo in `core/src/export/labels-es.ts`, non nel dominio
   come diceva il piano: lì stanno quelle dello ZIP).
+- **Revisione (01/12, `/code-review xhigh`, 9 punti):** corretti con una prova ciascuno: le coorti
+  dell'anno in corso con i mesi che devono ancora venire; la prenotazione di Floral Care diventata
+  contratto contata «chiusa senza ordine»; «Bozze (mai inviate)» anche per i preventivi tornati in
+  bozza dopo l'invio (ora «In bozza»); il preventivo di Floral Care diventato visita mai contato;
+  «da sempre» dei clienti migliori fermo alla fine del periodo; il tempo della transazione nel test
+  del recupero; gli ordini a parità di totale in ordine di testo («PED-10000» prima di
+  «PED-9999»). Scritti qui senza cambiare il codice: l'ordine annullato e il limite del deploy
+  (sopra). In più, rileggendo: il nome dei disegni nel CSV dei prodotti.
 - **PROPOSTO (da confermare in staging):** le tre schede e i CSV; il margine per prodotto sulle sole
   righe con il costo e per ordine solo con tutti i costi; il funnel dai preventivi fatti nel periodo
   con il tasso sugli inviati e la data d'invio ricostruita; nuovo e «torna» come sopra, con le

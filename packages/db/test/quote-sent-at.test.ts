@@ -199,39 +199,44 @@ describe('migrazione quote_sent_at: il primo invio dei preventivi di prima', () 
     try {
       // Tutto in una transazione annullata: il database dei test è condiviso con gli altri file.
       await owner
-        .$transaction(async (tx) => {
-          const read = async () => {
-            await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', 'on', true)`);
-            const rows = await tx.$queryRawUnsafe<{ id: string; sentAt: Date | null }[]>(
-              `SELECT "id"::text AS id, "sentAt" FROM "Quote" WHERE "id" = ANY($1::uuid[])`,
-              [...ids.values()],
+        .$transaction(
+          async (tx) => {
+            const read = async () => {
+              await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', 'on', true)`);
+              const rows = await tx.$queryRawUnsafe<{ id: string; sentAt: Date | null }[]>(
+                `SELECT "id"::text AS id, "sentAt" FROM "Quote" WHERE "id" = ANY($1::uuid[])`,
+                [...ids.values()],
+              );
+              await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', '', true)`);
+              const byId = new Map(rows.map((row) => [row.id, row.sentAt?.toISOString() ?? null]));
+              return Object.fromEntries([...ids].map(([key, id]) => [key, byId.get(id) ?? null]));
+            };
+            const expected = {
+              acceptedWithLog: '2026-10-02T09:00:00.000Z',
+              cancelledAfterSend: '2026-10-03T08:00:00.000Z',
+              sentNoLog: '2026-10-04T12:00:00.000Z',
+              rejectedNoLog: '2026-10-05T10:00:00.000Z',
+              expiredNoLog: '2026-10-06T10:00:00.000Z',
+              draft: null,
+              cancelledDraft: null,
+              alreadySet: '2026-10-10T10:00:00.000Z',
+              otherTenant: null,
+            };
+            for (const statement of backfillStatements()) await tx.$executeRawUnsafe(statement);
+            expect(await read()).toEqual(expected);
+            // Si può rieseguire: niente cambia, e la RLS è di nuovo chiusa.
+            for (const statement of backfillStatements()) await tx.$executeRawUnsafe(statement);
+            expect(await read()).toEqual(expected);
+            const bypass = await tx.$queryRawUnsafe<{ value: string }[]>(
+              `SELECT coalesce(current_setting('app.bypass_rls', true), '') AS value`,
             );
-            await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', '', true)`);
-            const byId = new Map(rows.map((row) => [row.id, row.sentAt?.toISOString() ?? null]));
-            return Object.fromEntries([...ids].map(([key, id]) => [key, byId.get(id) ?? null]));
-          };
-          const expected = {
-            acceptedWithLog: '2026-10-02T09:00:00.000Z',
-            cancelledAfterSend: '2026-10-03T08:00:00.000Z',
-            sentNoLog: '2026-10-04T12:00:00.000Z',
-            rejectedNoLog: '2026-10-05T10:00:00.000Z',
-            expiredNoLog: '2026-10-06T10:00:00.000Z',
-            draft: null,
-            cancelledDraft: null,
-            alreadySet: '2026-10-10T10:00:00.000Z',
-            otherTenant: null,
-          };
-          for (const statement of backfillStatements()) await tx.$executeRawUnsafe(statement);
-          expect(await read()).toEqual(expected);
-          // Si può rieseguire: niente cambia, e la RLS è di nuovo chiusa.
-          for (const statement of backfillStatements()) await tx.$executeRawUnsafe(statement);
-          expect(await read()).toEqual(expected);
-          const bypass = await tx.$queryRawUnsafe<{ value: string }[]>(
-            `SELECT coalesce(current_setting('app.bypass_rls', true), '') AS value`,
-          );
-          expect(bypass[0]?.value).toBe('');
-          throw rollback;
-        })
+            expect(bypass[0]?.value).toBe('');
+            throw rollback;
+          },
+          // I 5 secondi di Prisma non bastano con la CI lenta: la transazione resta aperta per tutto
+          // il controllo.
+          { timeout: 60_000, maxWait: 10_000 },
+        )
         .catch((error: unknown) => {
           if (error !== rollback) throw error;
         });

@@ -112,10 +112,10 @@ export const LABELS = {
   } satisfies Record<QuoteStatus, string>,
   /** Report → «Preventivi» (ADR-103): com'è andato un preventivo, oggi. */
   quoteOutcome: {
-    DRAFT: 'Borrador (sin enviar)',
+    DRAFT: 'En borrador',
     WAITING: 'Esperando respuesta',
     ACCEPTED: 'Aceptada, sin pedido',
-    ORDERED: 'Pedido creado',
+    ORDERED: 'Convertida en pedido, suscripción o visita',
     REJECTED: 'Rechazada',
     EXPIRED: 'Vencida',
     CANCELLED: 'Cancelada',
@@ -145,6 +145,8 @@ export const LABELS = {
     CUSTOM: 'Concepto libre',
     BUILDER: 'Diseñador',
   } satisfies Record<QuoteLineKind, string>,
+  /** Nei Report i disegni del Diseñador contano insieme (come nella pagina «Margini»). */
+  builderProducts: 'Diseños del Diseñador',
   orderStatus: {
     DRAFT: 'Borrador',
     PENDING_ACCEPTANCE: 'Por aceptar',

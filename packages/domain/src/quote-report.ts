@@ -8,7 +8,9 @@
  *    prima) oppure il suo esito dice che è arrivato al cliente (in attesa, accettato, rifiutato,
  *    scaduto): un preventivo tornato in bozza o annullato dopo l'invio resta «inviato».
  *  - **Accettato:** il cliente ha detto sì (dal conto, dal link o segnato dalla fioreria); se ne è
- *    nato un ordine o un abbonamento, l'esito è «diventato ordine».
+ *    nato un ordine, un abbonamento o una visita di Floral Care (non annullata), l'esito è
+ *    «diventato ordine».
+ *  - **In bozza:** mai inviato, o tornato in bozza dopo l'invio (nel percorso resta «inviato»).
  *  - **Valori:** sempre il totale del preventivo (per «Fiori ogni settimana» è il prezzo di una
  *    consegna).
  */
@@ -20,13 +22,13 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /** Com'è andato un preventivo, oggi. */
 export const QUOTE_OUTCOMES = [
-  /** Mai inviato (ancora in bozza). */
+  /** In bozza: mai inviato, o tornato in bozza dopo l'invio. */
   'DRAFT',
   /** Inviato e ancora valido: il cliente non ha risposto. */
   'WAITING',
-  /** Il cliente ha accettato e l'ordine (o l'abbonamento) non c'è ancora. */
+  /** Il cliente ha accettato e l'ordine (o l'abbonamento, o la visita) non c'è ancora. */
   'ACCEPTED',
-  /** Accettato e diventato un ordine o un abbonamento. */
+  /** Accettato e diventato un ordine, un abbonamento o una visita di Floral Care. */
   'ORDERED',
   /** Il cliente ha detto no. */
   'REJECTED',
@@ -60,7 +62,7 @@ export interface ReportQuote {
   readonly totalMinor: number;
   readonly fromRequest: boolean;
   readonly fromCare: boolean;
-  /** Ne è nato un ordine o un abbonamento. */
+  /** Ne è nato un ordine, un abbonamento o una visita di Floral Care non annullata. */
   readonly ordered: boolean;
 }
 
@@ -220,9 +222,9 @@ export const SERVICE_REQUEST_OUTCOMES = [
   'QUOTED',
   /** Il cliente ha accettato: l'ordine è da creare. */
   'ACCEPTED',
-  /** Chiusa con l'ordine (o l'abbonamento). */
+  /** Chiusa con l'ordine, l'abbonamento o il contratto di Floral Care (la prenotazione accettata). */
   'ORDERED',
-  /** Chiusa dalla fioreria senza ordine (gestita fuori). */
+  /** Chiusa a mano dalla fioreria, senza niente di collegato (gestita fuori). */
   'CLOSED',
   /** La fioreria non può. */
   'DECLINED',
@@ -233,7 +235,10 @@ export type ServiceRequestOutcome = (typeof SERVICE_REQUEST_OUTCOMES)[number];
 
 export function serviceRequestOutcome(request: {
   readonly status: ServiceRequestStatus;
-  /** Dal suo preventivo è nato un ordine o un abbonamento. */
+  /**
+   * Dal suo preventivo è nato un ordine, un abbonamento o una visita, oppure la sua prenotazione
+   * di Floral Care è diventata un contratto.
+   */
   readonly ordered: boolean;
 }): ServiceRequestOutcome {
   if (request.status === 'CLOSED') return request.ordered ? 'ORDERED' : 'CLOSED';

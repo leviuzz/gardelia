@@ -72,7 +72,10 @@ export async function loadMarginReportTx(
   });
   const names = new Map(customers.map((customer) => [customer.id, customer.displayName]));
   const margins = marginByOrder(sales.lines, sales.totals);
-  const orders = sales.orders
+  // Dal totale più alto; a parità il pedido più recente (il numero, non il testo «PED-…»: dopo
+  // PED-9999 viene PED-10000).
+  const orders = [...sales.orders]
+    .sort((a, b) => b.totalMinor - a.totalMinor || b.number - a.number)
     .map((order): OrderMarginRow => {
       const margin = margins.get(order.id) ?? {
         orderId: order.id,
@@ -91,8 +94,7 @@ export async function loadMarginReportTx(
         totalMinor: order.totalMinor,
         deliveryFeeMinor: order.deliveryFeeMinor,
       };
-    })
-    .sort((a, b) => b.totalMinor - a.totalMinor || b.number.localeCompare(a.number));
+    });
   return {
     period,
     summary: marginSummary(sales.lines, sales.totals),

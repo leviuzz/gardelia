@@ -1,15 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext, withTenantContext } from '@floral/db';
-import { todayInTimeZone } from '@floral/domain';
+import { addDays, dayOfWeek, toIsoDate, todayInTimeZone } from '@floral/domain';
 import {
   ForbiddenError,
+  addCarePlant,
   addCatalogItemToOrder,
   addCatalogItemToQuote,
   addCustomLineToOrder,
+  addCustomerAddress,
+  cancelCareVisit,
   cancelOrder,
   changeOrderStatus,
   changeQuoteStatus,
+  confirmCareContract,
   confirmDraftOrder,
+  createCareContract,
+  createCareExtraVisit,
+  createCareQuote,
+  createCareSlot,
   createCatalogItem,
   createCustomer,
   createDraftOrder,
@@ -20,6 +28,9 @@ import {
   getMarginReport,
   getQuoteReport,
   getSalesReport,
+  saveBouquetConfiguration,
+  updateCareSettings,
+  updatePrimaryLocation,
   type CatalogItemDto,
 } from '../src/index';
 import { createTestShop, itemInput, type TestShop } from '../src/testing';
@@ -33,9 +44,14 @@ import { createTestShop, itemInput, type TestShop } from '../src/testing';
  *  - Ana compra a marzo (1 rosa) e torna a maggio (2 rose + «Montaje» senza costo);
  *  - Luis, arrivato da Gardelia, compra a maggio la prima volta (1 rosa + 1 globo);
  *  - Marta ha un ordine solo confermato e uno annullato (non contano);
- *  - cinque preventivi fatti a maggio (uno diventato ordine, dalla richiesta della vetrina; uno
- *    rifiutato; una bozza; uno annullato dopo l'invio; uno in attesa) e uno di aprile;
+ *  - sei preventivi fatti a maggio (uno diventato ordine, dalla richiesta della vetrina; uno
+ *    rifiutato; una bozza mai inviata; uno annullato dopo l'invio; uno in attesa; uno tornato in
+ *    bozza dopo l'invio) e uno di aprile;
  *  - quattro richieste della vetrina arrivate a maggio e una di aprile.
+ *
+ * A giugno Ana e Marta ritirano un ordine dello stesso totale (PED-9999 e PED-10000): l'ordine
+ * della tabella per ordine, e «da sempre» di Ana conta anche dopo maggio. A luglio Marta ritira un
+ * disegno del Diseñador. Floral Care (il mese di oggi) ha il suo blocco in fondo.
  */
 
 const db = getDb();
@@ -43,7 +59,18 @@ let shop: TestShop;
 let other: TestShop;
 let rose: CatalogItemDto;
 let balloon: CatalogItemDto;
-const ids = { ana: '', luis: '', marta: '', q1: '', q2: '', q3: '', q4: '', q5: '', q6: '' };
+const ids = {
+  ana: '',
+  luis: '',
+  marta: '',
+  q1: '',
+  q2: '',
+  q3: '',
+  q4: '',
+  q5: '',
+  q6: '',
+  q7: '',
+};
 
 function tomorrow(): string {
   const today = todayInTimeZone('America/Mexico_City');
@@ -132,7 +159,7 @@ async function quote(
   target: TestShop,
   customerId: string,
   item: CatalogItemDto,
-  steps: readonly ('SENT' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED')[],
+  steps: readonly ('SENT' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'DRAFT')[],
 ): Promise<string> {
   const { id } = await createQuote(target.owner, { customerId });
   if (steps.length > 0) {
@@ -211,6 +238,48 @@ beforeAll(async () => {
     date: '2026-05-21',
     status: 'CANCELLED',
   });
+  // Giugno: due ordini dello stesso totale, con i numeri 9999 e 10000.
+  const juneAna = await order(shop, ids.ana, {
+    items: [{ item: rose, quantity: 1 }],
+    date: '2026-06-03',
+    status: 'PICKED_UP',
+  });
+  const juneMarta = await order(shop, ids.marta, {
+    items: [{ item: rose, quantity: 1 }],
+    date: '2026-06-04',
+    status: 'PICKED_UP',
+  });
+  await withTenantContext(db, shop.owner, async (tx) => {
+    for (const [id, number] of [
+      [juneAna, 9999],
+      [juneMarta, 10000],
+    ] as const) {
+      await tx.order.updateMany({ where: { tenantId: shop.owner.tenantId, id }, data: { number } });
+    }
+  });
+  // Luglio: Marta ritira un disegno del Diseñador.
+  const { id: designId } = await saveBouquetConfiguration(shop.owner, {
+    name: 'Diseño informes',
+    style: 'ROMANTIC',
+    size: 'MEDIUM',
+    budget: '800',
+    notes: '',
+    lines: [{ catalogItemId: rose.id, quantity: 5 }],
+  });
+  const { id: designOrder } = await createDraftOrder(shop.owner, {
+    customerId: ids.marta,
+    configurationId: designId,
+  });
+  await confirmDraftOrder(shop.owner, designOrder, pickup());
+  await changeOrderStatus(shop.owner, designOrder, 'IN_PREPARATION');
+  await changeOrderStatus(shop.owner, designOrder, 'READY', { confirmShortage: true });
+  await changeOrderStatus(shop.owner, designOrder, 'PICKED_UP');
+  await withTenantContext(db, shop.owner, (tx) =>
+    tx.order.updateMany({
+      where: { tenantId: shop.owner.tenantId, id: designOrder },
+      data: { scheduledDate: new Date('2026-07-08T00:00:00Z') },
+    }),
+  );
 
   // I preventivi di maggio (e uno di aprile).
   ids.q1 = await quote(shop, ids.ana, rose, ['SENT', 'ACCEPTED']);
@@ -220,6 +289,7 @@ beforeAll(async () => {
   ids.q4 = await quote(shop, ids.luis, rose, ['SENT', 'CANCELLED']);
   ids.q5 = await quote(shop, ids.marta, rose, ['SENT']);
   ids.q6 = await quote(shop, ids.marta, rose, ['SENT', 'ACCEPTED']);
+  ids.q7 = await quote(shop, ids.marta, rose, ['SENT', 'DRAFT']);
   await moveQuote(shop, ids.q1, {
     createdAt: '2026-05-01T18:00:00Z',
     sentAt: '2026-05-02T16:00:00Z',
@@ -229,6 +299,10 @@ beforeAll(async () => {
     await moveQuote(shop, id, { createdAt: '2026-05-02T18:00:00Z' });
   }
   await moveQuote(shop, ids.q6, { createdAt: '2026-04-20T18:00:00Z' });
+  await moveQuote(shop, ids.q7, {
+    createdAt: '2026-05-03T18:00:00Z',
+    sentAt: '2026-05-04T16:00:00Z',
+  });
 
   // Le richieste della vetrina (scritte come le lascerebbe il servizio): una chiusa con il
   // preventivo diventato ordine, una nuova, una rifiutata, una chiusa a mano; e una di aprile.
@@ -350,21 +424,42 @@ describe('Margini', () => {
     ]);
     expect(report.orders[0]!.number).toMatch(/^PED-\d{4}$/);
   });
+
+  it('a parità di totale il pedido più recente: il numero, non il testo (PED-10000 prima)', async () => {
+    const june = await getMarginReport(shop.owner, { mes: '2026-06' });
+    expect(june.orders.map((row) => [row.number, row.totalMinor])).toEqual([
+      ['PED-10000', 10000],
+      ['PED-9999', 10000],
+    ]);
+    const csv = (await exportReport(shop.owner, 'orders', { mes: '2026-06' })).csv;
+    expect(csv.indexOf('PED-10000')).toBeLessThan(csv.indexOf('PED-9999'));
+  });
+
+  it('i disegni del Diseñador sono un gruppo solo, con lo stesso nome della pagina nel CSV', async () => {
+    const july = await getMarginReport(shop.owner, { mes: '2026-07' });
+    expect(july.products.map((product) => [product.kind, product.quantity])).toEqual([
+      ['BUILDER', 1],
+    ]);
+    const products = (await exportReport(shop.owner, 'products', { mes: '2026-07' })).csv;
+    expect(products).toMatch(/\r\nDiseños del Diseñador,Diseñador,1,/);
+    expect(products).not.toContain('Diseño informes');
+  });
 });
 
 describe('Preventivi', () => {
   it('fatti nel periodo: inviati, accettati, ordini, esiti e origini', async () => {
     const report = await getQuoteReport(shop.owner, MAY);
     const { funnel } = report;
-    expect(funnel.created).toEqual({ count: 5, valueMinor: 40000 });
-    expect(funnel.sent).toEqual({ count: 4, valueMinor: 40000 });
+    expect(funnel.created).toEqual({ count: 6, valueMinor: 50000 });
+    // Quello tornato in bozza resta inviato.
+    expect(funnel.sent).toEqual({ count: 5, valueMinor: 50000 });
     expect(funnel.accepted).toEqual({ count: 1, valueMinor: 10000 });
     expect(funnel.ordered).toEqual({ count: 1, valueMinor: 10000 });
-    expect(funnel.acceptRate).toBe(25);
+    expect(funnel.acceptRate).toBe(20);
     expect(
       Object.fromEntries(Object.entries(funnel.outcomes).map(([key, step]) => [key, step.count])),
     ).toEqual({
-      DRAFT: 1,
+      DRAFT: 2,
       WAITING: 1,
       ACCEPTED: 0,
       ORDERED: 1,
@@ -378,8 +473,8 @@ describe('Preventivi', () => {
       acceptRate: 100,
     });
     expect(funnel.byOrigin.COUNTER).toMatchObject({
-      created: { count: 4 },
-      sent: { count: 3 },
+      created: { count: 5 },
+      sent: { count: 4 },
       acceptRate: 0,
     });
     // Il sì un giorno dopo l'invio.
@@ -428,7 +523,8 @@ describe('Clienti', () => {
         row.firstDate,
       ]),
     ).toEqual([
-      ['Ana Informes', 1, 25000, 35000, '2026-03-05'],
+      // «Da sempre» conta anche il ritiro di giugno (dopo il periodo).
+      ['Ana Informes', 1, 25000, 45000, '2026-03-05'],
       ['Luis Informes', 1, 15000, 15000, '2026-05-12'],
     ]);
     expect(report.channels).toEqual([{ channel: 'gardelia', customers: 1 }]);
@@ -447,7 +543,11 @@ describe('Clienti', () => {
 });
 
 describe('CSV', () => {
-  const lines = (csv: string) => csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
+  const lines = (csv: string) =>
+    csv
+      .replace(/^\uFEFF/, '')
+      .trimEnd()
+      .split('\r\n');
 
   it('vendite per giorno, margini per prodotto e per ordine', async () => {
     const sales = await exportReport(shop.owner, 'sales', MAY);
@@ -476,22 +576,28 @@ describe('CSV', () => {
   it('preventivi con l’invio e l’esito, clienti con nuovo e canale', async () => {
     const quotes = lines((await exportReport(shop.owner, 'quotes', MAY)).csv);
     expect(quotes[0]).toBe('Cotización,Creada,Enviada,Cliente,Origen,Resultado,Total');
-    expect(quotes).toHaveLength(6);
+    expect(quotes).toHaveLength(7);
     expect(quotes).toContainEqual(
       expect.stringMatching(
-        /^COT-\d{4},2026-05-01,2026-05-02,Ana Informes,Solicitud de la tienda en línea,Pedido creado,100.00$/,
+        /^COT-\d{4},2026-05-01,2026-05-02,Ana Informes,Solicitud de la tienda en línea,"Convertida en pedido, suscripción o visita",100.00$/,
       ),
     );
     expect(quotes).toContainEqual(
       expect.stringMatching(
-        /^COT-\d{4},2026-05-02,,Luis Informes,De la florería,Borrador \(sin enviar\),0.00$/,
+        /^COT-\d{4},2026-05-02,,Luis Informes,De la florería,En borrador,0.00$/,
+      ),
+    );
+    // Tornato in bozza dopo l'invio: «En borrador», con il giorno dell'invio.
+    expect(quotes).toContainEqual(
+      expect.stringMatching(
+        /^COT-\d{4},2026-05-03,2026-05-04,Marta Informes,De la florería,En borrador,100.00$/,
       ),
     );
 
     const customers = lines((await exportReport(shop.owner, 'customers', MAY)).csv);
     expect(customers).toEqual([
       'Cliente,Pedidos del periodo,Compras del periodo,Compras desde siempre,Primer pedido,Nuevo en el periodo,Cómo nos conoció',
-      'Ana Informes,1,250.00,350.00,2026-03-05,no,Instagram',
+      'Ana Informes,1,250.00,450.00,2026-03-05,no,Instagram',
       'Luis Informes,1,150.00,150.00,2026-05-12,sí,Gardelia (marketplace)',
     ]);
   });
@@ -518,5 +624,167 @@ describe('isolamento fra fiorerie (A↔B)', () => {
     const theirsCsv = (await exportReport(other.owner, 'customers', MAY)).csv;
     expect(theirsCsv).not.toContain('Ana Informes');
     expect((await exportReport(shop.owner, 'orders', MAY)).csv).not.toContain('Cliente ajeno');
+  });
+});
+
+describe('Floral Care nei preventivi (il mese di oggi)', () => {
+  let extraVisitId = '';
+
+  beforeAll(async () => {
+    const ctx = shop.owner;
+    const today = todayInTimeZone(ctx.timezone);
+    await updatePrimaryLocation(ctx, {
+      addressLine1: 'Av. Madero 1',
+      city: 'Aguascalientes',
+      region: 'AGU',
+      postalCode: '20000',
+      deliveryRadiusKm: '15',
+      placeId: `ChIJ_informes_${ctx.tenantSlug}`,
+      latitude: '21.8818',
+      longitude: '-102.2916',
+    });
+    await updateCareSettings(ctx, {
+      visitFee: '450',
+      careFeeSmall: '10',
+      careFeeMedium: '20',
+      careFeeLarge: '40',
+      frequencies: ['MONTHLY_1', 'MONTHLY_2', 'WEEKLY'],
+      maxDistanceKm: '',
+      minNoticeHours: '24',
+      missedVisitPolicy: 'COUNTS',
+      deadPlantPolicy: 'QUOTE',
+      termsText: '',
+    });
+    const slot = await createCareSlot(ctx, {
+      weekday: String(dayOfWeek(today)),
+      start: '09:00',
+      end: '10:00',
+      capacity: '2',
+    });
+    const hotel = await createCustomer(ctx, {
+      type: 'COMPANY',
+      displayName: 'Hotel Informes',
+      legalName: null,
+      taxId: null,
+      email: null,
+      phone: '+524495550143',
+      notes: null,
+      preferences: null,
+      restrictions: null,
+      tags: [],
+      acquisitionChannel: null,
+      marketingConsent: false,
+    });
+    const place = await addCustomerAddress(ctx, hotel.id, {
+      label: 'Recepción',
+      recipientName: '',
+      recipientPhone: '',
+      addressLine1: 'Av. Universidad 100',
+      addressLine2: '',
+      neighborhood: 'Centro',
+      city: 'Aguascalientes',
+      region: 'AGU',
+      postalCode: '20000',
+      deliveryNotes: '',
+      placeId: `ChIJ_hotel_informes_${ctx.tenantSlug}`,
+      latitude: '21.9',
+      longitude: '-102.2916',
+    });
+    const contract = await createCareContract(ctx, hotel.id, {
+      customerAddressId: place.id,
+      frequency: 'WEEKLY',
+      slotIds: [slot.id],
+      startDate: toIsoDate(today),
+      seats: '',
+      serviceIds: [],
+      contactName: 'Recepción',
+      contactPhone: '',
+      accessNotes: '',
+      notes: '',
+      outOfRangeConfirmed: '',
+    });
+    await addCarePlant(ctx, contract.id, { name: 'Potos', quantity: '3', size: 'MEDIUM' });
+    await confirmCareContract(ctx, contract.id);
+
+    // Il preventivo del cambio di stagione: inviato, accettato, poi la visita extra che lo usa.
+    const careQuote = await createCareQuote(ctx, contract.id, { purpose: 'SEASONAL' });
+    await addCatalogItemToQuote(ctx, careQuote.id, { catalogItemId: rose.id, quantity: '2' });
+    await changeQuoteStatus(ctx, careQuote.id, 'SENT');
+    await changeQuoteStatus(ctx, careQuote.id, 'ACCEPTED');
+    const visit = await createCareExtraVisit(ctx, contract.id, {
+      kind: 'SEASONAL_INSTALL',
+      placement: 'TIME',
+      date: toIsoDate(addDays(today, 1)),
+      start: '08:00',
+      end: '10:00',
+      fee: 'QUOTE',
+      quoteId: careQuote.id,
+    });
+    extraVisitId = visit.visitId;
+
+    // La prenotazione di Floral Care dalla vetrina, accettata (scritta come la lascia il servizio):
+    // la richiesta è chiusa e la prenotazione porta il contratto.
+    await withSystemContext(
+      db,
+      { reason: 'test fixture: accepted care booking for reports' },
+      async (tx) => {
+        const service = await tx.storefrontService.create({
+          data: { tenantId: ctx.tenantId, kind: 'CARE', isPublished: true },
+          select: { id: true },
+        });
+        const request = await tx.serviceRequest.create({
+          data: {
+            tenantId: ctx.tenantId,
+            number: 6,
+            serviceId: service.id,
+            kind: 'CARE',
+            status: 'CLOSED',
+            currency: 'MXN',
+            contactPhone: '449 555 0102',
+            submitKey: crypto.randomUUID(),
+          },
+          select: { id: true },
+        });
+        await tx.careBookingRequest.create({
+          data: {
+            tenantId: ctx.tenantId,
+            requestId: request.id,
+            plantsMedium: 3,
+            frequency: 'WEEKLY',
+            slotIds: [slot.id],
+            startDate: new Date(`${toIsoDate(today)}T00:00:00Z`),
+            currency: 'MXN',
+            visitFeeMinor: 45000,
+            careMinor: 6000,
+            travelSurchargeMinor: 0,
+            perVisitMinor: 51000,
+            monthMinMinor: 204000,
+            monthMaxMinor: 255000,
+            subscriptionId: contract.id,
+          },
+        });
+      },
+    );
+  });
+
+  it('il preventivo diventato visita conta come convertito; la prenotazione chiude con il contratto', async () => {
+    const report = await getQuoteReport(shop.owner);
+    expect(report.funnel.byOrigin.CARE).toMatchObject({
+      created: { count: 1 },
+      sent: { count: 1 },
+      accepted: { count: 1 },
+      ordered: { count: 1 },
+    });
+    expect(report.funnel.outcomes.ORDERED.count).toBe(1);
+    expect(report.requests.arrived).toBe(1);
+    expect(report.requests.outcomes).toMatchObject({ ORDERED: 1, CLOSED: 0 });
+  });
+
+  it('con la visita annullata il preventivo torna «accettato» (niente di nato)', async () => {
+    await cancelCareVisit(shop.owner, extraVisitId, { reason: 'SHOP', customerNotified: 'on' });
+    const { funnel } = await getQuoteReport(shop.owner);
+    expect(funnel.byOrigin.CARE.ordered.count).toBe(0);
+    expect(funnel.outcomes.ACCEPTED.count).toBe(1);
+    expect(funnel.outcomes.ORDERED.count).toBe(0);
   });
 });

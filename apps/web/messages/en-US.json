@@ -7018,15 +7018,15 @@
         "accepted": "Accepted",
         "acceptRate": "{rate}% of those sent",
         "noSent": "None sent in the period",
-        "ordered": "Turned into orders"
+        "ordered": "Turned into orders, subscriptions or visits"
       },
       "outcomes": {
         "title": "How they went",
         "subtitle": "The quotes made in the period, as they are today.",
-        "DRAFT": "Drafts (never sent)",
+        "DRAFT": "In draft",
         "WAITING": "Waiting for the customer",
         "ACCEPTED": "Accepted, order to create",
-        "ORDERED": "Turned into orders or subscriptions",
+        "ORDERED": "Turned into orders, subscriptions or visits",
         "REJECTED": "Rejected",
         "EXPIRED": "Expired",
         "CANCELLED": "Cancelled"
@@ -7041,11 +7041,11 @@
       },
       "origins": {
         "title": "Where they come from",
-        "subtitle": "Made, sent, accepted and turned into orders, by origin.",
+        "subtitle": "Made, sent, accepted and converted (into an order, subscription or visit), by origin.",
         "COUNTER": "From the shop",
         "REQUEST": "Online store requests",
         "CARE": "Floral Care",
-        "line": "{created} made · {sent} sent · {accepted} accepted · {ordered} orders"
+        "line": "{created} made · {sent} sent · {accepted} accepted · {ordered} converted"
       },
       "requests": {
         "title": "Online store requests",
@@ -7054,8 +7054,8 @@
         "NEW": "To answer",
         "QUOTED": "With a quote",
         "ACCEPTED": "Accepted, order to create",
-        "ORDERED": "Closed with an order",
-        "CLOSED": "Closed without an order",
+        "ORDERED": "Closed with an order, subscription or contract",
+        "CLOSED": "Closed manually",
         "DECLINED": "Declined by the shop",
         "CANCELLED": "Cancelled by the customer"
       }

@@ -127,8 +127,9 @@ function lastDayOf(month: string): CalendarDate {
 
 /**
  * Le coorti dei `COHORT_MONTHS` mesi che finiscono con l'ultimo mese del periodo (`period.to`
- * escluso), dal più recente. `rows` sono tutti gli ordini fino a oggi: un ritorno dopo la fine del
- * periodo conta (si segue il cliente nel tempo). `today` decide se una finestra è finita.
+ * escluso), ma mai dopo il mese di oggi: l'anno in corso non mostra i mesi che devono ancora venire.
+ * Dal più recente. `rows` sono tutti gli ordini fino a oggi: un ritorno dopo la fine del periodo
+ * conta (si segue il cliente nel tempo). `today` decide se una finestra è finita.
  */
 export function customerCohorts(
   rows: readonly CustomerOrderRow[],
@@ -136,7 +137,10 @@ export function customerCohorts(
   today: CalendarDate,
 ): CustomerCohort[] {
   const todayIso = toIsoDate(today);
-  const lastMonth = shiftMonth(monthOf(period.to), -1);
+  const periodLastMonth = shiftMonth(monthOf(period.to), -1);
+  const todayMonth = monthOf(todayIso);
+  // «AAAA-MM» si confronta come testo.
+  const lastMonth = periodLastMonth < todayMonth ? periodLastMonth : todayMonth;
   const months = Array.from({ length: COHORT_MONTHS }, (_, index) => shiftMonth(lastMonth, -index));
   const first = firstOrderDates(rows);
   const dates = new Map<string, string[]>();
@@ -212,13 +216,16 @@ export interface TopCustomer {
   readonly orders: number;
   /** Speso nel periodo. */
   readonly salesMinor: number;
-  /** Speso da sempre, fino alla fine del periodo. */
+  /** Speso da sempre: tutti gli ordini consegnati o ritirati, anche dopo il periodo. */
   readonly lifetimeMinor: number;
   /** Il giorno del primo ordine, «AAAA-MM-GG». */
   readonly firstDate: string;
 }
 
-/** I clienti che hanno speso di più nel periodo (a parità, più ordini; poi l'id, stabile). */
+/**
+ * I clienti che hanno speso di più nel periodo (a parità, più ordini; poi l'id, stabile), con quanto
+ * hanno speso da sempre su tutte le righe date (il servizio passa tutti gli ordini fino a oggi).
+ */
 export function topCustomers(
   rows: readonly CustomerOrderRow[],
   period: IsoRange,
@@ -227,10 +234,9 @@ export function topCustomers(
   const first = firstOrderDates(rows);
   const stats = new Map<string, { orders: number; sales: number; lifetime: number }>();
   for (const row of rows) {
-    if (row.date >= period.to) continue;
     const stat = stats.get(row.customerId) ?? { orders: 0, sales: 0, lifetime: 0 };
     stat.lifetime += row.totalMinor;
-    if (row.date >= period.from) {
+    if (inRange(row.date, period)) {
       stat.orders += row.orders;
       stat.sales += row.totalMinor;
     }

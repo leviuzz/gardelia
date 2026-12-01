@@ -365,8 +365,9 @@ describe('clienti del periodo', () => {
     });
   });
 
-  it('i migliori del periodo: speso nel periodo, poi ordini; da sempre fino alla fine del periodo', () => {
-    expect(topCustomers(rows, november)).toEqual([
+  it('i migliori del periodo: speso nel periodo, poi ordini; «da sempre» anche dopo il periodo', () => {
+    // Ana ricompra a dicembre: conta in «da sempre», non nel periodo né nel suo ordine.
+    expect(topCustomers([...rows, row('ana', '2026-12-10', 5_000)], november)).toEqual([
       {
         customerId: 'luis',
         orders: 3,
@@ -378,7 +379,7 @@ describe('clienti del periodo', () => {
         customerId: 'ana',
         orders: 1,
         salesMinor: 20_000,
-        lifetimeMinor: 70_000,
+        lifetimeMinor: 75_000,
         firstDate: '2026-03-05',
       },
     ]);
@@ -397,6 +398,18 @@ describe('quanti tornano (coorti)', () => {
     expect(year[0]!.month).toBe('2026-12');
     expect(year.at(-1)!.month).toBe('2026-01');
     expect(cohorts[0]!.windows.map((window) => window.percent)).toEqual([null, null, null]);
+  });
+
+  it('l’anno in corso finisce con il mese di oggi: niente mesi che devono ancora venire', () => {
+    const june = { year: 2027, month: 6, day: 10 };
+    const cohorts = customerCohorts([], { from: '2027-01-01', to: '2028-01-01' }, june);
+    expect(cohorts).toHaveLength(COHORT_MONTHS);
+    expect(cohorts[0]!.month).toBe('2027-06');
+    expect(cohorts.at(-1)!.month).toBe('2026-07');
+    // Il mese in corso (giugno 2027 visto il 10 giugno) resta il primo.
+    expect(customerCohorts([], { from: '2027-06-01', to: '2027-07-01' }, june)[0]!.month).toBe(
+      '2027-06',
+    );
   });
 
   it('ritorno entro 90, 180 e 365 giorni dal primo ordine; lo stesso giorno non conta', () => {

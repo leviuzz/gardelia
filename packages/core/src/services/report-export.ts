@@ -111,7 +111,11 @@ async function buildCsv(
       const data = await loadMarginReportTx(tx, ctx, period);
       return toCsv(
         [
-          { header: 'Producto', value: (row) => row.name },
+          // I disegni del Diseñador sono un gruppo solo: il nome del gruppo, non del primo disegno.
+          {
+            header: 'Producto',
+            value: (row) => (row.kind === 'BUILDER' ? LABELS.builderProducts : row.name),
+          },
           { header: 'Tipo', value: (row) => LABELS.lineKind[row.kind] },
           { header: 'Cantidad', value: (row) => row.quantity, numeric: true },
           {

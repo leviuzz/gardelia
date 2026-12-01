@@ -523,7 +523,9 @@ Report (ADR-080, ADR-094, ADR-095, ADR-103): sei schede sullo stesso mese o anno
 `quote-report.ts`, `customer-report.ts`); il core legge nel contesto della fioreria con `tenantId`
 esplicito. Vendite e Margini partono dalla stessa lettura dei pedidos chiusi del periodo con le
 righe (`core/src/services/report-internals.ts`); Preventivi legge i preventivi fatti nel periodo
-(nell'ora della fioreria, con `Quote.sentAt` per l'invio) e le richieste della vetrina; Clienti fa
+(nell'ora della fioreria, con `Quote.sentAt` per l'invio) con quello che ne è nato (ordine,
+abbonamento, visita di Floral Care non annullata) e le richieste della vetrina (anche la
+prenotazione di Floral Care diventata contratto); Clienti fa
 una sola lettura raggruppata per cliente e giorno di tutti gli ordini consegnati o ritirati e lascia
 coorti, valore e migliori al dominio. I CSV (`report-export.ts`) rifanno le stesse letture senza i
 limiti della pagina e passano da `toCsv` (BOM, formule disinnescate); la rotta

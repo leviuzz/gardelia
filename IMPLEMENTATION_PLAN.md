@@ -1779,8 +1779,9 @@ founder il 26/11, in cinque passi come M3-1.
 - **Il founder e le fiorerie (Report, solo proprietario e gerente):**
   - **Margini:** per prodotto (vendite, costo, margine solo dove c'è il costo, «su 8 di 10 venduti»,
     «Manca il costo») e per ordine (i 20 più grandi; niente margine se manca un costo);
-  - **Preventivi:** fatti, inviati, accettati, diventati ordini, con i valori; com'è andato ognuno,
-    da dove arriva, «Il cliente decide in» e le richieste del negozio online;
+  - **Preventivi:** fatti, inviati, accettati, convertiti (in ordini, abbonamenti o visite di
+    Floral Care), con i valori; com'è andato ognuno, da dove arriva, «Il cliente decide in» e le
+    richieste del negozio online (anche le prenotazioni di Floral Care diventate contratto);
   - **Clienti:** nuovi e tornati, «Quanti tornano» (90, 180, 365 giorni per mese del primo
     acquisto), il valore di un cliente, i 10 migliori, come hanno conosciuto la fioreria i nuovi;
   - «Scarica CSV» in ogni scheda, anche in Vendite.
@@ -1794,8 +1795,13 @@ founder il 26/11, in cinque passi come M3-1.
   (`packages/db/test/quote-sent-at.test.ts`), il primo invio nel servizio (`quotes.test.ts`),
   integrazione (`packages/core/test/report-insights.test.ts`: numeri esatti di maggio 2026, staff
   no, CSV, A↔B), E2E `reports-insights.spec.ts` a 320 px e axe sulle tre pagine nuove.
-- **Prossimo:** revisione minuziosa, controlli completi ed E2E completo, CI, staging, nota del
-  rilascio e recap.
+- **Revisione (01/12):** 9 punti (l'elenco in ADR-103): 7 corretti, ognuno con una prova (le coorti
+  dell'anno in corso senza i mesi futuri, le prenotazioni di Floral Care diventate contratto, «In
+  bozza» al posto di «Bozze (mai inviate)», i preventivi di Floral Care diventati visita, «da
+  sempre» con tutti gli ordini, il tempo del test del recupero, l'ordine per numero a parità di
+  totale); 2 scritti in ADR-103 senza cambiare il codice (l'ordine annullato resta convertito; il
+  preventivo inviato durante il deploy). In più il nome dei disegni nel CSV dei prodotti.
+- **Prossimo:** controlli completi ed E2E completo, CI, staging, nota del rilascio e recap.
 
 ### Livelli del piano (01/12, ADR-102) — su staging
 

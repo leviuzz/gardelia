@@ -7018,15 +7018,15 @@
         "accepted": "Accettati",
         "acceptRate": "{rate}% degli inviati",
         "noSent": "Nessuno inviato nel periodo",
-        "ordered": "Diventati ordini"
+        "ordered": "Diventati ordini, abbonamenti o visite"
       },
       "outcomes": {
         "title": "Com'è andata",
         "subtitle": "I preventivi fatti nel periodo, come sono oggi.",
-        "DRAFT": "Bozze (mai inviate)",
+        "DRAFT": "In bozza",
         "WAITING": "In attesa del cliente",
         "ACCEPTED": "Accettati, ordine da creare",
-        "ORDERED": "Diventati ordini o abbonamenti",
+        "ORDERED": "Diventati ordini, abbonamenti o visite",
         "REJECTED": "Rifiutati",
         "EXPIRED": "Scaduti",
         "CANCELLED": "Annullati"
@@ -7041,11 +7041,11 @@
       },
       "origins": {
         "title": "Da dove arrivano",
-        "subtitle": "Fatti, inviati, accettati e diventati ordini, per origine.",
+        "subtitle": "Fatti, inviati, accettati e convertiti (in ordine, abbonamento o visita), per origine.",
         "COUNTER": "Dalla fioreria",
         "REQUEST": "Richieste del negozio online",
         "CARE": "Floral Care",
-        "line": "{created} fatti · {sent} inviati · {accepted} accettati · {ordered} ordini"
+        "line": "{created} fatti · {sent} inviati · {accepted} accettati · {ordered} convertiti"
       },
       "requests": {
         "title": "Richieste del negozio online",
@@ -7054,8 +7054,8 @@
         "NEW": "Da rispondere",
         "QUOTED": "Con il preventivo",
         "ACCEPTED": "Accettate, ordine da creare",
-        "ORDERED": "Chiuse con l'ordine",
-        "CLOSED": "Chiuse senza ordine",
+        "ORDERED": "Chiuse con ordine, abbonamento o contratto",
+        "CLOSED": "Chiuse a mano",
         "DECLINED": "Rifiutate dalla fioreria",
         "CANCELLED": "Annullate dal cliente"
       }
