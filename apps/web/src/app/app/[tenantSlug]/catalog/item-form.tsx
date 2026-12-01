@@ -20,10 +20,12 @@ import {
   CATALOG_OCCASIONS,
   CATALOG_ITEM_TYPES,
   CATALOG_LIMITS,
+  CONTAINER_SHAPES,
   DEFAULT_UNIT_BY_TYPE,
   SERVICE_DURATION_OPTIONS,
   allowsPhotos,
   canShowOnline,
+  containerShapeOf,
   hasSupplier,
   isBuilderComponentType,
   isCanonicalLinkable,
@@ -64,6 +66,8 @@ export interface ItemFormDefaults {
   readonly prepMinutes: string;
   readonly heightCm: string;
   readonly widthCm: string;
+  /** Contenitori (ADR-098): la forma nel boceto; '' = la dice il nome. */
+  readonly containerShape: string;
   /** Proveedor habitual (ADR-081). */
   readonly supplierId: string;
   /** Servizi (ADR-081): durata in minuti e raggio in km. */
@@ -105,6 +109,7 @@ const EMPTY: ItemFormDefaults = {
   prepMinutes: '',
   heightCm: '',
   widthCm: '',
+  containerShape: '',
   supplierId: '',
   serviceDurationMinutes: '',
   serviceRadiusKm: '',
@@ -132,6 +137,7 @@ const STEP_FIELDS: readonly (readonly string[])[] = [
     'tags',
     'isBuilderEnabled',
     'prepMinutes',
+    'containerShape',
     'heightCm',
     'widthCm',
   ],
@@ -145,6 +151,7 @@ const MORE_FIELDS = [
   'tags',
   'isBuilderEnabled',
   'prepMinutes',
+  'containerShape',
   'heightCm',
   'widthCm',
 ];
@@ -655,6 +662,33 @@ export function ItemForm({
           />
         </Field>
       )}
+      {type === 'CONTAINER' ? (
+        <Field
+          id="containerShape"
+          label={t('form.containerShape')}
+          hint={t('form.containerShapeHint')}
+          error={err('containerShape')}
+          className="sm:col-span-2"
+        >
+          <NativeSelect
+            {...controlProps('containerShape', err('containerShape'), true)}
+            name="containerShape"
+            defaultValue={defaults.containerShape}
+          >
+            {/* Vuota: la forma la dice il nome («Caja redonda» → Caja), se no florero. */}
+            <option value="">
+              {t('form.containerShapeAuto', {
+                shape: t(`containerShapes.${containerShapeOf({ name: productName })}`),
+              })}
+            </option>
+            {CONTAINER_SHAPES.map((shape) => (
+              <option key={shape} value={shape}>
+                {t(`containerShapes.${shape}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      ) : null}
       <Field id="heightCm" label={t('form.heightCm')} error={err('heightCm')}>
         <Input
           {...controlProps('heightCm', err('heightCm'))}

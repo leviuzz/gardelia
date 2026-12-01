@@ -16,7 +16,13 @@ import {
   type BouquetConfigurationDto,
   type TenantContext,
 } from '@floral/core';
-import { BRAND, PHOTO_LIMITS, minorToDecimalString, isCurrencyCode } from '@floral/domain';
+import {
+  BOUQUET_SIZE_HEIGHT_CM,
+  BRAND,
+  PHOTO_LIMITS,
+  minorToDecimalString,
+  isCurrencyCode,
+} from '@floral/domain';
 import { ArchiveControl } from '@/components/archive-control';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -31,12 +37,14 @@ import {
   requestPreviewAction,
   saveDesignAction,
   setDesignArchivedAction,
+  setDesignCoverAction,
   uploadDesignPhotoAction,
 } from '../actions';
 import { BouquetEditor } from '../bouquet-editor';
 import { DeleteDesignControl } from '../delete-design-control';
 import type { DesignPhotoData } from '../design-photo-step';
 import { BuilderUpsell, builderOptions } from '../builder-ui';
+import type { CoverControlData } from '../cover-control';
 import type { PreviewPanelData } from '../preview-panel';
 
 /** Una sola lettura per richiesta (metadata + pagina). */
@@ -102,6 +110,31 @@ export default async function DesignPage({
     previewState?.preview?.status === 'QUEUED' || previewState?.preview?.status === 'RUNNING',
   );
   const sketchPlan = previewState?.available ? await getBouquetSketchPlan(ctx, design.id) : null;
+  // La copertina (ADR-098): il segno e i pulsanti sull'immagine che la pagina mostra.
+  const cover = design.cover;
+  const resetCover = setDesignCoverAction.bind(null, ctx.tenantSlug, design.id, 'AUTO', null);
+  const coverFor = (image: { kind: 'PHOTO' } | { kind: 'AI'; jobId: string }): CoverControlData => {
+    const isCover =
+      cover !== null &&
+      (image.kind === 'PHOTO'
+        ? cover.kind === 'PHOTO'
+        : cover.kind === 'AI' && cover.jobId === image.jobId);
+    return {
+      isCover,
+      automatic: isCover && cover.automatic,
+      choose: archived
+        ? null
+        : setDesignCoverAction.bind(
+            null,
+            ctx.tenantSlug,
+            design.id,
+            image.kind,
+            image.kind === 'AI' ? image.jobId : null,
+          ),
+      reset: archived ? null : resetCover,
+    };
+  };
+  const versionsHref = routes.builder.versions(design.id);
   const preview: PreviewPanelData | null =
     previewState?.available && previewState.quota && sketchPlan
       ? {
@@ -151,6 +184,12 @@ export default async function DesignPage({
               }
             : null,
           designName: design.name,
+          heightCm: design.size ? BOUQUET_SIZE_HEIGHT_CM[design.size] : null,
+          cover:
+            previewState.preview?.status === 'SUCCEEDED'
+              ? coverFor({ kind: 'AI', jobId: previewState.preview.jobId })
+              : null,
+          versionsHref,
           productName: BRAND.productName,
           creditsLink: aiCreditsWhatsappLink(
             t('plans.creditsWhatsappText', { shop: ctx.tenantName }),
@@ -172,6 +211,8 @@ export default async function DesignPage({
         canAddToReferences: hasPermission(ctx, 'builder:references:write'),
         maxSide: PHOTO_LIMITS.clientMaxSide,
         designName: design.name,
+        cover: design.photo ? coverFor({ kind: 'PHOTO' }) : null,
+        versionsHref,
       };
 
   return (

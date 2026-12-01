@@ -1940,7 +1940,10 @@
       "serviceRadius": "Fino a quanti km lo fai",
       "serviceRadiusHint": "In linea d'aria dalla tua fioreria. Se un ordine è più lontano, ti avvisiamo.",
       "occasions": "Occasioni",
-      "occasionsHint": "Aiutano a trovarlo nel negozio online e nella ricerca di Gardelia."
+      "occasionsHint": "Aiutano a trovarlo nel negozio online e nella ricerca di Gardelia.",
+      "containerShape": "Forma",
+      "containerShapeHint": "Così si disegna nel bozzetto del Designer. Con altezza e larghezza, anche le sue proporzioni.",
+      "containerShapeAuto": "Dal nome: {shape}"
     },
     "wizard": {
       "stepWhat": "Che cos’è",
@@ -2111,6 +2114,12 @@
       "withdraw": "Togli da «Disegna il tuo ramo»",
       "priceVisible": "I clienti vedranno il prezzo per pezzo.",
       "settingsLink": "Impostazioni di «Disegna il tuo ramo»"
+    },
+    "containerShapes": {
+      "VASE": "Vaso",
+      "BOX": "Scatola",
+      "BASKET": "Cesto",
+      "POT": "Fioriera"
     }
   },
   "recipe": {
@@ -4005,7 +4014,9 @@
       "anotherFailed": "Non è stato possibile generare un’altra versione: resta quella precedente e non è stato scalato nessun credito.",
       "credits": "{count, plural, one {Ti resta # credito} other {Ti restano # crediti}}",
       "creditsEmpty": "Non hai crediti per generare anteprime.",
-      "creditsWhatsapp": "Compra crediti su WhatsApp"
+      "creditsWhatsapp": "Compra crediti su WhatsApp",
+      "allVersions": "Tutte le versioni",
+      "sketchHeight": "Alto circa {cm} cm"
     },
     "photo": {
       "choose": "Come vuoi la foto del bouquet?",
@@ -4023,7 +4034,35 @@
       "remove": "Togli foto",
       "removeTitle": "Togliere la foto da questa composizione?",
       "removeBody": "I preventivi che ce l’hanno già la conservano.",
-      "removed": "Foto tolta"
+      "removed": "Foto tolta",
+      "allVersions": "Tutte le versioni"
+    },
+    "cover": {
+      "badge": "Copertina",
+      "badgeAuto": "Copertina automatica",
+      "use": "Usa come copertina",
+      "reset": "Torna automatica",
+      "chosen": "Copertina scelta",
+      "resetDone": "La copertina torna automatica"
+    },
+    "versions": {
+      "title": "Tutte le versioni",
+      "subtitle": "Le immagini del disegno «{name}», dalla più nuova.",
+      "back": "Torna al disegno",
+      "photoTitle": "La tua foto del bouquet",
+      "imagesTitle": "Immagini con l’IA",
+      "emptyTitle": "Ancora nessuna immagine con l’IA",
+      "emptyBody": "Le immagini di questo disegno compaiono qui. Creale nel passo «Foto».",
+      "exactVerified": "Esatta · conteggio verificato",
+      "exact": "Esatta",
+      "prompt": "Con le parole",
+      "previous": "Composizione di prima",
+      "previousHint": "Un’immagine di una composizione di prima (prima di cambiare i fiori) non si usa come copertina.",
+      "simulated": "Simulazione",
+      "alt": "Immagine del disegno «{name}» del {date}",
+      "open": "Apri",
+      "download": "Scarica",
+      "more": "Qui ci sono le ultime {count} immagini."
     }
   },
   "photos": {

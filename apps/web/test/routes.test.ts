@@ -210,6 +210,13 @@ describe('percorsi della fioreria (routes.ts)', () => {
     );
     expect(routes.builder.sketch('d1', 3)).toBe('/app/las-camelias/builder/d1/sketch?v=3');
     expect(routes.builder.preview('j1')).toBe('/app/las-camelias/builder/previews/j1');
+    expect(routes.builder.preview('j1', 'thumb')).toBe(
+      '/app/las-camelias/builder/previews/j1?size=thumb',
+    );
+    expect(routes.builder.preview('j1', 'download')).toBe(
+      '/app/las-camelias/builder/previews/j1?download=1',
+    );
+    expect(routes.builder.versions('d1')).toBe('/app/las-camelias/builder/d1/versions');
     expect(routes.quotes.lineImage('q1', 'l1')).toBe('/app/las-camelias/quotes/q1/lines/l1/image');
     expect(routes.quotes.lineImage('q1', 'l1', { download: true })).toBe(
       '/app/las-camelias/quotes/q1/lines/l1/image?download=1',

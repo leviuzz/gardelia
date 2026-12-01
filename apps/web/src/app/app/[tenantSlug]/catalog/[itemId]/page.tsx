@@ -99,6 +99,7 @@ export default async function ItemPage({
     prepMinutes: item.prepMinutes?.toString() ?? '',
     heightCm: item.heightCm?.toString() ?? '',
     widthCm: item.widthCm?.toString() ?? '',
+    containerShape: item.containerShape ?? '',
     supplierId: item.supplierId ?? '',
     serviceDurationMinutes: item.serviceDurationMinutes?.toString() ?? '',
     serviceRadiusKm: item.serviceRadiusKm?.toString() ?? '',

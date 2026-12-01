@@ -1,9 +1,10 @@
-import { Archive, CircleCheck, Images, Plus, Sparkles } from 'lucide-react';
+import { Archive, CircleCheck, Flower2, Images, Plus, Sparkles } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getEntitlements, listBouquetConfigurations } from '@floral/core';
 import { ListPagination } from '@/components/common/list/list-pagination';
+import { PrivateImage } from '@/components/common/private-image';
 import { ListResults } from '@/components/common/list/list-results';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -117,7 +118,23 @@ export default async function BuilderPage({
                 href={routes.builder.design(design.id)}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-muted/40"
               >
-                <span className="min-w-0 flex-1 basis-48">
+                {/* La copertina del disegno (ADR-098): la foto vera o un'immagine dell'IA. */}
+                <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-muted-foreground">
+                  {design.cover ? (
+                    <PrivateImage
+                      src={
+                        design.cover.kind === 'PHOTO'
+                          ? routes.builder.photo(design.cover.photoId, 'thumb')
+                          : routes.builder.preview(design.cover.jobId, 'thumb')
+                      }
+                      alt=""
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <Flower2 className="size-5" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 basis-40">
                   <span className="block truncate font-medium">{design.name}</span>
                   <span className="block truncate text-sm text-muted-foreground">
                     {t('builder.flowerCount', { count: design.flowerCount })} ·{' '}

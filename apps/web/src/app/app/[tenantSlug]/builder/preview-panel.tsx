@@ -21,11 +21,12 @@ import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
 import type { ActionState } from '@/lib/action-state';
 import { useToastActionState } from '@/lib/use-action-toast';
 import { PrivateImage } from '@/components/common/private-image';
+import { CoverControl, type CoverControlData } from './cover-control';
 
 export interface PreviewPanelData {
   readonly simulated: boolean;
   readonly outdated: boolean;
-  /** Modalità della prossima richiesta: EXACT = dal boceto, con i numeri verificati. */
+  /** Modalità della prossima richiesta: EXACT = dalle foto dei fiori, con i numeri verificati. */
   readonly mode: 'EXACT' | 'PROMPT' | null;
   /** Troppe foto scartate per numeri diversi: niente nuovi tentativi per questo ramo. */
   readonly retryLimitReached: boolean;
@@ -71,6 +72,12 @@ export interface PreviewPanelData {
   /** Fiori senza specie e con un nome generico: la foto realistica potrebbe disegnarne altri. */
   readonly withoutSpecies: readonly { readonly name: string; readonly href: string }[];
   readonly designName: string;
+  /** Altezza indicativa del ramo per la sua misura (ADR-098), sotto il boceto; null senza misura. */
+  readonly heightCm: number | null;
+  /** L'immagine mostrata come copertina del disegno (ADR-098); null se non è pronta. */
+  readonly cover: CoverControlData | null;
+  /** «Tutte le versioni» del disegno. */
+  readonly versionsHref: string;
   readonly productName: string;
   /** WhatsApp della piattaforma per comprare crediti (fase di prova, D-29), se configurato. */
   readonly creditsLink: string | null;
@@ -162,6 +169,13 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
               {data.preview.styled ? <span className="block">{t('styled')}</span> : null}
               {data.preview.reused ? <span className="block">{t('reused')}</span> : null}
             </figcaption>
+            {data.cover ? <CoverControl data={data.cover} /> : null}
+            <Link
+              href={data.versionsHref}
+              className="inline-flex text-sm font-medium text-primary hover:underline"
+            >
+              {t('allVersions')}
+            </Link>
             {sketchUrl ? (
               <a
                 href={sketchUrl}
@@ -170,7 +184,14 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
                 className="flex items-center gap-3 rounded-xl border p-2 text-sm hover:bg-muted/50"
               >
                 {sketchImage('size-14 shrink-0 rounded-lg border bg-muted object-cover')}
-                <span>{t('viewSketch')}</span>
+                <span>
+                  {t('viewSketch')}
+                  {data.heightCm ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {t('sketchHeight', { cm: data.heightCm })}
+                    </span>
+                  ) : null}
+                </span>
               </a>
             ) : null}
             {data.anotherVersionFailed ? (
@@ -226,6 +247,9 @@ export function PreviewPanel({ data, dirty }: { data: PreviewPanelData; dirty: b
             <figcaption className="space-y-1 text-xs text-muted-foreground">
               <Badge variant="secondary">{t('sketchTitle')}</Badge>
               <span className="block">{t('sketchCaption')}</span>
+              {data.heightCm ? (
+                <span className="block">{t('sketchHeight', { cm: data.heightCm })}</span>
+              ) : null}
               {exact && !data.retryLimitReached ? (
                 <span className="block">{t('sketchNext')}</span>
               ) : null}

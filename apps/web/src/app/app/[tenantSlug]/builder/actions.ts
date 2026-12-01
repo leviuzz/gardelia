@@ -12,6 +12,7 @@ import {
   requestBouquetPreview,
   saveBouquetConfiguration,
   setBouquetConfigurationArchived,
+  setDesignCover,
 } from '@floral/core';
 import type { ActionState } from '@/lib/action-state';
 import { runTenantAction, section } from '@/lib/tenant-action';
@@ -134,6 +135,29 @@ export async function requestPreviewAction(
     return {
       revalidate: routes.builder.design(configurationId),
       success: 'builder.preview.requested',
+    };
+  });
+}
+
+/**
+ * «Usa come copertina» (la foto vera o un'immagine dell'IA) e «Torna automatica» (`AUTO`), ADR-098.
+ * Tipo e immagine arrivano dal browser: il servizio ricontrolla permessi, piano, fioreria e che
+ * l'immagine sia dei fiori di adesso.
+ */
+export async function setDesignCoverAction(
+  slug: string,
+  configurationId: string,
+  kind: 'AUTO' | 'PHOTO' | 'AI',
+  jobId: string | null,
+  _prev: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    await setDesignCover(ctx, configurationId, { kind, jobId });
+    return {
+      // La copertina si vede nel disegno, nelle sue versioni e nell'elenco dei disegni.
+      revalidate: section(routes.builder.list()),
+      success: kind === 'AUTO' ? 'builder.cover.resetDone' : 'builder.cover.chosen',
     };
   });
 }

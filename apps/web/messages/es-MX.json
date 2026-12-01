@@ -1940,7 +1940,10 @@
       "serviceRadius": "Hasta cuántos km lo haces",
       "serviceRadiusHint": "En línea recta desde tu florería. Si un pedido queda más lejos, te avisamos.",
       "occasions": "Ocasiones",
-      "occasionsHint": "Ayudan a encontrarlo en tu tienda en línea y en la búsqueda de Gardelia."
+      "occasionsHint": "Ayudan a encontrarlo en tu tienda en línea y en la búsqueda de Gardelia.",
+      "containerShape": "Forma",
+      "containerShapeHint": "Así se dibuja en el boceto del Diseñador. Con alto y ancho, también sus proporciones.",
+      "containerShapeAuto": "Según el nombre: {shape}"
     },
     "wizard": {
       "stepWhat": "Qué es",
@@ -2111,6 +2114,12 @@
       "withdraw": "Quitar de «Diseña tu ramo»",
       "priceVisible": "Tus clientes verán el precio por pieza.",
       "settingsLink": "Ajustes de «Diseña tu ramo»"
+    },
+    "containerShapes": {
+      "VASE": "Florero",
+      "BOX": "Caja",
+      "BASKET": "Canasta",
+      "POT": "Maceta"
     }
   },
   "recipe": {
@@ -4005,7 +4014,9 @@
       "anotherFailed": "No se pudo generar otra versión: sigue la anterior y no se descontó ningún crédito.",
       "credits": "{count, plural, one {Te queda # crédito} other {Te quedan # créditos}}",
       "creditsEmpty": "No tienes créditos para generar vistas previas.",
-      "creditsWhatsapp": "Comprar créditos por WhatsApp"
+      "creditsWhatsapp": "Comprar créditos por WhatsApp",
+      "allVersions": "Todas las versiones",
+      "sketchHeight": "Alto aprox. {cm} cm"
     },
     "photo": {
       "choose": "¿Cómo quieres la foto del ramo?",
@@ -4023,7 +4034,35 @@
       "remove": "Quitar foto",
       "removeTitle": "¿Quitar la foto de este diseño?",
       "removeBody": "Las cotizaciones que ya la tienen la conservan.",
-      "removed": "Foto quitada"
+      "removed": "Foto quitada",
+      "allVersions": "Todas las versiones"
+    },
+    "cover": {
+      "badge": "Portada",
+      "badgeAuto": "Portada automática",
+      "use": "Usar como portada",
+      "reset": "Volver a automática",
+      "chosen": "Portada elegida",
+      "resetDone": "La portada vuelve a ser automática"
+    },
+    "versions": {
+      "title": "Todas las versiones",
+      "subtitle": "Las imágenes del diseño «{name}», de la más nueva a la más antigua.",
+      "back": "Volver al diseño",
+      "photoTitle": "Tu foto del ramo",
+      "imagesTitle": "Imágenes con IA",
+      "emptyTitle": "Todavía no hay imágenes con IA",
+      "emptyBody": "Las imágenes de este diseño aparecen aquí. Créalas en el paso «Foto».",
+      "exactVerified": "Exacta · conteo verificado",
+      "exact": "Exacta",
+      "prompt": "Descrita con palabras",
+      "previous": "Composición anterior",
+      "previousHint": "Una imagen de una composición anterior (antes de cambiar las flores) no se puede usar como portada.",
+      "simulated": "Simulación",
+      "alt": "Imagen del diseño «{name}» del {date}",
+      "open": "Abrir",
+      "download": "Descargar",
+      "more": "Aquí están las últimas {count} imágenes."
     }
   },
   "photos": {

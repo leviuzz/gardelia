@@ -1,6 +1,7 @@
 'use client';
 
 import { ImagePlus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { ConfirmActionDialog } from '@/components/common/confirm-action-dialog';
@@ -11,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/input';
 import type { ActionState } from '@/lib/action-state';
 import { cn } from '@/lib/utils';
+import { CoverControl, type CoverControlData } from './cover-control';
 import { PreviewPanel, type PreviewPanelData } from './preview-panel';
 
 /** Foto vera del ramo di un disegno (ADR-052): dati preparati dalla pagina. */
@@ -24,6 +26,10 @@ export interface DesignPhotoData {
   /** Lato lungo massimo della riduzione nel browser. */
   readonly maxSide: number;
   readonly designName: string;
+  /** La foto come copertina del disegno (ADR-098); null senza foto. */
+  readonly cover: CoverControlData | null;
+  /** «Tutte le versioni» del disegno. */
+  readonly versionsHref: string;
 }
 
 type Tab = 'ai' | 'own';
@@ -106,6 +112,7 @@ function OwnPhotoPanel({ photo }: { photo: DesignPhotoData }) {
             alt={t('alt', { name: photo.designName })}
             className="mx-auto max-h-[28rem] w-auto rounded-2xl border object-contain"
           />
+          {photo.cover ? <CoverControl data={photo.cover} /> : null}
           <p className="text-sm text-muted-foreground">{t('inQuotes')}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => setChanging(true)}>
@@ -125,6 +132,12 @@ function OwnPhotoPanel({ photo }: { photo: DesignPhotoData }) {
               confirmLabel={t('remove')}
             />
           </div>
+          <Link
+            href={photo.versionsHref}
+            className="inline-flex text-sm font-medium text-primary hover:underline"
+          >
+            {t('allVersions')}
+          </Link>
         </CardContent>
       </Card>
     );
