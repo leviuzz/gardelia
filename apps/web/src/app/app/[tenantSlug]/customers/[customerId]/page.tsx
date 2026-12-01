@@ -370,6 +370,15 @@ export default async function CustomerPage({
                         >
                           <span className="font-medium tabular-nums">{contract.numberLabel}</span>
                           <ContractStatusBadge status={contract.status} />
+                          {contract.pause ? (
+                            <Badge variant="info">
+                              {t(
+                                contract.pause === 'RUNNING'
+                                  ? 'care.contracts.pauseRunning'
+                                  : 'care.contracts.pauseScheduled',
+                              )}
+                            </Badge>
+                          ) : null}
                           {contract.overdue ? (
                             <Badge variant="danger">{t('care.contracts.overdue')}</Badge>
                           ) : null}

@@ -2860,6 +2860,8 @@ enum CareVisitCancelReason {
   CONTRACT_END
   SHOP
   CUSTOMER
+  /// Il contratto è in pausa quel giorno (ADR-097): la visita non si paga.
+  PAUSE
 }
 
 /// Stato di una pianta alla visita dal telefono (ADR-078).
@@ -2959,6 +2961,8 @@ enum CareCreditReason {
   NOT_DONE
   /// Il cliente l'ha cancellata in tempo (ADR-082).
   CUSTOMER
+  /// Il contratto era in pausa quel giorno (ADR-097).
+  PAUSE
 }
 
 /// Movimento di soldi del cliente: pagamento, storno ("Anular") o devolución.
@@ -3299,25 +3303,31 @@ model CustomerSubscriptionSkip {
 /// finché non si riprende). Ripresa prima o annullata prima di cominciare: `resumeDate` spostata e
 /// `endedAt`. L'abbonamento resta attivo e la sua fine non si sposta (PROPOSTO).
 model CustomerSubscriptionPause {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  tenantId       String    @db.Uuid
-  subscriptionId String    @db.Uuid
-  startDate      DateTime  @db.Date
-  resumeDate     DateTime? @db.Date
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String    @db.Uuid
+  subscriptionId     String    @db.Uuid
+  startDate          DateTime  @db.Date
+  resumeDate         DateTime? @db.Date
   /// SHOP | BUYER (CHECK nel SQL).
-  createdByKind  String
-  createdById    String?   @db.Uuid
-  createdAt      DateTime  @default(now())
-  endedAt        DateTime?
+  createdByKind      String
+  createdById        String?   @db.Uuid
+  createdAt          DateTime  @default(now())
+  endedAt            DateTime?
   /// SHOP | BUYER: chi l'ha ripresa o annullata.
-  endedByKind    String?
-  endedById      String?   @db.Uuid
+  endedByKind        String?
+  endedById          String?   @db.Uuid
+  /// ADR-097: Floral Care, fin dove le visite erano già create quando la pausa è nata
+  /// (`generatedUntil`); «Riprendi» rigenera solo i giorni dopo. Vuota per le consegne.
+  careGeneratedUntil DateTime? @db.Date
 
   tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
   createdBy    User?                @relation("SubscriptionPauseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   endedBy      User?                @relation("SubscriptionPauseEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
+  /// ADR-097: le visite di Floral Care che questa pausa ha annullato.
+  careVisits   CareVisit[]
 
+  @@unique([tenantId, id])
   @@index([tenantId, subscriptionId, startDate])
   @@index([createdById])
   @@index([endedById])
@@ -3507,40 +3517,46 @@ model CareVisit {
   /// Blocco 5a (ADR-084): l'ultima data l'ha scelta il cliente dal portale; la fioreria che la
   /// sposta di nuovo lo azzera.
   customerMovedAt      DateTime?
+  /// ADR-097: la pausa che l'ha annullata (solo con il motivo PAUSE, CHECK nel SQL): «Riprendi»
+  /// rimette proprio queste visite, non quelle di una pausa di prima.
+  pauseId              String?                @db.Uuid
   createdById          String?                @db.Uuid
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
 
-  tenant            Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription      CustomerSubscription     @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
-  slot              CareSlot?                @relation(fields: [tenantId, slotId], references: [tenantId, id], onDelete: Restrict)
-  assignedTo        Membership?              @relation(fields: [tenantId, assignedMembershipId], references: [tenantId, id], onDelete: Restrict)
-  inventoryEntry    InventoryEntry?          @relation(fields: [tenantId, inventoryEntryId], references: [tenantId, id], onDelete: Restrict)
-  quote             Quote?                   @relation(fields: [tenantId, quoteId], references: [tenantId, id], onDelete: Restrict)
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription      CustomerSubscription       @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  slot              CareSlot?                  @relation(fields: [tenantId, slotId], references: [tenantId, id], onDelete: Restrict)
+  assignedTo        Membership?                @relation(fields: [tenantId, assignedMembershipId], references: [tenantId, id], onDelete: Restrict)
+  inventoryEntry    InventoryEntry?            @relation(fields: [tenantId, inventoryEntryId], references: [tenantId, id], onDelete: Restrict)
+  quote             Quote?                     @relation(fields: [tenantId, quoteId], references: [tenantId, id], onDelete: Restrict)
   serviceResults    CareVisitServiceResult[]
   plantResults      CareVisitPlantResult[]
   materials         CareVisitMaterial[]
   photos            CarePhoto[]
-  followUps         CareFollowUp[]           @relation("CareFollowUpVisit")
+  followUps         CareFollowUp[]             @relation("CareFollowUpVisit")
   /// Gli avvisi che questa visita extra ha risolto ("Reposición sin costo").
-  resolvedFollowUps CareFollowUp[]           @relation("CareFollowUpExtraVisit")
+  resolvedFollowUps CareFollowUp[]             @relation("CareFollowUpExtraVisit")
   emails            CareEmail[]
   publicLinks       PublicLink[]
   /// Quanto è cobrado adesso per questa visita (ADR-082).
   billing           CareVisitBilling?
   chargeLines       CareChargeLine[]
   payments          CarePayment[]
-  recoveryOf        CareVisit?               @relation("CareVisitRecovery", fields: [tenantId, subscriptionId, recoveryOfVisitId], references: [tenantId, subscriptionId, id], onDelete: Restrict)
-  recoveries        CareVisit[]              @relation("CareVisitRecovery")
+  recoveryOf        CareVisit?                 @relation("CareVisitRecovery", fields: [tenantId, subscriptionId, recoveryOfVisitId], references: [tenantId, subscriptionId, id], onDelete: Restrict)
+  recoveries        CareVisit[]                @relation("CareVisitRecovery")
   /// Blocco 4 (ADR-083): i blocchi che l'hanno spostata o cancellata.
   blockChanges      CareBlockVisit[]
   /// Consultas dell'Asistente fatte durante la visita (ADR-085).
   assistantCases    AssistantCase[]
+  /// NO ACTION: la cancellazione della fioreria porta via pause e visite nella stessa istruzione.
+  pause             CustomerSubscriptionPause? @relation(fields: [tenantId, pauseId], references: [tenantId, id], onDelete: NoAction)
 
   @@unique([tenantId, id])
   /// Per la FK della visita di recupero: è dello stesso contratto della visita mancata.
   @@unique([tenantId, subscriptionId, id])
   @@unique([tenantId, inventoryEntryId])
+  @@index([tenantId, pauseId])
   @@index([tenantId, quoteId])
   @@index([tenantId, recoveryOfVisitId])
   @@index([tenantId, scheduledDate])

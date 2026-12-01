@@ -19,6 +19,8 @@ import {
   daysInMonth,
   formatSubscriptionNumber,
   isWeekday,
+  pausedDaysBetween,
+  pausedOn,
   todayInTimeZone,
   toIsoDate,
   type CalendarDate,
@@ -42,6 +44,7 @@ import {
 } from './assistant-credits-internals';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
 import { withdrawOpenPriceChangesTx } from './care-price-internals';
+import { loadPausesTx } from '../subscription-pauses';
 import { dateToParts } from './quote-internals';
 
 export interface CareGenerationResult {
@@ -87,12 +90,44 @@ export async function busyDays(
 }
 
 /**
+ * I giorni di pausa di ogni contratto nel periodo (ADR-097), come «AAAA-MM-GG»: nessuna visita ci
+ * nasce e nessuna ci si sposta (si aggiungono ai giorni da evitare di `SlotBook`). Il periodo si
+ * allarga di una settimana per parte, come `busyDays`: un posto si cerca anche nei giorni vicini.
+ */
+export async function pausedDays(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionIds: readonly string[],
+  range: { readonly from: CalendarDate; readonly until: CalendarDate },
+): Promise<Map<string, Set<string>>> {
+  const from = addDays(range.from, -7);
+  const until = addDays(range.until, 7);
+  const pauses = await loadPausesTx(tx, tenantId, subscriptionIds, from, until);
+  const days = new Map<string, Set<string>>();
+  for (const [id, list] of pauses) days.set(id, pausedDaysBetween(list, from, until));
+  return days;
+}
+
+/** Quel giorno il contratto è in pausa? (ADR-097: nessuna visita ci va). */
+export async function pausedOnTx(
+  tx: TransactionClient,
+  tenantId: string,
+  subscriptionId: string,
+  date: CalendarDate,
+): Promise<boolean> {
+  const pauses = await loadPausesTx(tx, tenantId, [subscriptionId], date, date);
+  return pausedOn(pauses.get(subscriptionId) ?? [], date);
+}
+
+/**
  * Crea le visite del contratto fino a 60 giorni da oggi (o fino all'ultimo giorno del contratto),
  * dal giorno dopo l'ultima già creata. Ogni data va nella sua fascia; se è piena, `SlotBook.place`
  * cerca un altro posto nella stessa settimana e nello stesso mese, altrimenti la visita nasce "Por
  * reprogramar". In un giorno bloccato (ADR-083) segue la scelta del blocco: con «Mover» il giorno
  * libero più vicino del mese (`placeInMonth`), con «Cancelar» nasce cancellata dalla fioreria (non
- * si paga). Idempotente: una visita è unica per contratto, versione e data originale.
+ * si paga). I giorni di pausa (ADR-097) si saltano: nessuna visita ci nasce e nessuna ci si sposta.
+ * Idempotente: una visita è unica per contratto, versione e data originale (anche una annullata,
+ * dalla pausa compresa: «Riprendi» rimette quelle visite da sé, `care-pauses.ts`).
  */
 export async function extendCareVisitsTx(
   tx: TransactionClient,
@@ -153,12 +188,15 @@ export async function extendCareVisitsTx(
   for (const link of subscription.slots) {
     if (isWeekday(link.slot.weekday)) slotByWeekday.set(link.slot.weekday, link.slot.id);
   }
+  const paused = (await pausedDays(tx, tenantId, [subscriptionId], { from, until })).get(
+    subscriptionId,
+  );
   const dates = careVisitDates({
     frequency: subscription.frequency,
     weekdays: [...slotByWeekday.keys()].sort((a, b) => a - b),
     from,
     until,
-  });
+  }).filter((date) => !paused?.has(toIsoDate(date)));
 
   const existing = await tx.careVisit.findMany({
     where: {
@@ -181,6 +219,7 @@ export async function extendCareVisitsTx(
     const avoid =
       (await busyDays(tx, tenantId, [subscriptionId], { from, until })).get(subscriptionId) ??
       new Set<string>();
+    for (const day of paused ?? []) avoid.add(day);
     const rows: Prisma.CareVisitCreateManyInput[] = [];
     for (const date of pending) {
       const preferredSlotId = slotByWeekday.get(dayOfWeek(date) as Weekday) ?? null;
@@ -292,6 +331,12 @@ export async function createCareDateVisitsTx(
     (await busyDays(tx, tenantId, [subscription.id], { from: today, until })).get(
       subscription.id,
     ) ?? new Set<string>();
+  // Nessuna visita va in un giorno di pausa (ADR-097): chi chiama ha già scartato le date in pausa.
+  for (const day of (await pausedDays(tx, tenantId, [subscription.id], { from: today, until })).get(
+    subscription.id,
+  ) ?? []) {
+    busy.add(day);
+  }
   // Una visita spostata da un blocco non va sul giorno di un'altra data scelta.
   const avoid = new Set([...busy, ...sorted.map((item) => toIsoDate(item.date))]);
   const existing = await tx.careVisit.findMany({
@@ -391,13 +436,20 @@ export async function cancelOpenVisitsTx(
   scope: WriteScope,
   where: Prisma.CareVisitWhereInput,
   reason: CareVisitCancelReason,
+  /** ADR-097: la pausa che le annulla (solo con il motivo `PAUSE`). */
+  extra: { readonly pauseId?: string } = {},
 ): Promise<number> {
   const result = await tx.careVisit.updateMany({
     where: {
       AND: [where, { tenantId: scopeTenantId(scope) }],
       status: { in: ['SCHEDULED', 'TO_RESCHEDULE'] },
     },
-    data: { status: 'CANCELLED', cancelReason: reason, closedById: scopeUserId(scope) },
+    data: {
+      status: 'CANCELLED',
+      cancelReason: reason,
+      closedById: scopeUserId(scope),
+      ...(extra.pauseId ? { pauseId: extra.pauseId } : {}),
+    },
   });
   return result.count;
 }
@@ -538,6 +590,15 @@ export async function applySlotChangeTx(
     });
     const bounds = new Map(contracts.map((contract) => [contract.id, contract]));
     const busy = await busyDays(tx, tenantId, subscriptionIds, { from: today, until: lastDay });
+    // ADR-097: nessuna visita si sposta in un giorno di pausa del suo contratto.
+    for (const [id, days] of await pausedDays(tx, tenantId, subscriptionIds, {
+      from: today,
+      until: lastDay,
+    })) {
+      const set = busy.get(id) ?? new Set<string>();
+      for (const day of days) set.add(day);
+      busy.set(id, set);
+    }
     for (const visit of plan.move) {
       const date = requiredParts(visit.scheduledDate ?? new Date(0));
       const contract = bounds.get(visit.subscriptionId);

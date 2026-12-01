@@ -282,6 +282,24 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   (`core/src/services/my-notifications.ts`, solo `ctx.membershipId`) o dal link firmato dell'email
   (`core/src/daily-summary-off.ts`: pagina `/avisos/[token]` e POST con un clic su
   `/api/avisos/[token]`, nel contesto della fioreria senza utente).
+  **La pausa dei contratti di Floral Care (ADR-097)** usa la stessa tabella delle pause delle
+  consegne (`CustomerSubscriptionPause`, un periodo con la ripresa esclusa): `pauseCareContract` e
+  `resumeCareContract` (`core/src/services/care-pauses.ts`, lock del contratto e poi delle fasce)
+  annullano le visite del calendario ancora da fare nei giorni di pausa con il motivo `PAUSE` e la
+  pausa che le ha annullate (`cancelOpenVisitsTx`, `CareVisit.pauseId` con il CHECK
+  `CareVisit_pause_check`); una visita extra in quei giorni ferma la pausa. «Riprendi» ricrea
+  proprio quelle visite dal giorno della ripresa (`restorePausedVisitsTx`: nel loro giorno e nella
+  loro fascia e con la loro versione del calendario, con i blocchi e i posti di `SlotBook`, una per
+  data del calendario) e, con un calendario che si ripete, rigenera i giorni che la pausa aveva
+  fatto saltare: `generatedUntil` torna al più tardi fra il giorno prima della ripresa e il punto
+  dove le visite c'erano già quando la pausa è nata (`careGeneratedUntil` sulla pausa); durante una
+  pausa il calendario non si cambia.
+  La chiave unica delle visite generate (`CareVisit_generation_key`) non conta le righe annullate
+  dalla pausa, così una data torna. I
+  giorni di pausa (`pausedDays` e `pausedOnTx` in `core/src/services/care-generation.ts`) entrano nei
+  giorni da evitare di `SlotBook` in ogni posto che si cerca (generazione, date a mano, spostamenti,
+  visite extra, blocchi con «Mover», fasce con meno posti, «Cambiar fecha»); il portale legge la
+  propria pausa con una policy `portal_read` sulla tabella.
   Vetrina e prodotto sono viste condivise (`components/public/storefront-view.tsx`) che ricevono i
   link (`publicStoreLinks` o `previewStoreLinks` di `lib/routes.ts`): l'«Anteprima» della fioreria
   (M1-2) usa le stesse letture (`readStoreHeaderTx`, `readStorefrontTx`, `readStoreItemTx`) nel

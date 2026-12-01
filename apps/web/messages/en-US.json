@@ -661,6 +661,13 @@
         "declined": "You said no to the new price. {shop} will get in touch with you.",
         "answeredAccepted": "Done! The new price applies from next month",
         "answeredDeclined": "We sent your answer to the florist"
+      },
+      "pause": {
+        "running": "Your visits are paused from {from} to {until}.",
+        "runningOpen": "Your visits are paused since {from}, until {shop} resumes them.",
+        "scheduled": "Your visits will be paused from {from} to {until}.",
+        "scheduledOpen": "Your visits will be paused from {from}, until {shop} resumes them.",
+        "hint": "There are no visits on those days and they aren't charged. To change anything, write to {shop}."
       }
     },
     "orderPage": {
@@ -1741,7 +1748,9 @@
       "delivery_change_withdrawn": "{actor} withdrew the change to subscription {number}",
       "delivery_change_accepted": "{actor} accepted the change to subscription {number}",
       "delivery_change_declined": "{actor} declined the change to subscription {number}",
-      "delivery_change_kept": "{actor} kept subscription {number} as it was"
+      "delivery_change_kept": "{actor} kept subscription {number} as it was",
+      "care_paused": "{actor} paused contract {number}",
+      "care_resumed": "{actor} resumed contract {number}"
     },
     "storefront_service": {
       "saved": "{actor} updated a service in the online store",
@@ -2538,6 +2547,13 @@
         "ENDED": "Subscription {number} ended",
         "byBuyerPaused": "The customer paused it from their account",
         "byBuyerResumed": "The customer resumed it from their account"
+      },
+      "careContract": {
+        "STARTED": "Floral Care contract {number} confirmed",
+        "PAUSED": "Floral Care contract {number} paused from {date}",
+        "RESUMED": "Floral Care contract {number} resumed: visits are back from {date}",
+        "PAUSE_CANCELLED": "Pause of Floral Care contract {number} cancelled",
+        "ENDED": "Floral Care contract {number} ended"
       }
     },
     "filters": {
@@ -5170,7 +5186,8 @@
       "restored": "Time slot restored",
       "moved": "{count, plural, one {# visit changed slot.} other {# visits changed slot.}}",
       "toReschedule": "{count, plural, one {# visit needs rescheduling.} other {# visits need rescheduling.}}",
-      "retimed": "{count, plural, one {# visit took the new time.} other {# visits took the new time.}}"
+      "retimed": "{count, plural, one {# visit took the new time.} other {# visits took the new time.}}",
+      "cancelledByBlock": "{count, plural, one {# visit falls on a closed day and was cancelled.} other {# visits fall on a closed day and were cancelled.}}"
     },
     "services": {
       "title": "Services",
@@ -5282,7 +5299,14 @@
       "date_after_end": "That date is after the contract's last day.",
       "custom_no_slots": "With hand-picked dates each date has its own time slot.",
       "booking_date_unavailable": "One of the dates has no place left: pick another.",
-      "booking_assistant_unavailable": "The shop no longer offers the Plant assistant: remove it to send your booking."
+      "booking_assistant_unavailable": "The shop no longer offers the Plant assistant: remove it to send your booking.",
+      "pause_past": "The pause starts today or later.",
+      "pause_too_far": "The pause starts within the next 12 months.",
+      "pause_after_end": "The contract has already ended by that day.",
+      "pause_after_visit": "There is already a visit done or in progress on that day or later: choose a later day.",
+      "pause_until_before_start": "The last day of the pause can’t be before the first.",
+      "pause_too_long": "A pause lasts at most 12 months (or leave it without an end date).",
+      "date_paused": "The contract is paused on that day: choose another day."
     },
     "conflict": {
       "not_configured": "Save your Floral Care rates first (Settings → Floral Care).",
@@ -5350,7 +5374,11 @@
       "draft_date_past": "One of the draft's dates has passed: change it before confirming.",
       "contract_not_custom": "This contract isn't on hand-picked dates.",
       "booking_assistant_unavailable": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
-      "booking_proposal_declined": "The customer didn't accept your proposal: propose another slot or decline the booking."
+      "booking_proposal_declined": "The customer didn't accept your proposal: propose another slot or decline the booking.",
+      "pause_exists": "This contract already has a pause: resume it or cancel that pause before adding another.",
+      "pause_none": "This contract has no current or scheduled pause.",
+      "pause_extra_visit": "There is an extra visit on the pause days: move or cancel it before pausing the contract.",
+      "pause_schedule": "This contract has a pause: resume it or cancel the pause before changing the schedule."
     },
     "contracts": {
       "title": "Floral Care",
@@ -5396,7 +5424,9 @@
       "priceDeclinedFilter": "Contracts whose customer said no to the new price.",
       "priceDeclinedClear": "See all",
       "packRequested": "Requests questions",
-      "packRequestedFilter": "Contracts whose customer requested plant assistant questions: approve or decline them in each contract."
+      "packRequestedFilter": "Contracts whose customer requested plant assistant questions: approve or decline them in each contract.",
+      "pauseRunning": "Paused",
+      "pauseScheduled": "Pause scheduled"
     },
     "contractStatus": {
       "DRAFT": "Draft",
@@ -5417,7 +5447,8 @@
       "SCHEDULE_CHANGE": "Schedule change",
       "CONTRACT_END": "Contract ended",
       "SHOP": "Removed by the shop",
-      "CUSTOMER": "Customer’s request"
+      "CUSTOMER": "Customer’s request",
+      "PAUSE": "Contract paused"
     },
     "contractForm": {
       "newTitle": "New Floral Care contract",
@@ -6011,7 +6042,8 @@
         "SCHEDULE_CHANGE": "schedule change",
         "CONTRACT_END": "contract ended",
         "NOT_DONE": "we couldn’t go",
-        "CUSTOMER": "the customer cancelled in time"
+        "CUSTOMER": "the customer cancelled in time",
+        "PAUSE": "contract paused"
       },
       "total": "Total",
       "paid": "Paid",
@@ -6501,7 +6533,42 @@
       "addDatesBody": "The visits are created when you save, each in its time slot. A day with a full or blocked slot can't be added.",
       "addDatesNotice": "This changes what the customer pays: tell them first.",
       "addDatesSubmit": "Add dates",
-      "added": "{count, plural, one {# visit added.} other {# visits added.}}"
+      "added": "{count, plural, one {# visit added.} other {# visits added.}}",
+      "paused": "The contract is paused on that day: choose another day."
+    },
+    "pause": {
+      "open": "Pause contract",
+      "title": "Pause the contract",
+      "body": "There are no visits on pause days and they are not charged. The contract stays active and its end date doesn't change.",
+      "from": "From",
+      "until": "Until (included)",
+      "untilHint": "Leave it empty to pause it until you resume it.",
+      "skipped": "{count, plural, one {# scheduled visit is cancelled} other {# scheduled visits are cancelled}}: they are not charged.",
+      "noneSkipped": "No scheduled visits on those days.",
+      "submit": "Pause",
+      "paused": "{count, plural, =0 {Contract paused.} one {Contract paused: # visit cancelled.} other {Contract paused: # visits cancelled.}}",
+      "resumed": "{count, plural, =0 {Contract resumed.} one {Contract resumed: # visit scheduled again.} other {Contract resumed: # visits scheduled again.}}",
+      "cancelled": "{count, plural, =0 {Pause cancelled.} one {Pause cancelled: # visit scheduled again.} other {Pause cancelled: # visits scheduled again.}}",
+      "resume": {
+        "open": "Resume",
+        "title": "Resume the contract?",
+        "body": "The pause ends today: visits come back from today under the contract's rules.",
+        "submit": "Resume"
+      },
+      "cancel": {
+        "open": "Cancel the pause",
+        "title": "Cancel the pause?",
+        "body": "The pause won't start: the visits on those days come back under the contract's rules.",
+        "submit": "Cancel the pause"
+      },
+      "banner": {
+        "running": "Paused from {from} to {until}.",
+        "runningOpen": "Paused since {from}, until you resume it.",
+        "scheduled": "Pause scheduled from {from} to {until}.",
+        "scheduledOpen": "Pause scheduled from {from}, until you resume it.",
+        "hint": "No visits on pause days: they are not charged."
+      },
+      "extras": "{count, plural, one {There is # extra visit on those days: move or cancel it before pausing.} other {There are # extra visits on those days: move or cancel them before pausing.}}"
     }
   },
   "letterhead": {

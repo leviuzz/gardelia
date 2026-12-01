@@ -134,6 +134,8 @@ describe('cargos: visita dovuta', () => {
     expect(careCreditReason({ status: 'CANCELLED', cancelReason: 'CONTRACT_END' })).toBe(
       'CONTRACT_END',
     );
+    // ADR-097: la visita annullata dalla pausa torna con il suo motivo, non «tolta dalla fioreria».
+    expect(careCreditReason({ status: 'CANCELLED', cancelReason: 'PAUSE' })).toBe('PAUSE');
   });
 });
 

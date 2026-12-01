@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   FileText,
   Leaf,
+  Pause,
   Pencil,
   Plus,
   Sprout,
@@ -51,8 +52,10 @@ import { CarePriceChangePanel } from '@/components/care/price-change-panel';
 import {
   CareDetailsDialog,
   CareEndDialog,
+  CarePauseDialog,
   CarePlantDialog,
   CareRepriceDialog,
+  CareResumeDialog,
   CareScheduleDialog,
   CareAddDatesDialog,
 } from '@/components/care/contract-forms';
@@ -80,8 +83,10 @@ import {
   discardCareContractAction,
   endCareContractAction,
   keepCarePriceAction,
+  pauseCareContractAction,
   removeCarePlantAction,
   repriceCareContractAction,
+  resumeCareContractAction,
   sendCarePriceChangeAction,
   updateCareContractDetailsAction,
   updateCarePlantAction,
@@ -459,6 +464,32 @@ export default async function CareContractPage({
           </AlertDescription>
         </Alert>
       ) : null}
+      {/* ADR-097: la pausa in corso o in programma (le visite di quei giorni non ci sono). */}
+      {contract.pause ? (
+        <Alert variant="info" data-testid="care-contract-pause">
+          <Pause aria-hidden="true" />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {t(
+                `care.pause.banner.${contract.pause.running ? 'running' : 'scheduled'}${
+                  contract.pause.lastDay ? '' : 'Open'
+                }`,
+                {
+                  from: longDay(contract.pause.startDate),
+                  until: contract.pause.lastDay ? longDay(contract.pause.lastDay) : '',
+                },
+              )}{' '}
+              {t('care.pause.banner.hint')}
+            </span>
+            {contract.canResume ? (
+              <CareResumeDialog
+                action={resumeCareContractAction.bind(null, slug, contract.id)}
+                running={contract.pause.running}
+              />
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {canWrite && isDraft ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -504,19 +535,22 @@ export default async function CareContractPage({
       ) : null}
       {canWrite && isActive && form && options && contract.frequency ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <CareScheduleDialog
-            action={changeCareScheduleAction.bind(null, slug, contract.id)}
-            frequencies={form.frequencies}
-            slots={options.slots}
-            start={{ min: form.startMin, max: form.startMax }}
-            upcomingVisits={contract.upcomingCount}
-            defaults={{
-              frequency: contract.frequency,
-              slotIds: contract.slots.filter((slot) => slot.active).map((slot) => slot.id),
-              seats: String(contract.seats),
-              startDate: toIsoDate(addDays(today, 1)),
-            }}
-          />
+          {/* ADR-097: durante una pausa (in corso o in programma) il calendario non si cambia. */}
+          {contract.pause ? null : (
+            <CareScheduleDialog
+              action={changeCareScheduleAction.bind(null, slug, contract.id)}
+              frequencies={form.frequencies}
+              slots={options.slots}
+              start={{ min: form.startMin, max: form.startMax }}
+              upcomingVisits={contract.upcomingCount}
+              defaults={{
+                frequency: contract.frequency,
+                slotIds: contract.slots.filter((slot) => slot.active).map((slot) => slot.id),
+                seats: String(contract.seats),
+                startDate: toIsoDate(addDays(today, 1)),
+              }}
+            />
+          )}
           {contract.canAddDates ? (
             <CareAddDatesDialog
               action={addCareContractDatesAction.bind(null, slug, contract.id)}
@@ -565,6 +599,12 @@ export default async function CareContractPage({
               <FileText />
               {t('care.extra.quoteButton')}
             </ActionButton>
+          ) : null}
+          {contract.pauseForm ? (
+            <CarePauseDialog
+              action={pauseCareContractAction.bind(null, slug, contract.id)}
+              form={contract.pauseForm}
+            />
           ) : null}
           <CareEndDialog
             action={endCareContractAction.bind(null, slug, contract.id)}

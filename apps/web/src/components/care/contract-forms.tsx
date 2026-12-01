@@ -1,6 +1,14 @@
 'use client';
 
-import { CalendarPlus, CalendarRange, CircleStop, Pencil, RefreshCw } from 'lucide-react';
+import {
+  CalendarPlus,
+  CalendarRange,
+  CirclePause,
+  CirclePlay,
+  CircleStop,
+  Pencil,
+  RefreshCw,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import {
@@ -1131,6 +1139,139 @@ export function CareEndDialog({
             <SubmitButton variant="destructive" className="w-full sm:w-auto">
               {t('submit')}
             </SubmitButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * ADR-097 «Metti in pausa»: dal giorno scelto (da `min`), fino a un giorno compreso o, lasciato
+ * vuoto, finché la fioreria non la riprende. Il dialogo conta le visite in programma che saltano
+ * (`visitDates`) e avvisa delle visite extra in quei giorni (`extraDates`), che fermano la pausa;
+ * il server ricontrolla tutto.
+ */
+export function CarePauseDialog({
+  action,
+  form,
+}: {
+  readonly action: Action;
+  readonly form: {
+    readonly min: string;
+    readonly max: string;
+    readonly visitDates: readonly string[];
+    readonly extraDates: readonly string[];
+  };
+}) {
+  const t = useTranslations('care.pause');
+  const tc = useTranslations('common');
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(form.min);
+  const [until, setUntil] = useState('');
+  const [state, formAction] = useToastActionState(action, () => setOpen(false));
+  const err = (field: string) => fieldError(state, field);
+  const inPause = (day: string) => start !== '' && day >= start && (until === '' || day <= until);
+  const skipped = form.visitDates.filter(inPause).length;
+  const extras = form.extraDates.filter(inPause).length;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" className="w-full sm:w-auto">
+          <CirclePause />
+          {t('open')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent closeLabel={tc('close')}>
+        <DialogHeader>
+          <DialogTitle>{t('title')}</DialogTitle>
+          <DialogDescription>{t('body')}</DialogDescription>
+        </DialogHeader>
+        <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-4">
+          <Field id="pause-start" label={t('from')} error={err('startDate')} required>
+            <Input
+              {...controlProps('pause-start', err('startDate'))}
+              type="date"
+              name="startDate"
+              min={form.min}
+              max={form.max}
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+              required
+            />
+          </Field>
+          <Field id="pause-until" label={t('until')} error={err('untilDate')} hint={t('untilHint')}>
+            <Input
+              {...controlProps('pause-until', err('untilDate'), true)}
+              type="date"
+              name="untilDate"
+              min={start || form.min}
+              value={until}
+              onChange={(event) => setUntil(event.target.value)}
+            />
+          </Field>
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {skipped > 0 ? t('skipped', { count: skipped }) : t('noneSkipped')}
+          </p>
+          {extras > 0 ? (
+            <p className="text-sm text-warning" role="alert" data-testid="care-pause-extras">
+              {t('extras', { count: extras })}
+            </p>
+          ) : null}
+          <CustomerNoticeCheckbox id="pause-notice" error={err('customerNotified')} />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {tc('cancel')}
+              </Button>
+            </DialogClose>
+            <SubmitButton className="w-full sm:w-auto">{t('submit')}</SubmitButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * ADR-097 «Riprendi» (pausa in corso: le visite tornano da oggi) o «Annulla la pausa» (in
+ * programma: la pausa non comincia). Sempre con «Sì, ho avvisato il cliente».
+ */
+export function CareResumeDialog({
+  action,
+  running,
+}: {
+  readonly action: Action;
+  readonly running: boolean;
+}) {
+  const t = useTranslations('care.pause');
+  const tc = useTranslations('common');
+  const [open, setOpen] = useState(false);
+  const [state, formAction] = useToastActionState(action, () => setOpen(false));
+  const err = (field: string) => fieldError(state, field);
+  const key = running ? 'resume' : 'cancel';
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" className="w-full sm:w-auto">
+          <CirclePlay />
+          {t(`${key}.open`)}
+        </Button>
+      </DialogTrigger>
+      <DialogContent closeLabel={tc('close')}>
+        <DialogHeader>
+          <DialogTitle>{t(`${key}.title`)}</DialogTitle>
+          <DialogDescription>{t(`${key}.body`)}</DialogDescription>
+        </DialogHeader>
+        <form action={formAction} onSubmit={preserveOnSubmit(formAction)} className="grid gap-4">
+          <CustomerNoticeCheckbox id="resume-notice" error={err('customerNotified')} />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {tc('cancel')}
+              </Button>
+            </DialogClose>
+            <SubmitButton className="w-full sm:w-auto">{t(`${key}.submit`)}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>

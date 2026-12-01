@@ -11,12 +11,14 @@
 import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   CUSTOMER_TIMELINE_ORDER_STATUSES,
+  compareDates,
   formatCareChargeNumber,
   formatSubscriptionNumber,
   customerTimelineLimit,
   formatOrderNumber,
   formatQuoteNumber,
   isUuid,
+  todayInTimeZone,
   type CarePaymentKind,
   type DeliverySubscriptionEndReason,
   type FulfillmentMode,
@@ -27,6 +29,7 @@ import {
   type QuoteStatus,
 } from '@floral/domain';
 import { notFound } from '../audit';
+import { dateToParts } from './quote-internals';
 import { hasPermission, requirePermission } from '../authorization';
 import { getEntitlements } from './billing';
 import type { TenantContext } from '../context';
@@ -126,7 +129,23 @@ export type CustomerTimelineEvent =
       readonly date: string | null;
       /** ENDED: perché è finito. */
       readonly endReason: DeliverySubscriptionEndReason | null;
+    })
+  | (TimelineBase & {
+      /**
+       * ADR-097 (V1 riga 4): un contratto di Floral Care confermato, messo in pausa, ripreso (o con
+       * la pausa annullata prima di cominciare) e terminato.
+       */
+      readonly kind: 'care_contract';
+      readonly subscriptionId: string;
+      readonly number: string;
+      readonly event: CareContractTimelineEvent;
+      /** PAUSED: il primo giorno di pausa; RESUMED: il giorno in cui tornano le visite. */
+      readonly date: string | null;
     });
+
+/** Gli eventi di un contratto di Floral Care nella cronologia (ADR-097). */
+export type CareContractTimelineEvent =
+  'STARTED' | 'PAUSED' | 'RESUMED' | 'PAUSE_CANCELLED' | 'ENDED';
 
 /** Gli eventi di un abbonamento di consegne nella cronologia (M7-2). */
 export type DeliverySubscriptionTimelineEvent =
@@ -329,8 +348,10 @@ export async function getCustomerTimeline(
       });
     }
 
+    // Floral Care nel piano: una lettura sola per le visite e per i contratti.
+    const careInPlan = canCare && (await getEntitlements(ctx, tx)).floralCare;
     // Visite di Floral Care chiuse (ADR-078): per chi vede i contratti, se la fioreria ha il piano.
-    if (canCare && (await getEntitlements(ctx, tx)).floralCare) {
+    if (careInPlan) {
       const visits = await tx.careVisit.findMany({
         where: {
           tenantId,
@@ -360,6 +381,13 @@ export async function getCustomerTimeline(
           status: visit.status === 'DONE' ? 'DONE' : 'NOT_DONE',
         });
       }
+    }
+
+    // ADR-097: inizio, pause e fine dei contratti di Floral Care, come le visite.
+    if (careInPlan) {
+      collected.push(
+        ...(await careContractEventsTx(tx, tenantId, customerId, limit, ctx.timezone)),
+      );
     }
 
     // M7-2: gli abbonamenti «Fiori ogni settimana», per chi vede gli abbonamenti (anche senza il
@@ -431,6 +459,101 @@ export async function getCustomerTimeline(
   // Dal più recente; a parità d'istante, l'ordine d'inserimento resta (sort stabile).
   const sorted = [...events].sort((a, b) => b.at.getTime() - a.at.getTime());
   return { events: sorted.slice(0, limit), hasMore: sorted.length > limit, limit };
+}
+
+/**
+ * Gli eventi dei contratti di Floral Care del cliente (ADR-097): la conferma e la fine dal
+ * contratto (non le bozze), la pausa e la ripresa dalle pause. Ogni fonte dà al massimo `limit`
+ * eventi.
+ */
+async function careContractEventsTx(
+  tx: TransactionClient,
+  tenantId: string,
+  customerId: string,
+  limit: number,
+  timeZone: string,
+): Promise<CustomerTimelineEvent[]> {
+  const events: CustomerTimelineEvent[] = [];
+  const base = (
+    id: string,
+    at: Date,
+    subscription: { readonly id: string; readonly number: number },
+    event: CareContractTimelineEvent,
+    date: Date | null = null,
+  ): CustomerTimelineEvent => ({
+    kind: 'care_contract',
+    id,
+    at,
+    subscriptionId: subscription.id,
+    number: formatSubscriptionNumber(subscription.number),
+    event,
+    date: date ? date.toISOString().slice(0, 10) : null,
+  });
+  const ofCustomer = { tenantId, customerId, kind: 'CARE' as const };
+
+  const started = await tx.customerSubscription.findMany({
+    where: { ...ofCustomer, confirmedAt: { not: null } },
+    select: { id: true, number: true, confirmedAt: true },
+    orderBy: [{ confirmedAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const row of started) {
+    if (!row.confirmedAt) continue;
+    events.push(base(`care-contract:${row.id}`, row.confirmedAt, row, 'STARTED'));
+  }
+  const ended = await tx.customerSubscription.findMany({
+    where: { ...ofCustomer, status: 'ENDED', endedAt: { not: null } },
+    select: { id: true, number: true, endedAt: true },
+    orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const row of ended) {
+    if (!row.endedAt) continue;
+    events.push(base(`care-contract-end:${row.id}`, row.endedAt, row, 'ENDED'));
+  }
+
+  const subscription = { select: { id: true, number: true } } as const;
+  const pauses = await tx.customerSubscriptionPause.findMany({
+    where: { tenantId, subscription: ofCustomer },
+    select: { id: true, startDate: true, createdAt: true, subscription },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const pause of pauses) {
+    events.push(
+      base(
+        `care-pause:${pause.id}`,
+        pause.createdAt,
+        pause.subscription,
+        'PAUSED',
+        pause.startDate,
+      ),
+    );
+  }
+  const resumed = await tx.customerSubscriptionPause.findMany({
+    where: { tenantId, endedAt: { not: null }, subscription: ofCustomer },
+    select: { id: true, startDate: true, resumeDate: true, endedAt: true, subscription },
+    orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  for (const pause of resumed) {
+    if (!pause.endedAt) continue;
+    // Tolta prima del suo primo giorno (nel giorno della fioreria) = annullata, come dice il
+    // servizio a chi la toglie (`resumeCareContract`); se no ripresa, con il giorno in cui tornano
+    // le visite.
+    const cancelled =
+      compareDates(todayInTimeZone(timeZone, pause.endedAt), dateToParts(pause.startDate)!) < 0;
+    events.push(
+      base(
+        `care-resume:${pause.id}`,
+        pause.endedAt,
+        pause.subscription,
+        cancelled ? 'PAUSE_CANCELLED' : 'RESUMED',
+        cancelled ? null : pause.resumeDate,
+      ),
+    );
+  }
+  return events;
 }
 
 /**

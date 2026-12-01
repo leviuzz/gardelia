@@ -1771,7 +1771,45 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — sul ramo di lavoro
+### Pausa dei contratti di Floral Care (30/11, ADR-097) — sul ramo di lavoro
+
+- **Perché:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): la pausa dei contratti di Floral Care (spec
+  SUB-01 P0) e l'inizio e la fine dei contratti nella cronologia del cliente.
+- **Il fiorista (it-IT):** nella pagina del contratto «Metti in pausa» (dal giorno scelto, fino a un
+  giorno compreso o finché non lo riprende; il dialogo dice quante visite saltano; «Sì, ho avvisato
+  il cliente»), l'avviso della pausa con «Riprendi» o «Annulla la pausa»; i segni «In pausa» e
+  «Pausa in programma» nell'elenco e nella scheda del cliente; nei giorni di pausa nessuna visita
+  (spostare, visita extra, «Aggiungi date», blocchi, fasce con meno posti); la cronologia del cliente
+  con conferma, pausa, ripresa e fine dei contratti.
+- **Il cliente (es-MX):** in Mi Floral Care «Tus visitas están en pausa del … al …»; «Cambiar fecha»
+  non propone i giorni di pausa.
+- **Sotto:** migrazioni `care_pause_enum` (`PAUSE` fra i motivi di annullamento e di credito) e
+  `care_pauses` (la chiave delle visite generate senza le righe della pausa, `portal_read` sulla
+  tabella delle pause), poi `care_pause_visits` e `care_pause_generated` dalla revisione (la pausa
+  su ogni visita che ha annullato, e fin dove le visite c'erano già quando è nata); il dominio `floral-care-pause.ts`; i servizi `care-pauses.ts` con i giorni
+  di pausa evitati in ogni posto che cerca un giorno; `floral_care_pausas.csv` nell'esportazione.
+  Commit `7f0c5ca` (dominio), `7d38a64` (migrazioni), `dd7ceaa` (servizi e
+  `care-pause.test.ts`), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px),
+  poi i documenti (ADR-097, V1_SCOPE righe 4 e 9, FLORAL_CARE_PLAN, ARCHITECTURE, CLAUDE.md §4.3).
+- **Revisione (30/11, `/code-review xhigh` e l'elenco fisso):** 9 punti (4 importanti, 5 minori),
+  tutti corretti con un test ciascuno (in ADR-097). I più importanti: «Riprendi» ora rimette solo
+  le visite annullate da quella pausa, nel giorno e nella fascia dove erano (una nuova migrazione,
+  `care_pause_visits`, lega ogni visita annullata alla sua pausa), così niente visite doppie con le
+  date scelte a mano e nessuna visita spostata persa; una visita extra nei giorni di pausa ferma la
+  pausa (il dialogo lo dice); durante una pausa il calendario non si cambia («Cambia calendario»
+  non c'è). Poi: una fine prima di una pausa in programma la toglie, le visite tornate in un giorno
+  chiuso si contano nel messaggio, la cronologia dice «ripresa» per una pausa da oggi ripresa oggi.
+  Dal ripasso con l'elenco fisso un decimo punto: una pausa dopo un cambio di calendario che parte
+  più avanti creava alla ripresa le visite del calendario nuovo prima del suo giorno; ora la pausa
+  ricorda fin dove le visite c'erano già (migrazione `care_pause_generated`) e ogni visita torna con
+  la sua versione. Test: `care-pause.test.ts` 20 (9 nuovi, con la prova di mutazione sui più
+  delicati), i testi della pausa nelle tre lingue in `care-pause-texts.test.ts`.
+- **PROPOSTO e DA VALIDARE:** in ADR-097 (niente di nuovo da validare).
+- **Prossimo:** i controlli completi ed E2E completo, CI, staging, la nota del rilascio e il recap
+  al founder; poi il piano di dettaglio del blocco dopo (Diseñador: vasi e misura nel boceto, foto
+  di copertina, storico delle immagini).
+
+### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — su staging
 
 - **Perché:** il passo 7 di `docs/V1_SCOPE.md` §5 («Impostazioni della fioreria ed email ai clienti
   e al team»); restavano le due voci della riga 13: il preventivo per email al cliente (prima solo
@@ -1806,9 +1844,20 @@ SKIPPED` e la RLS, `app_daily_summaries_due` con l'ordine che cambia ogni giorno
   giorno (una fioreria che il giro non raggiunge salta quel giorno); `DailySummaryEmail` senza
   pulizia; il link del preventivo allungato solo dall'email.
 - **PROPOSTO e DA VALIDARE:** in ADR-096 (niente di nuovo da validare).
-- **Prossimo:** la revisione di tutto il blocco (`/code-review xhigh` e l'elenco fisso), le
-  correzioni con un test ciascuna, i controlli completi ed E2E completo, CI, staging, la nota del
-  rilascio e il recap al founder.
+- **Revisione del blocco** (`/code-review xhigh` e l'elenco fisso): 11 punti, tutti corretti con un
+  test ciascuno (ADR-096, «Revisione del blocco»). I più importanti: una bozza con «Valido fino al»
+  già passato non si invia più; un riassunto fallito si riprova subito nello stesso giro; la
+  giornata si legge tutta (prima con dei tetti) e le date speciali si filtrano nel database; il link
+  dell'email vale come uno nuovo; un errore dopo l'invio non fa più dire «non partita» a un'email
+  arrivata; l'accettazione dal link resta anche se l'email alla fioreria non si prepara; l'email di
+  un preventivo settimanale ha il subtotale e la consegna. Commit `44593b5` (preventivi) e `819b2f1`
+  (riassunto).
+- **Controlli della chiusura:** lint, formato, tipi, 2215 test, migrazioni uguali allo schema,
+  build; E2E completo in locale 144 su 144. CI run 430 verde su `819b2f1`, E2E compreso.
+- **Staging:** merge `69d2f57` su `staging` (autore il founder, ADR-041), CI run 431 verde. La
+  migrazione `quote_email_daily_summary` la applica il deploy di Vercel; nessuna variabile nuova.
+- **Prossimo:** la pausa dei contratti di Floral Care (V1 righe 4 e 9), con il suo piano di
+  dettaglio (ADR-097).
 
 ### Marketplace M7-2 «Cambi, pausa e numeri» (30/11, ADR-095) — su staging
 

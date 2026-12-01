@@ -420,6 +420,7 @@ export * from './services/delivery-settings';
 // restano dentro il pacchetto.
 export * from './services/care-settings';
 export * from './services/care-contracts';
+export * from './services/care-pauses';
 export {
   countDeclinedCarePriceChanges,
   keepCarePriceAfterDecline,

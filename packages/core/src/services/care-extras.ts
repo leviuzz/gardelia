@@ -46,6 +46,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { requireEntitlement } from './billing';
 import { openSlotBook } from './care-booking';
 import { checkCareFollowUpOpenTx, resolveCareFollowUpTx } from './care-follow-ups';
+import { pausedDays, pausedOnTx } from './care-generation';
 import {
   dbDate,
   earlierDate,
@@ -197,7 +198,13 @@ export async function getCareExtraVisitOptions(
         { from: window.first, until },
         { lock: false },
       );
+      // ADR-097: niente visite extra nei giorni di pausa del contratto.
+      const paused =
+        (await pausedDays(tx, ctx.tenantId, [contract.id], { from: window.first, until })).get(
+          contract.id,
+        ) ?? new Set<string>();
       for (let day = window.first; compareDates(day, until) <= 0; day = addDays(day, 1)) {
+        if (paused.has(toIsoDate(day))) continue;
         for (const slot of book.activeSlots()) {
           if (slot.weekday !== dayOfWeek(day)) continue;
           const free = book.free(slot.id, day);
@@ -290,6 +297,9 @@ export async function createCareExtraVisit(
       compareDates(placement.date, window.last) > 0
     ) {
       throw new ValidationError({ date: 'care_move_out_of_range' });
+    }
+    if (await pausedOnTx(tx, ctx.tenantId, contract.id, placement.date)) {
+      throw new ValidationError({ date: 'care_date_paused' });
     }
     let target: { slotId: string | null; startMinutes: number; endMinutes: number };
     if (placement.placement === 'SLOT') {

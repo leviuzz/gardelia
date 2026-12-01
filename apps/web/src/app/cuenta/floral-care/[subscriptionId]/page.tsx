@@ -6,6 +6,7 @@ import {
   Clock,
   Leaf,
   Mail,
+  Pause,
   Phone,
 } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -132,6 +133,25 @@ export default async function MyCareContractPage({
               end: day(contract.endDate, true),
               deleteOn: day(contract.photosDeleteOn, true),
             })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {/* ADR-097: la pausa delle visite messa dalla fioreria. */}
+      {contract.pause ? (
+        <Alert variant="info" data-testid="my-care-pause">
+          <Pause aria-hidden="true" />
+          <AlertDescription>
+            {t(
+              `account.care.pause.${contract.pause.running ? 'running' : 'scheduled'}${
+                contract.pause.lastDay ? '' : 'Open'
+              }`,
+              {
+                from: day(contract.pause.startDate, true),
+                until: contract.pause.lastDay ? day(contract.pause.lastDay, true) : '',
+                shop: contract.shop.name,
+              },
+            )}{' '}
+            {t('account.care.pause.hint', { shop: contract.shop.name })}
           </AlertDescription>
         </Alert>
       ) : null}

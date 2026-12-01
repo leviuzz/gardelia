@@ -14,11 +14,13 @@ export interface CareDateSlotOption {
   readonly available: boolean;
 }
 
-/** Il giorno guardato: le sue fasce, se è chiuso, se il contratto lo ha già. */
+/** Il giorno guardato: le sue fasce, se è chiuso, se il contratto lo ha già o è in pausa. */
 export interface CareDayLookup {
   readonly slots: readonly CareDateSlotOption[];
   readonly closed: boolean;
   readonly used: boolean;
+  /** ADR-097: quel giorno il contratto è in pausa (solo «Aggiungi date»). */
+  readonly paused?: boolean;
 }
 
 /** Una data scelta, con l'orario della sua fascia da mostrare. */
@@ -38,7 +40,9 @@ export async function fetchCareDay(url: string): Promise<CareDayLookup | null> {
   const response = await fetch(url, { cache: 'no-store' });
   if (!response.ok) return null;
   const data = (await response.json()) as CareDayLookup | null;
-  return data ? { slots: data.slots, closed: data.closed, used: data.used } : null;
+  return data
+    ? { slots: data.slots, closed: data.closed, used: data.used, paused: data.paused ?? false }
+    : null;
 }
 
 /**
@@ -113,7 +117,13 @@ export function CareDatesField({
   const already = day !== '' && dates.some((item) => item.date === day);
   const full = dates.length >= limit;
   const chosenSlot = found?.slots.find((slot) => slot.id === slotId) ?? null;
-  const canAdd = chosenSlot !== null && chosenSlot.available && !already && !full && !found?.used;
+  const canAdd =
+    chosenSlot !== null &&
+    chosenSlot.available &&
+    !already &&
+    !full &&
+    !found?.used &&
+    !found?.paused;
   const add = () => {
     if (!canAdd || !chosenSlot) return;
     setDates((list) =>
@@ -169,6 +179,7 @@ export function CareDatesField({
             <legend className="text-sm font-medium">{t('slots')}</legend>
             {found.closed ? <p className="text-sm text-warning">{t('closed')}</p> : null}
             {found.used ? <p className="text-sm text-warning">{t('used')}</p> : null}
+            {found.paused ? <p className="text-sm text-warning">{t('paused')}</p> : null}
             {found.slots.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('noSlots')}</p>
             ) : (

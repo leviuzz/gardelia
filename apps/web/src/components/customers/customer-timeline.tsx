@@ -51,6 +51,11 @@ function EventIcon({ event }: { readonly event: CustomerTimelineEvent }) {
       if (event.event === 'RESUMED') return <Play />;
       if (event.event === 'ENDED') return <Ban />;
       return <Repeat />;
+    case 'care_contract':
+      if (event.event === 'PAUSED') return <Pause />;
+      if (event.event === 'RESUMED' || event.event === 'PAUSE_CANCELLED') return <Play />;
+      if (event.event === 'ENDED') return <Ban />;
+      return <Sprout />;
   }
 }
 
@@ -213,6 +218,21 @@ export async function CustomerTimeline({
                   ? t('customers.timeline.subscription.byBuyerResumed')
                   : null,
           href: routes.orders.subscription(event.subscriptionId),
+        };
+      case 'care_contract':
+        return {
+          text: t(`customers.timeline.careContract.${event.event}`, {
+            number: event.number,
+            date: event.date
+              ? format.dateTime(new Date(`${event.date}T12:00:00Z`), {
+                  day: 'numeric',
+                  month: 'long',
+                  timeZone: 'UTC',
+                })
+              : '',
+          }),
+          detail: null,
+          href: routes.subscriptions.detail(event.subscriptionId),
         };
     }
   }

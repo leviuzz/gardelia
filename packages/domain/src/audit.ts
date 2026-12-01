@@ -403,6 +403,12 @@ export const AUDIT_ACTIONS = {
   deliverySubscriptionChangeAccepted: 'customer_subscription.delivery_change_accepted',
   deliverySubscriptionChangeDeclined: 'customer_subscription.delivery_change_declined',
   deliverySubscriptionChangeKept: 'customer_subscription.delivery_change_kept',
+  /**
+   * ADR-097: la pausa di un contratto di Floral Care, messa dalla fioreria; ripresa o annullata
+   * prima di cominciare. Giorni e numero di visite annullate o tornate: mai testi.
+   */
+  carePaused: 'customer_subscription.care_paused',
+  careResumed: 'customer_subscription.care_resumed',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

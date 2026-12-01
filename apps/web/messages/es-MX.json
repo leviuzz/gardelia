@@ -661,6 +661,13 @@
         "declined": "Dijiste que no al precio nuevo. {shop} se pondrá en contacto contigo.",
         "answeredAccepted": "¡Listo! El precio nuevo vale desde el mes siguiente",
         "answeredDeclined": "Enviamos tu respuesta a la florería"
+      },
+      "pause": {
+        "running": "Tus visitas están en pausa del {from} al {until}.",
+        "runningOpen": "Tus visitas están en pausa desde el {from}, hasta que {shop} las reanude.",
+        "scheduled": "Tus visitas estarán en pausa del {from} al {until}.",
+        "scheduledOpen": "Tus visitas estarán en pausa desde el {from}, hasta que {shop} las reanude.",
+        "hint": "Esos días no hay visitas ni se cobran. Si quieres cambiar algo, escríbele a {shop}."
       }
     },
     "orderPage": {
@@ -1741,7 +1748,9 @@
       "delivery_change_withdrawn": "{actor} retiró el cambio de la suscripción {number}",
       "delivery_change_accepted": "{actor} aceptó el cambio de la suscripción {number}",
       "delivery_change_declined": "{actor} dijo que no al cambio de la suscripción {number}",
-      "delivery_change_kept": "{actor} dejó la suscripción {number} como estaba"
+      "delivery_change_kept": "{actor} dejó la suscripción {number} como estaba",
+      "care_paused": "{actor} pausó el contrato {number}",
+      "care_resumed": "{actor} reanudó el contrato {number}"
     },
     "storefront_service": {
       "saved": "{actor} actualizó un servicio de la tienda en línea",
@@ -2538,6 +2547,13 @@
         "ENDED": "Suscripción {number} terminada",
         "byBuyerPaused": "La pausó el cliente desde su cuenta",
         "byBuyerResumed": "La reanudó el cliente desde su cuenta"
+      },
+      "careContract": {
+        "STARTED": "Contrato de Floral Care {number} confirmado",
+        "PAUSED": "Contrato de Floral Care {number} en pausa desde el {date}",
+        "RESUMED": "Contrato de Floral Care {number} reanudado: las visitas vuelven el {date}",
+        "PAUSE_CANCELLED": "Se canceló la pausa del contrato de Floral Care {number}",
+        "ENDED": "Contrato de Floral Care {number} terminado"
       }
     },
     "filters": {
@@ -5170,7 +5186,8 @@
       "restored": "Horario reactivado",
       "moved": "{count, plural, one {# visita cambió de horario.} other {# visitas cambiaron de horario.}}",
       "toReschedule": "{count, plural, one {# visita quedó por reprogramar.} other {# visitas quedaron por reprogramar.}}",
-      "retimed": "{count, plural, one {# visita tomó la nueva hora.} other {# visitas tomaron la nueva hora.}}"
+      "retimed": "{count, plural, one {# visita tomó la nueva hora.} other {# visitas tomaron la nueva hora.}}",
+      "cancelledByBlock": "{count, plural, one {# visita cae en un día cerrado y se canceló.} other {# visitas caen en un día cerrado y se cancelaron.}}"
     },
     "services": {
       "title": "Servicios",
@@ -5282,7 +5299,14 @@
       "date_after_end": "Esa fecha es después del último día del contrato.",
       "custom_no_slots": "Con fechas elegidas cada fecha lleva su horario.",
       "booking_date_unavailable": "Una de las fechas ya no tiene lugar: elige otra.",
-      "booking_assistant_unavailable": "La florería ya no ofrece el Asistente de plantas: quítalo para enviar tu reserva."
+      "booking_assistant_unavailable": "La florería ya no ofrece el Asistente de plantas: quítalo para enviar tu reserva.",
+      "pause_past": "La pausa empieza hoy o después.",
+      "pause_too_far": "La pausa empieza dentro de los próximos 12 meses.",
+      "pause_after_end": "Ese día el contrato ya terminó.",
+      "pause_after_visit": "Ya hay una visita hecha o en curso ese día o después: elige un día posterior.",
+      "pause_until_before_start": "El último día de la pausa no puede ser antes del primero.",
+      "pause_too_long": "Una pausa dura como máximo 12 meses (o déjala sin fecha de fin).",
+      "date_paused": "Ese día el contrato está en pausa: elige otro día."
     },
     "conflict": {
       "not_configured": "Primero guarda tus tarifas de Floral Care (Ajustes → Floral Care).",
@@ -5350,7 +5374,11 @@
       "draft_date_past": "Una de las fechas del borrador ya pasó: cámbiala antes de confirmar.",
       "contract_not_custom": "Este contrato no es de fechas elegidas.",
       "booking_assistant_unavailable": "El cliente eligió el Asistente de plantas, pero ya no lo ofreces: propón el horario para que vea las condiciones de hoy, o vuelve a ofrecerlo en Ajustes → Floral Care.",
-      "booking_proposal_declined": "El cliente no aceptó tu propuesta: propón otro horario o rechaza la reserva."
+      "booking_proposal_declined": "El cliente no aceptó tu propuesta: propón otro horario o rechaza la reserva.",
+      "pause_exists": "Este contrato ya tiene una pausa: reanúdalo o cancela esa pausa antes de poner otra.",
+      "pause_none": "Este contrato no tiene una pausa en curso ni programada.",
+      "pause_extra_visit": "Hay una visita extra en los días de la pausa: muévela o cancélala antes de pausar el contrato.",
+      "pause_schedule": "Este contrato tiene una pausa: reanúdalo o cancela la pausa antes de cambiar el calendario."
     },
     "contracts": {
       "title": "Floral Care",
@@ -5396,7 +5424,9 @@
       "priceDeclinedFilter": "Contratos cuyo cliente dijo que no al precio nuevo.",
       "priceDeclinedClear": "Ver todos",
       "packRequested": "Pide consultas",
-      "packRequestedFilter": "Contratos cuyo cliente pidió consultas del Asistente de plantas: apruébalas o recházalas en cada contrato."
+      "packRequestedFilter": "Contratos cuyo cliente pidió consultas del Asistente de plantas: apruébalas o recházalas en cada contrato.",
+      "pauseRunning": "En pausa",
+      "pauseScheduled": "Pausa programada"
     },
     "contractStatus": {
       "DRAFT": "Borrador",
@@ -5417,7 +5447,8 @@
       "SCHEDULE_CHANGE": "Cambio de calendario",
       "CONTRACT_END": "Fin del contrato",
       "SHOP": "La quitó la florería",
-      "CUSTOMER": "La pidió el cliente"
+      "CUSTOMER": "La pidió el cliente",
+      "PAUSE": "Contrato en pausa"
     },
     "contractForm": {
       "newTitle": "Nuevo contrato de Floral Care",
@@ -6011,7 +6042,8 @@
         "SCHEDULE_CHANGE": "cambio de horario",
         "CONTRACT_END": "fin del contrato",
         "NOT_DONE": "no pudimos ir",
-        "CUSTOMER": "el cliente avisó a tiempo"
+        "CUSTOMER": "el cliente avisó a tiempo",
+        "PAUSE": "contrato en pausa"
       },
       "total": "Total",
       "paid": "Pagado",
@@ -6501,7 +6533,42 @@
       "addDatesBody": "Las visitas se crean al guardar, cada una en su horario. Un día con el horario lleno o bloqueado no se puede agregar.",
       "addDatesNotice": "Cambia lo que paga el cliente: avísale antes.",
       "addDatesSubmit": "Agregar fechas",
-      "added": "{count, plural, one {# visita agregada.} other {# visitas agregadas.}}"
+      "added": "{count, plural, one {# visita agregada.} other {# visitas agregadas.}}",
+      "paused": "Ese día el contrato está en pausa: elige otro día."
+    },
+    "pause": {
+      "open": "Pausar contrato",
+      "title": "Pausar el contrato",
+      "body": "En los días de pausa no hay visitas y no se cobran. El contrato sigue activo y su fecha de fin no cambia.",
+      "from": "Desde el",
+      "until": "Hasta el (incluido)",
+      "untilHint": "Déjalo vacío para pausarlo hasta que lo reanudes.",
+      "skipped": "{count, plural, one {Se cancela # visita programada} other {Se cancelan # visitas programadas}}: no se cobran.",
+      "noneSkipped": "No hay visitas programadas esos días.",
+      "submit": "Pausar",
+      "paused": "{count, plural, =0 {Contrato en pausa.} one {Contrato en pausa: se canceló # visita.} other {Contrato en pausa: se cancelaron # visitas.}}",
+      "resumed": "{count, plural, =0 {Contrato reanudado.} one {Contrato reanudado: # visita vuelve a estar programada.} other {Contrato reanudado: # visitas vuelven a estar programadas.}}",
+      "cancelled": "{count, plural, =0 {Pausa cancelada.} one {Pausa cancelada: # visita vuelve a estar programada.} other {Pausa cancelada: # visitas vuelven a estar programadas.}}",
+      "resume": {
+        "open": "Reanudar",
+        "title": "¿Reanudar el contrato?",
+        "body": "La pausa termina hoy: las visitas vuelven desde hoy con las reglas del contrato.",
+        "submit": "Reanudar"
+      },
+      "cancel": {
+        "open": "Cancelar la pausa",
+        "title": "¿Cancelar la pausa?",
+        "body": "La pausa no empieza: las visitas de esos días vuelven con las reglas del contrato.",
+        "submit": "Cancelar la pausa"
+      },
+      "banner": {
+        "running": "En pausa del {from} al {until}.",
+        "runningOpen": "En pausa desde el {from}, hasta que lo reanudes.",
+        "scheduled": "Pausa programada del {from} al {until}.",
+        "scheduledOpen": "Pausa programada desde el {from}, hasta que lo reanudes.",
+        "hint": "En los días de pausa no hay visitas: no se cobran."
+      },
+      "extras": "{count, plural, one {Hay # visita extra esos días: muévela o cancélala antes de pausar.} other {Hay # visitas extra esos días: muévelas o cancélalas antes de pausar.}}"
     }
   },
   "letterhead": {

@@ -93,6 +93,8 @@ import {
 import { recordPortalAudit } from '../scope';
 import { openBuyerAccount, type BuyerContext } from './buyer-account';
 import { openSlotBook } from './care-booking';
+import { pausedDays, pausedOnTx } from './care-generation';
+import { carePauseDtoTx, type CarePauseDto } from './care-pauses';
 import {
   careChargeSummarySelect,
   toCareChargeSummary,
@@ -312,6 +314,8 @@ export interface MyCareContractDto {
   readonly photosDeleteOn: string | null;
   /** M6-2a: il prezzo nuovo proposto dalla fioreria (solo con i soldi). */
   readonly priceChange: MyCarePriceChangeDto | null;
+  /** ADR-097: la pausa delle visite, in corso o in programma (la legge con `portal_read`). */
+  readonly pause: CarePauseDto | null;
 }
 
 /** Un prezzo del prima o del dopo, come lo legge il cliente. */
@@ -510,7 +514,22 @@ export async function getMyCareContract(
     const priceChange = entry.canSeeMoney
       ? await latestPriceChangeTx(tx, tenantId, subscriptionId, entry.shop.timezone)
       : null;
-    return { entry, contract, plants, upcoming, toReschedule, past, charges, today, priceChange };
+    const pause =
+      contract.status === 'ACTIVE'
+        ? await carePauseDtoTx(tx, tenantId, subscriptionId, today)
+        : null;
+    return {
+      entry,
+      contract,
+      plants,
+      upcoming,
+      toReschedule,
+      past,
+      charges,
+      today,
+      priceChange,
+      pause,
+    };
   });
   if (!found) throw new NotFoundError('CustomerSubscription');
   const { entry, contract, today } = found;
@@ -583,6 +602,7 @@ export async function getMyCareContract(
     termsText: entry.termsText,
     photosDeleteOn: entry.readOnly && endDate ? toIsoDate(carePhotoPurgeDate(endDate)) : null,
     priceChange: toMyPriceChange(found.priceChange, contract.currency, entry.readOnly),
+    pause: found.pause,
   };
 }
 
@@ -1096,6 +1116,12 @@ export async function getMyCareVisitDateOptions(
       if (compareDates(from, until) > 0) return { ...base, options: [] };
       const book = await openSlotBook(tx, tenantId, { from, until }, { lock: false });
       const busy = await otherVisitDays(tx, tenantId, subscriptionId, visitId, { from, until });
+      // ADR-097: i giorni di pausa del contratto non si propongono.
+      for (const day of (await pausedDays(tx, tenantId, [subscriptionId], { from, until })).get(
+        subscriptionId,
+      ) ?? []) {
+        busy.add(day);
+      }
       const seats = await tx.careVisit.findFirstOrThrow({
         where: { tenantId, id: visitId },
         select: { seats: true },
@@ -1199,6 +1225,9 @@ export async function changeMyCareVisitDate(
       }
       if (book.blockFor(slot.id, input.date)) {
         throw new ValidationError({ slotId: 'care_day_blocked' });
+      }
+      if (await pausedOnTx(tx, tenantId, subscriptionId, input.date)) {
+        throw new ValidationError({ date: 'care_date_paused' });
       }
       const busy = await otherVisitDays(tx, tenantId, subscriptionId, visitId, {
         from: input.date,

@@ -16,7 +16,9 @@ import {
   discardCareContract,
   endCareContract,
   keepCarePriceAfterDecline,
+  pauseCareContract,
   removeCarePlant,
+  resumeCareContract,
   repriceCareContract,
   sendCarePriceChange,
   updateCareContractDetails,
@@ -43,12 +45,20 @@ function careSections(routes: TenantRoutes) {
 
 function generatedMessage(
   base: string,
-  result: { readonly scheduled: number; readonly toReschedule: number },
+  result: {
+    readonly scheduled: number;
+    readonly toReschedule: number;
+    readonly cancelledByBlock?: number;
+  },
 ) {
   return (t: Translate) => {
     const parts = [t(base, { count: result.scheduled })];
     if (result.toReschedule > 0) {
       parts.push(t('care.slots.toReschedule', { count: result.toReschedule }));
+    }
+    // Le visite nate in un giorno chiuso con «Cancelar» (ADR-083): annullate dalla fioreria.
+    if (result.cancelledByBlock && result.cancelledByBlock > 0) {
+      parts.push(t('care.slots.cancelledByBlock', { count: result.cancelledByBlock }));
     }
     return parts.join(' ');
   };
@@ -268,6 +278,41 @@ export async function endCareContractAction(
         t(result.ended ? 'care.contracts.endedNow' : 'care.contracts.endScheduled', {
           count: result.cancelled,
         }),
+    };
+  });
+}
+
+/** ADR-097 «Metti in pausa»: il servizio annulla le visite dei giorni di pausa. */
+export async function pauseCareContractAction(
+  slug: string,
+  subscriptionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const result = await pauseCareContract(ctx, subscriptionId, formDataToObject(formData));
+    return {
+      revalidate: careSections(routes),
+      success: (t) => t('care.pause.paused', { count: result.cancelled }),
+    };
+  });
+}
+
+/** ADR-097 «Riprendi» o «Annulla la pausa»: le visite tornano con le regole del contratto. */
+export async function resumeCareContractAction(
+  slug: string,
+  subscriptionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runTenantAction(slug, async ({ ctx, routes }) => {
+    const result = await resumeCareContract(ctx, subscriptionId, formDataToObject(formData));
+    return {
+      revalidate: careSections(routes),
+      success: generatedMessage(
+        result.cancelledBeforeStart ? 'care.pause.cancelled' : 'care.pause.resumed',
+        result,
+      ),
     };
   });
 }

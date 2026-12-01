@@ -30,6 +30,7 @@ export * from './floral-care-portal';
 export * from './floral-care-messages';
 export * from './floral-care-booking';
 export * from './floral-care-price-change';
+export * from './floral-care-pause';
 export * from './i18n';
 export * from './ids';
 export * from './inventory';
