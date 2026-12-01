@@ -1174,10 +1174,16 @@ describe('blocco 3b: "Ajuste para el próximo cargo"', () => {
     await expect(
       removeCareChargeAdjustment(shop.owner, kit.subscriptionId, extra.adjustmentId),
     ).rejects.toMatchObject({ reason: 'care_adjustment_in_charge' });
-    // Il mese dopo ancora non lo ripete.
+    // Il mese dopo ancora non lo ripete. Quel cargo nasce solo se il mese ha già visite (si
+    // generano 60 giorni avanti: il primo del mese il secondo mese dopo non ne ha ancora), quindi
+    // si controlla che ogni ajuste stia in una riga sola fra tutti i cargos.
     await issueOn(shop.owner, kit.subscriptionId, monthsAhead(2));
-    const later = (await chargeIn(kit.subscriptionId, monthsAhead(2)))!;
-    expect(later.lines.some((line) => line.kind === 'ADJUSTMENT')).toBe(false);
+    const later = await chargeIn(kit.subscriptionId, monthsAhead(2));
+    expect(later?.lines.some((line) => line.kind === 'ADJUSTMENT') ?? false).toBe(false);
+    const allLines = (await chargesOf(kit.subscriptionId)).flatMap((charge) => charge.lines);
+    for (const adjustmentId of [discount.adjustmentId, extra.adjustmentId]) {
+      expect(allLines.filter((line) => line.adjustmentId === adjustmentId)).toHaveLength(1);
+    }
   });
 
   it('staff no, altra fioreria 404, contratto finito no; un ajuste a favore grande passa avanti', async () => {

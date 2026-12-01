@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext } from '@floral/db';
 import {
   CARE_LIMITS,
+  addCarePeriods,
   addDays,
+  carePeriodOf,
   careVisitDates,
   dayOfWeek,
   isWeekday,
@@ -931,7 +933,11 @@ describe('lavori automatici senza utente', () => {
 
   it('la manutenzione allunga le visite con attore nullo e nome del lavoro', async () => {
     const tenantId = shop.tenant.tenantId;
-    const cut = addDays(today(), 10);
+    // Si tolgono solo visite oltre il mese in corso: quelle del mese possono essere già nel suo
+    // cargo (CareVisitBilling) e non si cancellano; il primo del mese ci sono tutte.
+    const tenDays = addDays(today(), 10);
+    const monthEnd = addDays(addCarePeriods(carePeriodOf(today()), 1), -1);
+    const cut = iso(tenDays) > iso(monthEnd) ? tenDays : monthEnd;
     const removed = await withSystemContext(
       db,
       { reason: 'test: accorcia le visite create' },

@@ -14,5 +14,9 @@ onlyBuiltDependencies:
 # Sicurezza (fase 0): effect <= 3.22.0 ha un ReDoS (GHSA-7589-6fvf-x4pw). Prisma 7.10.1 lo fissa
 # a 3.20.0 nel caricatore della configurazione (`@prisma/config`). Da togliere quando Prisma
 # aggiornerà la dipendenza (controllare con `pnpm audit --prod`).
+# Sicurezza (01/12/2026): cross-spawn < 7.1.0 permette l'iniezione di comandi su Windows con i
+# file batch (GHSA-ghv9-86vm-4v8m); arriva da Prisma (`@prisma/dev` > foreground-child). Non giriamo
+# su Windows, ma il controllo `pnpm audit` della CI lo blocca: da togliere quando Prisma aggiornerà.
 overrides:
   effect: ^3.22.1
+  cross-spawn: ^7.1.0
