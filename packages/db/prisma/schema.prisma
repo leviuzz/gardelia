@@ -1573,6 +1573,18 @@ model SaasPlan {
   subscriptions TenantSubscription[]
 }
 
+/// Interruttori globali della piattaforma (ADR-099): una riga sola (`id = 1`, CHECK); nessuna
+/// riga = niente in pausa. La legge chiunque, la scrive solo la piattaforma (come SaasPlan); chi
+/// l'ha cambiata sta nel registro (`platform.switch_changed`), non qui.
+model PlatformSettings {
+  id                   Int      @id @default(1) @db.SmallInt
+  /// Immagini con l'IA in pausa: nessuna richiesta nuova, i lavori in coda aspettano.
+  aiImagesPaused       Boolean  @default(false)
+  /// Asistente de plantas in pausa: nessuna consulta nuova.
+  plantAssistantPaused Boolean  @default(false)
+  updatedAt            DateTime @updatedAt
+}
+
 /// Abbonamento corrente della fioreria: il merchant lo legge, solo la piattaforma lo scrive.
 /// Senza abbonamento valido si applica il piano predefinito (BASIC).
 model TenantSubscription {

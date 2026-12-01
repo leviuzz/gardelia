@@ -6197,3 +6197,142 @@ describe('V1 passo 7: il preventivo per email e il riassunto del giorno (ADR-096
     expect(await due(shop.tenantId)).toEqual([]);
   });
 });
+
+describe('pannello della piattaforma: interruttori, sospensione e coda dell’IA (ADR-099)', () => {
+  /** Annulla la transazione: le prove sugli interruttori non toccano le altre prove in parallelo. */
+  class Rollback extends Error {}
+  const inRolledBackSystemTx = async (fn: (tx: TransactionClient) => Promise<void>) => {
+    await expect(
+      withSystemContext(db, { reason: 'test: rolled back' }, async (tx) => {
+        await fn(tx);
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+  };
+  const queueJob = async (tenantId: string) => {
+    const requester = await createTestUser(db);
+    return withSystemContext(db, { reason: 'test: accoda job' }, (tx) =>
+      tx.aiJob.create({
+        data: {
+          tenantId,
+          feature: 'BOUQUET_PREVIEW',
+          requestedById: requester.id,
+          inputHash: `hash-${randomUUID()}`,
+          input: {},
+          estimatedCostMicros: 40_000,
+        },
+      }),
+    );
+  };
+  const claim = (tx: TransactionClient, tenantId: string) =>
+    tx.$queryRaw<{ job_id: string }[]>`SELECT job_id FROM app_claim_ai_job(60, ${tenantId}::uuid)`;
+  const setStatus = (tenantId: string, status: 'ACTIVE' | 'SUSPENDED') =>
+    withSystemContext(db, { reason: 'test: stato della fioreria' }, (tx) =>
+      tx.tenant.update({ where: { id: tenantId }, data: { status } }),
+    );
+
+  it('gli interruttori si leggono da ogni contesto e si scrivono solo dalla piattaforma', async () => {
+    // Una riga «niente in pausa»: non cambia niente per le altre prove.
+    await withSystemContext(db, { reason: 'test: interruttori' }, (tx) =>
+      tx.platformSettings.upsert({
+        where: { id: 1 },
+        create: { id: 1 },
+        update: { aiImagesPaused: false, plantAssistantPaused: false },
+      }),
+    );
+    const person = await createTestUser(db);
+    const fromShop = await withTenantContext(
+      db,
+      { tenantId: tenantA.tenantId, userId: null },
+      (tx) =>
+        tx.platformSettings.findUnique({ where: { id: 1 }, select: { aiImagesPaused: true } }),
+    );
+    const fromPerson = await withUserContext(db, person.id, (tx) =>
+      tx.platformSettings.findUnique({ where: { id: 1 }, select: { plantAssistantPaused: true } }),
+    );
+    const withoutContext = await db.platformSettings.count();
+    expect(fromShop).toEqual({ aiImagesPaused: false });
+    expect(fromPerson).toEqual({ plantAssistantPaused: false });
+    expect(withoutContext).toBe(1);
+
+    const tampering = await withTenantContext(
+      db,
+      { tenantId: tenantA.tenantId, userId: null },
+      async (tx) => ({
+        updated: await tx.platformSettings.updateMany({ data: { aiImagesPaused: true } }),
+        deleted: await tx.platformSettings.deleteMany({}),
+      }),
+    );
+    expect(tampering).toEqual({ updated: { count: 0 }, deleted: { count: 0 } });
+    // Senza la riga, nemmeno inserirla si può fuori dalla piattaforma.
+    await expect(
+      withSystemContext(db, { reason: 'test: inserimento negato' }, async (tx) => {
+        await tx.$executeRaw`DELETE FROM "PlatformSettings"`;
+        await tx.$executeRaw`SELECT set_config('app.bypass_rls', '', true)`;
+        await tx.$executeRaw`INSERT INTO "PlatformSettings" ("id", "aiImagesPaused", "updatedAt")
+          VALUES (1, true, now())`;
+      }),
+    ).rejects.toSatisfy(isRlsViolation);
+    // Una sola riga: id diverso da 1 rifiutato anche dalla piattaforma.
+    await expect(
+      withSystemContext(
+        db,
+        { reason: 'test: seconda riga' },
+        (tx) =>
+          tx.$executeRaw`INSERT INTO "PlatformSettings" ("id", "updatedAt") VALUES (2, now())`,
+      ),
+    ).rejects.toThrow(/PlatformSettings_singleton_check/);
+  });
+
+  it('una fioreria non si sospende da sola e, sospesa, non tocca la sua riga', async () => {
+    const shop = await createTestTenant(db, { displayName: 'Florería Suspendida' });
+    const scope = { tenantId: shop.tenantId, userId: null };
+    await expect(
+      withTenantContext(db, scope, (tx) =>
+        tx.tenant.update({ where: { id: shop.tenantId }, data: { status: 'SUSPENDED' } }),
+      ),
+    ).rejects.toSatisfy(isRlsViolation);
+
+    await setStatus(shop.tenantId, 'SUSPENDED');
+    const touched = await withTenantContext(db, scope, async (tx) => ({
+      renamed: await tx.tenant.updateMany({
+        where: { id: shop.tenantId },
+        data: { displayName: 'Otro nombre' },
+      }),
+      reactivated: await tx.tenant.updateMany({
+        where: { id: shop.tenantId },
+        data: { status: 'ACTIVE' },
+      }),
+    }));
+    expect(touched).toEqual({ renamed: { count: 0 }, reactivated: { count: 0 } });
+    // La piattaforma la riattiva.
+    const back = await setStatus(shop.tenantId, 'ACTIVE');
+    expect(back.status).toBe('ACTIVE');
+  });
+
+  it('la coda dell’IA salta le fiorerie sospese e si ferma con la pausa delle immagini', async () => {
+    const shop = await createTestTenant(db, { displayName: 'Florería Cola' });
+    const job = await queueJob(shop.tenantId);
+    await setStatus(shop.tenantId, 'SUSPENDED');
+    const whileSuspended = await withSystemContext(db, { reason: 'test: preleva' }, (tx) =>
+      claim(tx, shop.tenantId),
+    );
+    expect(whileSuspended).toEqual([]);
+    await setStatus(shop.tenantId, 'ACTIVE');
+
+    // In pausa (solo in questa transazione, poi annullata): niente da prendere.
+    await inRolledBackSystemTx(async (tx) => {
+      await tx.platformSettings.upsert({
+        where: { id: 1 },
+        create: { id: 1, aiImagesPaused: true },
+        update: { aiImagesPaused: true },
+      });
+      expect(await claim(tx, shop.tenantId)).toEqual([]);
+    });
+
+    const claimed = await withSystemContext(db, { reason: 'test: preleva' }, (tx) =>
+      claim(tx, shop.tenantId),
+    );
+    expect(claimed).toEqual([{ job_id: job.id }]);
+  });
+});
