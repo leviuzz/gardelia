@@ -82,6 +82,26 @@ describe('convenzioni del web', () => {
     expect(read(join(src, 'components', 'common', 'main.tsx'))).toContain('id={MAIN_CONTENT_ID}');
   });
 
+  it('nessun testo più chiaro di text-muted-foreground: il contrasto non basterebbe (ADR-101)', () => {
+    // `text-muted-foreground` è già vicino al minimo di 4,5:1: con un'opacità in più un testo scende
+    // sotto (axe l'ha trovato nel catalogo, nel conteggio delle righe della ricetta). Fanno eccezione
+    // le stelle vuote (icone: il voto è scritto per i lettori di schermo) e i giorni spenti del
+    // calendario (pulsanti `disabled`: WCAG 1.4.3 non chiede il contrasto ai controlli inattivi).
+    const allowed = [
+      join('components', 'reviews', 'stars.tsx'),
+      join('components', 'reviews', 'star-rating-input.tsx'),
+      join('components', 'public', 'delivery-calendar.tsx'),
+    ];
+    const faded = sourceFiles(src)
+      .map((file) => relative(src, file))
+      .filter(
+        (file) =>
+          !allowed.includes(file) &&
+          /(^|["'`\s])text-muted-foreground\/\d+/.test(read(join(src, file))),
+      );
+    expect(faded).toEqual([]);
+  });
+
   it('si stampa solo con PrintButton, e i pulsanti non vanno sul foglio (R4, ADR-101)', () => {
     const printers = sourceFiles(src).filter((file) => read(file).includes('window.print('));
     expect(printers.map((file) => relative(src, file))).toEqual([

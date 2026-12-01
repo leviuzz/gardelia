@@ -386,7 +386,7 @@ export default async function CatalogPage({
                     <td className="px-4 py-3">
                       <span className="text-muted-foreground">{t(`types.${item.type}`)}</span>
                       {item.type === 'BOUQUET' && item.recipeLineCount !== null ? (
-                        <span className="block text-xs text-muted-foreground/80">
+                        <span className="block text-xs text-muted-foreground">
                           {t('recipeLines', { count: item.recipeLineCount })}
                         </span>
                       ) : null}

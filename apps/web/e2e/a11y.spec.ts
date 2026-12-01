@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { pickOrderCustomer } from './support/customers';
 import { closeStore, ensurePublishedWithOrders } from './support/store';
 
 /**
@@ -43,6 +44,32 @@ async function firstLink(page: Page, pattern: RegExp): Promise<string> {
   const href = hrefs.find((candidate) => pattern.test(candidate.split('?')[0] ?? ''));
   expect(href, `nessun link ${pattern}`).toBeTruthy();
   return href!;
+}
+
+/**
+ * Un ordine del banco confermato, per la pagina dell'ordine: in un database nuovo (la CI) l'elenco
+ * degli ordini è ancora vuoto quando questa prova parte, e la prova non dipende dalle altre.
+ */
+async function counterOrderPath(page: Page): Promise<string> {
+  await page.goto(`${SHOP}/orders/new`);
+  await pickOrderCustomer(page, 'Hotel Casa Fuentes');
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+  const addForm = page
+    .locator('form')
+    .filter({ has: page.getByRole('combobox', { name: 'Producto' }) });
+  await addForm
+    .getByRole('combobox', { name: 'Producto' })
+    .selectOption({ label: 'Ramo Clásico 12 rosas — $690.00 por pieza' });
+  await addForm.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByTestId('order-total')).toHaveText('$690.00');
+  await page.getByRole('link', { name: 'Continuar' }).click();
+  await page.getByRole('radio', { name: 'Recoge en tienda' }).check();
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + 30);
+  await page.getByLabel('Fecha').fill(date.toISOString().slice(0, 10));
+  await page.getByRole('button', { name: 'Confirmar pedido' }).click();
+  await expect(page.getByText('Pedido confirmado.')).toBeVisible();
+  return new URL(page.url()).pathname;
 }
 
 /**
@@ -116,8 +143,7 @@ for (const viewport of VIEWPORTS) {
 
       test('pagine della fioreria e «Mi cuenta»', async ({ page }) => {
         for (const path of SHOP_PAGES) await audit(page, path);
-        await page.goto(`${SHOP}/orders`);
-        await audit(page, await firstLink(page, /^\/app\/las-camelias\/orders\/[0-9a-f-]{36}$/));
+        await audit(page, await counterOrderPath(page));
       });
     });
   });
