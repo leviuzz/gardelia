@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Report P1 (01/12, ADR-103) — sul ramo di lavoro
+### Report P1 (01/12, ADR-103) — su staging
 
 - **Perché:** riga 11 di `docs/V1_SCOPE.md`, i P1 di BI-01 che mancavano alla V1 (dal preventivo
   all'ordine, clienti che tornano e il loro valore, profitto per ramo e per commessa) e l'export dei
@@ -1801,7 +1801,16 @@ founder il 26/11, in cinque passi come M3-1.
   sempre» con tutti gli ordini, il tempo del test del recupero, l'ordine per numero a parità di
   totale); 2 scritti in ADR-103 senza cambiare il codice (l'ordine annullato resta convertito; il
   preventivo inviato durante il deploy). In più il nome dei disegni nel CSV dei prodotti.
-- **Prossimo:** controlli completi ed E2E completo, CI, staging, nota del rilascio e recap.
+- **Controlli e rilascio:** in locale lint, formato, tipi, test (tutti i progetti, integrazione
+  compresa: 2636), build, E2E completo (161 su 161; quello della capienza rifatto su un database
+  pulito: i giri di prima avevano riempito tutti i giorni del database locale). CI run 490 verde su
+  `94a966c` (E2E compreso; la 489 su `271fdc5` era rossa solo per il formato di un file di prova).
+  Merge `d8797dd` su `staging`, CI run 491 verde su `staging`; la migrazione `quote_sent_at` la
+  applica il deploy di Vercel. Nessuna variabile nuova.
+- **Prossimo:** quello che resta della V1 aspetta il founder o i professionisti: il conto Stripe di
+  prova con O-02, O-06 e O-12 per l'abbonamento a pagamento; le tre risposte sui costi per M9-2; il
+  sì alla distanza su strada (costa le API di Google); la revisione dei fiori (O-09); avvocato e
+  contador; la prova con i tester. Più le due domande dei livelli (ADR-102).
 
 ### Livelli del piano (01/12, ADR-102) — su staging
 
