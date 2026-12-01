@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — sul ramo di lavoro
+### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — su staging
 
 - **Perché:** V1 riga 12 (`docs/V1_SCOPE.md`, spec AI-BQ-11): contenitori e misura del ramo nel
   boceto, la foto di copertina di un disegno e lo storico delle immagini.
@@ -1803,8 +1803,17 @@ founder il 26/11, in cinque passi come M3-1.
 - **PROPOSTO e DA VALIDARE:** in ADR-098 (niente di nuovo da validare).
 - **Restano della riga 12:** la prova da ~100 immagini con foto vere (costa: decide il founder,
   O-01) e M9-2 (le tre domande sui costi).
-- **Prossimo:** revisione minuziosa del blocco, controlli completi ed E2E completo, CI, staging, poi
-  il piano del pannello della piattaforma.
+- **Controlli e staging:** lint, formato, tipi, 2297 test, build ed E2E completo in locale 147/147
+  (la prima corsa si era fermata a 97 prove per un riavvio del container, senza errori); CI run 448
+  verde su `67c9789`, E2E compreso. Merge `99f85e7` su `staging` (a nome del founder). La CI di
+  staging (run 451) è stata rossa per due cause fuori dal blocco: un avviso di sicurezza nuovo su
+  `cross-spawn` (una libreria usata da Prisma: override a `^7.1.0`) e due test di Floral Care che
+  dipendevano dal giorno del mese (il 1° dicembre). Corrette in `2161efc` sul ramo di lavoro (CI
+  run 453 verde, che lo contiene) e portate su staging da sole, sopra il Diseñador, senza il lavoro
+  del pannello: merge `5bfe8e0`, CI run 454 verde. La migrazione `designer_cover_history`
+  la applica il deploy di Vercel. Nessuna variabile nuova.
+- **Prossimo:** il pannello della piattaforma (V1 riga 14, ADR-099): piano approvato il 01/12, S1–S3
+  fatti (dominio, migrazione, servizi del core), poi le pagine.
 
 ### Pausa dei contratti di Floral Care (30/11, ADR-097) — su staging
 

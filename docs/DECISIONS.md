@@ -3298,7 +3298,8 @@ niente codice nuovo»):**
   blocco) su staging il 30/11. Dopo il giro del marketplace, il passo 7 della V1 «Email e
   promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra e la
   revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097, con la
-  revisione) su staging il 01/12.
+  revisione) su staging il 01/12; il Diseñador con vasi e misura nel boceto, copertina e «Tutte le
+  versioni» (ADR-098, con la revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5046,7 +5047,7 @@ Corretti, ognuno con il suo test:
   migrazione `care_pause_generated`): «Riprendi» rigenera solo i giorni dopo, e ogni visita torna con
   la sua versione del calendario (test con la prova di mutazione).
 
-### ADR-098 — Diseñador: vasi e misura nel boceto, copertina, storico — SUL RAMO DI LAVORO (01/12/2026)
+### ADR-098 — Diseñador: vasi e misura nel boceto, copertina, storico — SU STAGING (01/12/2026)
 
 - **Contesto:** riga 12 di `docs/V1_SCOPE.md` (spec AI-BQ-11 «storico generazioni»): restavano
   «contenitori e dimensione del ramo nel boceto», «scelta della foto di copertina» e «storico delle
@@ -5126,7 +5127,9 @@ Corretti, ognuno con il suo test:
   `designer-cover.test.ts`: regole della copertina, versioni, righe, miniature, A↔B, forma nel
   catalogo, esportazione; il test del `?v=` in `exact-preview.test.ts`), `377b67f` (pagine, testi
   ed E2E `designer-cover.spec.ts` a 320 px), `a01ad44` (documenti), `b0a5958` (correzioni della
-  revisione).
+  revisione), `67c9789` (documenti della revisione). Su staging: merge `99f85e7`, poi il merge
+  `5bfe8e0` con la sola correzione della CI (`2161efc`: l'avviso su `cross-spawn` e due test che
+  dipendevano dal giorno del mese), CI run 454 verde.
 - **Revisione (01/12, `/code-review xhigh` più l'elenco fisso): 8 punti, tutti corretti con un
   test** (`b0a5958`):
   1. la copertina scelta tornava automatica, e le immagini di oggi diventavano «Composizione di
