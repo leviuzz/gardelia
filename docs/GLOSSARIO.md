@@ -138,3 +138,13 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
   un nome, il punto in cui si è sempre visibile, colori con abbastanza contrasto.
 - **Cache:** una copia già pronta di una pagina o di una foto, tenuta più vicino a chi la apre (nel
   telefono o nella rete di Vercel), così la seconda volta arriva subito.
+- **Rete di Vercel (CDN):** i computer di Vercel sparsi nel mondo che tengono una copia delle foto
+  pubbliche della vetrina vicino a chi la apre. **Svuotare la cache** butta via quelle copie: le
+  richieste dopo tornano a chiedere al sito (`docs/RUNBOOK.md` §12).
+- **Barra di avanzamento:** la riga sottile che scorre in cima allo schermo dopo un clic, finché non
+  arriva la pagina nuova: dice «sto caricando».
+- **axe:** il controllo automatico dell'accessibilità che gira nelle prove: segnala titoli fuori
+  ordine, pulsanti senza nome, colori con poco contrasto.
+- **LCP e «pronta»:** due misure della velocità di una pagina sul telefono. L'LCP è il momento in cui
+  compare la cosa più grande (di solito la foto o il titolo); «pronta» è quando si può già toccare
+  tutto. Si misurano su una rete simulata, anche **4G lento** (il caso peggiore dei clienti).

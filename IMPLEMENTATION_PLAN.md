@@ -1771,6 +1771,46 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Rifinitura generale (01/12, ADR-101) — sul ramo di lavoro
+
+- **Perché:** V1, passo 10 di `docs/V1_SCOPE.md` §5 (testi, accessibilità, prestazioni) e i criteri
+  di «finito» di §3 (stati, velocità su 4G, stampa). Lo studio del 01/12: nessuno stato di
+  caricamento, pagine d'errore solo alla radice e nella fioreria, tutto il catalogo dei testi
+  mandato al browser a ogni primo caricamento, titoli delle schede da h1 a h3, nessun controllo
+  automatico dell'accessibilità, contratto di Floral Care e visita senza stampa, pulsanti sul
+  foglio.
+- **Il founder, i fioristi e chi compra:** dopo un clic una barra in alto; un errore lascia
+  intestazione e menu, e «Reintentar» funziona; la 404 porta all'inizio; da tastiera «Saltar al
+  contenido» e il punto in cui si è sempre visibile; pagine più leggere sul telefono (su 4G lenta
+  chi compra sotto i 2 secondi); si stampano anche il contratto di Floral Care e la visita, e sul
+  foglio non escono più pulsanti; il preventivo pubblico si stampa o si salva in PDF; in spagnolo
+  «Enlace de pago» e «Correo».
+- **Sotto:**
+  - R0 `469f20f`: lo strumento di misura `apps/web/scripts/perf-check.mjs` e i numeri prima in
+    `docs/PERFORMANCE.md`;
+  - R1 `c8ad691`: `error.tsx` per area con `ErrorState`, `NavigationProgress`, niente
+    `loading.tsx` (le 404 diventavano 200), la 404 verso `/`;
+  - R2 `cc56cc5`: `CardTitle` h2, `Main` unico con «Saltar al contenido», nomi accessibili, fuoco
+    visibile, `--warning-foreground`, `e2e/a11y.spec.ts` con axe;
+  - R3 `c7b36d4`: i testi al browser per zona (`client-messages.json`, `i18n:client`,
+    `client-messages.test.ts`, `e2e/client-texts.spec.ts`), `cache()` e letture in parallelo,
+    priorità delle foto della vetrina, le foto pubbliche un'ora nella rete di Vercel (PROPOSTO),
+    la misura dopo;
+  - R4 `dc5c323`: un solo `PrintButton`, niente comandi sul foglio, la scheda del contratto e la
+    visita, le foto del resoconto subito, il preventivo pubblico stampabile, `expectPrintSheet`;
+  - R5 `c413da0`: «Enlace de pago» e «Correo» in es-MX;
+  - `9962732`: negli E2E in locale i crediti dell'assistente della fioreria demo si ricaricano;
+  - R6: questi documenti (ADR-101, CLAUDE.md §5, ARCHITECTURE §7 bis, V1_SCOPE §3 e §5,
+    RUNBOOK §12, GLOSSARIO).
+- **Prove fatte a ogni passo:** lint, formato, tipi, test (1274 di domain e web dopo R4), build,
+  gli E2E toccati (R4: Floral Care, link pubblici, giorno degli ordini, soldi, testi del browser,
+  accessibilità: 25 su 25), una controprova del controllo di stampa (senza le regole di stampa il
+  pulsante torna sul foglio e la prova se ne accorge).
+- **PROPOSTO e DA VALIDARE:** in ADR-101 (la velocità vera dal telefono su staging).
+- **Prossimo:** la chiusura del blocco (revisione minuziosa, controlli completi, E2E completo, CI,
+  staging, nota del rilascio e recap); poi Stripe in modalità di prova quando c'è il conto del
+  founder, e la prova con i tester.
+
 ### Affidabilità (01/12, ADR-100) — su staging
 
 - **Perché:** V1 riga 16 (`docs/V1_SCOPE.md`): «Sentry e monitor, backup con prova di ripristino,

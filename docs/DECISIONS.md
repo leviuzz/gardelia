@@ -5503,6 +5503,124 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   i segreti del backup non cambia niente per nessuno: si accende con i passi del founder
   (`docs/DEPLOY_VERCEL.md` §13).
 
+### ADR-101 — Rifinitura generale: stati, accessibilità, velocità, stampa e testi — SUL RAMO DI LAVORO (01/12/2026)
+
+- **Contesto:** passo 10 di `docs/V1_SCOPE.md` §5 (testi, accessibilità, prestazioni) e i criteri
+  di «finito» di §3: stati di caricamento ed errore (n.2), velocità su 4G (n.6), stampa (n.7). Lo
+  studio del 01/12 (piano in `IMPLEMENTATION_PLAN.md`): nessuno stato di caricamento, pagine
+  d'errore solo alla radice e nella fioreria, tutto il catalogo dei testi mandato al browser a ogni
+  primo caricamento (circa 120 KB compressi), letture una dopo l'altra, titoli delle schede che
+  saltavano da h1 a h3, nessun controllo automatico dell'accessibilità, contratto di Floral Care e
+  visita senza stampa, pulsanti sul foglio stampato.
+- **Misura (R0):** `apps/web/scripts/perf-check.mjs` (strumento, fuori dalla CI) apre le pagine
+  chiave sulla build di produzione con un telefono emulato (4G o 4G lento, CPU 4 volte più lenta,
+  cache vuota) e stampa i byte per tipo, TTFB, FCP, LCP e il momento in cui la pagina è pronta; con
+  `--axe` anche le violazioni di accessibilità. Metodo e numeri prima e dopo in
+  `docs/PERFORMANCE.md`.
+- **Stati (R1):**
+  - **niente `loading.tsx`:** una frontiera di caricamento fa partire la risposta prima della
+    pagina, così ogni `notFound()` (anche quello del layout) rispondeva 200 invece di 404
+    (CLAUDE.md §4.7): 9 prove rosse. Al suo posto una barra sottile in alto
+    (`NavigationProgress` nel layout principale) che segue i clic sui link e sparisce quando cambia
+    l'indirizzo; i lettori di schermo sentono «Cargando…». Un test delle convenzioni vieta i
+    `loading.tsx`;
+  - **un `error.tsx` per area,** dentro il suo layout (vetrina, «Mi cuenta», pannello della
+    piattaforma, accesso, sicurezza, oltre alla fioreria e alla radice), tutti con `ErrorState`:
+    intestazione e menu restano, «Reintentar» chiede di nuovo al server (`router.refresh()`), si
+    vede il «Referencia». Il test delle convenzioni vuole un `error.tsx` in ogni area;
+  - la 404 della radice porta a `/` (anche chi compra), non a `/app`.
+- **Accessibilità (R2):**
+  - i titoli delle schede (`CardTitle`) sono h2, sotto l'h1 della pagina; `as` dove la scheda è il
+    titolo della pagina;
+  - «Saltar al contenido» è il primo punto del tasto Tab di ogni pagina; ogni pagina ha un solo
+    `Main` (con `id` e `tabIndex={-1}`) come arrivo; un test delle convenzioni vieta `<main>`
+    scritto a mano;
+  - il nome accessibile comincia con il testo visibile (WCAG 2.5.3): menu del conto, scelta della
+    fioreria, sessioni di «Seguridad» («Cerrar sesión en {device}»);
+  - fuoco visibile nella barra in basso del telefono e nelle voci dei menu; la voce attiva della
+    barra ha un segno che non è solo un colore; gli avvisi della fioreria stanno in una regione con
+    il nome; il contenuto della vetrina dichiara la lingua del negozio (`lang`); le foto della
+    visita hanno l'alt con la pianta e il numero;
+  - i testi di avviso usano `--warning-foreground` (contrasto almeno 4,5:1); icone e stelle tengono
+    `--warning`;
+  - `e2e/a11y.spec.ts` con `@axe-core/playwright` (dipendenza di sviluppo): pagine pubbliche,
+    vetrina e prodotto come li vede chi compra, pagine della fioreria, «Mi cuenta» e «Seguridad», a
+    320 px e da computer. Le violazioni «serious» e «critical» di WCAG 2.0 e 2.1 (A e AA) fanno
+    fallire; le altre vanno nelle note del rapporto. Lo stesso spec controlla che nessun testo
+    manchi nel browser.
+- **Velocità (R3):**
+  - **testi al browser per zona:** ogni zona con il suo `NextIntlClientProvider` (radice, fioreria,
+    «Mi cuenta», accesso, sicurezza, pannello, vetrina) manda al browser solo i percorsi dei testi
+    che usano i suoi componenti del browser (`src/i18n/client-messages.json`, scritto dal codice con
+    `pnpm --filter @floral/web i18n:client`). Una chiave che cambia tiene il namespace scritto
+    (``t(`roles.${role}`)`` → `roles`); una chiave senza namespace scritto è un errore.
+    `test/client-messages.test.ts` fallisce con un testo che la zona non manda, con l'elenco non
+    aggiornato o con una zona oltre il suo tetto di KB compressi;
+  - **`e2e/client-texts.spec.ts`** apre tutte le pagine senza parti variabili della fioreria, di
+    «Mi cuenta» e di «Seguridad» (lette dalle cartelle di `src/app`: una pagina nuova entra da sola)
+    e fallisce con un testo che manca nel browser. Ha trovato i nomi dei ruoli che mancavano in
+    Impostazioni → Squadra;
+  - `cache()` di React per il record letto sia da `generateMetadata` sia dalla pagina; letture
+    indipendenti in parallelo (ordine, cliente, Agenda, promozioni, dal preventivo all'ordine,
+    versioni del disegno);
+  - vetrina: priorità alta per la copertina e per la foto principale del prodotto;
+  - **PROPOSTO, le foto pubbliche della vetrina nella rete di Vercel per un'ora:** logo, copertina,
+    prodotti, servizi e «Diseña tu ramo» rispondono con `Vercel-CDN-Cache-Control: max-age=3600`
+    (`publicStoreImageResponse` di `src/lib/image-response.ts`), che vale sopra il
+    `Cache-Control: private` del browser. Le foto private restano solo nel browser di chi le vede.
+    Una foto tolta o un negozio ritirato restano raggiungibili al massimo un'ora; per toglierle
+    subito si svuota la cache di Vercel (`docs/RUNBOOK.md` §12). Un test delle convenzioni tiene
+    l'aiuto solo sulle quattro rotte della vetrina, che non leggono né sessione né cookie;
+  - **numeri** (4G lento, `docs/PERFORMANCE.md`): la pagina è pronta in 1,7–2,0 s per chi compra
+    (prima 2,1–2,4) e in 2,3–2,5 s per la fioreria (prima 2,6–2,7); zero violazioni di axe.
+- **Stampa (R4):**
+  - **un solo pulsante di stampa** (`components/common/print-button.tsx`, `print:hidden`): tolti
+    `PrintOrderButton` e il doppione dei preventivi; un test delle convenzioni vieta
+    `window.print()` in altri file;
+  - **sul foglio i contenuti, mai i comandi:** le azioni di `PageHeader` (stampa, WhatsApp, azioni)
+    hanno `print:hidden`; in stampa ogni `Button` (`[data-slot='button']`, anche un link con
+    l'aspetto di un pulsante) sparisce (`globals.css`);
+  - **si stampano anche** il contratto di Floral Care, con l'intestazione della fioreria nella
+    lingua del mercato (cliente e sede, calendario e prossime visite, piante con le cure, servizi e
+    prezzi che la pagina mostra a chi stampa; fuori messaggi, accesso del cliente, assistente,
+    prezzo nuovo, pausa, pulsanti e dialoghi), e la visita nella fioreria (sede, contatto, piante
+    con le cure, lavori; fuori pulsanti, moduli e foto da caricare);
+  - le foto del resoconto della visita si caricano subito (`loading="eager"`): «lazy» mancavano sul
+    foglio quelle mai viste sullo schermo;
+  - **PROPOSTO:** il preventivo pubblico ha «Imprimir o guardar PDF», e sul foglio non c'è il
+    modulo «Aceptar cotización»; la pagina pubblica dell'ordine stampa senza l'avviso «enviado», il
+    link al conto e l'offerta di Floral Care;
+  - **E2E:** `e2e/support/print.ts` (`expectPrintSheet`) mette il mezzo «print» e controlla che
+    nella zona principale non resti visibile nessun pulsante, campo o menu: comanda, biglietto,
+    produzione, comande e biglietti del giorno, preventivo della fioreria e pubblico, ordine
+    pubblico, contratto, visita e resoconto pubblico.
+- **Testi (R5):** in es-MX «Enlace de pago» al posto di «Link de pago» (forme di pagamento nel
+  negozio, nella vetrina, negli ordini, nelle email e nell'esportazione) e «correo» al posto di
+  «Email» nell'import dei clienti (il riconoscimento delle colonne accettava già «correo»). Il resto
+  dei testi es-MX era già pulito: nessuna parola italiana o inglese, «pedido», «cotización»,
+  «florería» e il «tú» coerenti.
+- **PROPOSTO (da confermare in staging):**
+  1. la barra in alto al posto degli scheletri di caricamento;
+  2. le pagine d'errore dentro il guscio di ogni area;
+  3. la 404 generale porta all'inizio (`/`);
+  4. i titoli delle schede sono h2;
+  5. i testi al browser per zona;
+  6. le foto pubbliche della vetrina un'ora nella rete di Vercel;
+  7. «correo» ed «enlace» anche dove c'era «Email» e «Link»;
+  8. gli E2E falliscono per le violazioni di accessibilità «serious» e «critical»;
+  9. «Imprimir o guardar PDF» nel preventivo pubblico.
+- **DA VALIDARE:** la velocità vera su 4G si misura su staging, dal telefono del founder (i numeri
+  locali sono una stima con la rete emulata).
+- **Scartato:** gli scheletri `loading.tsx` (le 404 diventavano 200); la cache nella rete di
+  Vercel per le foto private o con la sessione (passerebbero da una persona all'altra); un tetto di
+  KB per pagina nella CI (i numeri cambiano con la macchina: la misura resta uno strumento).
+- **Prossimi passi possibili (fuori da questo blocco):** i testi della fioreria per sezione (circa
+  30–40 KB compressi in meno a ogni pagina), una misura intermedia delle foto della vetrina per i
+  telefoni con lo schermo denso (`docs/PERFORMANCE.md`).
+- **Commit:** `469f20f` (misura prima), `c8ad691` (stati), `cc56cc5` (accessibilità), `c7b36d4`
+  (velocità e misura dopo), `dc5c323` (stampa), `c413da0` (testi), `9962732` (i crediti
+  dell'assistente ricaricati negli E2E in locale), più i documenti.
+
 ## 3. Proposte da approvare
 
 | ID   | Proposta                                                                                                                                                                               | Motivazione                                                                                                                                  | Quando serve                 |

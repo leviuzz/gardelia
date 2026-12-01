@@ -177,3 +177,21 @@ vulnerabilità alte o critiche» (il lunedì), o quella di Dependabot da GitHub.
 Dimmelo: aggiorno la dipendenza in un blocco di lavoro, con tutti i controlli. Non accettare
 pull request automatiche: andrebbero su `staging` senza i controlli. Su Sentry chiudi il problema
 quando il controllo del lunedì dopo è verde: se la vulnerabilità torna, Sentry te lo riscrive.
+
+## 12. Una foto o un negozio devono sparire subito dalla vetrina
+
+**Quando serve:** hai tolto una foto che non doveva essere pubblica, o hai sospeso una fioreria per
+un abuso. Le foto pubbliche della vetrina (logo, copertina, prodotti, servizi, «Diseña tu ramo»)
+restano nella rete di Vercel fino a un'ora (ADR-101): senza fare niente spariscono da sole entro
+un'ora. Le foto private (ordini, Floral Care, Mis ramos) non passano mai da lì.
+
+Per toglierle subito, svuota la cache della rete di Vercel (non cancella niente: le prossime
+richieste tornano a chiedere al sito, che risponde «non c'è»):
+
+1. Vercel → il progetto → **CDN** → **Caches** (prima stava in **Settings → Caches**) →
+   **Purge CDN Cache**, e scegli di svuotare **tutto** il contenuto (non solo una «tag»).
+2. Oppure, da un computer con la CLI di Vercel collegata al progetto:
+   `vercel cache purge --type cdn --yes`.
+
+La vetrina va un po' più lenta per qualche minuto, mentre la rete si riempie di nuovo. Chi aveva già
+visto la foto può averla ancora nel suo browser (fino a un giorno): da lì non si toglie.

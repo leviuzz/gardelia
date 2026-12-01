@@ -42,8 +42,11 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare.
 Ogni schermata e ogni flusso della V1:
 
 1. **Funziona ovunque:** telefono da 320 px, tablet e computer; uso da tastiera; contrasti leggibili.
+   Controllato a ogni rilascio da axe negli E2E (pagine pubbliche, vetrina, fioreria, «Mi cuenta»,
+   «Seguridad», a 320 px e da computer: ADR-101).
 2. **Ha tutti gli stati:** caricamento, vuoto (che spiega cosa fare), errore (che dice come
-   rimediare, con codice di riferimento se è inatteso) e conferma.
+   rimediare, con codice di riferimento se è inatteso) e conferma. Il caricamento è la barra in alto
+   dopo un clic; ogni area ha la sua pagina d'errore dentro il suo menu (ADR-101).
 3. **Parla come il fiorista:** testi in spagnolo del Messico rivisti, termini del mestiere, nessun
    termine tecnico; aiuto breve dove serve la prima volta.
 4. **È sicura:** permessi per ruolo e isolamento fra fiorerie verificati da test (A↔B); azioni
@@ -51,8 +54,11 @@ Ogni schermata e ogni flusso della V1:
 5. **È provata:** test del dominio, dei servizi sul database reale e del flusso principale da
    utente; tutti verdi prima di ogni rilascio.
 6. **È veloce:** pagine principali sotto i 2 secondi su 4G (da misurare sull'ambiente online),
-   immagini leggere.
-7. **Si stampa** dove serve: preventivi (fatto), ordini, schede di cura.
+   immagini leggere. Misurato in locale con la rete emulata (`docs/PERFORMANCE.md`, ADR-101): su 4G
+   pronte in 0,8–1,1 s; su 4G lenta 1,7–2,0 s per chi compra e 2,3–2,5 s per la fioreria. La misura
+   vera, dal telefono su staging, è DA VALIDARE.
+7. **Si stampa** dove serve: preventivi, ordini (comanda, biglietti, produzione e fogli del giorno),
+   schede del contratto di Floral Care, visite e resoconti, senza pulsanti sul foglio (ADR-101).
 
 ## 4. Fuori dalla V1 (dopo il lancio)
 
@@ -86,5 +92,5 @@ Ordine e condizioni di ogni tappa in `docs/ROADMAP.md`; prezzi e fee in `docs/BU
 8. **Abbonamento a pagamento** sui livelli Esencial e Profesional (D-23; Stripe in modalità di
    prova) e **pannello della piattaforma** (fatto: ADR-099).
 9. **Privacy nell'app:** pagine, consensi, esportazione e cancellazione dei dati.
-10. **Rifinitura generale** (testi, accessibilità, prestazioni), prova con i tester e Diseñador con
-    foto vere. Poi il lancio.
+10. **Rifinitura generale** (testi, accessibilità, prestazioni: fatta, ADR-101), prova con i tester
+    e Diseñador con foto vere. Poi il lancio.
