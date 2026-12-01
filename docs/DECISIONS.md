@@ -3295,8 +3295,8 @@ niente codice nuovo»):**
   «L'abbonamento e gli ordini automatici», M7-2 «Cambi, pausa e numeri» e la revisione di tutto il
   blocco) su staging il 30/11. Dopo il giro del marketplace, il passo 7 della V1 «Email e
   promemoria» (ADR-096: il preventivo per email e il riassunto del giorno per la squadra e la
-  revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097) sul
-  ramo di lavoro il 30/11.
+  revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097, con la
+  revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -4939,7 +4939,7 @@ Corretti, ognuno con il suo test:
      Piccole: `quote.emailed` con quante volte; il contatore filtra anche per fioreria; i test delle
      righe ferme con l'ora in UTC (non dipendono dal fuso del database).
 
-### ADR-097 — La pausa dei contratti di Floral Care — SUL RAMO DI LAVORO (30/11/2026)
+### ADR-097 — La pausa dei contratti di Floral Care — SU STAGING (30/11/2026)
 
 - **Contesto:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): spec SUB-01 P0 «pausa/riattivazione/chiusura»,
   FLORAL_CARE_PLAN §6 «inizio, fine, pausa»; la cronologia del cliente non aveva inizio, fine né
@@ -5012,7 +5012,8 @@ Corretti, ognuno con il suo test:
   `care-pause.test.ts`: pausa e ripresa, pausa in corso, regole, posti fuori dalla pausa, blocchi e
   fasce, date a mano, credito nel cargo, Mi Floral Care, staff, A↔B con l'evento, cronologia,
   esportazione), `a5571da` (pagine, testi ed E2E `floral-care-pause.spec.ts` a 320 px), `9782ace`
-  (documenti), poi la revisione.
+  (documenti), `bfb4058` (revisione) e `82d9f33` (il decimo punto); CI run 439 verde, merge
+  `98de616` su `staging` con la CI run 440 verde (01/12).
 - **Revisione (30/11, `/code-review xhigh` e l'elenco fisso):** 9 punti, tutti corretti con un
   test ciascuno in `care-pause.test.ts` (e la prova che il test fallisce senza la correzione dove
   serve):

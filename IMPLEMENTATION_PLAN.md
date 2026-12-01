@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Pausa dei contratti di Floral Care (30/11, ADR-097) — sul ramo di lavoro
+### Pausa dei contratti di Floral Care (30/11, ADR-097) — su staging
 
 - **Perché:** V1 righe 4 e 9 (`docs/V1_SCOPE.md`): la pausa dei contratti di Floral Care (spec
   SUB-01 P0) e l'inizio e la fine dei contratti nella cronologia del cliente.
@@ -1805,9 +1805,14 @@ founder il 26/11, in cinque passi come M3-1.
   la sua versione. Test: `care-pause.test.ts` 20 (9 nuovi, con la prova di mutazione sui più
   delicati), i testi della pausa nelle tre lingue in `care-pause-texts.test.ts`.
 - **PROPOSTO e DA VALIDARE:** in ADR-097 (niente di nuovo da validare).
-- **Prossimo:** i controlli completi ed E2E completo, CI, staging, la nota del rilascio e il recap
-  al founder; poi il piano di dettaglio del blocco dopo (Diseñador: vasi e misura nel boceto, foto
-  di copertina, storico delle immagini).
+- **Controlli e staging:** lint, formato, tipi, 1029 test del core, 142 del database, 1086 di
+  dominio e web, build ed E2E completo in locale 145/145; CI run 439 verde su `82d9f33` (E2E
+  compreso). Merge `98de616` su `staging` (a nome del founder), CI run 440 verde; le migrazioni
+  `care_pause_enum`, `care_pauses`, `care_pause_visits` e `care_pause_generated` le applica il
+  deploy di Vercel. Nessuna variabile nuova.
+- **Prossimo:** il Diseñador (V1 riga 12): i contenitori con la loro forma e la misura del ramo nel
+  boceto, la foto di copertina di un disegno e «Tutte le versioni» (lo storico delle immagini);
+  piano di dettaglio pronto, poi i passi S1–S5.
 
 ### V1 passo 7 «Email e promemoria» (30/11, ADR-096) — su staging
 
