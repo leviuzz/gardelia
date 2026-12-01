@@ -3307,7 +3307,7 @@ niente codice nuovo»):**
   revisione del blocco) su staging il 30/11; la pausa dei contratti di Floral Care (ADR-097, con la
   revisione) su staging il 01/12; il Diseñador con vasi e misura nel boceto, copertina e «Tutte le
   versioni» (ADR-098, con la revisione) su staging il 01/12; il pannello della piattaforma (riga 14
-  della V1, ADR-099) sul ramo di lavoro il 01/12.
+  della V1, ADR-099, con la revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5158,7 +5158,7 @@ Corretti, ognuno con il suo test:
      modifica dei ritagli;
   8. mancavano parole della scatola (cajita, cajón, sombrerera, cofre, scatola, cappelliera).
 
-### ADR-099 — Il pannello della piattaforma — SUL RAMO DI LAVORO (01/12/2026)
+### ADR-099 — Il pannello della piattaforma — SU STAGING (01/12/2026)
 
 - **Contesto:** riga 14 di `docs/V1_SCOPE.md` («pannello: fiorerie, piani, supporto, audit,
   interruttori delle funzioni», P0 minimo); spec «accesso dati inter-tenant solo autorizzato e
@@ -5319,7 +5319,9 @@ Corretti, ognuno con il suo test:
   con i test RLS), `9acdb95` (modulo `admin` del core, operazioni condivise con la CLI, pause e
   sospensioni, con i test d'integrazione), `2f6f0ca` (pagine, codice a ogni modifica, messaggi di
   pausa, testi ed E2E `platform-panel.spec.ts` a 320 px), poi i documenti (questo ADR, CLAUDE.md
-  §4.8, §4.10 e §4.11, ARCHITECTURE, V1_SCOPE, DEPLOY_VERCEL, GLOSSARIO, `docs/legal/README.md`).
+  §4.8, §4.10 e §4.11, ARCHITECTURE, V1_SCOPE, DEPLOY_VERCEL, GLOSSARIO, `docs/legal/README.md`),
+  `062e2b5` (correzioni della revisione). Su staging: merge `a66fbc2`, CI run 458 verde sul
+  ramo e 459 su `staging`.
 
 ## 3. Proposte da approvare
 

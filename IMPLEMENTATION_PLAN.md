@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Pannello della piattaforma (01/12, ADR-099) — sul ramo di lavoro
+### Pannello della piattaforma (01/12, ADR-099) — su staging
 
 - **Perché:** V1 riga 14 (`docs/V1_SCOPE.md`): «pannello: fiorerie, piani, supporto, audit,
   interruttori delle funzioni». Il founder (01/12) ha scelto il pannello che legge e modifica dal
@@ -1818,8 +1818,14 @@ founder il 26/11, in cinque passi come M3-1.
   dialogo, anteprime ferme che non fanno più ricaricare la pagina durante la pausa,
   `DATABASE_POOL_MAX` almeno 2, l'eccezione di `PlatformSettings` scritta in CLAUDE.md §4.3.
 - **PROPOSTO e DA VALIDARE:** in ADR-099 (le domande per l'avvocato in `docs/legal/README.md`).
-- **Prossimo:** l'E2E completo, la CI, staging e il recap; poi Stripe in modalità di prova (serve il
-  conto Stripe di prova del founder) e la rifinitura con Sentry e i backup.
+- **Controlli e staging:** dopo la revisione lint, formato, tipi, 2420 test, build ed E2E completo
+  in locale 148/148; CI run 458 verde su `062e2b5`, E2E compreso. Merge `a66fbc2` su `staging`
+  (a nome del founder), CI run 459 verde. La migrazione `platform_panel` la applica il
+  deploy di Vercel. Nessuna variabile nuova (`DATABASE_POOL_MAX`, se c'è, deve essere almeno 2).
+- **Prossimo:** il blocco «Affidabilità» (riga 16 della V1: errori su Sentry, avvisi della
+  piattaforma, backup ogni notte con la prova di ripristino, test di fumo dopo i deploy), che non
+  aspetta il founder; Stripe in modalità di prova quando c'è il suo conto Stripe di prova; poi la
+  rifinitura generale.
 
 ### Diseñador: vasi e misura nel boceto, copertina e versioni (01/12, ADR-098) — su staging
 
