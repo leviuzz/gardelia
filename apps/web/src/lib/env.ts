@@ -61,6 +61,24 @@ export const serverEnvSchema = z
     // Google (M1-2, ADR-087): `on` solo nel progetto di produzione; spento, ogni pagina è
     // `noindex` e robots.txt chiude tutto (staging resta nascosto).
     PUBLIC_INDEXING: optionalText.pipe(z.enum(['on', 'off']).default('off')),
+    // Errori su Sentry (ADR-100): facoltativo; senza DSN non parte niente. Il DSN non è un
+    // segreto (arriva anche al browser), ma è diverso per ogni ambiente.
+    SENTRY_DSN: optionalText.pipe(
+      z
+        .string()
+        .regex(
+          /^https?:\/\/[^@/\s]+@[^/\s]+\/\d+$/,
+          'DSN di Sentry: https://<chiave>@<host>/<numero del progetto>',
+        )
+        .optional(),
+    ),
+    // Il nome dell'ambiente su Sentry: `staging` o `production` su Vercel.
+    SENTRY_ENVIRONMENT: optionalText.pipe(
+      z
+        .string()
+        .regex(/^[a-z][a-z0-9-]{1,31}$/, 'minuscole, cifre e trattini, es. staging')
+        .default('development'),
+    ),
   })
   .superRefine((env, ctx) => {
     // Una sola delle due chiavi Google è quasi sempre un errore di configurazione: meglio

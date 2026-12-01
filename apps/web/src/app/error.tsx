@@ -1,8 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useEffect } from 'react';
 import { StaleVersionNotice } from '@/components/common/stale-version-notice';
 import { Button } from '@/components/ui/button';
+import { reportClientError } from '@/lib/report-client-error';
 import { isStaleVersionError } from '@/lib/stale-version';
 
 /** Errore di rendering: nessun dettaglio tecnico mostrato; il digest correla con i log del server. */
@@ -14,6 +16,8 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   const t = useTranslations('errors');
+  // Un errore nato nel browser va su Sentry (con il DSN); quelli del server ci sono già.
+  useEffect(() => reportClientError(error), [error]);
   // Pagina aperta prima di un rilascio: basta ricaricarla per avere la versione nuova.
   if (isStaleVersionError(error)) {
     return (

@@ -4,9 +4,10 @@ import { TriangleExclamationPoint } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { startTransition } from 'react';
+import { startTransition, useEffect } from 'react';
 import { StaleVersionNotice } from '@/components/common/stale-version-notice';
 import { Button } from '@/components/ui/button';
+import { reportClientError } from '@/lib/report-client-error';
 import { tenantRoutes } from '@/lib/routes';
 import { isStaleVersionError } from '@/lib/stale-version';
 
@@ -25,6 +26,8 @@ export default function TenantError({
   const t = useTranslations('errors');
   const router = useRouter();
   const { tenantSlug } = useParams<{ tenantSlug: string }>();
+  // Un errore nato nel browser va su Sentry (con il DSN); quelli del server ci sono già.
+  useEffect(() => reportClientError(error), [error]);
 
   // Pagina aperta prima di un rilascio: non è un guasto, basta ricaricare (il menu resta).
   if (isStaleVersionError(error)) return <StaleVersionNotice />;
