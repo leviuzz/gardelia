@@ -3314,7 +3314,9 @@ niente codice nuovo»):**
   della V1, ADR-099, con la revisione) su staging il 01/12; l'affidabilità (riga 16 della V1:
   errori su Sentry, avvisi, backup con la prova di ripristino, test di fumo; ADR-100, con la
   revisione) su staging il 01/12; la rifinitura generale (passo 10 della V1: stati, accessibilità,
-  velocità, stampa e testi; ADR-101, con la revisione) su staging il 01/12.
+  velocità, stampa e testi; ADR-101, con la revisione) su staging il 01/12; i livelli del piano
+  (passo 8 della V1, prima metà: Esencial, Profesional e Premium senza pagamenti; ADR-102, con la
+  revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5659,7 +5661,7 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   480 verde su `3d2de42` (E2E compreso); merge `ed9cb2e` su `staging`, CI run 481 verde. Nessuna
   migrazione e nessuna variabile nuova. La velocità vera dal telefono su staging resta DA VALIDARE.
 
-### ADR-102 — I livelli del piano: Esencial, Profesional e Premium, senza pagamenti — SUL RAMO DI LAVORO (01/12/2026)
+### ADR-102 — I livelli del piano: Esencial, Profesional e Premium, senza pagamenti — SU STAGING (01/12/2026)
 
 - **Contesto:** passo 8 di `docs/V1_SCOPE.md` §5, prima metà: i livelli di D-23 senza pagamenti (il
   pagamento con Stripe in modalità di prova aspetta il conto del founder e le decisioni O-02, O-06,
@@ -5769,6 +5771,12 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
 - **Limite noto:** il blocco del cambio di livello conta contratti e abbonamenti senza un lock: un
   contratto confermato nello stesso istante in cui il livello scende resta aperto (caso raro: si
   termina a mano, o si rimette il livello).
+- **Rilascio:** in locale lint, formato, tipi, test (tutti i progetti, integrazione compresa),
+  build, E2E completo (159 su 159). CI run 484 verde su `22b97bb` (E2E compreso); merge `af11bb0`
+  su `staging`. Le migrazioni `plan_tiers_enum` e `plan_tiers` le applica il deploy di Vercel.
+  Nessuna variabile nuova. Su staging una fioreria con un piano «Attivo» o «Prova» vede subito il
+  suo livello (Basic diventa Esencial, Plus diventa Profesional); con «Pilota» o senza piano ha
+  tutto, come prima.
 
 ## 3. Proposte da approvare
 

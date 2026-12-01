@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Livelli del piano (01/12, ADR-102) — sul ramo di lavoro
+### Livelli del piano (01/12, ADR-102) — su staging
 
 - **Perché:** V1, passo 8 di `docs/V1_SCOPE.md` §5, prima metà: i livelli di D-23 senza pagamenti
   (Stripe in modalità di prova aspetta il conto del founder). Prima c'erano solo Basic e Plus, nessun
@@ -1804,8 +1804,13 @@ founder il 26/11, in cinque passi come M3-1.
   Care, due E2E che leggevano le righe sbagliate, una lettura in più nelle Impostazioni del
   negozio, il testo nascosto del selettore della fioreria che allargava la pagina a 320 px con un
   nome lungo, il messaggio dell'invito perso con l'ultimo posto.
-- **Prossimo:** controlli completi ed E2E completo, CI, staging, nota del rilascio e recap; poi
-  Stripe in modalità di prova quando c'è il conto del founder.
+- **Controlli e rilascio:** in locale lint, formato, tipi, test (tutti i progetti, integrazione
+  compresa), build, E2E completo (159 su 159). CI run 484 verde su `22b97bb` (E2E compreso). Merge
+  `af11bb0` su `staging`; le migrazioni `plan_tiers_enum` e `plan_tiers` le applica il deploy di
+  Vercel. Nessuna variabile nuova.
+- **Prossimo:** i Report P1 (riga 11 della V1: preventivi → ordini, clienti che tornano, margini per
+  prodotto e per ordine, «Scarica CSV»; piano di dettaglio scritto il 01/12, ADR-103), poi Stripe
+  in modalità di prova quando c'è il conto del founder.
 
 ### Rifinitura generale (01/12, ADR-101) — su staging
 
