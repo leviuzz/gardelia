@@ -1,0 +1,27 @@
+name: Controllo delle dipendenze
+
+# ADR-100: ogni lunedì, e a mano, cerca vulnerabilità note nelle dipendenze di produzione anche
+# quando nessuno fa push (la CI lo fa a ogni push). Gli avvisi di Dependabot e la scansione dei
+# segreti li accende il founder nelle impostazioni di GitHub (docs/DEPLOY_VERCEL.md); niente PR
+# automatiche: gli aggiornamenti si fanno nei blocchi di lavoro, con tutti i controlli.
+on:
+  schedule:
+    # Lunedì alle 09:41 UTC (03:41 a Città del Messico).
+    - cron: '41 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Vulnerabilità note (produzione)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm audit --prod --audit-level high

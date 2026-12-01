@@ -1,0 +1,43 @@
+name: Test di fumo dopo il deploy
+
+# ADR-100: quando Vercel ha pubblicato staging, GitHub apre il sito e controlla salute (database
+# compreso), intestazioni di sicurezza, Google tenuto fuori, accesso e 404
+# (apps/web/scripts/smoke-test.mjs). Non tocca dati. L'indirizzo è la variabile del repository
+# SMOKE_URL: senza, non parte. Con SENTRY_DSN un controllo fallito arriva anche su Sentry.
+# Si lancia anche a mano: Actions → «Test di fumo dopo il deploy» → Run workflow.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Test di fumo
+    # Vercel manda uno stato per ogni deploy: solo quelli di produzione del progetto (cioè
+    # staging, finché il progetto di produzione non c'è) e solo quando sono pronti.
+    if: >-
+      vars.SMOKE_URL != '' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      startsWith(github.event.deployment.environment, 'Production')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: apps/web/scripts
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Controlli sul sito pubblicato
+        run: node apps/web/scripts/smoke-test.mjs
+        env:
+          SMOKE_URL: ${{ vars.SMOKE_URL }}
+          SMOKE_EXPECT_INDEXING: ${{ vars.SMOKE_EXPECT_INDEXING }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT || 'staging' }}
