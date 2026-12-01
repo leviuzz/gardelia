@@ -256,6 +256,8 @@ export const AUDIT_ACTIONS = {
   /** Foto vera del ramo caricata o tolta da un disegno (ADR-052). */
   builderPhotoAdded: 'builder.photo_added',
   builderPhotoRemoved: 'builder.photo_removed',
+  /** «Usa come copertina» o «Torna automatica» su un disegno (ADR-098). */
+  builderCoverSet: 'builder.cover_set',
   aiPreviewRequested: 'ai.preview_requested',
   styleReferenceAdded: 'builder.style_reference_added',
   styleReferenceArchived: 'builder.style_reference_archived',

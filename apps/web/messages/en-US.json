@@ -1652,7 +1652,8 @@
       "photo_added": "{actor} uploaded the photo of the bouquet “{name}”",
       "photo_removed": "{actor} removed the photo of the bouquet “{name}”",
       "style_reference_added": "{actor} added a photo to “My bouquets”",
-      "style_reference_archived": "{actor} removed a photo from “My bouquets”"
+      "style_reference_archived": "{actor} removed a photo from “My bouquets”",
+      "cover_set": "{actor} changed the cover of the design «{name}»"
     },
     "ai": {
       "preview_requested": "{actor} requested an AI preview"

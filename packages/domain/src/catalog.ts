@@ -106,6 +106,47 @@ export function isUnitAllowed(type: CatalogItemType, unit: SaleUnit): boolean {
   return ALLOWED_UNITS_BY_TYPE[type].includes(unit);
 }
 
+/**
+ * Forma di un contenitore (ADR-098, PROPOSTO): il boceto del Diseñador lo disegna così. Vuota = la
+ * decide il nome (`containerShapeFromName`), se no florero.
+ */
+export const CONTAINER_SHAPES = ['VASE', 'BOX', 'BASKET', 'POT'] as const;
+export type ContainerShape = (typeof CONTAINER_SHAPES)[number];
+
+/**
+ * Parole del nome che dicono la forma (spagnolo, inglese, italiano), senza accenti. Caja, canasta e
+ * maceta prima di florero: «Caja con florero» è una caja.
+ */
+const CONTAINER_SHAPE_WORDS: readonly (readonly [RegExp, ContainerShape])[] = [
+  [/\b(cajas?|cajitas?|sombrereras?|cofres?|box(es)?|scatol[ae]|cappelliere?)\b/, 'BOX'],
+  [/\b(canast(a|o|illa)s?|cest(a|o)s?|huacal(es)?|baskets?|cestin[oi])\b/, 'BASKET'],
+  [/\b(macet(a|ero|ita)s?|tiestos?|pots?|planters?)\b/, 'POT'],
+  [/\b(floreros?|jarron(es)?|jarras?|vasos?|vases?|vasi)\b/, 'VASE'],
+];
+
+/** La forma che dice il nome di un contenitore, o null («Contenedor 3»). */
+export function containerShapeFromName(name: string): ContainerShape | null {
+  const text = name
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+  for (const [pattern, shape] of CONTAINER_SHAPE_WORDS) {
+    if (pattern.test(text)) return shape;
+  }
+  return null;
+}
+
+/** La forma con cui si disegna un contenitore: quella scelta, se no quella del nome, se no florero. */
+export function containerShapeOf(item: {
+  readonly containerShape?: ContainerShape | null;
+  readonly name: string;
+  readonly variety?: string | null;
+}): ContainerShape {
+  return (
+    item.containerShape ?? containerShapeFromName(`${item.name} ${item.variety ?? ''}`) ?? 'VASE'
+  );
+}
+
 /** Servizi e servizi aggiuntivi: hanno durata e zona, non un proveedor (ADR-081). */
 export const SERVICE_TYPES = [
   'SERVICE',
@@ -191,6 +232,11 @@ export const catalogItemInputSchema = z
     heightCm: z.int().min(1).max(CATALOG_LIMITS.dimensionCmMax).nullable(),
     widthCm: z.int().min(1).max(CATALOG_LIMITS.dimensionCmMax).nullable(),
     /**
+     * Forma di un contenitore per il boceto (ADR-098). `undefined` = non cambiarla; vale solo per i
+     * contenitori (per gli altri tipi diventa null).
+     */
+    containerShape: z.enum(CONTAINER_SHAPES, { error: 'invalid_option' }).nullable().optional(),
+    /**
      * Proveedor habitual (ADR-081). `undefined` = non cambiarlo (il campo c'è solo con
      * l'inventario): chi modifica senza il piano non lo perde.
      */
@@ -242,6 +288,8 @@ export const catalogItemInputSchema = z
     supplierId: hasSupplier(value.type) ? value.supplierId : null,
     serviceDurationMinutes: isServiceType(value.type) ? value.serviceDurationMinutes : null,
     serviceRadiusKm: isServiceType(value.type) ? value.serviceRadiusKm : null,
+    // La forma vale solo per i contenitori (ADR-098).
+    containerShape: value.type === 'CONTAINER' ? value.containerShape : null,
   }));
 
 export type CatalogItemInput = z.infer<typeof catalogItemInputSchema>;
@@ -274,6 +322,14 @@ export function catalogItemFormSchema(currency: CurrencyCode) {
       heightCm: optionalInteger({ min: 1, max: CATALOG_LIMITS.dimensionCmMax }),
       widthCm: optionalInteger({ min: 1, max: CATALOG_LIMITS.dimensionCmMax }),
       // Campi che il form mostra solo a volte: assenti = non cambiarli.
+      containerShape: z
+        .undefined()
+        .or(
+          z.preprocess(
+            (value) => (toTrimmedString(value) === '' ? null : toTrimmedString(value)),
+            z.enum(CONTAINER_SHAPES, { error: 'invalid_option' }).nullable(),
+          ),
+        ),
       supplierId: z.undefined().or(optionalText(36)),
       serviceDurationMinutes: z
         .undefined()

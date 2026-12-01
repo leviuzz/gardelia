@@ -1652,7 +1652,8 @@
       "photo_added": "{actor} subió la foto del ramo «{name}»",
       "photo_removed": "{actor} quitó la foto del ramo «{name}»",
       "style_reference_added": "{actor} agregó una foto a «Mis ramos»",
-      "style_reference_archived": "{actor} quitó una foto de «Mis ramos»"
+      "style_reference_archived": "{actor} quitó una foto de «Mis ramos»",
+      "cover_set": "{actor} cambió la portada del diseño «{name}»"
     },
     "ai": {
       "preview_requested": "{actor} pidió una vista previa con IA"

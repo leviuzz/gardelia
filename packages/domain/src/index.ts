@@ -1,5 +1,6 @@
 export * from './brand';
 export * from './builder';
+export * from './design-cover';
 export * from './buyer';
 export * from './buyer-occasions';
 export * from './calendar';

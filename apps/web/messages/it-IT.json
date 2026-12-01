@@ -1652,7 +1652,8 @@
       "photo_added": "{actor} ha caricato la foto del bouquet «{name}»",
       "photo_removed": "{actor} ha tolto la foto del bouquet «{name}»",
       "style_reference_added": "{actor} ha aggiunto una foto a «I miei bouquet»",
-      "style_reference_archived": "{actor} ha rimosso una foto da «I miei bouquet»"
+      "style_reference_archived": "{actor} ha rimosso una foto da «I miei bouquet»",
+      "cover_set": "{actor} ha cambiato la copertina del disegno «{name}»"
     },
     "ai": {
       "preview_requested": "{actor} ha richiesto un’anteprima con IA"

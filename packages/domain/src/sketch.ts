@@ -13,10 +13,27 @@
  *    può contarla.
  */
 import type { BouquetPreviewSpec, PreviewComponent } from './ai';
+import type { BuilderSize } from './builder';
+import { containerShapeOf, type ContainerShape } from './catalog';
 import type { CatalogColor } from './colors';
 
-/** Cambiarla cambia il boceto, quindi anche la chiave di cache delle anteprime. */
-export const SKETCH_LAYOUT_VERSION = 'sketch-v4';
+/**
+ * Cambiarla cambia il disegno del boceto e quindi il suo `?v=` (`canonicalSketchInput`), non la
+ * chiave delle foto dell'IA (dalla v9 la foto non parte dal boceto). v5 (ADR-098): contenitori con
+ * la loro forma e il ramo grande secondo la misura.
+ */
+export const SKETCH_LAYOUT_VERSION = 'sketch-v5';
+
+/**
+ * Grandezza del disegno per misura del ramo (ADR-098): il ramo più piccolo lascia spazio sopra,
+ * l'extra grande riempie il quadro come un ramo senza misura.
+ */
+export const SKETCH_SIZE_SCALE: Readonly<Record<BuilderSize, number>> = {
+  SMALL: 0.62,
+  MEDIUM: 0.75,
+  LARGE: 0.88,
+  EXTRA_LARGE: 1,
+};
 
 /** Lato del boceto (px): quadrato come le immagini generate. */
 export const SKETCH_SIZE = 1024;
@@ -222,6 +239,41 @@ export interface SketchWrap {
   readonly translucent: boolean;
 }
 
+/**
+ * Contenitore (ADR-098): florero, caja, canasta o maceta, con il bordo in alto e la base in basso
+ * (larghezze diverse: un florero si stringe, una canasta si allarga in alto).
+ */
+export interface SketchContainer {
+  readonly shape: ContainerShape;
+  readonly cx: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly topWidth: number;
+  readonly bottomWidth: number;
+  readonly color: string;
+  /** Vetro trasparente: i gambi si vedono dentro. */
+  readonly translucent: boolean;
+}
+
+/** Proporzioni di ogni forma: altezza (frazione del quadro), larghezza e base (rispetto al ramo). */
+const CONTAINER_GEOMETRY: Readonly<
+  Record<
+    ContainerShape,
+    {
+      readonly height: number;
+      readonly width: number;
+      readonly base: number;
+      readonly min: number;
+      readonly max: number;
+    }
+  >
+> = {
+  VASE: { height: 0.34, width: 1.05, base: 0.8, min: 0.22, max: 0.6 },
+  BOX: { height: 0.24, width: 1.5, base: 1, min: 0.3, max: 0.75 },
+  BASKET: { height: 0.22, width: 1.6, base: 0.72, min: 0.3, max: 0.78 },
+  POT: { height: 0.26, width: 1.2, base: 0.68, min: 0.26, max: 0.66 },
+};
+
 export interface SketchLayout {
   readonly version: string;
   readonly size: number;
@@ -230,13 +282,7 @@ export interface SketchLayout {
   readonly stems: readonly { readonly from: SketchPoint; readonly to: SketchPoint }[];
   readonly stemWidth: number;
   readonly wrap: SketchWrap | null;
-  readonly container: {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-    readonly color: string;
-  } | null;
+  readonly container: SketchContainer | null;
   readonly ribbon: {
     readonly x: number;
     readonly y: number;
@@ -503,7 +549,18 @@ export function layoutBouquetSketch(input: SketchLayoutInput): SketchLayout {
   );
   const tieRel = frontTopRel + 0.2 * size;
   const top = highest - (foliage.length > 0 ? 0.35 * bloom : 0.05 * bloom);
-  const bottom = tieRel + 0.11 * size;
+
+  // Carta (fino a due fogli: dietro e davanti) o contenitore (florero, caja, canasta, maceta).
+  const packaging = spec.components.filter((component) => component.role === 'PACKAGING');
+  const containerItem = packaging.find((component) => component.itemType === 'CONTAINER');
+  const papers = packaging.filter((component) => component.itemType !== 'CONTAINER');
+  const halfWidth = farthest + 0.55 * bloom + 0.03 * size;
+  const containerShape = containerItem ? containerShapeOf(containerItem) : null;
+  const geometry = containerShape ? CONTAINER_GEOMETRY[containerShape] : null;
+  const containerHeight = geometry ? geometry.height * size : 0;
+  const containerTopRel = frontTopRel - 0.05 * size;
+  // Con il contenitore il ramo finisce alla sua base (gambi e legatura sono dentro).
+  const bottom = geometry ? containerTopRel + containerHeight + 0.02 * size : tieRel + 0.11 * size;
   const cy = size / 2 - (top + bottom) / 2;
   const tie: SketchPoint = {
     x: cx + (classic ? 0 : (random() - 0.5) * 0.02 * size),
@@ -575,22 +632,26 @@ export function layoutBouquetSketch(input: SketchLayoutInput): SketchLayout {
     },
   );
 
-  // Carta (fino a due fogli: dietro e davanti) o contenitore (vaso, caja).
-  const packaging = spec.components.filter((component) => component.role === 'PACKAGING');
-  const containerItem = packaging.find((component) => component.itemType === 'CONTAINER');
-  const papers = packaging.filter((component) => component.itemType !== 'CONTAINER');
-  const halfWidth = farthest + 0.55 * bloom + 0.03 * size;
-
   let wrap: SketchWrap | null = null;
-  let container: SketchLayout['container'] = null;
-  if (containerItem) {
-    const containerTop = cy + frontTopRel - 0.05 * size;
+  let container: SketchContainer | null = null;
+  if (containerItem && containerShape && geometry) {
+    // Larghezza: dalle misure del catalogo se ci sono (larghezza / altezza), se no dal ramo.
+    const aspect = containerItem.containerAspect ?? null;
+    const topWidth = clamp(
+      aspect ? containerHeight * aspect : halfWidth * geometry.width,
+      geometry.min * size,
+      geometry.max * size,
+    );
+    const containerTop = cy + containerTopRel;
     container = {
-      x: cx - halfWidth * 0.8,
-      y: containerTop,
-      width: halfWidth * 1.6,
-      height: Math.min(0.3 * size, size * 0.97 - containerTop),
+      shape: containerShape,
+      cx,
+      top: containerTop,
+      bottom: Math.min(containerTop + containerHeight, size * 0.98),
+      topWidth,
+      bottomWidth: topWidth * geometry.base,
       color: hexOf(containerItem.colors, NEUTRAL_PAPER),
+      translucent: containerShape === 'VASE' && containerItem.colors.includes('transparent'),
     };
   } else if (papers.length > 0) {
     const backColor = paperHex(papers[0]!);
@@ -635,13 +696,26 @@ export function layoutBouquetSketch(input: SketchLayoutInput): SketchLayout {
   }
 
   // Steli: senza carta né contenitore si vedono dalle corolle alla legatura; sempre le
-  // estremità tagliate sotto la legatura (con il contenitore restano dentro).
+  // estremità tagliate sotto la legatura (con il contenitore restano dentro). In un florero di
+  // vetro si vedono scendere fino al fondo (ADR-098).
   const stemLines: { from: SketchPoint; to: SketchPoint }[] = [];
   if (!wrap && !container) {
     for (const { placement } of heads) {
       stemLines.push({
         from: { x: cx + placement.x, y: cy + placement.y + placement.height * 0.2 },
         to: { x: tie.x + placement.x * 0.04, y: tie.y },
+      });
+    }
+  }
+  if (container?.translucent) {
+    const inside = container.bottomWidth * 0.36;
+    for (const { placement } of heads) {
+      stemLines.push({
+        from: { x: cx + placement.x * 0.9, y: cy + placement.y + placement.height * 0.2 },
+        to: {
+          x: cx + clamp(placement.x * 0.3, -inside, inside),
+          y: container.bottom - 0.03 * size,
+        },
       });
     }
   }
@@ -663,8 +737,8 @@ export function layoutBouquetSketch(input: SketchLayoutInput): SketchLayout {
   );
   const ribbon = ribbonItem
     ? {
-        x: container ? cx : tie.x,
-        y: container ? container.y + 0.15 * size : tie.y,
+        x: container ? container.cx : tie.x,
+        y: container ? container.top + 0.25 * (container.bottom - container.top) : tie.y,
         size: 0.1 * size,
         color: hexOf(ribbonItem.colors, NEUTRAL_RIBBON),
       }
@@ -675,16 +749,83 @@ export function layoutBouquetSketch(input: SketchLayoutInput): SketchLayout {
     .sort((a, b) => b.ring - a.ring || a.placement.y - b.placement.y)
     .map(({ placement }) => ({ ...placement, x: cx + placement.x, y: cy + placement.y }));
 
+  return scaleSketch(
+    {
+      version: SKETCH_LAYOUT_VERSION,
+      size,
+      background: BACKGROUND,
+      stemColor: STEM_COLOR,
+      stems: stemLines,
+      stemWidth: clamp(0.04 * bloom, 6, 12),
+      wrap,
+      container,
+      ribbon,
+      images: [...sprigs, ...fillerSprigs, ...blooms],
+    },
+    spec.size ? SKETCH_SIZE_SCALE[spec.size] : 1,
+    { x: size / 2, y: Math.min(cy + bottom, size) },
+  );
+}
+
+/**
+ * Il ramo più piccolo o più grande (ADR-098): tutto il disegno si scala intorno al centro della
+ * base, come un ramo appoggiato sul tavolo. Le proporzioni fra fiori, carta e contenitore restano.
+ */
+function scaleSketch(layout: SketchLayout, factor: number, anchor: SketchPoint): SketchLayout {
+  if (factor === 1) return layout;
+  const point = (p: SketchPoint): SketchPoint => ({
+    x: anchor.x + (p.x - anchor.x) * factor,
+    y: anchor.y + (p.y - anchor.y) * factor,
+  });
+  const { wrap, container, ribbon } = layout;
   return {
-    version: SKETCH_LAYOUT_VERSION,
-    size,
-    background: BACKGROUND,
-    stemColor: STEM_COLOR,
-    stems: stemLines,
-    stemWidth: clamp(0.04 * bloom, 6, 12),
-    wrap,
-    container,
-    ribbon,
-    images: [...sprigs, ...fillerSprigs, ...blooms],
+    ...layout,
+    stems: layout.stems.map((stem) => ({ from: point(stem.from), to: point(stem.to) })),
+    stemWidth: Math.max(3, layout.stemWidth * factor),
+    wrap: wrap ? { ...wrap, back: wrap.back.map(point), front: wrap.front.map(point) } : null,
+    container: container
+      ? {
+          ...container,
+          cx: point({ x: container.cx, y: 0 }).x,
+          top: point({ x: 0, y: container.top }).y,
+          bottom: point({ x: 0, y: container.bottom }).y,
+          topWidth: container.topWidth * factor,
+          bottomWidth: container.bottomWidth * factor,
+        }
+      : null,
+    ribbon: ribbon ? { ...ribbon, ...point(ribbon), size: ribbon.size * factor } : null,
+    images: layout.images.map((image) => ({
+      ...image,
+      ...point(image),
+      width: image.width * factor,
+      height: image.height * factor,
+    })),
   };
+}
+
+/**
+ * Da cui si calcola il `?v=` del boceto (la cache del browser): cambia con la versione del
+ * disegno, i componenti (anche forma e proporzioni dei contenitori), lo stile e la misura. Diversa
+ * da `canonicalPreviewInput` (le foto dell'IA): ridisegnare il boceto non costa foto nuove.
+ */
+export function canonicalSketchInput(spec: BouquetPreviewSpec): string {
+  return JSON.stringify({
+    layout: SKETCH_LAYOUT_VERSION,
+    style: spec.style,
+    size: spec.size,
+    components: spec.components.map((component) => [
+      component.catalogItemId,
+      component.role,
+      component.quantity,
+      component.name,
+      component.variety,
+      component.saleUnit,
+      component.colors,
+      component.itemType ?? null,
+      component.cutoutPhotoId ?? null,
+      component.altCutoutPhotoIds ?? [],
+      component.containerShape ?? null,
+      component.containerAspect ?? null,
+    ]),
+  });
 }
