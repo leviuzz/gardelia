@@ -1771,7 +1771,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Rifinitura generale (01/12, ADR-101) — sul ramo di lavoro
+### Rifinitura generale (01/12, ADR-101) — su staging
 
 - **Perché:** V1, passo 10 di `docs/V1_SCOPE.md` §5 (testi, accessibilità, prestazioni) e i criteri
   di «finito» di §3 (stati, velocità su 4G, stampa). Lo studio del 01/12: nessuno stato di
@@ -1811,9 +1811,13 @@ founder il 26/11, in cinque passi come M3-1.
   l'elenco fisso: 9 punti corretti, ognuno con un test (`d913ee1`, `e7bc58e`; l'elenco in ADR-101).
 - **Controlli dopo la revisione:** lint, formato, tipi, 2554 test (tutti i progetti, integrazione
   compresa), build.
-- **Prossimo:** E2E completo e CI verde, poi staging, nota del rilascio e recap; poi i livelli del
-  piano (D-23, senza pagamenti), Stripe in modalità di prova quando c'è il conto del founder, e la
-  prova con i tester.
+- **Controlli e rilascio:** E2E completo in locale (158 su 158). CI run 480 verde su `3d2de42`
+  (E2E compreso). Merge `ed9cb2e` su `staging`, CI run 481 verde su `staging`. Nessuna migrazione
+  e nessuna variabile nuova: le foto pubbliche della vetrina restano un'ora nella rete di Vercel dal
+  primo deploy (si svuota da Vercel → CDN → Caches, «Purge CDN Cache», o con
+  `vercel cache purge --type cdn --yes`).
+- **Prossimo:** i livelli del piano (D-23, senza pagamenti, con il suo piano di dettaglio), Stripe
+  in modalità di prova quando c'è il conto del founder, e la prova con i tester.
 
 ### Affidabilità (01/12, ADR-100) — su staging
 

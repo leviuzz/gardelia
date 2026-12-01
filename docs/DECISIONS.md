@@ -38,7 +38,7 @@ Ultimo aggiornamento: 26 novembre 2026 (marketplace M3, l'ordine tutto nell'app,
 | D-26       | **Marketplace per i clienti nella V1**: pagine pubbliche, ricerca per indirizzo, pagina di ogni fioreria con i suoi ramos, ordine del cliente. Il cliente **si registra prima di ordinare**; **pagamento diretto alla fioreria** (nessun pagamento online e nessun pagamento simulato nella V1)                                   | DECISO (founder, 23/11/2026); l'Asistente si paga con crediti della fioreria, non dei clienti: ADR-085   | Un solo `Order` per ordini del fiorista e del marketplace; piano in `docs/ORDERS_MARKETPLACE_PLAN.md`; dati del cliente in ADR-064, catalogo pubblico in ADR-065; ADR da scrivere per l’'ordine creato da fuori |
 | D-27       | **Ruta del día gratuita**: fermate ordinate per fascia oraria e vicinanza con un calcolo nostro, navigazione con i link di Google Maps; niente tracciamento in tempo reale né ottimizzazione a pagamento                                                                                                                          | DECISO (founder, 23/11/2026)                                                                             | Coordinate facoltative negli indirizzi; senza coordinate solo ordine per fascia (`docs/ORDERS_MARKETPLACE_PLAN.md` §4)                                                                                          |
 | D-28       | **Organizzazioni per le catene**: un account crea organizzazioni e sotto ognuna più fiorerie, gestite dall'organizzazione                                                                                                                                                                                                         | DECISO come direzione (founder, 23/11/2026), da progettare dopo la V1                                    | Oggi più fiorerie indipendenti per account; inventario per fioreria (ADR-060). Da progettare: ruoli, catalogo condiviso, trasferimenti, report (spec §8.6)                                                      |
-| D-29       | **Fase di prova senza piani** (founder, 24/11/2026): con poche fiorerie tester ognuna ha **tutte le funzioni** (`PLAN_FEATURES_ENFORCED`); le **anteprime con IA si pagano sempre**, con crediti assegnati dalla piattaforma dopo il pagamento, chiesti su WhatsApp. I livelli di D-23 tornano prima della produzione             | DECISO come direzione (founder, 23/11/2026), da progettare dopo la V1                                    | Oggi più fiorerie indipendenti per account; inventario per fioreria (ADR-060). Da progettare: ruoli, catalogo condiviso, trasferimenti, report (spec §8.6)                                                      |
+| D-29       | **Fase di prova senza piani** (founder, 24/11/2026): con poche fiorerie tester ognuna ha **tutte le funzioni** (`PLAN_FEATURES_ENFORCED`); le **anteprime con IA si pagano sempre**, con crediti assegnati dalla piattaforma dopo il pagamento, chiesti su WhatsApp. I livelli di D-23 tornano prima della produzione             | DECISO (founder, 24/11/2026)                                                                             | `PLAN_FEATURES_ENFORCED = false` in `packages/domain/src/plans.ts` (commit `91a6e92`); crediti AI con `grant-ai-credits`                                                                                        |
 | D-30       | **Marketplace completo** (founder, 25/11/2026): tutto nell'app per chi compra e chi vende; servizi della fioreria in vetrina (Floral Care, eventi e matrimoni, decorazione di locali, fiori ogni settimana, più i suoi); Floral Care prenotabile col prezzo dalle piante dichiarate                                               | DECISO (founder, 25/11/2026)                                                                             | Studio e blocchi M0–M9 in `docs/MARKETPLACE_FLOWS.md` (ADR-086)                                                                                                                                                 |
 
 ---
@@ -3309,7 +3309,8 @@ niente codice nuovo»):**
   versioni» (ADR-098, con la revisione) su staging il 01/12; il pannello della piattaforma (riga 14
   della V1, ADR-099, con la revisione) su staging il 01/12; l'affidabilità (riga 16 della V1:
   errori su Sentry, avvisi, backup con la prova di ripristino, test di fumo; ADR-100, con la
-  revisione) su staging il 01/12.
+  revisione) su staging il 01/12; la rifinitura generale (passo 10 della V1: stati, accessibilità,
+  velocità, stampa e testi; ADR-101, con la revisione) su staging il 01/12.
 
 ### ADR-087 — Marketplace M1: la vetrina che vende — FATTO (M1-1 e M1-2 su staging, 25/11/2026)
 
@@ -5503,7 +5504,7 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
   i segreti del backup non cambia niente per nessuno: si accende con i passi del founder
   (`docs/DEPLOY_VERCEL.md` §13).
 
-### ADR-101 — Rifinitura generale: stati, accessibilità, velocità, stampa e testi — SUL RAMO DI LAVORO (01/12/2026)
+### ADR-101 — Rifinitura generale: stati, accessibilità, velocità, stampa e testi — SU STAGING (01/12/2026)
 
 - **Contesto:** passo 10 di `docs/V1_SCOPE.md` §5 (testi, accessibilità, prestazioni) e i criteri
   di «finito» di §3: stati di caricamento ed errore (n.2), velocità su 4G (n.6), stampa (n.7). Lo
@@ -5649,7 +5650,10 @@ high`, come la CI a ogni push); se trova vulnerabilità manda un avviso fisso a 
 - **Commit:** `469f20f` (misura prima), `c8ad691` (stati), `cc56cc5` (accessibilità), `c7b36d4`
   (velocità e misura dopo), `dc5c323` (stampa), `c413da0` (testi), `9962732` (i crediti
   dell'assistente ricaricati negli E2E in locale), `1619e28` (documenti), `d913ee1` e `e7bc58e`
-  (correzioni della revisione).
+  (correzioni della revisione), `3d2de42` (documenti della revisione).
+- **Rilascio:** in locale lint, formato, tipi, 2554 test, build, E2E completo (158 su 158). CI run
+  480 verde su `3d2de42` (E2E compreso); merge `ed9cb2e` su `staging`, CI run 481 verde. Nessuna
+  migrazione e nessuna variabile nuova. La velocità vera dal telefono su staging resta DA VALIDARE.
 
 ## 3. Proposte da approvare
 
