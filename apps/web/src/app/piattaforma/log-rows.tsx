@@ -6,7 +6,7 @@ import {
   ORDER_REVIEW_DECISIONS,
   PLATFORM_MEMBER_ROLES,
   PLATFORM_SWITCHES,
-  isPlanCode,
+  isRecordedPlanCode,
   isSubscriptionStatus,
 } from '@floral/domain';
 import { platformLogActionKey, platformLogNote, PLATFORM_TIME_ZONE } from '@/lib/platform-ui';
@@ -35,9 +35,13 @@ function detailOf(row: PlatformLogRowDto, t: Translate): string | null {
       });
     }
     case AUDIT_ACTIONS.subscriptionAssigned: {
-      const { planCode, status } = meta;
-      if (!isPlanCode(planCode) || !isSubscriptionStatus(status)) return null;
-      return `${t(`plans.names.${planCode}`)} · ${t(`plans.statuses.${status}`)}`;
+      const { planCode, status, extraUsers } = meta;
+      if (!isRecordedPlanCode(planCode) || !isSubscriptionStatus(status)) return null;
+      const plan = `${t(`plans.names.${planCode}`)} · ${t(`plans.statuses.${status}`)}`;
+      // Utenti extra (ADR-102): solo se ce ne sono; le righe di prima non li hanno.
+      return typeof extraUsers === 'number' && extraUsers > 0
+        ? `${plan} · ${t('plans.compare.extraUsers', { count: extraUsers })}`
+        : plan;
     }
     case AUDIT_ACTIONS.aiCreditsGranted:
     case AUDIT_ACTIONS.assistantCreditsGranted:

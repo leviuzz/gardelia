@@ -211,22 +211,32 @@ test('pannello della piattaforma: accesso, interruttori, fiorerie, persone, regi
   await expectNoSideScroll(page);
 
   const until = new Date(stamp + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const plan = page.getByTestId('platform-shop-plan');
+  // Fase di prova, senza piano: nessun limite di utenti (ADR-102).
+  await expect(page.getByTestId('platform-shop-seats')).toHaveText(
+    'Utenti: 1, senza limite (tutte le funzioni incluse).',
+  );
   await stepUp(
     page,
     page.getByRole('button', { name: 'Cambia piano' }),
     'Cambia piano',
     totpCode(secret),
     async (dialog) => {
-      await dialog.getByLabel('Piano').selectOption('PLUS');
+      await dialog.getByLabel('Piano').selectOption('PROFESSIONAL');
       await dialog.getByLabel('Stato').selectOption('ACTIVE');
       await dialog.getByLabel('Fino al').fill(until);
+      await expect(dialog.getByLabel('Utenti extra')).toHaveValue('0');
+      await dialog.getByLabel('Utenti extra').fill('2');
       await dialog.getByLabel('Nota').fill('Prova E2E del piano');
     },
   );
   await expect(page.getByText('Piano cambiato')).toBeVisible();
-  const plan = page.getByTestId('platform-shop-plan');
-  await expect(plan).toContainText('Piano in uso: Plus');
-  await expect(plan).toContainText('Assegnato: Plus · Attivo');
+  await expect(plan).toContainText('Piano in uso: Profesional');
+  await expect(plan).toContainText('Assegnato: Profesional · Attivo');
+  // Un livello «Attivo» vale anche nella fase di prova: 3 utenti del livello più i 2 extra.
+  await expect(page.getByTestId('platform-shop-seats')).toHaveText(
+    'Utenti: 1 su 5 (3 del livello + 2 extra)',
+  );
 
   await stepUp(
     page,
@@ -241,7 +251,7 @@ test('pannello della piattaforma: accesso, interruttori, fiorerie, persone, regi
   await expect(page.getByText("Aggiunte 15 immagini con l'IA")).toBeVisible();
   const history = page.getByTestId('platform-shop-history');
   await expect(history).toContainText("Crediti delle immagini con l'IA aggiunti · +15 crediti");
-  await expect(history).toContainText('Piano assegnato · Plus · Attivo');
+  await expect(history).toContainText('Piano assegnato · Profesional · Attivo · + 2 utenti extra');
 
   // ---------------------------------------------------------------------------------------------
   // Sospensione della fioreria: la squadra non entra, i titolari ricevono l'email senza il motivo.

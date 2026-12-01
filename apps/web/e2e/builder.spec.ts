@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { saveSimpleDesign } from './support/builder';
 import { pickQuoteCustomer } from './support/customers';
 
-test.describe('Bouquet Builder (fioreria demo, Plus in pilota)', () => {
+test.describe('Bouquet Builder (fioreria demo, Profesional in pilota)', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });
 
   test('BQ-01: compone con prezzo live, salva e crea il preventivo con la distinta esatta', async ({
@@ -248,7 +248,7 @@ test.describe('Bouquet Builder (fioreria senza abbonamento)', () => {
     await page.goto('/app/flores-del-valle/builder');
     await expect(page.getByRole('heading', { name: 'Diseñador de ramos', level: 1 })).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'El diseñador de ramos está incluido en Gardelia Plus' }),
+      page.getByRole('heading', { name: /^El diseñador de ramos está incluido en Gardelia/ }),
     ).toHaveCount(0);
   });
 });

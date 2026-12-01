@@ -51,13 +51,14 @@ on:
           - MANAGER
           - STAFF
       plan:
-        description: Piano (assign-plan)
+        description: Livello del piano (assign-plan)
         required: false
         type: choice
-        default: PLUS
+        default: PROFESSIONAL
         options:
-          - PLUS
-          - BASIC
+          - ESSENTIAL
+          - PROFESSIONAL
+          - PREMIUM
       status:
         description: Stato del piano (assign-plan)
         required: false
@@ -69,7 +70,7 @@ on:
           - ACTIVE
           - CANCELLED
       units:
-        description: Quanti crediti sbloccare (grant-ai-credits = anteprime AI; grant-assistant-credits = risposte dell'Asistente de plantas)
+        description: Quanti crediti sbloccare (grant-ai-credits = anteprime AI; grant-assistant-credits = risposte dell'Asistente de plantas) o utenti extra 0–50 (assign-plan; vuoto = come prima)
         required: false
         type: string
       note:
@@ -167,8 +168,12 @@ jobs:
             bootstrap-admin)
               pnpm -s platform:bootstrap-admin --email "${EMAIL}" ;;
             assign-plan)
+              # Utenti extra (ADR-102) nel campo dei crediti: un workflow avviato a mano ha al
+              # massimo 10 campi. Vuoto = restano quelli di prima.
+              extra_args=()
+              if [ -n "${UNITS}" ]; then extra_args=(--extra-users "${UNITS}"); fi
               pnpm -s platform:assign-plan --operator "${EMAIL}" --tenant "${TENANT}" \
-                --plan "${PLAN}" --status "${STATUS}" "${note_args[@]}" ;;
+                --plan "${PLAN}" --status "${STATUS}" "${extra_args[@]}" "${note_args[@]}" ;;
             grant-ai-credits)
               pnpm -s platform:grant-ai-credits --operator "${EMAIL}" --tenant "${TENANT}" \
                 --units "${UNITS}" "${note_args[@]}" ;;

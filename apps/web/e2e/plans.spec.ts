@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /**
  * Fase di prova (D-29): ogni fioreria ha tutte le funzioni; le anteprime con IA si generano con
- * quelle incluse nel piano assegnato (la demo ha Plus) o con i crediti, che si comprano su WhatsApp.
+ * quelle incluse nel piano assegnato (la demo ha il Profesional in «Pilota») o con i crediti, che si comprano su WhatsApp.
  */
 test.describe('piano (fioreria demo in pilota)', () => {
   test.use({ storageState: 'e2e/.auth/owner.json' });
