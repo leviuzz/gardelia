@@ -15,6 +15,7 @@ import {
   serviceRequestProblem,
   serviceRequestSchema,
   storefrontServiceDisplayName,
+  storefrontServiceAvailable,
   storefrontServicePublishProblem,
   storefrontServiceSchema,
 } from '../src/index';
@@ -66,11 +67,32 @@ describe('servizi della vetrina (M5)', () => {
   });
 
   it('Floral Care si pubblica solo con l’offerta pronta', () => {
-    expect(storefrontServicePublishProblem({ kind: 'CARE', careReady: false })).toBe(
+    const ready = { careReady: true, weeklyIncluded: true };
+    expect(storefrontServicePublishProblem({ kind: 'CARE', ...ready, careReady: false })).toBe(
       'service_care_not_ready',
     );
-    expect(storefrontServicePublishProblem({ kind: 'CARE', careReady: true })).toBeNull();
-    expect(storefrontServicePublishProblem({ kind: 'EVENT', careReady: false })).toBeNull();
+    expect(storefrontServicePublishProblem({ kind: 'CARE', ...ready })).toBeNull();
+    expect(
+      storefrontServicePublishProblem({ kind: 'EVENT', careReady: false, weeklyIncluded: false }),
+    ).toBeNull();
+  });
+
+  it('«Fiori ogni settimana» solo con Floral Care nel livello (ADR-102)', () => {
+    expect(
+      storefrontServicePublishProblem({ kind: 'WEEKLY', careReady: true, weeklyIncluded: false }),
+    ).toBe('service_weekly_not_included');
+    expect(
+      storefrontServicePublishProblem({ kind: 'WEEKLY', careReady: false, weeklyIncluded: true }),
+    ).toBeNull();
+    expect(storefrontServiceAvailable('WEEKLY', { careReady: true, weeklyIncluded: false })).toBe(
+      false,
+    );
+    expect(storefrontServiceAvailable('CARE', { careReady: false, weeklyIncluded: true })).toBe(
+      false,
+    );
+    expect(storefrontServiceAvailable('VENUE', { careReady: false, weeklyIncluded: false })).toBe(
+      true,
+    );
   });
 });
 
@@ -235,10 +257,19 @@ describe('richieste di chi compra (M5)', () => {
   });
 
   it('servizio disponibile, Floral Care pronto, al massimo 5 aperte', () => {
-    const ok = { available: true, kind: 'EVENT' as const, careReady: false, openRequests: 0 };
+    const ok = {
+      available: true,
+      kind: 'EVENT' as const,
+      careReady: false,
+      weeklyIncluded: false,
+      openRequests: 0,
+    };
     expect(serviceRequestProblem(ok)).toBeNull();
     expect(serviceRequestProblem({ ...ok, available: false })).toBe('service_unavailable');
     expect(serviceRequestProblem({ ...ok, kind: 'CARE' })).toBe('service_care_not_ready');
+    // «Fiori ogni settimana» fuori dal livello (ADR-102): per chi compra il servizio non c'è.
+    expect(serviceRequestProblem({ ...ok, kind: 'WEEKLY' })).toBe('service_unavailable');
+    expect(serviceRequestProblem({ ...ok, kind: 'WEEKLY', weeklyIncluded: true })).toBeNull();
     expect(
       serviceRequestProblem({ ...ok, openRequests: SERVICE_REQUEST_LIMITS.openPerBuyer }),
     ).toBe('service_requests_open_limit');

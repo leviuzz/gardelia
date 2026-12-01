@@ -1543,9 +1543,11 @@ model AiCreditGrant {
 // nel pilota l'abbonamento è assegnato manualmente da un admin di piattaforma (C-03).
 // -----------------------------------------------------------------------------
 
+/// Livelli del piano (D-23, ADR-102), dal più basso al più alto.
 enum PlanCode {
-  BASIC
-  PLUS
+  ESSENTIAL
+  PROFESSIONAL
+  PREMIUM
 }
 
 enum SubscriptionStatus {
@@ -1561,7 +1563,7 @@ enum SubscriptionSource {
 }
 
 /// Dati di piattaforma (non del merchant): leggibili da tutti, scrivibili solo in contesto
-/// di sistema. I piani BASIC e PLUS sono creati dalla migrazione.
+/// di sistema. I tre livelli sono creati dalle migrazioni (ADR-102).
 model SaasPlan {
   id           String   @id @default(uuid(7)) @db.Uuid
   code         PlanCode @unique
@@ -1586,7 +1588,8 @@ model PlatformSettings {
 }
 
 /// Abbonamento corrente della fioreria: il merchant lo legge, solo la piattaforma lo scrive.
-/// Senza abbonamento valido si applica il piano predefinito (BASIC).
+/// Senza abbonamento valido: nella fase di prova tutte le funzioni, poi il livello predefinito
+/// (ESSENTIAL, ADR-102).
 model TenantSubscription {
   id                 String             @id @default(uuid(7)) @db.Uuid
   tenantId           String             @unique @db.Uuid
@@ -1596,6 +1599,8 @@ model TenantSubscription {
   currentPeriodStart DateTime           @default(now())
   /// null = senza scadenza (es. pilota a tempo indeterminato).
   currentPeriodEnd   DateTime?
+  /// Utenti oltre quelli del livello (add-on, D-23): 0–50 (CHECK nel SQL).
+  extraUsers         Int                @default(0)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 

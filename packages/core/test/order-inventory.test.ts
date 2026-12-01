@@ -114,7 +114,7 @@ beforeAll(async () => {
   await assignTenantPlan({
     operatorEmail,
     tenantSlug: shop.tenant.slug,
-    planCode: 'PLUS',
+    planCode: 'PROFESSIONAL',
     status: 'PILOT',
   });
   basic = await createTestShop('Florería Pedidos Sin Inventario');

@@ -8,16 +8,19 @@
  *    avviene solo dalla piattaforma (`@floral/core/platform`).
  *  - `requireEntitlement` va chiamato nei servizi delle funzioni a pagamento, DOPO
  *    `requirePermission`: il ruolo decide chi può, il piano decide se la fioreria ce l'ha.
- *  - Fase di prova (D-29): i piani non limitano le funzioni (`PLAN_FEATURES_ENFORCED`), le
- *    chiamate restano per quando tornano i livelli; le immagini AI incluse restano del piano.
+ *  - Fase di prova (D-29) per fioreria (ADR-102): senza un abbonamento valido o con «Pilota» la
+ *    fioreria ha tutte le funzioni e nessun limite di utenti; con un livello «Attivo» o «Prova»
+ *    valgono le funzioni e gli utenti del livello. Le immagini AI incluse restano del livello.
  */
 import { getDb, withTenantContext, type TransactionClient } from '@floral/db';
 import {
   DEFAULT_PLAN_CODE,
   NO_ENTITLEMENTS,
-  PLAN_FEATURES_ENFORCED,
+  PLAN_CODES,
+  allFeaturesIncluded,
   effectiveEntitlements,
   parseEntitlements,
+  seatLimit,
   subscriptionGrantsAccess,
   type FeatureEntitlement,
   type PlanCode,
@@ -34,18 +37,31 @@ export interface TenantSubscriptionDto {
   readonly source: 'MANUAL';
   readonly currentPeriodStart: Date;
   readonly currentPeriodEnd: Date | null;
+  /** Utenti oltre quelli del livello (add-on, assegnati dalla piattaforma). */
+  readonly extraUsers: number;
   /** false se cancellato o scaduto: si applica il piano predefinito. */
   readonly grantsAccess: boolean;
 }
 
 export interface TenantPlanDto {
-  /** Piano effettivamente applicato adesso. */
+  /** Livello effettivamente applicato adesso. */
   readonly planCode: PlanCode;
+  /** Le funzioni effettive (con tutto incluso, tutte accese). */
   readonly entitlements: PlanEntitlements;
-  /** Fase di prova (D-29): tutte le funzioni incluse, qualunque sia il piano. */
+  /** Le funzioni del livello, senza la fase di prova (per dire cosa include). */
+  readonly planEntitlements: PlanEntitlements;
+  /** Fase di prova o «Pilota» (D-29, ADR-102): tutte le funzioni, nessun limite di utenti. */
   readonly allFeaturesIncluded: boolean;
+  /** Quanti utenti può avere la fioreria (livello più extra); null = senza limite. */
+  readonly seatLimit: number | null;
   /** Abbonamento registrato (anche se non più valido); null se mai assegnato. */
   readonly subscription: TenantSubscriptionDto | null;
+}
+
+/** Un livello con le sue funzioni (confronto dei livelli, inviti all'upgrade). */
+export interface PlanCatalogEntry {
+  readonly code: PlanCode;
+  readonly entitlements: PlanEntitlements;
 }
 
 async function resolvePlan(
@@ -65,30 +81,56 @@ async function resolvePlan(
         source: subscription.source,
         currentPeriodStart: subscription.currentPeriodStart,
         currentPeriodEnd: subscription.currentPeriodEnd,
+        extraUsers: subscription.extraUsers,
         grantsAccess,
       }
     : null;
 
-  if (subscription && grantsAccess) {
-    return {
-      planCode: subscription.plan.code,
-      entitlements: effectiveEntitlements(parseEntitlements(subscription.plan.entitlements)),
-      allFeaturesIncluded: !PLAN_FEATURES_ENFORCED,
-      subscription: subscriptionDto,
-    };
+  const valid = subscription && grantsAccess ? subscription : null;
+  const allIncluded = allFeaturesIncluded(valid);
+  let planCode: PlanCode;
+  let planEntitlements: PlanEntitlements;
+  if (valid) {
+    planCode = valid.plan.code;
+    planEntitlements = parseEntitlements(valid.plan.entitlements);
+  } else {
+    const fallback = await tx.saasPlan.findUnique({
+      where: { code: DEFAULT_PLAN_CODE },
+      select: { entitlements: true },
+    });
+    planCode = DEFAULT_PLAN_CODE;
+    planEntitlements = fallback ? parseEntitlements(fallback.entitlements) : NO_ENTITLEMENTS;
   }
-  const fallback = await tx.saasPlan.findUnique({
-    where: { code: DEFAULT_PLAN_CODE },
-    select: { entitlements: true },
-  });
   return {
-    planCode: DEFAULT_PLAN_CODE,
-    entitlements: effectiveEntitlements(
-      fallback ? parseEntitlements(fallback.entitlements) : NO_ENTITLEMENTS,
-    ),
-    allFeaturesIncluded: !PLAN_FEATURES_ENFORCED,
+    planCode,
+    entitlements: effectiveEntitlements(planEntitlements, allIncluded),
+    planEntitlements,
+    allFeaturesIncluded: allIncluded,
+    seatLimit: seatLimit({
+      allFeaturesIncluded: allIncluded,
+      includedUsers: planEntitlements.includedUsers,
+      extraUsers: valid?.extraUsers ?? 0,
+    }),
     subscription: subscriptionDto,
   };
+}
+
+/** I livelli con le loro funzioni, dal più basso. Dati della piattaforma, leggibili da tutti. */
+export async function planCatalogTx(tx: TransactionClient): Promise<PlanCatalogEntry[]> {
+  const rows = await tx.saasPlan.findMany({ select: { code: true, entitlements: true } });
+  return PLAN_CODES.flatMap((code) => {
+    const row = rows.find((candidate) => candidate.code === code);
+    return row ? [{ code, entitlements: parseEntitlements(row.entitlements) }] : [];
+  });
+}
+
+/**
+ * I livelli per il confronto della pagina «Piano e funzioni» e per gli inviti all'upgrade (il
+ * livello più basso che include una funzione). Tutta la squadra li può leggere.
+ */
+export async function getPlanCatalog(ctx: TenantContext): Promise<PlanCatalogEntry[]> {
+  requirePermission(ctx, 'tenant:read');
+  return withTenantContext(getDb(), ctx, (tx) => planCatalogTx(tx));
 }
 
 /** Piano, stato dell'abbonamento e funzioni incluse (pagina "Plan"). */

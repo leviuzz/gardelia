@@ -1,15 +1,13 @@
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext } from '@floral/db';
 import { createTestUser, type TestUser } from '@floral/db/testing';
-import type * as Domain from '@floral/domain';
 import {
   addDays,
   dayOfWeek,
   serializeDesign,
   toIsoDate,
   todayInTimeZone,
-  type PlanEntitlements,
   type StoreDesign,
 } from '@floral/domain';
 import {
@@ -43,18 +41,11 @@ import { assignTenantPlan } from '../src/platform';
 import { createTestShop, itemInput, type TestShop } from '../src/testing';
 
 /**
- * «Disegna il tuo ramo» (M9-1, ADR-092) vive con il Designer di bouquet del piano. Nella fase di
- * prova (D-29) i piani non limitano le funzioni: qui si rimettono i piani veri, come dopo la prova
- * (D-23), per vedere che senza il Designer nel piano il ramo disegnato si spegne per chi compra anche
- * con l'interruttore rimasto acceso, e che la fioreria lo vede e lo può solo spegnere.
+ * «Disegna il tuo ramo» (M9-1, ADR-092) è del Premium (D-23, ADR-102). Un livello «Attivo» vale
+ * anche nella fase di prova (D-29 per fioreria): con il Premium il ramo disegnato c'è; sceso al
+ * Profesional si spegne per chi compra anche con l'interruttore rimasto acceso, e la fioreria lo vede
+ * e lo può solo spegnere.
  */
-vi.mock('@floral/domain', async (importOriginal) => {
-  const actual = await importOriginal<typeof Domain>();
-  return {
-    ...actual,
-    effectiveEntitlements: (plan: PlanEntitlements) => actual.effectiveEntitlements(plan, true),
-  };
-});
 
 const db = getDb();
 const storage = new MemoryStorage();
@@ -76,12 +67,12 @@ let shop: TestShop;
 let rose: CatalogItemDto;
 let ana: BuyerContext;
 
-function setPlan(status: 'PILOT' | 'CANCELLED') {
+function setPlan(planCode: 'PREMIUM' | 'PROFESSIONAL') {
   return assignTenantPlan({
     operatorEmail: admin.email,
     tenantSlug: shop.tenant.slug,
-    planCode: 'PLUS',
-    status,
+    planCode,
+    status: 'ACTIVE',
   });
 }
 
@@ -100,7 +91,7 @@ beforeAll(async () => {
   );
   admin = user;
   shop = await createTestShop('Florería del Plan');
-  await setPlan('PILOT');
+  await setPlan('PREMIUM');
 
   await updateTenantProfile(shop.owner, {
     displayName: 'Florería del Plan',
@@ -153,13 +144,13 @@ afterAll(async () => {
   await disconnectDb();
 });
 
-describe('senza il Designer di bouquet nel piano', () => {
+describe('«Disegna il tuo ramo» solo nel Premium', () => {
   const design = (): StoreDesign => ({
     bouquets: 1,
     lines: [{ itemId: rose.id, quantity: 6, color: null }],
   });
 
-  it('con il piano la pagina e la scheda in vetrina ci sono', async () => {
+  it('con il Premium la pagina e la scheda in vetrina ci sono', async () => {
     expect(await getStoreDesigner(shop.tenant.slug)).not.toBeNull();
     expect((await getPublicStorefront(shop.tenant.slug, {}))?.designerAvailable).toBe(true);
     expect(await getStoreDesignerSettings(shop.owner)).toMatchObject({
@@ -168,8 +159,8 @@ describe('senza il Designer di bouquet nel piano', () => {
     });
   });
 
-  it('perso il piano, chi compra non lo vede né lo ordina, anche con l’interruttore acceso', async () => {
-    await setPlan('CANCELLED');
+  it('sceso al Profesional, chi compra non lo vede né lo ordina, anche con l’interruttore acceso', async () => {
+    await setPlan('PROFESSIONAL');
     expect(await getStoreDesigner(shop.tenant.slug)).toBeNull();
     expect((await getPublicStorefront(shop.tenant.slug, {}))?.designerAvailable).toBe(false);
     await expect(

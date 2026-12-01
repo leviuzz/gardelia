@@ -23,6 +23,7 @@ import {
   isUuid,
   platformCreditsSchema,
   platformPlanSchema,
+  seatsUsed,
   toFieldErrors,
   type PlanCode,
   type PlatformTenantMode,
@@ -195,6 +196,8 @@ export interface PlatformShopDto {
   readonly deleteAfter: Date | null;
   /** Piano effettivo, funzioni e abbonamento registrato. */
   readonly plan: TenantPlanDto;
+  /** Utenti: membri attivi e inviti in attesa, contro il limite del livello (null = nessuno). */
+  readonly seats: { readonly used: number; readonly limit: number | null };
   /** Immagini con l'IA: comprese nel mese e usate, extra comprati, usati e rimasti. */
   readonly imageCredits: AiQuotaDto;
   /** Asistente de plantas: comprati dalla fioreria, dati ai contratti, ancora da dare. */
@@ -290,6 +293,9 @@ async function readShopTx(
       },
     },
   });
+  const pendingInvitations = await tx.invitation.count({
+    where: { tenantId, status: 'PENDING', expiresAt: { gt: now } },
+  });
   const historyRows = await tx.$queryRaw<AuditRowForLog[]>`
     SELECT id, "createdAt", action, "actorUserId", "tenantId", "entityType", "entityId", metadata
     FROM "AuditLog"
@@ -311,6 +317,13 @@ async function readShopTx(
     createdAt: tenant.createdAt,
     deleteAfter: tenant.deleteAfter,
     plan,
+    seats: {
+      used: seatsUsed({
+        activeMembers: members.filter((member) => member.status === 'ACTIVE').length,
+        pendingInvitations,
+      }),
+      limit: plan.seatLimit,
+    },
     imageCredits,
     assistantCredits: {
       purchased: assistant.purchased,
@@ -373,7 +386,7 @@ export async function getPlatformShop(
   return shop;
 }
 
-/** «Cambia piano»: piano, stato, «fino al» facoltativo e una nota. */
+/** «Cambia piano»: livello, stato, «fino al» facoltativo, utenti extra e una nota (ADR-102). */
 export async function changePlatformShopPlan(
   pctx: PlatformContext,
   tenantId: string,
@@ -397,6 +410,7 @@ export async function changePlatformShopPlan(
           planCode: parsed.data.planCode,
           status: parsed.data.status,
           currentPeriodEnd: parsed.data.until,
+          extraUsers: parsed.data.extraUsers ?? 0,
           note: parsed.data.note,
         },
         now,

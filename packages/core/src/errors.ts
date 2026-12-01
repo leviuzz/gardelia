@@ -56,6 +56,11 @@ export type ConflictReason =
   | 'designer_offered_limit'
   | 'last_owner'
   | 'already_member'
+  // Livelli del piano (ADR-102): utenti del livello finiti; un cambio che toglierebbe Floral Care
+  // con contratti di Floral Care o abbonamenti «Fiori ogni settimana» attivi.
+  | 'team_full'
+  | 'plan_change_care_contracts'
+  | 'plan_change_delivery_subscriptions'
   | 'ingredient_already_in_recipe'
   | 'recipe_line_limit'
   | 'not_a_bouquet'
@@ -395,6 +400,7 @@ export type ConflictReason =
   | 'storefront_services_limit'
   | 'storefront_service_preset'
   | 'service_care_not_ready'
+  | 'service_weekly_not_included'
   | 'service_unavailable'
   | 'service_requests_open_limit'
   | 'service_date_too_soon'

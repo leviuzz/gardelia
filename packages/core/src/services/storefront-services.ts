@@ -19,6 +19,7 @@ import {
   type CurrencyCode,
   type StorefrontServiceKind,
   type StorefrontServicePreset,
+  type StorefrontServiceReadiness,
 } from '@floral/domain';
 import { notFound, recordAudit } from '../audit';
 import { hasPermission, requirePermission } from '../authorization';
@@ -58,22 +59,39 @@ export interface StorefrontServicesSettingsDto {
   readonly custom: readonly StorefrontServiceDto[];
   /** L'offerta di Floral Care è pronta (tariffe e almeno una fascia): si può pubblicare. */
   readonly careReady: boolean;
+  /** «Fiori ogni settimana» si può pubblicare: Floral Care nel livello (ADR-102). */
+  readonly weeklyIncluded: boolean;
   readonly canEdit: boolean;
 }
 
 /**
- * L'offerta di Floral Care pronta: compresa nel piano, tariffe salvate con almeno una frequenza e
- * almeno una fascia attiva (come `getCareSetupStatus`).
+ * Cosa serve perché i servizi a tempo si possano chiedere: l'offerta di Floral Care pronta (nel
+ * livello, tariffe salvate con almeno una frequenza e almeno una fascia attiva, come
+ * `getCareSetupStatus`) e, per «Fiori ogni settimana», Floral Care nel livello (ADR-102).
  */
+export async function serviceReadinessTx(
+  tx: TransactionClient,
+  tenantId: string,
+): Promise<StorefrontServiceReadiness> {
+  // In fila: una transazione usa una connessione sola (ADR-053).
+  const entitlements = await tenantEntitlementsTx(tx, tenantId);
+  if (!entitlements.floralCare) return { careReady: false, weeklyIncluded: false };
+  const settings = await loadCareSettings(tx, tenantId);
+  const slots = await tx.careSlot.count({ where: { tenantId, status: 'ACTIVE' } });
+  return {
+    careReady: settings !== null && settings.frequencies.length > 0 && slots > 0,
+    weeklyIncluded: true,
+  };
+}
+
+/** L'offerta di Floral Care pronta (vedi `serviceReadinessTx`). */
 export async function careOfferReadyTx(tx: TransactionClient, tenantId: string): Promise<boolean> {
-  const [entitlements, settings, slots] = await Promise.all([
-    tenantEntitlementsTx(tx, tenantId),
-    loadCareSettings(tx, tenantId),
-    tx.careSlot.count({ where: { tenantId, status: 'ACTIVE' } }),
-  ]);
-  return (
-    entitlements.floralCare && settings !== null && settings.frequencies.length > 0 && slots > 0
-  );
+  return (await serviceReadinessTx(tx, tenantId)).careReady;
+}
+
+/** I servizi a tempo (Floral Care, «Fiori ogni settimana») dipendono dal livello e dall'offerta. */
+export function serviceNeedsReadiness(kind: StorefrontServiceKind): boolean {
+  return kind === 'CARE' || kind === 'WEEKLY';
 }
 
 const SERVICE_SELECT = {
@@ -143,14 +161,12 @@ export async function getStorefrontServicesSettings(
 ): Promise<StorefrontServicesSettingsDto> {
   requirePermission(ctx, 'tenant:read');
   return withTenantContext(getDb(), ctx, async (tx) => {
-    const [rows, careReady] = await Promise.all([
-      tx.storefrontService.findMany({
-        where: { tenantId: ctx.tenantId, status: 'ACTIVE' },
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-        select: SERVICE_SELECT,
-      }),
-      careOfferReadyTx(tx, ctx.tenantId),
-    ]);
+    const rows = await tx.storefrontService.findMany({
+      where: { tenantId: ctx.tenantId, status: 'ACTIVE' },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: SERVICE_SELECT,
+    });
+    const { careReady, weeklyIncluded } = await serviceReadinessTx(tx, ctx.tenantId);
     const byKind = new Map(
       rows.filter((row) => row.kind !== 'CUSTOM').map((row) => [row.kind, row]),
     );
@@ -162,6 +178,7 @@ export async function getStorefrontServicesSettings(
       }),
       custom: rows.filter((row) => row.kind === 'CUSTOM').map(toDto),
       careReady,
+      weeklyIncluded,
       canEdit: hasPermission(ctx, 'tenant:settings:update'),
     };
   });
@@ -321,7 +338,9 @@ export async function setStorefrontServicePublished(
     if (published) {
       const problem = storefrontServicePublishProblem({
         kind: service.kind,
-        careReady: service.kind === 'CARE' ? await careOfferReadyTx(tx, ctx.tenantId) : true,
+        ...(serviceNeedsReadiness(service.kind)
+          ? await serviceReadinessTx(tx, ctx.tenantId)
+          : { careReady: true, weeklyIncluded: true }),
       });
       if (problem) throw new ConflictError(problem);
     }

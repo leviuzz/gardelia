@@ -22,6 +22,7 @@ import {
   listFeaturedItems,
 } from '@floral/core';
 import {
+  BRAND,
   DESIGNER_STEPS,
   STORE_LIMITS,
   minorToDecimalString,
@@ -37,6 +38,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { serverEnv } from '@/lib/env';
 import { money } from '@/lib/format';
+import { upgradePlanCode } from '@/lib/plan-tiers';
 import { publicStoreRoutes, tenantRoutes } from '@/lib/routes';
 import { getTenantContext } from '@/lib/tenant';
 import {
@@ -75,11 +77,12 @@ export default async function StoreSettingsPage({
   const { tenantSlug } = await params;
   const ctx = await getTenantContext(tenantSlug);
   if (!hasPermission(ctx, 'tenant:settings:update')) return <Forbidden />;
-  const [settings, featured, serviceSettings, designer] = await Promise.all([
+  const [settings, featured, serviceSettings, designer, designerPlan] = await Promise.all([
     getOnlineStoreSettings(ctx),
     listFeaturedItems(ctx),
     getStorefrontServicesSettings(ctx),
     getStoreDesignerSettings(ctx),
+    upgradePlanCode(ctx, 'storefrontDesigner'),
   ]);
   const services = {
     published: [...serviceSettings.presets, ...serviceSettings.custom].filter(
@@ -338,7 +341,11 @@ export default async function StoreSettingsPage({
             {designer.included ? null : (
               <Alert variant="warning" data-testid="store-designer-plan">
                 <CircleAlert aria-hidden="true" />
-                <AlertDescription>{t('store.designer.planMissing')}</AlertDescription>
+                <AlertDescription>
+                  {t('store.designer.planMissing', {
+                    plan: `${BRAND.productName} ${t(`plans.names.${designerPlan}`)}`,
+                  })}
+                </AlertDescription>
               </Alert>
             )}
             <StoreDesignerForm

@@ -38,7 +38,7 @@ async function plusShop(name?: string): Promise<TestShop> {
   await assignTenantPlan({
     operatorEmail,
     tenantSlug: shop.tenant.slug,
-    planCode: 'PLUS',
+    planCode: 'PROFESSIONAL',
     status: 'PILOT',
   });
   return shop;
