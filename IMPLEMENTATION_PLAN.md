@@ -1794,7 +1794,8 @@ founder il 26/11, in cinque passi come M3-1.
   connessione aveva risposto in un secondo): il database di Neon si stava svegliando. Nessun dato
   scritto. **Correzione:** ogni operazione di piattaforma aspetta prima che il database risponda
   (`waitForDatabase` di `@floral/db`: `SELECT 1` ogni 2 secondi, fino a 30), con il suo test; provata
-  in locale sulla fioreria del seed (primo giro, poi secondo giro senza doppioni).
+  in locale sulla fioreria del seed (primo giro, poi secondo giro senza doppioni). Commit `60d2442`,
+  CI run 501 verde; merge `fffd74b` su `staging`, CI run 502 verde.
 - **Prossimo:** il founder lancia `test-data` da GitHub (Actions → «Operazioni di piattaforma», ramo
   `staging`, senza foto) sulla sua fioreria di prova.
 
