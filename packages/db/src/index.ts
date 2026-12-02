@@ -2,8 +2,10 @@ export {
   createDbClient,
   disconnectDb,
   getDb,
+  waitForDatabase,
   type CreateDbClientOptions,
   type DbClient,
+  type WaitForDatabaseOptions,
 } from './client';
 export {
   checkRlsSafety,

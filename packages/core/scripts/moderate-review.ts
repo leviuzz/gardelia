@@ -8,7 +8,7 @@
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { config as loadEnv } from 'dotenv';
-import { disconnectDb } from '@floral/db';
+import { disconnectDb, waitForDatabase } from '@floral/db';
 import { AppError, ValidationError } from '../src/errors';
 import { moderateReview } from '../src/platform';
 
@@ -37,6 +37,8 @@ async function main(): Promise<void> {
     return;
   }
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL non configurata.');
+  // Il database di Neon può essere spento: lo sveglia prima di cominciare (fino a 30 s).
+  await waitForDatabase();
   const result = await moderateReview({
     operatorEmail: values.operator,
     reviewId: values.review,

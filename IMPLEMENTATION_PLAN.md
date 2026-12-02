@@ -1772,7 +1772,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Dati di prova completi (02/12) — sul ramo di lavoro
+### Dati di prova completi (02/12) — su staging
 
 - **Perché:** il founder prova staging passo passo e non aveva dati per Floral Care, negozio e
   ordini; ha chiesto uno script e scelto «Tutto per le prove». Niente SQL a mano: si allarga
@@ -1786,7 +1786,17 @@ founder il 26/11, in cinque passi come M3-1.
 - **Prove:** `packages/core/test/test-data.test.ts` (primo giro con i numeri esatti, secondo giro
   senza doppioni, fioreria già configurata non toccata, piano senza Floral Care, l'altra fioreria
   intatta); prova di mutazione sulle guardie che non sovrascrivono.
-- **Prossimo:** controlli, CI e staging; poi il founder lancia `test-data` da GitHub.
+- **CI e staging:** commit `7e5bdbb`, CI run 497 verde (E2E compreso); merge `841bf3a` su
+  `staging` (founder come autore, albero uguale a `7e5bdbb`), CI run 498 verde. Nessuna migrazione,
+  nessuna variabile nuova.
+- **Primo lancio del founder (run 12 di «Operazioni di piattaforma»): fallito** con «Unable to start
+  a transaction in the given time», 5 secondi dopo la prima connessione (il 25/11 la stessa
+  connessione aveva risposto in un secondo): il database di Neon si stava svegliando. Nessun dato
+  scritto. **Correzione:** ogni operazione di piattaforma aspetta prima che il database risponda
+  (`waitForDatabase` di `@floral/db`: `SELECT 1` ogni 2 secondi, fino a 30), con il suo test; provata
+  in locale sulla fioreria del seed (primo giro, poi secondo giro senza doppioni).
+- **Prossimo:** il founder lancia `test-data` da GitHub (Actions → «Operazioni di piattaforma», ramo
+  `staging`, senza foto) sulla sua fioreria di prova.
 
 ### Cosa serve dal founder (01/12) — su staging
 

@@ -1120,7 +1120,8 @@ https://fal.run/<endpoint>` sincrono con `sync_mode`, così l'immagine torna nel
   I segnaposto (cerchi colorati) funzionano solo con l'archivio su disco, cioè solo in locale: mai
   online.
 - **Seconda parte (02/12/2026, richiesta del founder: «dati utili ai test», scelto «Tutto per le
-  prove»)** in `packages/core/src/platform/test-shop-flows.ts`, nella stessa operazione:
+  prove»; su staging con il merge `841bf3a`)** in `packages/core/src/platform/test-shop-flows.ts`,
+  nella stessa operazione:
   - **Floral Care:** tariffe di prova e 3 fasce (lunedì, mercoledì, venerdì) solo se mancano; un
     indirizzo inventato e un contratto confermato per «Cliente de prueba (tú)», ogni settimana (o la
     prima frequenza offerta), con 4 piante: visite in agenda e addebito del mese;
