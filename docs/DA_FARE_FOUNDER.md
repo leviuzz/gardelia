@@ -15,11 +15,15 @@ quello che resta ha bisogno di te. Le parole tecniche sono spiegate in
 
 ### 1.1 Verifica in due passaggi sul tuo conto (5 minuti; se è già attiva, salta)
 
-- Su staging: menu della persona → «Sicurezza dell'account» → «Attiva la verifica in due
-  passaggi».
+- Su staging: tocca il tuo nome in basso a sinistra (sul telefono, le iniziali in alto a destra) →
+  «Sicurezza dell'account» → «Attiva la verifica in due passaggi».
 - Se entri solo con Google, prima ti crei una password con «Hai dimenticato la password?» nella
   pagina d'accesso.
-- Senza la verifica non entri nel «Pannello della piattaforma» (passi 1.2 e 1.3).
+- Senza la verifica non entri nel «Pannello della piattaforma» (passo 1.3).
+- **Dove si apre il pannello:** il tuo nome in basso a sinistra → «Pannello della piattaforma» (fra
+  «Le mie notifiche» e «Sicurezza dell'account»), oppure l'indirizzo
+  `staging.gardelia.co/piattaforma`. Se nel menu non c'è, sei entrato con un'email diversa da
+  quella che usi nelle «Operazioni di piattaforma» di GitHub.
 
 ### 1.2 Accendere l'Assistente delle piante su staging (15 minuti)
 
@@ -33,9 +37,11 @@ quello che resta ha bisogno di te. Le parole tecniche sono spiegate in
    servono altre variabili. Se avevi messo `ASSISTANT_MONTHLY_BUDGET_USD=2`, cambiala in `10` o
    cancellala. Poi Deployments → l'ultimo → ⋯ → Redeploy.
 
-3. **Nell'app:** «Pannello della piattaforma» → «Fiorerie» → la tua fioreria di prova → «Aggiungi
-   crediti»: «Crediti per» = «Assistente delle piante», «Quanti» = 20, poi il codice dell'app di
-   autenticazione.
+3. **I crediti della fioreria di prova: già fatto.** Il 25/11 ne hai aggiunti 20 da GitHub
+   («Operazioni di piattaforma», `grant-assistant-credits`). Dopo il Redeploy li vedi in
+   Impostazioni → «Floral Care» → «Assistente delle piante per i tuoi clienti» → «Comprati». Prima
+   la scheda dice che l'assistente non è ancora attivo. Per aggiungerne altri: il tuo nome in basso
+   a sinistra → «Pannello della piattaforma» → «Fiorerie» → la fioreria → «Aggiungi crediti».
 4. **Una consulta vera:**
    1. Floral Care → un contratto attivo (se non ne hai, «Nuovo contratto») → scheda «Assistente
       delle piante» → «Dai crediti»: 3.
