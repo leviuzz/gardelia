@@ -225,6 +225,10 @@ variabili da sistemare.
      attivi la promo, la mattina dopo ti arriva l'email vera con il codice. Gli altri clienti hanno
      email inventate (`@example.com`) e nessun consenso, quindi la promo non scrive a loro.
    - Funziona solo su una fioreria di cui sei proprietario o manager.
+   - Dal 02/12 prepara anche il resto per le prove (ADR-049): Floral Care con un contratto
+     confermato per «Cliente de prueba (tú)», le fasce di consegna, 4 ramos online con la ricetta,
+     ordini online accesi e negozio pubblicato, 6 ordini al banco e 3 preventivi. Non cambia mai
+     quello che hai già impostato, non manda email e nel riassunto dice cosa ha fatto ogni parte.
 7. **Far entrare un tester senza dominio email (ADR-050):** finché il dominio non è verificato, le
    email di conferma arrivano solo a te.
    - La persona si registra sul sito con la sua email e la sua password (l'email non le arriverà:

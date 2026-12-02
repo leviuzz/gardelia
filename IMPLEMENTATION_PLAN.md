@@ -1772,6 +1772,22 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Dati di prova completi (02/12) — sul ramo di lavoro
+
+- **Perché:** il founder prova staging passo passo e non aveva dati per Floral Care, negozio e
+  ordini; ha chiesto uno script e scelto «Tutto per le prove». Niente SQL a mano: si allarga
+  l'operazione `test-data` (ADR-049), che passa dai servizi veri.
+- **Cosa aggiunge** (`packages/core/src/platform/test-shop-flows.ts`): Floral Care con tariffe e
+  fasce (solo se mancano) e un contratto confermato con 4 piante per «Cliente de prueba (tú)»;
+  fasce e costo di consegna se mancano; telefono, descrizione e pagamenti solo dove mancano, 4
+  ramos con ricetta online (2 in evidenza), ordini online accesi e negozio pubblicato; 6 ordini al
+  banco in stati diversi con i pagamenti; 3 preventivi (bozza, inviato, accettato). Ogni parte va
+  per conto suo e il riepilogo della riga di comando dice cosa ha fatto.
+- **Prove:** `packages/core/test/test-data.test.ts` (primo giro con i numeri esatti, secondo giro
+  senza doppioni, fioreria già configurata non toccata, piano senza Floral Care, l'altra fioreria
+  intatta); prova di mutazione sulle guardie che non sovrascrivono.
+- **Prossimo:** controlli, CI e staging; poi il founder lancia `test-data` da GitHub.
+
 ### Cosa serve dal founder (01/12) — su staging
 
 - **Perché:** dopo i Report P1 il codice della V1 che non dipende dal founder è finito. Il founder

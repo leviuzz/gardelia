@@ -42,9 +42,14 @@ quello che resta ha bisogno di te. Le parole tecniche sono spiegate in
    Impostazioni → «Floral Care» → «Assistente delle piante per i tuoi clienti» → «Comprati». Prima
    la scheda dice che l'assistente non è ancora attivo. Per aggiungerne altri: il tuo nome in basso
    a sinistra → «Pannello della piattaforma» → «Fiorerie» → la fioreria → «Aggiungi crediti».
-4. **Una consulta vera:**
-   1. Floral Care → un contratto attivo (se non ne hai, «Nuovo contratto») → scheda «Assistente
-      delle piante» → «Dai crediti»: 3.
+4. **I dati di prova (5 minuti):** GitHub → Actions → «Operazioni di piattaforma» → Run workflow
+   sul ramo `staging`: operazione `test-data`, la tua email, l'indirizzo della fioreria (la parte
+   dopo `/app/`); «Genera le foto» non serve. Prepara Floral Care con un contratto confermato per
+   «Cliente de prueba (tú)», le consegne, 4 ramos online, 6 ordini e 3 preventivi, senza cambiare
+   quello che hai già impostato. Alla fine il riassunto dice cosa ha fatto ogni parte.
+5. **Una consulta vera:**
+   1. Floral Care → il contratto di «Cliente de prueba (tú)» → scheda «Assistente delle piante» →
+      «Dai crediti»: 3.
    2. Nella stessa pagina, «Accesso del cliente» → l'email di un tuo secondo indirizzo (va bene
       `tuonome+cliente@…`) → «Invita».
    3. Da cliente, in una finestra in incognito: l'email dell'invito (se l'email non parte, la
@@ -54,7 +59,7 @@ quello che resta ha bisogno di te. Le parole tecniche sono spiegate in
       sapere?» e la domanda → «Chiedi». La pagina parte in spagnolo: dal menu «Idioma» scegli
       Italiano.
    4. Prova anche «Manda alla fioreria».
-5. **Poi dimmi com'è andata la risposta.** Il costo di ogni consulta lo vedi nella Claude Console
+6. **Poi dimmi com'è andata la risposta.** Il costo di ogni consulta lo vedi nella Claude Console
    (Usage).
 
 ### 1.3 Sentry, gli errori (20 minuti, `docs/DEPLOY_VERCEL.md` §13.1)

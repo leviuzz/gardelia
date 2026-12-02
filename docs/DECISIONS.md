@@ -1119,6 +1119,23 @@ https://fal.run/<endpoint>` sincrono con `sync_mode`, così l'immagine torna nel
   `FAL_KEY` e `R2_*` arrivano solo al passo `test-data`; senza, si aggiunge tutto tranne le foto.
   I segnaposto (cerchi colorati) funzionano solo con l'archivio su disco, cioè solo in locale: mai
   online.
+- **Seconda parte (02/12/2026, richiesta del founder: «dati utili ai test», scelto «Tutto per le
+  prove»)** in `packages/core/src/platform/test-shop-flows.ts`, nella stessa operazione:
+  - **Floral Care:** tariffe di prova e 3 fasce (lunedì, mercoledì, venerdì) solo se mancano; un
+    indirizzo inventato e un contratto confermato per «Cliente de prueba (tú)», ogni settimana (o la
+    prima frequenza offerta), con 4 piante: visite in agenda e addebito del mese;
+  - **consegne:** 3 fasce solo se non ce n'è nessuna, costo fisso 80 solo se è 0;
+  - **negozio online:** telefono di prova (449 555 0100) solo se manca, descrizione e pagamenti solo
+    dove mancano, 4 ramos `PRB-RAMO-*` con la ricetta dei fiori di prova, online (2 in evidenza),
+    ordini online accesi e negozio pubblicato se non lo erano;
+  - **ordini al banco:** 6 ordini dei clienti di prova (ritirato e consegnato pagati, in preparazione
+    con anticipo, due confermati, una bozza), nota interna «Pedido de prueba»;
+  - **preventivi:** «Cotización de prueba 1–3», in bozza, inviato, accettato.
+- **Regole della seconda parte:** mai sovrascrivere impostazioni già salvate, mai toccare sede e
+  indirizzo della fioreria, nessuna email (nessun mailer), nessun conto di chi compra; ogni parte va
+  per conto suo (un errore o un piano senza Floral Care la salta e le altre si fanno) e il riepilogo
+  dice cosa ha fatto ognuna. Rilanciata non duplica nulla (nota del contratto, nota degli ordini,
+  titolo dei preventivi, codici dei ramos).
 
 ### ADR-050 — Accesso confermato a mano dall'amministratore (senza email di conferma) — ADOTTATO (23/11/2026)
 

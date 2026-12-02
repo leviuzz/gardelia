@@ -1,6 +1,8 @@
 /**
  * CLI di piattaforma: riempie una TUA fioreria di dati di prova (clienti con date speciali nel
- * calendario, fiori, verde, carte e nastri; facoltativamente le foto dei fiori).
+ * calendario, fiori, verde, carte e nastri; facoltativamente le foto dei fiori). Dal 02/12 anche
+ * Floral Care con un contratto confermato, consegne, negozio online con i ramos, ordini al banco e
+ * preventivi (`src/platform/test-shop-flows.ts`), senza sovrascrivere le impostazioni già salvate.
  *
  *   pnpm platform:test-data --operator <email SUPER_ADMIN> --tenant <slug> [--photos <modo>]
  *
@@ -29,6 +31,7 @@ import {
   fillTestShop,
   placeholderTestPhoto,
   testPhotoPrompt,
+  type TestPartOutcome,
   type TestPhotoSource,
 } from '../src/platform';
 
@@ -54,6 +57,20 @@ function useWebAppStorageDir(): void {
   if (path.isAbsolute(dir)) return;
   const webApp = fileURLToPath(new URL('../../../apps/web/', import.meta.url));
   process.env.STORAGE_DIR = path.resolve(webApp, dir);
+}
+
+/** L'esito di una parte dei dati di prova, in parole (il riassunto del workflow lo mostra). */
+function describeOutcome(outcome: TestPartOutcome): string {
+  switch (outcome.status) {
+    case 'done':
+      return `fatto (${outcome.created} cose nuove)`;
+    case 'existing':
+      return "c'era già tutto";
+    case 'no_plan':
+      return 'saltato: il piano della fioreria non include questa funzione';
+    case 'failed':
+      return `non riuscito (${outcome.error ?? 'errore'}): le altre parti sono andate avanti`;
+  }
 }
 
 function isPhotoMode(value: string): value is PhotoMode {
@@ -130,6 +147,14 @@ async function main(): Promise<void> {
       `  foto: ${result.photos.added} aggiunte, ${result.photos.existing} già presenti, ${result.photos.failed} non riuscite`,
     );
   }
+  const parts = [
+    ['Floral Care (tariffe, fasce, contratto)', result.flows.care],
+    ['consegne (fasce, costo)', result.flows.delivery],
+    ['negozio online (ramos, pagamenti, pubblicazione)', result.flows.store],
+    ['ordini al banco', result.flows.orders],
+    ['preventivi', result.flows.quotes],
+  ] as const;
+  for (const [label, outcome] of parts) console.info(`  ${label}: ${describeOutcome(outcome)}`);
 
   if (result.photos.added > 0 && getBackgroundRemover()) {
     console.info('Preparo gli scontorni delle foto nuove…');
