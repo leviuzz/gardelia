@@ -8,6 +8,7 @@ export * from './ai-credits';
 export * from './operator';
 export * from './plans';
 export * from './test-data';
+export * from './test-shop-flows';
 export * from './reviews';
 export * from './switches';
 export * from './tenant-status';

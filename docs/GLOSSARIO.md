@@ -101,7 +101,8 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **Pannello della piattaforma:** le pagine di Gardelia per il founder (`/piattaforma`): tutte le
   fiorerie, le persone, le opinioni segnalate, il registro e gli interruttori. Entra solo
   l'amministratore della piattaforma con la verifica in due passaggi; per gli altri la pagina non
-  esiste.
+  esiste. Si apre dal proprio nome in basso a sinistra (sul telefono, le iniziali in alto a destra)
+  o dall'indirizzo `/piattaforma`.
 - **Codice dell'app a ogni modifica:** prima di cambiare qualcosa dal pannello si scrivono le 6
   cifre che mostra l'app di autenticazione del telefono (come per l'accesso). Le sole letture non lo
   chiedono.

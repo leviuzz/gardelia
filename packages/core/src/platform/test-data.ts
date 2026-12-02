@@ -8,6 +8,7 @@
  * essere amministratore della piattaforma E proprietario o manager della fioreria: si riempie
  * solo una fioreria propria, e nel registro attività le modifiche risultano sue. Rilanciarla non
  * duplica nulla (codici `PRB-` per i prodotti, nomi per i clienti): aggiunge solo ciò che manca.
+ * La seconda parte (Floral Care, consegne, negozio, ordini, preventivi) è in `test-shop-flows.ts`.
  */
 import sharp from 'sharp';
 import { getDb, withSystemContext, withTenantContext } from '@floral/db';
@@ -25,6 +26,7 @@ import { logger } from '../logger';
 import { createCatalogItem } from '../services/catalog';
 import { addCatalogItemPhoto } from '../services/catalog-photos';
 import { createCustomer } from '../services/customers';
+import { fillTestShopFlows, type TestShopFlowsResult } from './test-shop-flows';
 
 /** Prefisso dei codici dei prodotti di prova: si riconoscono e non si creano due volte. */
 export const TEST_SKU_PREFIX = 'PRB-';
@@ -484,6 +486,8 @@ export interface FillTestShopResult {
   readonly dates: number;
   readonly items: { readonly created: number; readonly existing: number };
   readonly photos: { readonly added: number; readonly existing: number; readonly failed: number };
+  /** Floral Care, consegne, negozio online, ordini e preventivi (02/12, `test-shop-flows.ts`). */
+  readonly flows: TestShopFlowsResult;
 }
 
 /** Contesto dell'operatore nella fioreria: amministratore della piattaforma e membro che scrive. */
@@ -673,6 +677,15 @@ export async function fillTestShop(input: FillTestShopInput): Promise<FillTestSh
 
   const items = await fillCatalog(ctx);
   const customers = await fillCustomers(ctx, operatorEmail, now);
+  // Il contratto di Floral Care di prova è di «Cliente de prueba (tú)» (l'operatore stesso).
+  const self = await withTenantContext(getDb(), ctx, (tx) =>
+    tx.customer.findFirst({
+      where: { tenantId: ctx.tenantId, status: 'ACTIVE', displayName: TEST_SELF_CUSTOMER },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    }),
+  );
+  const flows = await fillTestShopFlows(ctx, self?.id ?? null, now);
   // Per ultime: sono la parte lenta (una generazione per foto) e quella che può fallire.
   const photos = input.photo
     ? await fillPhotos(ctx, input.photo)
@@ -685,6 +698,7 @@ export async function fillTestShop(input: FillTestShopInput): Promise<FillTestSh
     dates: customers.dates,
     items,
     photos,
+    flows,
   };
   logger.info(
     {
