@@ -1787,8 +1787,8 @@ founder il 26/11, in cinque passi come M3-1.
   senza doppioni, fioreria già configurata non toccata, piano senza Floral Care, l'altra fioreria
   intatta); prova di mutazione sulle guardie che non sovrascrivono.
 - **CI e staging:** commit `7e5bdbb`, CI run 497 verde (E2E compreso); merge `841bf3a` su
-  `staging` (founder come autore, albero uguale a `7e5bdbb`). Nessuna migrazione, nessuna variabile
-  nuova.
+  `staging` (founder come autore, albero uguale a `7e5bdbb`), CI run 498 verde. Nessuna migrazione,
+  nessuna variabile nuova.
 - **Prossimo:** il founder lancia `test-data` da GitHub (Actions → «Operazioni di piattaforma», ramo
   `staging`, senza foto) sulla sua fioreria di prova.
 
