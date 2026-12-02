@@ -57,6 +57,42 @@ export function getDb(): DbClient {
   return globalForDb.__floralDb;
 }
 
+export interface WaitForDatabaseOptions {
+  /** Attesa massima in tutto (ms). */
+  readonly timeoutMs?: number;
+  /** Pausa fra un tentativo e l'altro (ms). */
+  readonly intervalMs?: number;
+  /** Per le prove: il controllo della connessione, l'attesa e l'orologio. */
+  readonly probe?: () => Promise<unknown>;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly now?: () => number;
+}
+
+/**
+ * Aspetta che il database risponda (`SELECT 1`, nessuna tabella) prima di un'operazione della riga
+ * di comando. Il database di Neon si spegne quando nessuno lo usa e al risveglio può metterci più
+ * dei 5 secondi che una transazione aspetta la connessione (`maxWait`): il 02/12 un'operazione di
+ * piattaforma è fallita così. Prova di nuovo fino a `timeoutMs`, poi rilancia l'ultimo errore.
+ */
+export async function waitForDatabase(options: WaitForDatabaseOptions = {}): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  const intervalMs = options.intervalMs ?? 2_000;
+  const probe = options.probe ?? (() => getDb().$queryRaw`SELECT 1`);
+  const sleep =
+    options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const now = options.now ?? Date.now;
+  const startedAt = now();
+  for (;;) {
+    try {
+      await probe();
+      return;
+    } catch (error) {
+      if (now() - startedAt + intervalMs >= timeoutMs) throw error;
+      await sleep(intervalMs);
+    }
+  }
+}
+
 export async function disconnectDb(): Promise<void> {
   if (globalForDb.__floralDb) {
     await globalForDb.__floralDb.$disconnect();

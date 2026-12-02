@@ -1789,6 +1789,12 @@ founder il 26/11, in cinque passi come M3-1.
 - **CI e staging:** commit `7e5bdbb`, CI run 497 verde (E2E compreso); merge `841bf3a` su
   `staging` (founder come autore, albero uguale a `7e5bdbb`), CI run 498 verde. Nessuna migrazione,
   nessuna variabile nuova.
+- **Primo lancio del founder (run 12 di «Operazioni di piattaforma»): fallito** con «Unable to start
+  a transaction in the given time», 5 secondi dopo la prima connessione (il 25/11 la stessa
+  connessione aveva risposto in un secondo): il database di Neon si stava svegliando. Nessun dato
+  scritto. **Correzione:** ogni operazione di piattaforma aspetta prima che il database risponda
+  (`waitForDatabase` di `@floral/db`: `SELECT 1` ogni 2 secondi, fino a 30), con il suo test; provata
+  in locale sulla fioreria del seed (primo giro, poi secondo giro senza doppioni).
 - **Prossimo:** il founder lancia `test-data` da GitHub (Actions → «Operazioni di piattaforma», ramo
   `staging`, senza foto) sulla sua fioreria di prova.
 
