@@ -37,12 +37,12 @@ export const PLATFORM_LIMITS = {
 export const PLATFORM_VIA = ['platform-cli', 'platform-panel'] as const;
 export type PlatformVia = (typeof PLATFORM_VIA)[number];
 
-/** Gli interruttori globali del pannello. */
-export const PLATFORM_SWITCHES = ['AI_IMAGES', 'PLANT_ASSISTANT'] as const;
+/** Gli interruttori globali del pannello (quello dell'assistente delle piante è uscito, ADR-104). */
+export const PLATFORM_SWITCHES = ['AI_IMAGES'] as const;
 export type PlatformSwitch = (typeof PLATFORM_SWITCHES)[number];
 
-/** I crediti che la piattaforma vende alle fiorerie. */
-export const PLATFORM_CREDIT_FEATURES = ['BOUQUET_PREVIEW', 'PLANT_ASSISTANT'] as const;
+/** I crediti che la piattaforma vende alle fiorerie: le immagini con l'IA. */
+export const PLATFORM_CREDIT_FEATURES = ['BOUQUET_PREVIEW'] as const;
 export type PlatformCreditFeature = (typeof PLATFORM_CREDIT_FEATURES)[number];
 
 /** Gli stati e i modi di una fioreria, per i filtri del pannello. */
@@ -136,7 +136,7 @@ export const platformPlanSchema = z.object({
 });
 export type PlatformPlanInput = z.infer<typeof platformPlanSchema>;
 
-/** «Aggiungi crediti»: immagini con l'IA o domande dell'Asistente de plantas. */
+/** «Aggiungi crediti»: le immagini con l'IA. */
 export const platformCreditsSchema = z.object({
   feature: z.preprocess(
     toTrimmedString,
@@ -253,7 +253,7 @@ export function platformPersonBlocker(input: {
 
 /**
  * Avvisi della piattaforma (ADR-100): la manutenzione di ogni giorno guarda la spesa IA del mese
- * (immagini e assistente, contro i tetti della piattaforma) e la coda delle immagini. Un avviso
+ * (le immagini, contro il tetto della piattaforma) e la coda delle immagini. Un avviso
  * diventa un problema su Sentry, raggruppato per chiave: uno per soglia e mese per la spesa, uno al
  * giorno per la coda. Qui solo le regole; i numeri li legge il lavoro.
  */
@@ -264,7 +264,7 @@ export const PLATFORM_ALERTS = {
   queueStaleMinutes: 60,
 } as const;
 
-export type PlatformSpendAlertKind = 'ai_images_spend' | 'plant_assistant_spend';
+export type PlatformSpendAlertKind = 'ai_images_spend';
 export type PlatformAlertKind = PlatformSpendAlertKind | 'ai_queue_stuck';
 
 export interface PlatformAlert {

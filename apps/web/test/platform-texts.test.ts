@@ -34,7 +34,6 @@ function resolves(messages: unknown, code: string): boolean {
 /** I conflitti dei servizi del pannello, delle pause e delle sospensioni; gli errori dei moduli. */
 const CODES = [
   'ai_paused',
-  'assistant_paused',
   'tenant_not_active',
   'tenant_not_suspended',
   'tenant_owner_suspended',
@@ -53,7 +52,6 @@ const SHOP_OPERATIONS: readonly string[] = [
   AUDIT_ACTIONS.tenantReactivated,
   AUDIT_ACTIONS.subscriptionAssigned,
   AUDIT_ACTIONS.aiCreditsGranted,
-  AUDIT_ACTIONS.assistantCreditsGranted,
   AUDIT_ACTIONS.memberAddedByPlatform,
   AUDIT_ACTIONS.orderReviewModerated,
 ];
@@ -96,7 +94,6 @@ describe('i testi del pannello della piattaforma', () => {
       for (const key of [
         'builder.preview.paused',
         'photos.cutoutPaused',
-        'assistant.paused',
         'onboarding.suspended.title',
         'onboarding.suspended.body',
         'onboarding.suspended.write',

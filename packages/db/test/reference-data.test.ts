@@ -85,7 +85,7 @@ describe('elenco delle specie (ADR-043)', () => {
         expect(flower.care, flower.slug).toBeUndefined();
       }
     }
-    // Le piante d'interno aggiunte per l'Asistente de plantas.
+    // Le piante d'interno aggiunte con i dati di cura (ADR-085).
     const plants = CANONICAL_FLOWERS.filter((flower) => flower.category === 'PLANT');
     expect(plants.length).toBeGreaterThanOrEqual(36);
     for (const slug of ['palma-areca', 'calathea', 'aglaonema', 'filodendro', 'hule']) {

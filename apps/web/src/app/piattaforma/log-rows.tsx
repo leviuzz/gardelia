@@ -44,7 +44,6 @@ function detailOf(row: PlatformLogRowDto, t: Translate): string | null {
         : plan;
     }
     case AUDIT_ACTIONS.aiCreditsGranted:
-    case AUDIT_ACTIONS.assistantCreditsGranted:
       return typeof meta.units === 'number'
         ? t('platform.log.details.credits', { count: meta.units })
         : null;

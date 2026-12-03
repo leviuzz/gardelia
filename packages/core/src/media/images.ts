@@ -54,17 +54,6 @@ async function toJpeg(
 }
 
 /**
- * Una copia ridotta di una foto già normalizzata, da mandare a un modello di visione
- * (l'Asistente de plantas, ADR-085): meno token, abbastanza dettagli per foglie e macchie.
- */
-export async function downscaleForModel(
-  input: Uint8Array,
-  maxSide: number,
-): Promise<ProcessedImage> {
-  return toJpeg(input, maxSide, 85);
-}
-
-/**
  * La miniatura di un'immagine già nostra (un'anteprima dell'IA salvata), per gli elenchi
  * (ADR-098): JPEG con il lato lungo come le miniature delle foto.
  */

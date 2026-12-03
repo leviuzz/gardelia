@@ -109,7 +109,6 @@ type ProbeableEntity =
   | 'CarePortalInvite'
   | 'CarePortalAccess'
   | 'CareMessage'
-  | 'AssistantCase'
   | 'OrderMessage'
   | 'OrderPaymentProof'
   | 'OrderCashCollection'
@@ -118,8 +117,7 @@ type ProbeableEntity =
   | 'ServiceRequest'
   | 'ServiceRequestPhoto'
   | 'ServiceRequestMessage'
-  | 'CarePriceChange'
-  | 'AssistantCreditRequest';
+  | 'CarePriceChange';
 
 async function findOwningTenant(entity: ProbeableEntity, id: string): Promise<string | null> {
   return withSystemContext(
@@ -232,8 +230,6 @@ async function findOwningTenant(entity: ProbeableEntity, id: string): Promise<st
           );
         case 'CareMessage':
           return (await tx.careMessage.findUnique({ where: { id }, select }))?.tenantId ?? null;
-        case 'AssistantCase':
-          return (await tx.assistantCase.findUnique({ where: { id }, select }))?.tenantId ?? null;
         case 'OrderMessage':
           return (await tx.orderMessage.findUnique({ where: { id }, select }))?.tenantId ?? null;
         case 'OrderPaymentProof':
@@ -265,11 +261,6 @@ async function findOwningTenant(entity: ProbeableEntity, id: string): Promise<st
           );
         case 'CarePriceChange':
           return (await tx.carePriceChange.findUnique({ where: { id }, select }))?.tenantId ?? null;
-        case 'AssistantCreditRequest':
-          return (
-            (await tx.assistantCreditRequest.findUnique({ where: { id }, select }))?.tenantId ??
-            null
-          );
       }
     },
   );

@@ -403,10 +403,7 @@ function noticeOf(value: number | null): number {
   return value ?? CARE_PORTAL_LIMITS.defaultNoticeHours;
 }
 
-/**
- * Apre il contratto della persona in modalità portale (null senza accesso). Interno al core: lo usa
- * anche l'Asistente de plantas del cliente (`my-plant-assistant.ts`).
- */
+/** Apre il contratto della persona in modalità portale (null senza accesso). Interno al core. */
 export function openPortal<T>(
   buyer: BuyerContext,
   subscriptionId: string,
@@ -683,8 +680,6 @@ export async function getMyCareCharge(
                 creditReason: true,
                 label: true,
                 sourceCharge: { select: { id: true, number: true } },
-                // M6-3b: le domande del pacchetto (`portal_read` con i prezzi visibili).
-                assistantAllocation: { select: { kind: true, credits: true } },
               },
             },
           },
@@ -718,8 +713,6 @@ export async function getMyCareCharge(
             numberLabel: `CAR-${String(line.sourceCharge.number).padStart(4, '0')}`,
           }
         : null,
-      assistantPackCredits:
-        line.assistantAllocation?.kind === 'PACK' ? line.assistantAllocation.credits : null,
     })),
   };
 }

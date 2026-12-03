@@ -37,7 +37,7 @@ import {
   storefrontFiltered,
   whatsappLink,
 } from '@floral/domain';
-import { AssistantSpeciesFacts } from '@/components/care/assistant-answer';
+import { PlantCareFacts } from '@/components/public/plant-care-facts';
 import { OpeningHoursList } from '@/components/common/opening-hours-list';
 import { CartBar } from '@/components/public/cart-bar';
 import { ProductCard } from '@/components/public/product-card';
@@ -971,10 +971,10 @@ export async function ProductView({
               </dl>
             ) : null}
 
-            {/* Piante: luce, acqua e cani e gatti SOLO dai nostri dati, con la fonte (ADR-085). */}
+            {/* Piante: luce, acqua e cani e gatti SOLO dai nostri dati, con la fonte (ADR-104). */}
             {item.species ? (
               <div data-testid="item-plant-care">
-                <AssistantSpeciesFacts species={item.species} t={tRoot} />
+                <PlantCareFacts species={item.species} t={tRoot} />
               </div>
             ) : null}
 

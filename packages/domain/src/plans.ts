@@ -40,8 +40,8 @@ export const planEntitlementsSchema = z.object({
   /** Inventario: giacenze, movimenti, acquisti, apartados e margini (ADR-060). */
   inventory: z.boolean().catch(false),
   /**
-   * Floral Care (ADR-075, con l'Asistente de plantas a crediti) e gli abbonamenti dei clienti
-   * «Fiori ogni settimana» (ADR-095): «abbonamenti dei clienti e Floral Care» di D-23.
+   * Floral Care (ADR-075) e gli abbonamenti dei clienti «Fiori ogni settimana» (ADR-095):
+   * «abbonamenti dei clienti e Floral Care» di D-23.
    */
   floralCare: z.boolean().catch(false),
   /** «Disegna il tuo ramo» per i clienti nella vetrina (ADR-092): vale solo con il Designer. */

@@ -1,12 +1,11 @@
 /**
  * CLI di piattaforma (riserva del pannello, ADR-099): mette in pausa o riprende le immagini con l'IA
- * o l'Asistente de plantas, per tutte le fiorerie.
+ * per tutte le fiorerie.
  *
  *  - ai-images: nessuna richiesta nuova; i lavori in coda (anche i ritagli delle foto) aspettano e
  *    partono alla ripresa; nessun credito consumato.
- *  - assistant: nessuna consulta nuova; i crediti non cambiano.
  *
- *   pnpm platform:switch --operator <email SUPER_ADMIN> --switch ai-images|assistant \
+ *   pnpm platform:switch --operator <email SUPER_ADMIN> --switch ai-images \
  *     --paused true|false
  */
 import { fileURLToPath } from 'node:url';
@@ -18,16 +17,14 @@ import { AppError, ValidationError } from '../src/errors';
 import { changePlatformSwitch } from '../src/platform';
 
 const USAGE = `Uso:
-  pnpm platform:switch --operator <email> --switch ai-images|assistant --paused true|false`;
+  pnpm platform:switch --operator <email> --switch ai-images --paused true|false`;
 
 const SWITCHES: Record<string, PlatformSwitch> = {
   'ai-images': 'AI_IMAGES',
-  assistant: 'PLANT_ASSISTANT',
 };
 
 const LABELS: Record<PlatformSwitch, string> = {
   AI_IMAGES: 'Immagini con l’IA',
-  PLANT_ASSISTANT: 'Asistente de plantas',
 };
 
 function parsePaused(value: string | undefined): boolean | null {

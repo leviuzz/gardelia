@@ -154,11 +154,14 @@ describe('la scheda di una fioreria', () => {
       units: '7',
       note: 'Paquete 7',
     });
-    await grantPlatformShopCredits(ctx, a.tenant.tenantId, {
-      feature: 'PLANT_ASSISTANT',
-      units: '4',
-      note: '',
-    });
+    // I crediti dell'assistente delle piante non ci sono più (ADR-104).
+    await expect(
+      grantPlatformShopCredits(ctx, a.tenant.tenantId, {
+        feature: 'PLANT_ASSISTANT',
+        units: '4',
+        note: '',
+      }),
+    ).rejects.toMatchObject({ fieldErrors: { feature: 'invalid_option' } });
     await grantPlatformShopCredits(ctx, b.tenant.tenantId, {
       feature: 'BOUQUET_PREVIEW',
       units: '9',
@@ -177,7 +180,6 @@ describe('la scheda di una fioreria', () => {
         subscription: { planCode: 'PROFESSIONAL', status: 'PILOT' },
       },
       imageCredits: { includedLimit: 15, includedUsed: 0, extraGranted: 7, extraRemaining: 7 },
-      assistantCredits: { purchased: 4, allocated: 0, available: 4 },
       counts: {
         ordersLast30Days: 0,
         onlineOrdersLast30Days: 0,
@@ -195,7 +197,6 @@ describe('la scheda di una fioreria', () => {
     ]);
     expect(shop.team[0]).toMatchObject({ twoFactorEnabled: false, emailVerified: true });
     expect(shop.history.map((row) => row.action)).toEqual([
-      AUDIT_ACTIONS.assistantCreditsGranted,
       AUDIT_ACTIONS.aiCreditsGranted,
       AUDIT_ACTIONS.subscriptionAssigned,
     ]);
@@ -206,7 +207,7 @@ describe('la scheda di una fioreria', () => {
         via: 'platform-panel',
       });
     }
-    expect(shop.history[2]?.metadata).toMatchObject({
+    expect(shop.history[1]?.metadata).toMatchObject({
       planCode: 'PROFESSIONAL',
       note: 'Piloto Aguascalientes',
     });
@@ -288,16 +289,16 @@ describe('piano e crediti dal pannello', () => {
     // «Fino al» finisce alle 23:59:59 di Città del Messico.
     expect(result.currentPeriodEnd?.toISOString()).toBe('2099-04-01T05:59:59.999Z');
     const credits = await grantPlatformShopCredits(ctx, tenantId, {
-      feature: 'PLANT_ASSISTANT',
+      feature: 'BOUQUET_PREVIEW',
       units: '12',
       note: '',
     });
-    expect(credits).toMatchObject({ units: 12, feature: 'PLANT_ASSISTANT', totalGranted: 12 });
+    expect(credits).toMatchObject({ units: 12, feature: 'BOUQUET_PREVIEW', totalGranted: 12 });
 
     const rows = await auditRows({ tenantId, actorUserId: admin.id });
     expect(rows.map((row) => row.action)).toEqual([
       AUDIT_ACTIONS.subscriptionAssigned,
-      AUDIT_ACTIONS.assistantCreditsGranted,
+      AUDIT_ACTIONS.aiCreditsGranted,
     ]);
     expect(rows[0]).toMatchObject({
       entityType: 'TenantSubscription',

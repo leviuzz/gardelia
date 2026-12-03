@@ -7,7 +7,6 @@
  */
 import {
   addCareTravelTier,
-  updateCareAssistantOffer,
   archiveCareSlot,
   createCareService,
   createCareSlot,
@@ -44,21 +43,6 @@ export async function updateCareSettingsAction(
   return runTenantAction(slug, async ({ ctx, routes }) => {
     await updateCareSettings(ctx, formDataToObject(formData, ['frequencies']));
     return { revalidate: routes.settings.care, success: 'care.offer.saved' };
-  });
-}
-
-/** M6-3 «La tua offerta» dell'Asistente de plantas ai clienti. */
-export async function updateCareAssistantOfferAction(
-  slug: string,
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  return runTenantAction(slug, async ({ ctx, routes }) => {
-    const offer = await updateCareAssistantOffer(ctx, formDataToObject(formData));
-    return {
-      revalidate: [routes.settings.care, routes.subscriptions.list()],
-      success: offer ? 'care.assistant.offer.saved' : 'care.assistant.offer.removed',
-    };
   });
 }
 

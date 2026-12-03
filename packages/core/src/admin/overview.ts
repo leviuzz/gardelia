@@ -13,11 +13,9 @@ import {
   type PlatformTenantStatus,
 } from '@floral/domain';
 import { aiSpendSinceTx, budgetMonthStart } from '../ai/budget';
-import { assistantMonthlyBudgetMicros } from '../ai/plant-assistant';
 import { aiMonthlyBudgetMicros } from '../ai/providers';
 import { readAiQueueHealthTx, type AiQueueHealth } from '../ai/queue-health';
 import { readPlatformSwitchesTx, type PlatformSwitchesDto } from '../platform-switches';
-import { assistantSpendSinceTx } from '../services/plant-assistant-internals';
 import { assertPlatformContext, type PlatformContext } from './context';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface PlatformSpendDto {
   /** Spesa del mese in micro-USD (stimata per i lavori in corso, vera per quelli finiti). */
   readonly spentMicros: number;
-  /** Il tetto del mese (`AI_MONTHLY_BUDGET_USD`, `ASSISTANT_MONTHLY_BUDGET_USD`). */
+  /** Il tetto del mese (`AI_MONTHLY_BUDGET_USD`). */
   readonly budgetMicros: number;
 }
 
@@ -42,7 +40,6 @@ export interface PlatformOverviewDto {
   readonly spend: {
     readonly monthStart: Date;
     readonly images: PlatformSpendDto;
-    readonly assistant: PlatformSpendDto;
   };
   readonly switches: PlatformSwitchesDto;
   /**
@@ -85,7 +82,6 @@ export async function getPlatformOverview(
       where: { createdAt: { gte: new Date(now.getTime() - 30 * DAY_MS) } },
     });
     const images = await aiSpendSinceTx(tx, monthStart);
-    const assistant = await assistantSpendSinceTx(tx, monthStart);
     const switches = await readPlatformSwitchesTx(tx);
     const queue = await readAiQueueHealthTx(tx, PLATFORM_ALERTS.queueStaleMinutes);
     const reportedReviews = await tx.orderReview.count({
@@ -108,7 +104,6 @@ export async function getPlatformOverview(
       spend: {
         monthStart,
         images: { spentMicros: images, budgetMicros: aiMonthlyBudgetMicros() },
-        assistant: { spentMicros: assistant, budgetMicros: assistantMonthlyBudgetMicros() },
       },
       switches,
       queue,

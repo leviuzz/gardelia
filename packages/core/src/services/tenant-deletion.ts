@@ -228,7 +228,6 @@ export async function purgeDeletedTenants(): Promise<number> {
         styleReferences,
         orderPhotos,
         carePhotos,
-        assistantPhotos,
         orderMessagePhotos,
         paymentProofPhotos,
         servicePhotos,
@@ -248,11 +247,6 @@ export async function purgeDeletedTenants(): Promise<number> {
         // Foto delle visite di Floral Care (ADR-078) i cui file ci sono ancora.
         tx.carePhoto.findMany({
           where: { tenantId, deletedAt: null },
-          select: { storageKey: true, thumbKey: true },
-        }),
-        // Foto dei casi dell'Asistente de plantas (ADR-085).
-        tx.assistantCase.findMany({
-          where: { tenantId, photoDeletedAt: null },
           select: { storageKey: true, thumbKey: true },
         }),
         // Foto dei messaggi degli ordini online (M3) i cui file ci sono ancora.
@@ -291,7 +285,6 @@ export async function purgeDeletedTenants(): Promise<number> {
           ...styleReferences,
           ...orderPhotos,
           ...carePhotos,
-          ...assistantPhotos,
           ...servicePhotos,
         ].flatMap((row) => [row.storageKey, row.thumbKey]),
         ...catalogPhotos.flatMap((row) => [row.storageKey, row.thumbKey, row.cutoutKey]),

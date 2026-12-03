@@ -514,7 +514,6 @@ describe('moduli dei cambi che toccano visite', () => {
     expect(careContractListFiltersSchema.parse({ view: 'x', page: '-3' })).toEqual({
       view: 'active',
       price: null,
-      assistant: null,
       q: '',
       page: 1,
     });

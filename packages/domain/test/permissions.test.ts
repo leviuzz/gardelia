@@ -66,12 +66,6 @@ describe('matrice dei permessi', () => {
     expect(can('STAFF', 'reviews:manage')).toBe(false);
   });
 
-  it('Asistente de plantas: i crediti ai clienti li danno proprietario e gerente (ADR-085)', () => {
-    expect(can('OWNER', 'care:assistant')).toBe(true);
-    expect(can('MANAGER', 'care:assistant')).toBe(true);
-    expect(can('STAFF', 'care:assistant')).toBe(false);
-  });
-
   it('limita i ruoli assegnabili via invito', () => {
     expect(invitableRoles('OWNER')).toEqual(['OWNER', 'MANAGER', 'STAFF']);
     expect(invitableRoles('MANAGER')).toEqual(['STAFF']);

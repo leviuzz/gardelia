@@ -46,7 +46,6 @@ import {
   type CareExtraKind,
 } from '@floral/domain';
 import { ContractStatusBadge, ExtraVisitBadge, VisitStatusBadge } from '@/components/care/care-ui';
-import { AssistantCreditsCard } from '@/components/care/assistant-credits-card';
 import { CareMessagesCard } from '@/components/care/care-messages-card';
 import { ContractChargesCard } from '@/components/care/contract-charges-card';
 import { CareUpsell } from '@/components/care/care-upsell';
@@ -796,11 +795,6 @@ export default async function CareContractPage({
           {isDraft ? null : (
             <div className="print:hidden">
               <CareMessagesCard ctx={ctx} subscriptionId={contract.id} pages={messagePages} />
-            </div>
-          )}
-          {isDraft ? null : (
-            <div className="print:hidden">
-              <AssistantCreditsCard ctx={ctx} subscriptionId={contract.id} />
             </div>
           )}
           {contract.canPayments ? (

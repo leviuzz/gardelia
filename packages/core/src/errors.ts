@@ -272,7 +272,6 @@ export type ConflictReason =
   | 'care_booking_slot_unavailable'
   | 'care_booking_date_unavailable'
   | 'care_booking_price_changed'
-  | 'care_booking_assistant_unavailable'
   | 'care_booking_proposal_declined'
   | 'care_booking_proposal_changed'
   | 'care_booking_not_open'
@@ -350,25 +349,6 @@ export type ConflictReason =
    */
   | 'care_message_closed'
   | 'care_message_daily_limit'
-  // Asistente de plantas (ADR-085): testi in `assistant.conflict.*`.
-  | 'assistant_unavailable'
-  /** Pannello della piattaforma (ADR-099): l'assistente è in pausa (i crediti non cambiano). */
-  | 'assistant_paused'
-  | 'assistant_daily_limit'
-  | 'assistant_budget_reached'
-  | 'assistant_photo_unusable'
-  | 'assistant_case_full'
-  | 'assistant_failed'
-  /** Blocco 6b: crediti del contratto finiti, della fioreria insufficienti, contratto chiuso. */
-  | 'assistant_no_credits'
-  | 'assistant_shop_credits'
-  | 'assistant_contract_closed'
-  /** M6-3: la fioreria non offre (più) l'assistente ai clienti, o l'assistente è spento. */
-  | 'assistant_not_offered'
-  | 'assistant_pack_unavailable'
-  | 'assistant_pack_pending'
-  | 'assistant_pack_not_pending'
-  | 'assistant_nothing_to_send'
   /**
    * Messaggi degli ordini online (M3, ADR-088): il filo è chiuso (7 giorni dopo la chiusura
    * dell'ordine, o l'ordine non ne ha); troppi messaggi oggi da chi compra sullo stesso ordine.

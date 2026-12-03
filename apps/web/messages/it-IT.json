@@ -899,9 +899,7 @@
         "accepted": "Fatto: abbiamo avvisato la fioreria.",
         "declined": "Abbiamo detto alla fioreria che non ti va.",
         "datesTotal": "{count, plural, one {# data} other {# date}}: {amount} in tutto",
-        "dates": "Date",
-        "assistant": "Assistente delle piante",
-        "assistantSeen": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}"
+        "dates": "Date"
       }
     },
     "dates": {
@@ -1578,8 +1576,6 @@
       "requestMessagesLink": "Vedi le richieste",
       "carePriceDeclined": "{count, plural, one {# cliente ha detto no al prezzo nuovo} other {# clienti hanno detto no al prezzo nuovo}}",
       "carePriceDeclinedLink": "Vedi i contratti",
-      "careAssistantPacks": "{count, plural, one {# cliente chiede domande dell'Assistente delle piante} other {# clienti chiedono domande dell'Assistente delle piante}}",
-      "careAssistantPacksLink": "Vedi i contratti",
       "reviewsToAnswer": "{count, plural, one {# opinione da rispondere} other {# opinioni da rispondere}}",
       "reviewsToAnswerLink": "Rispondi",
       "subscriptionChangeDeclined": "{count, plural, one {# cliente ha detto no a un cambio dell'abbonamento} other {# clienti hanno detto no a un cambio dell'abbonamento}}",
@@ -1681,8 +1677,7 @@
       "preview_requested": "{actor} ha richiesto un’anteprima con IA"
     },
     "ai_credits": {
-      "granted": "Sono state aggiunte {units} anteprime extra",
-      "assistant_granted": "Sono stati aggiunti {units} crediti dell'assistente delle piante"
+      "granted": "Sono state aggiunte {units} anteprime extra"
     },
     "promo": {
       "redeemed": "{actor} ha segnato come usato uno sconto",
@@ -1756,8 +1751,6 @@
       "repriced": "{actor} ha aggiornato il prezzo di {number}",
       "discarded": "{actor} ha scartato la bozza {number}",
       "dates_added": "{actor} ha aggiunto date a {number}",
-      "assistant_enabled": "{actor} ha attivato l’Assistente delle piante in {number}",
-      "assistant_disabled": "{actor} ha tolto l’Assistente delle piante da {number}",
       "delivery_created": "{actor} ha creato l’abbonamento {number}",
       "delivery_skipped": "{actor} ha saltato una consegna dell’abbonamento {number}",
       "delivery_skip_undone": "{actor} ha rimesso una consegna dell’abbonamento {number}",
@@ -3830,7 +3823,7 @@
       },
       "floralCare": {
         "title": "Floral Care e «Fiori ogni settimana»",
-        "body": "Contratti di cura delle piante con le loro visite e gli abbonamenti dei clienti con gli ordini di ogni settimana. L’Asistente de plantas va con i crediti."
+        "body": "Contratti di cura delle piante con le loro visite e gli abbonamenti dei clienti con gli ordini di ogni settimana."
       },
       "storefrontDesigner": {
         "title": "«Disegna il tuo ramo» per i clienti",
@@ -5173,14 +5166,7 @@
       "portal_access_granted": "{actor} ha accettato l’invito a Mi Floral Care",
       "portal_access_revoked": "{actor} ha tolto un accesso a Mi Floral Care",
       "visit_moved_by_customer": "{actor} ha cambiato da Mi Floral Care la data di una visita di {number}",
-      "message_photo_removed": "{actor} ha tolto la foto di un messaggio di {number}",
-      "assistant_credits_given": "{actor} ha dato {count, plural, one {# credito} other {# crediti}} dell'assistente delle piante a {number}",
-      "assistant_offer_updated": "{actor} ha cambiato l’offerta dell’Assistente delle piante per i clienti",
-      "assistant_monthly_given": "{actor} ha dato {count, plural, one {# domanda} other {# domande}} del mese dell’Assistente delle piante a {number}",
-      "assistant_pack_requested": "{actor} ha chiesto {count, plural, one {# domanda} other {# domande}} dell’Assistente delle piante per {number}",
-      "assistant_pack_approved": "{actor} ha approvato {count, plural, one {# domanda} other {# domande}} dell’Assistente delle piante per {number}",
-      "assistant_pack_declined": "{actor} non ha approvato le domande chieste per {number}",
-      "assistant_pack_cancelled": "{actor} ha annullato le domande chieste per {number}"
+      "message_photo_removed": "{actor} ha tolto la foto di un messaggio di {number}"
     },
     "notice": {
       "label": "Sì, ho avvisato il cliente"
@@ -5404,7 +5390,6 @@
       "date_after_end": "Quella data è dopo l'ultimo giorno del contratto.",
       "custom_no_slots": "Con le date scelte a mano ogni data ha la sua fascia.",
       "booking_date_unavailable": "Una delle date non ha più posto: scegline un'altra.",
-      "booking_assistant_unavailable": "La fioreria non offre più l'Assistente delle piante: toglilo per inviare la prenotazione.",
       "pause_past": "La pausa comincia oggi o dopo.",
       "pause_too_far": "La pausa comincia entro i prossimi 12 mesi.",
       "pause_after_end": "Quel giorno il contratto è già finito.",
@@ -5478,7 +5463,6 @@
       "no_dates": "La bozza non ha date: aggiungile.",
       "draft_date_past": "Una delle date della bozza è già passata: cambiala prima di confermare.",
       "contract_not_custom": "Questo contratto non è a date scelte a mano.",
-      "booking_assistant_unavailable": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care.",
       "booking_proposal_declined": "Il cliente non ha accettato la tua proposta: proponi un'altra fascia o rifiuta la prenotazione.",
       "pause_exists": "Questo contratto ha già una pausa: riprendilo o annulla quella pausa prima di metterne un’altra.",
       "pause_none": "Questo contratto non ha una pausa in corso o in programma.",
@@ -5528,8 +5512,6 @@
       "priceDeclined": "No al prezzo nuovo",
       "priceDeclinedFilter": "Contratti il cui cliente ha detto no al prezzo nuovo.",
       "priceDeclinedClear": "Vedi tutti",
-      "packRequested": "Chiede domande",
-      "packRequestedFilter": "Contratti il cui cliente ha chiesto domande dell'Assistente delle piante: approvale o rifiutale in ogni contratto.",
       "pauseRunning": "In pausa",
       "pauseScheduled": "Pausa in programma"
     },
@@ -5599,10 +5581,7 @@
       "useCustomerContactHint": "Persona e telefono dell’indirizzo scelto o, se non li ha, quelli del cliente. Spegnilo per scriverli tu.",
       "noCustomerPhone": "Il cliente non ha un telefono salvato: scrivilo qui.",
       "datesTitle": "Date delle visite",
-      "datesHint": "Scegli ogni data con la sua fascia, fino a {count}. Nella bozza i posti non si tengono: si guardano alla conferma.",
-      "assistant": "Assistente delle piante",
-      "assistantHint": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}, da Mi Floral Care. Quelle del primo mese arrivano alla conferma del contratto.",
-      "assistantGone": "Questa bozza aveva l'Assistente delle piante, ma non lo offri più: salvala senza o offrilo di nuovo in Impostazioni → Floral Care."
+      "datesHint": "Scegli ogni data con la sua fascia, fino a {count}. Nella bozza i posti non si tengono: si guardano alla conferma."
     },
     "plants": {
       "title": "{count, plural, =0 {Piante} one {Piante (#)} other {Piante (#)}}",
@@ -6140,10 +6119,7 @@
         "CREDIT_CARRIED_OUT": "Saldo a favore che passa al prossimo addebito",
         "CREDIT_CARRIED_OUT_TO": "Saldo a favore passato all’addebito {number}",
         "ADJUSTMENT": "Rettifica",
-        "ADJUSTMENT_WITH": "Rettifica: {reason}",
-        "ASSISTANT_MONTH": "Assistente delle piante · {month}",
-        "ASSISTANT_PACK": "Pacchetto di domande dell’Assistente delle piante",
-        "ASSISTANT_PACK_COUNT": "Pacchetto di {count, plural, one {# domanda} other {# domande}} dell'Assistente delle piante"
+        "ADJUSTMENT_WITH": "Rettifica: {reason}"
       },
       "creditReasons": {
         "TO_RESCHEDULE": "da riprogrammare",
@@ -6496,91 +6472,6 @@
         "next": "Successivi",
         "emptyTitle": "Nessun messaggio",
         "photoOnly": "Ha inviato una foto"
-      }
-    },
-    "assistant": {
-      "settings": {
-        "title": "Assistente delle piante per i tuoi clienti",
-        "description": "I tuoi clienti di Floral Care chiedono all'IA come curare le loro piante fra una visita e l'altra, da Mi Floral Care. Tu dai loro le domande come parte del tuo servizio, al prezzo che vuoi.",
-        "rule": "1 credito = 1 risposta per il tuo cliente. Analizzare la foto non costa, e nemmeno una risposta non riuscita.",
-        "purchased": "Comprati",
-        "allocated": "Dati ai tuoi servizi",
-        "remaining": "Disponibili",
-        "howTo": "Dai i crediti dalla pagina di ogni servizio. Quelli che il cliente non usa tornano a te quando il servizio finisce.",
-        "buy": "Compra crediti su WhatsApp",
-        "buyText": "Ciao, vorrei comprare crediti dell'assistente delle piante per {shop}.",
-        "noContact": "Per comprare crediti, scrivi a Gardelia.",
-        "notAvailable": "L'assistente non è ancora attivo su Gardelia: ti avviseremo quando lo sarà."
-      },
-      "card": {
-        "title": "Assistente delle piante",
-        "description": "Il tuo cliente chiede all'IA delle sue piante da Mi Floral Care. Vedi quante domande usa, non cosa chiede.",
-        "given": "Dati",
-        "used": "Usati",
-        "remaining": "Gli restano",
-        "lastUsed": "Ultima domanda: {date}",
-        "returned": "{count, plural, one {# credito è tornato} other {# crediti sono tornati}} alla tua fioreria alla fine del servizio.",
-        "noAccess": "Nessuno di questo cliente entra in Mi Floral Care: invitalo perché possa usare le domande.",
-        "credits": "Crediti",
-        "give": "Dai crediti",
-        "done": "Crediti dati.",
-        "shopRemaining": "{count, plural, =0 {Non hai crediti disponibili.} one {Hai # credito disponibile.} other {Hai # crediti disponibili.}}",
-        "buyHint": "Compra crediti in Impostazioni → Floral Care.",
-        "onlyManagers": "Solo il titolare o un responsabile può dare crediti.",
-        "closed": "Il servizio non è attivo: non riceve più crediti.",
-        "offer": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}",
-        "pack": "Pacchetto in più: {count, plural, one {# domanda} other {# domande}} per {amount}",
-        "monthlyMissing": "Le domande di questo mese non sono arrivate: i crediti non bastano. Comprane altri in Impostazioni → Floral Care e arrivano da sole entro un giorno.",
-        "kinds": "Di quelli dati: {monthly} dei mesi, {packs} dei pacchetti, {gifts} in regalo."
-      },
-      "offer": {
-        "title": "La tua offerta per i clienti",
-        "description": "Cosa ricevono i tuoi clienti di Floral Care e quanto fai pagare. Le domande escono dai tuoi crediti; il prezzo lo decidi tu.",
-        "offered": "Offro l'assistente nei miei contratti",
-        "offeredHint": "Compare in «Nuovo contratto» e nelle prenotazioni dal tuo negozio. Cambiarla non tocca i contratti già confermati.",
-        "monthlyCredits": "Domande comprese ogni mese",
-        "monthlyCreditsHint": "Da 1 a 100. Quelle non usate restano finché il contratto è attivo.",
-        "monthlyFee": "Prezzo al mese ({currency})",
-        "monthlyFeeHint": "Va nell'addebito di ogni mese. Lascialo vuoto o a 0 se è compreso nel servizio.",
-        "packCredits": "Pacchetto: quante domande",
-        "packHint": "Facoltativo, con il suo prezzo: il cliente lo chiede da Mi Floral Care, tu lo approvi e il costo va nel suo prossimo addebito.",
-        "packPrice": "Prezzo del pacchetto ({currency})",
-        "note": "Ogni domanda usa 1 credito del tuo saldo, che compri da Gardelia. Il prezzo per i tuoi clienti lo decidi tu.",
-        "save": "Salva l'offerta",
-        "saved": "Offerta salvata.",
-        "removed": "Non offri più l'assistente nei contratti nuovi.",
-        "monthlyMissing": "{count, plural, one {A # contratto non sono arrivate} other {A # contratti non sono arrivate}} le domande di questo mese: i crediti non bastano. Comprane altri e arrivano da sole entro un giorno.",
-        "summary": "La tua offerta: {count, plural, one {# domanda} other {# domande}} al mese per {amount}."
-      },
-      "toggle": {
-        "enable": "Attiva l'assistente",
-        "disable": "Togli l'assistente",
-        "enableTitle": "Attivare l'Assistente delle piante in questo contratto?",
-        "disableTitle": "Togliere l'Assistente delle piante da questo contratto?",
-        "enableSubmit": "Attiva",
-        "disableSubmit": "Togli",
-        "enableBody": "Il contratto prende la tua offerta di oggi: {count, plural, one {# domanda} other {# domande}} al mese per {amount}. Quelle di questo mese arrivano subito, intere, e il prezzo va nel suo prossimo addebito.",
-        "disableBody": "Dal mese prossimo non riceve più domande e non paga l'assistente. Le domande che gli restano le può usare fino alla fine del contratto.",
-        "enabled": "Assistente attivato.",
-        "disabled": "Assistente tolto dal contratto."
-      },
-      "pack": {
-        "summary": "{count, plural, one {# domanda} other {# domande}} per {amount}",
-        "pending": "{name} ha chiesto {summary} il {date}.",
-        "someone": "Il cliente",
-        "onlyManagers": "Solo il titolare o un responsabile può approvarlo.",
-        "approve": "Approva",
-        "approveTitle": "Approvare le domande?",
-        "approveBody": "Gli dai {summary}: le domande escono dai tuoi crediti e il prezzo va nel suo prossimo addebito.",
-        "approveSubmit": "Approva",
-        "decline": "Rifiuta",
-        "declineTitle": "Rifiutare le domande?",
-        "declineBody": "Il cliente vedrà che non le hai approvate, con il motivo se lo scrivi.",
-        "reason": "Motivo (facoltativo)",
-        "reasonHint": "Lo legge il cliente in Mi Floral Care; non va nell'email.",
-        "declineSubmit": "Rifiuta",
-        "approved": "Domande approvate: il prezzo va nel suo prossimo addebito.",
-        "declined": "Hai detto no alle domande."
       }
     },
     "setup": {
@@ -7113,102 +7004,27 @@
     "minutes": "{minutes} min",
     "hoursMinutes": "{hours} h {minutes} min"
   },
-  "assistant": {
-    "title": "Assistente delle piante",
-    "subtitle": "Fotografa la tua pianta e chiedi come curarla o che cos'ha. La risposta è breve, con i passi da seguire.",
-    "simulated": "Simulazione (ambiente di sviluppo): le risposte sono di prova, non le scrive l'IA.",
-    "unavailable": "L'assistente delle piante per ora non è disponibile.",
-    "aiNotice": "Risposta generata con l'IA: controllala prima di agire.",
-    "new": {
-      "title": "Nuova domanda",
-      "plant": "Quale pianta è?",
-      "plantNone": "Un'altra o non lo so",
-      "photo": "Foto della pianta",
-      "choosePhoto": "Scatta o scegli una foto",
-      "changePhoto": "Cambia foto",
-      "previewAlt": "Anteprima della foto scelta",
-      "tip": "Con la luce del giorno, che si vedano le foglie e, se c'è un problema, la parte rovinata.",
-      "submit": "Analizza la foto",
-      "analyzing": "Sto analizzando la foto… ci vuole qualche secondo.",
-      "photoRequired": "Scegli una foto.",
-      "networkError": "Invio non riuscito. Controlla la connessione e riprova.",
-      "recentTitle": "Le tue domande",
-      "recentEmpty": "Non hai ancora fatto domande.",
-      "answers": "{count, plural, =0 {Senza risposta} one {# risposta} other {# risposte}}",
-      "unknownSpecies": "Pianta non identificata",
-      "free": "Analizzare la foto non usa domande: se ne usa 1 per ogni risposta."
-    },
-    "case": {
-      "title": "Domanda del {date}",
-      "photoAlt": "Foto della pianta della domanda",
-      "openPhoto": "Vedi la foto intera",
-      "photoDeleted": "La foto è già stata cancellata (30 giorni dopo la fine del contratto).",
-      "unusable": "Nella foto la pianta non si distingue bene. Scattane un'altra con più luce e più da vicino.",
-      "retakePhoto": "Scatta un'altra foto",
-      "condition": "Cosa si vede nella foto",
-      "notInList": "Forse non è nella nostra lista: scegli «Altra» o «Non lo so».",
-      "full": "Hai già fatto le {count} domande di questa foto. Per un'altra, scatta una foto nuova."
-    },
-    "ask": {
-      "speciesLegend": "È una di queste?",
-      "speciesLegendAgain": "Pianta",
-      "fromRecord": "Secondo la scheda della pianta",
-      "other": "Altra",
-      "otherSelect": "Quale?",
-      "otherPlaceholder": "Scegli la pianta…",
-      "unknown": "Non lo so",
-      "question": "La tua domanda",
-      "questionAgain": "Un'altra domanda",
-      "remaining": "{count, plural, one {Resta # domanda} other {Restano # domande}} su questa foto.",
-      "submit": "Chiedi",
-      "thinking": "Sto preparando la risposta… ci vuole qualche secondo.",
-      "answered": "Risposta pronta.",
-      "likelihood": {
-        "high": "Molto probabile",
-        "medium": "Probabile",
-        "low": "Possibile"
-      },
-      "otherRequired": "Scegli la pianta dall'elenco.",
-      "kindLegend": "Cosa vuoi sapere?",
-      "kind": {
-        "CARE": "Come curarla",
-        "PROBLEM": "Ha un problema"
-      },
-      "kindHint": {
-        "CARE": "Acqua, luce, dove metterla.",
-        "PROBLEM": "Foglie gialle, macchie, parassiti…"
-      },
-      "placeholderCare": "Es.: ogni quanto la annaffio e dove sta meglio con la luce?",
-      "placeholderProblem": "Es.: ha foglie gialle e le punte secche. Cosa faccio?",
-      "cost": "Usa 1 domanda. Se l'assistente non riesce a rispondere, non si conta."
-    },
-    "answer": {
-      "question": "Domanda",
-      "species": "Pianta: {name}",
-      "speciesUnknown": "Pianta: non identificata",
-      "steps": "Passi",
-      "unsure": "L'assistente non è sicuro: manda la domanda alla tua fioreria.",
-      "careTitle": "Cure secondo Gardelia",
+  "plantCare": {
+    "title": "Cure secondo Gardelia",
+    "labels": {
       "light": "Luce",
       "watering": "Acqua",
       "humidity": "Umidità"
     },
-    "care": {
-      "light": {
-        "LOW": "Tollera poca luce; cresce meglio con luce indiretta brillante",
-        "MEDIUM": "Luce indiretta brillante",
-        "HIGH": "Sole diretto per parte del giorno"
-      },
-      "watering": {
-        "LITTLE": "Poca acqua: lascia asciugare del tutto la terra",
-        "DRY_BETWEEN": "Quando i primi centimetri di terra sono asciutti",
-        "SLIGHTLY_MOIST": "Terra appena umida, mai zuppa"
-      },
-      "humidity": {
-        "LOW": "Bassa: tollera l'aria secca",
-        "MEDIUM": "Media",
-        "HIGH": "Alta: ama l'aria umida"
-      }
+    "light": {
+      "LOW": "Tollera poca luce; cresce meglio con luce indiretta brillante",
+      "MEDIUM": "Luce indiretta brillante",
+      "HIGH": "Sole diretto per parte del giorno"
+    },
+    "watering": {
+      "LITTLE": "Poca acqua: lascia asciugare del tutto la terra",
+      "DRY_BETWEEN": "Quando i primi centimetri di terra sono asciutti",
+      "SLIGHTLY_MOIST": "Terra appena umida, mai zuppa"
+    },
+    "humidity": {
+      "LOW": "Bassa: tollera l'aria secca",
+      "MEDIUM": "Media",
+      "HIGH": "Alta: ama l'aria umida"
     },
     "toxicity": {
       "TOXIC": "Tossica per cani e gatti se la mordono o la mangiano.",
@@ -7218,68 +7034,7 @@
       "sourceASPCA": "Fonte: elenco delle piante tossiche e non tossiche dell'ASPCA.",
       "noSource": "Dato da confermare.",
       "unreviewed": "Non ancora verificato da uno specialista."
-    },
-    "conflict": {
-      "unavailable": "L'assistente delle piante per ora non è disponibile.",
-      "daily_limit": "Questo servizio ha raggiunto il limite di domande di oggi. Riprova domani.",
-      "budget_reached": "L'assistente ha raggiunto il suo limite di questo mese. Riprova il mese prossimo.",
-      "photo_unusable": "In quella foto la pianta non si distingue: scattane un'altra.",
-      "case_full": "Hai già fatto tutte le domande di questa foto. Scatta una foto nuova.",
-      "failed": "L'assistente non è riuscito a rispondere e non conta come domanda. Riprova.",
-      "no_credits": "Non ti restano domande: chiedine altre alla tua fioreria.",
-      "shop_credits": "Non hai abbastanza crediti: comprane altri in Impostazioni → Floral Care.",
-      "contract_closed": "Il servizio non è attivo: non si possono usare né dare domande.",
-      "nothing_to_send": "Prima fai una domanda.",
-      "not_offered": "Non offri più l'Assistente delle piante: toglilo dal contratto o offrilo di nuovo in Impostazioni → Floral Care.",
-      "pack_unavailable": "La tua fioreria non offre pacchetti di domande in questo servizio.",
-      "pack_pending": "Hai già chiesto delle domande: la tua fioreria le sta controllando.",
-      "pack_not_pending": "Questa richiesta ha già una risposta o è stata annullata.",
-      "paused": "L'assistente delle piante è in pausa per ora: riprova più tardi."
-    },
-    "credits": "{count, plural, =0 {Non ti restano domande} one {Ti resta # domanda} other {Ti restano # domande}}",
-    "creditsHint": "Ogni risposta usa 1 domanda. Analizzare la foto non conta, e nemmeno una risposta non riuscita.",
-    "answersLimit": "Questo servizio ha raggiunto il limite di oggi ({limit} risposte). Riprova domani.",
-    "photosLimit": "Questo servizio ha raggiunto il limite di foto di oggi ({limit}). Riprova domani.",
-    "closed": "Il servizio è finito: puoi vedere le tue domande, ma non farne di nuove.",
-    "noCredits": "Non ti restano domande. Chiedine altre a {shop}.",
-    "none": "{shop} non ti ha ancora dato domande dell'assistente.",
-    "sectionDescription": "Chiedi come curare le tue piante o che cos'hanno, fra una visita e l'altra.",
-    "seeAll": "Vedi le mie domande",
-    "share": {
-      "title": "Vuoi che {shop} la veda?",
-      "description": "Le mandiamo la foto, le tue domande e le risposte nei Messaggi.",
-      "action": "Manda alla fioreria",
-      "sent": "Mandato alla tua fioreria: lo vedi nei Messaggi.",
-      "already": "Gliel'avevi già mandato."
-    },
-    "more": {
-      "action": "Chiedi altre domande",
-      "sent": "Abbiamo chiesto altre domande alla tua fioreria.",
-      "already": "Le hai già chieste oggi.",
-      "first": "Chiedi le domande"
-    },
-    "simulatedBadge": "Simulazione",
-    "validation": {
-      "pack_price": "Il pacchetto vuole un prezzo sopra 0.",
-      "not_offered": "Non offri più l'Assistente delle piante: toglilo dal contratto o offrilo di nuovo in Impostazioni → Floral Care."
-    },
-    "monthly": "Ogni mese ricevi {count, plural, one {# domanda} other {# domande}}.",
-    "monthlyFee": "Ogni mese ricevi {count, plural, one {# domanda} other {# domande}} per {amount}.",
-    "pack": {
-      "summary": "{count, plural, one {# domanda} other {# domande}} per {amount}",
-      "offer": "Ti servono altre domande? La tua fioreria offre {summary}.",
-      "open": "Chiedi domande",
-      "title": "Chiedere altre domande",
-      "body": "Chiedi {summary}. La tua fioreria lo controlla: se lo approva, le domande arrivano in Mi Floral Care e il costo va nel tuo prossimo addebito.",
-      "notRefunded": "Le domande comprate non si rimborsano alla fine del contratto: quelle che non usi tornano alla tua fioreria.",
-      "submit": "Chiedi le domande",
-      "sent": "Hai chiesto le domande alla tua fioreria.",
-      "pending": "Hai chiesto {count, plural, one {# domanda} other {# domande}} il {date}: la tua fioreria lo controlla.",
-      "approved": "La tua fioreria ha approvato {count, plural, one {la tua # domanda} other {le tue # domande}}: il costo va nel tuo prossimo addebito.",
-      "declined": "La tua fioreria non ha approvato {count, plural, one {la # domanda} other {le # domande}} che hai chiesto.",
-      "reason": "Motivo: {reason}"
-    },
-    "paused": "L'assistente è in pausa per ora: riprova più tardi. Le tue consulte e i tuoi crediti non cambiano."
+    }
   },
   "occasions": {
     "BIRTHDAY": "Compleanno",
@@ -7560,11 +7315,7 @@
         "removeLabel": "Togli il {date}",
         "month": "{month}: {count, plural, one {# visita} other {# visite}}"
       },
-      "dateUnavailable": "Una delle tue date non ha più posto: toglila e scegline un'altra.",
-      "assistant": "Assistente delle piante",
-      "assistantHint": "Chiedi all'IA delle tue piante fra una visita e l'altra: {count, plural, one {# domanda} other {# domande}} al mese per {amount}.",
-      "assistantPrice": "+ {amount} al mese per l'Assistente delle piante ({count, plural, one {# domanda} other {# domande}})",
-      "assistantUnavailable": "La fioreria non offre più l'Assistente delle piante: toglilo per inviare la prenotazione."
+      "dateUnavailable": "Una delle tue date non ha più posto: toglila e scegline un'altra."
     },
     "howItWorksWeekly": "Come funziona: scegli il giorno e la fascia e {shop} ti manda un preventivo con il prezzo a consegna. Quando lo accetti, ogni settimana il tuo ordine nasce da solo. Paghi ogni consegna direttamente alla fioreria, e puoi saltare una settimana o annullare dal tuo conto.",
     "windowPickDay": "Scegli prima il giorno.",
@@ -7722,9 +7473,6 @@
       "proposeDates": "Proponi altre date",
       "proposeDatesTitle": "Proponi altre date",
       "proposeDatesBody": "Scegli date con posto, ognuna con la sua fascia. Il cliente le accetta o no dal suo conto.",
-      "assistant": "Assistente delle piante",
-      "assistantSeen": "{count, plural, one {# domanda} other {# domande}} al mese per {amount}, come l'ha visto il cliente",
-      "assistantGone": "Il cliente ha scelto l'Assistente delle piante, ma non lo offri più: proponi la fascia così vede le condizioni di oggi, o offrilo di nuovo in Impostazioni → Floral Care.",
       "proposalDeclinedNext": "Proponi un'altra fascia o rifiuta la prenotazione."
     },
     "subscription": {
@@ -7906,32 +7654,26 @@
       "title": "Interruttori",
       "subtitle": "Valgono per tutte le fiorerie, da subito.",
       "names": {
-        "AI_IMAGES": "Immagini con l'IA",
-        "PLANT_ASSISTANT": "Assistente delle piante"
+        "AI_IMAGES": "Immagini con l'IA"
       },
       "describe": {
-        "AI_IMAGES": "Anteprime del Designer e ritagli delle foto del catalogo.",
-        "PLANT_ASSISTANT": "Le consulte dei clienti di Floral Care."
+        "AI_IMAGES": "Anteprime del Designer e ritagli delle foto del catalogo."
       },
       "on": "In funzione",
       "paused": "In pausa",
       "pause": "Metti in pausa",
       "resume": "Riprendi",
       "pauseTitle": {
-        "AI_IMAGES": "Mettere in pausa le immagini con l'IA?",
-        "PLANT_ASSISTANT": "Mettere in pausa l'Assistente delle piante?"
+        "AI_IMAGES": "Mettere in pausa le immagini con l'IA?"
       },
       "resumeTitle": {
-        "AI_IMAGES": "Riprendere le immagini con l'IA?",
-        "PLANT_ASSISTANT": "Riprendere l'Assistente delle piante?"
+        "AI_IMAGES": "Riprendere le immagini con l'IA?"
       },
       "pauseSummary": {
-        "AI_IMAGES": "Nessuna fioreria potrà chiedere immagini nuove. Quelle già fatte o in corso restano; i lavori in coda (anche i ritagli delle foto) aspettano la ripresa e non si consuma nessun credito.",
-        "PLANT_ASSISTANT": "I clienti non potranno aprire consulte nuove né fare domande. Crediti, domande del mese, pacchetti e «Manda alla fioreria» non cambiano."
+        "AI_IMAGES": "Nessuna fioreria potrà chiedere immagini nuove. Quelle già fatte o in corso restano; i lavori in coda (anche i ritagli delle foto) aspettano la ripresa e non si consuma nessun credito."
       },
       "resumeSummary": {
-        "AI_IMAGES": "Le fiorerie tornano a chiedere immagini e i lavori in coda partono.",
-        "PLANT_ASSISTANT": "I clienti tornano a fare consulte con i loro crediti di sempre."
+        "AI_IMAGES": "Le fiorerie tornano a chiedere immagini e i lavori in coda partono."
       },
       "updatedAt": "Ultimo cambio: {date}",
       "pausedToast": "{name}: in pausa",
@@ -8035,13 +7777,11 @@
         "confirm": "Aggiungi crediti",
         "featureLabel": "Crediti per",
         "features": {
-          "BOUQUET_PREVIEW": "Immagini con l'IA",
-          "PLANT_ASSISTANT": "Assistente delle piante"
+          "BOUQUET_PREVIEW": "Immagini con l'IA"
         },
         "unitsLabel": "Quanti",
         "granted": {
-          "BOUQUET_PREVIEW": "{count, plural, one {Aggiunta # immagine con l'IA} other {Aggiunte # immagini con l'IA}}",
-          "PLANT_ASSISTANT": "{count, plural, one {Aggiunta # consulta dell'Assistente delle piante} other {Aggiunte # consulte dell'Assistente delle piante}}"
+          "BOUQUET_PREVIEW": "{count, plural, one {Aggiunta # immagine con l'IA} other {Aggiunte # immagini con l'IA}}"
         },
         "cardTitle": "Crediti",
         "included": "Comprese nel mese",
@@ -8049,10 +7789,7 @@
         "extraGranted": "Extra comprati",
         "extraUsed": "Extra usati",
         "remaining": "Rimasti",
-        "period": "Mese in corso",
-        "purchased": "Comprati",
-        "allocated": "Dati ai contratti",
-        "available": "Ancora da dare"
+        "period": "Mese in corso"
       },
       "suspend": {
         "action": "Sospendi la fioreria",
@@ -8241,8 +7978,7 @@
           "assigned": "Piano assegnato"
         },
         "ai_credits": {
-          "granted": "Crediti delle immagini con l'IA aggiunti",
-          "assistant_granted": "Crediti dell'Assistente delle piante aggiunti"
+          "granted": "Crediti delle immagini con l'IA aggiunti"
         },
         "member": {
           "added_by_platform": "Persona aggiunta al team"

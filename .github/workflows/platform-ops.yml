@@ -15,7 +15,6 @@ on:
           - bootstrap-admin
           - assign-plan
           - grant-ai-credits
-          - grant-assistant-credits
           - test-data
           - confirm-user
           - reset-two-factor
@@ -28,8 +27,6 @@ on:
           - reactivate-person
           - pause-ai-images
           - resume-ai-images
-          - pause-assistant
-          - resume-assistant
       email:
         description: La tua email (amministratore della piattaforma)
         required: true
@@ -39,7 +36,7 @@ on:
         required: false
         type: string
       tenant:
-        description: Indirizzo della fioreria, la parte dopo /app/, non un'email (assign-plan, grant-ai-credits, grant-assistant-credits, test-data, suspend-shop, reactivate-shop; facoltativo in confirm-user)
+        description: Indirizzo della fioreria, la parte dopo /app/, non un'email (assign-plan, grant-ai-credits, test-data, suspend-shop, reactivate-shop; facoltativo in confirm-user)
         required: false
         type: string
       role:
@@ -70,7 +67,7 @@ on:
           - ACTIVE
           - CANCELLED
       units:
-        description: Quanti crediti sbloccare (grant-ai-credits = anteprime AI; grant-assistant-credits = risposte dell'Asistente de plantas) o utenti extra 0–50 (assign-plan; vuoto = come prima)
+        description: Quanti crediti sbloccare (grant-ai-credits = anteprime AI) o utenti extra 0–50 (assign-plan; vuoto = come prima)
         required: false
         type: string
       note:
@@ -177,9 +174,6 @@ jobs:
             grant-ai-credits)
               pnpm -s platform:grant-ai-credits --operator "${EMAIL}" --tenant "${TENANT}" \
                 --units "${UNITS}" "${note_args[@]}" ;;
-            grant-assistant-credits)
-              pnpm -s platform:grant-ai-credits --operator "${EMAIL}" --tenant "${TENANT}" \
-                --units "${UNITS}" --feature plant-assistant "${note_args[@]}" ;;
             confirm-user)
               tenant_args=()
               if [ -n "${TENANT}" ]; then tenant_args=(--tenant "${TENANT}" --role "${ROLE}"); fi
@@ -214,10 +208,6 @@ jobs:
               pnpm -s platform:switch --operator "${EMAIL}" --switch ai-images --paused true ;;
             resume-ai-images)
               pnpm -s platform:switch --operator "${EMAIL}" --switch ai-images --paused false ;;
-            pause-assistant)
-              pnpm -s platform:switch --operator "${EMAIL}" --switch assistant --paused true ;;
-            resume-assistant)
-              pnpm -s platform:switch --operator "${EMAIL}" --switch assistant --paused false ;;
           esac
       - name: Dati di prova
         if: inputs.operation == 'test-data'

@@ -53,7 +53,6 @@ import {
 } from '../platform/tenant-status';
 import { parsePlatformStatusChange, type PlatformStatusAction } from '../platform/users';
 import { aiQuotaForTenantTx, type AiQuotaDto } from '../services/ai-previews';
-import { shopAssistantCreditsTx } from '../services/assistant-credits-internals';
 import { tenantPlanTx, type TenantPlanDto } from '../services/billing';
 import { assertPlatformContext, type PlatformContext } from './context';
 import {
@@ -200,12 +199,6 @@ export interface PlatformShopDto {
   readonly seats: { readonly used: number; readonly limit: number | null };
   /** Immagini con l'IA: comprese nel mese e usate, extra comprati, usati e rimasti. */
   readonly imageCredits: AiQuotaDto;
-  /** Asistente de plantas: comprati dalla fioreria, dati ai contratti, ancora da dare. */
-  readonly assistantCredits: {
-    readonly purchased: number;
-    readonly allocated: number;
-    readonly available: number;
-  };
   readonly counts: {
     /** Ordini degli ultimi 30 giorni (senza i borradores), e quanti online. */
     readonly ordersLast30Days: number;
@@ -258,7 +251,6 @@ async function readShopTx(
   const open = { in: ['ACTIVE' as const, 'PAUSED' as const] };
   const plan = await tenantPlanTx(tx, tenantId, now);
   const imageCredits = await aiQuotaForTenantTx(tx, { tenantId, timezone: tenant.timezone }, now);
-  const assistant = await shopAssistantCreditsTx(tx, tenantId);
   // In fila: una transazione usa una connessione sola (ADR-053).
   const ordersLast30Days = await tx.order.count({ where: orders });
   const onlineOrdersLast30Days = await tx.order.count({ where: { ...orders, placedOnline: true } });
@@ -325,11 +317,6 @@ async function readShopTx(
       limit: plan.seatLimit,
     },
     imageCredits,
-    assistantCredits: {
-      purchased: assistant.purchased,
-      allocated: assistant.allocated,
-      available: Math.max(0, assistant.purchased - assistant.allocated),
-    },
     counts: {
       ordersLast30Days,
       onlineOrdersLast30Days,
@@ -420,7 +407,7 @@ export async function changePlatformShopPlan(
   return result;
 }
 
-/** «Aggiungi crediti»: immagini con l'IA o domande dell'Asistente de plantas. */
+/** «Aggiungi crediti»: le immagini con l'IA (l'assistente delle piante non c'è più, ADR-104). */
 export async function grantPlatformShopCredits(
   pctx: PlatformContext,
   tenantId: string,
