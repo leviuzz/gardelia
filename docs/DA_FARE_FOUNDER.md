@@ -233,6 +233,14 @@ fine scrivi «confermo tutto» oppure «confermo tutto tranne…».
      Chi compra vede meno giorni e fasce liberi, mai i numeri. Da decidere nel piano: la durata
      delle visite (fissa o secondo le piante), le persone per giorno, se conta anche il tempo per
      preparare i ramos, e se va fatto prima del lancio o dopo le prime fiorerie vere.
+- **Adesso (deciso il 03/12, ADR-104):** tolgo dall'app web l'assistente delle piante e tutti i suoi
+  crediti. Intanto le prove vanno avanti sul resto; Floral Care si riprova dopo, senza
+  l'assistente.
+- **Dopo il lancio (ADR-104): Gardelia Care**, un'app mobile sua (Expo) con lo stesso database e lo
+  stesso conto: si parla liberamente con l'assistente, con le foto; chi la usa compra un consumo e
+  vede la barra crescere secondo i token usati; riconosce quasi tutte le piante dicendo quanto è
+  sicuro. Poi «chiedi a uno dei tuoi fioristi», e più avanti le domande aperte ai fioristi della
+  zona. Prima: le domande a contador e avvocato sui pagamenti nell'app.
 - **Se vuoi:** un documento da inoltrare a ogni professionista.
 - **Alle risposte:** le scrivo come DECISE in `docs/DECISIONS.md`, `docs/V1_SCOPE.md` e
   `docs/BUSINESS_MODEL.md`, e cambio il codice dove serve (per esempio il Premium nascosto o

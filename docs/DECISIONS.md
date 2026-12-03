@@ -2992,7 +2992,7 @@ un'email per ognuno").
   fioreria, fuori dall'app), notifiche push, allegati diversi dalle foto, ricerca nei messaggi. Le
   consultas a pagamento sono del blocco 6.
 
-### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — FATTO (25/11/2026; M6-3a e M6-3b su staging il 29/11)
+### ADR-085 — Floral Care, blocco 6: Asistente de plantas per i clienti, con i crediti della fioreria — SOSTITUITO DA ADR-104 (03/12/2026; era su staging dal 29/11)
 
 **Cambio del 25/11 pomeriggio (founder, dopo la prova pagata), che prevale su quanto segue:**
 
@@ -5895,6 +5895,45 @@ Nessuna decisione del founder serve: sono letture dei dati della fioreria, per c
   su `94a966c` (E2E compreso; la 489 su `271fdc5` era rossa solo per il formato di un file di prova,
   corretto in `94a966c`); merge `d8797dd` su `staging`, CI run 491 verde su `staging`. La
   migrazione `quote_sent_at` la applica il deploy di Vercel. Nessuna variabile nuova.
+
+### ADR-104 — L'assistente delle piante esce dall'app web; dopo il lancio arriva Gardelia Care, un'app sua — DECISO (03/12/2026)
+
+- **Contesto:** il founder ha provato su staging la consulta da Mi Floral Care (03/12). Il giro dei
+  crediti (la fioreria li compra da Gardelia, li dà al cliente, il cliente li consuma e ne chiede
+  altri) è lungo per tutti, e un modulo «una foto, una domanda, una risposta» non è quello che
+  serve: il founder vuole un assistente vero, con cui si parla liberamente.
+- **Decisioni del founder (03/12):**
+  1. **Dall'app web di Gardelia si toglie tutto l'assistente delle piante e tutti i suoi crediti**:
+     crediti comprati dalla fioreria e dati ai contratti, domande del mese, pacchetti chiesti dal
+     cliente, canone nell'addebito, l'assistente nella prenotazione e nel contratto, la pagina in
+     Mi Floral Care, l'operazione `grant-assistant-credits`, l'interruttore del pannello. Si fa
+     **prima del lancio della V1**, subito, mentre il founder prova il resto. Floral Care resta
+     com'è senza l'assistente (contratti, visite, resoconti, messaggi, Mi Floral Care).
+  2. **Gardelia Care, dopo il lancio della V1:** un'app mobile separata (Expo), sotto Gardelia, con
+     lo stesso database e lo stesso conto. Un assistente vero sulle piante e i fiori: si parla
+     liberamente, con le foto, come in una chat; riconosce quasi tutte le piante dicendo quanto è
+     sicuro, con una base di piante nostra più grande delle 91 di oggi.
+  3. **La paga chi la usa:** niente numero di domande. Chi la usa compra un consumo e vede una barra
+     che cresce a ogni messaggio, secondo i token consumati (come i piani di Claude), con la
+     ricarica quando finisce; livelli al mese da calcolare sui costi veri. Non «paghi a fine mese
+     quello che hai usato».
+  4. **I fioristi, dopo il lancio:** prima «chiedi a uno dei fioristi da cui hai già comprato»; le
+     domande aperte a tutti i fioristi della zona più avanti.
+- **Cosa resta nell'app web:** i dati di cura e tossicità delle piante della nostra lista
+  (`CanonicalFlower.care`), che la vetrina usa per le piante; le immagini con l'IA del Designer e i
+  loro crediti (un'altra cosa). Il codice dell'assistente resta nella storia di Git, da riprendere
+  per Gardelia Care (collegamento con Claude, riconoscimento misurato in `docs/AI_BENCHMARK.md`,
+  tetto di spesa).
+- **Da tenere in Gardelia Care (regole dell'ADR-085 che non cambiano):** cura e tossicità per cani
+  e gatti solo da dati verificati, con la fonte; per una pianta senza dati verificati si dice e non
+  si inventa; mai dosi di prodotti chimici; sempre l'avviso dell'IA.
+- **DA VALIDARE prima di Gardelia Care:** pagamenti dentro l'app (Apple e Google di solito vogliono
+  il loro sistema, con una commissione fra il 15 e il 30%, regole diverse per paese: da verificare
+  per il Messico); Gardelia che incassa da consumatori cambia D-26 per questa app (chi fattura O-02,
+  IVA e CFDI O-06, PROFECO per abbonamenti e ricariche); aviso de privacidad per foto e
+  conversazioni inviate ad Anthropic.
+- **Sostituisce:** l'ADR-085 (assistente per i clienti con i crediti della fioreria) e le parti
+  dell'assistente di ADR-090 (M6-1 e M6-3), ADR-099 (interruttore) e ADR-100 (avvisi di spesa).
 
 ## 3. Proposte da approvare
 

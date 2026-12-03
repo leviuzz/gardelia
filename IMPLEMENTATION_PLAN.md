@@ -1808,6 +1808,11 @@ founder il 26/11, in cinque passi come M3-1.
   accetta nell'app e l'accesso si apre da solo, come quando la fioreria accetta una prenotazione
   dalla vetrina; «Conferma» senza app resta. Piano di dettaglio prima di partire, insieme alle
   correzioni delle prove (`docs/DA_FARE_FOUNDER.md` §5).
+- **Adesso (ADR-104, 03/12):** togliere dall'app web l'assistente delle piante e tutti i suoi
+  crediti; piano di dettaglio nel file del piano, poi il giro di sempre.
+- **Dopo il lancio (ADR-104): Gardelia Care**, app mobile separata (Expo) con lo stesso database e
+  conto; chat libera con le foto, barra dei consumi a token comprati, riconoscimento universale con
+  il grado di certezza; poi «chiedi a uno dei tuoi fioristi».
 - **Da fare dopo le prove (idea del founder, 03/12):** (1) un calendario unico con i filtri
   (consegne, ritiri, visite, blocchi, date speciali), solo lettura; (2) l'impostazione «Consegne e
   visite usano la stessa squadra», spenta di default: tempo stimato per consegna (es. 20 minuti) e
