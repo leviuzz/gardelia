@@ -1808,6 +1808,12 @@ founder il 26/11, in cinque passi come M3-1.
   accetta nell'app e l'accesso si apre da solo, come quando la fioreria accetta una prenotazione
   dalla vetrina; «Conferma» senza app resta. Piano di dettaglio prima di partire, insieme alle
   correzioni delle prove (`docs/DA_FARE_FOUNDER.md` §5).
+- **Da fare dopo le prove (idea del founder, 03/12):** (1) un calendario unico con i filtri
+  (consegne, ritiri, visite, blocchi, date speciali), solo lettura; (2) l'impostazione «Consegne e
+  visite usano la stessa squadra», spenta di default: tempo stimato per consegna (es. 20 minuti) e
+  per visita contro le persone del giorno, letto da modulo d'ordine, prenotazione di Floral Care,
+  avvisi al banco e calendario. Oggi le due capienze sono separate (M4-2 per gli ordini, posti delle
+  fasce per Floral Care). Piano di dettaglio prima di partire (`docs/DA_FARE_FOUNDER.md` §5).
 
 ### Cosa serve dal founder (01/12) — su staging
 

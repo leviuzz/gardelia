@@ -223,6 +223,16 @@ fine scrivi «confermo tutto» oppure «confermo tutto tranne…».
   banco finisce, come la prenotazione dalla vetrina, con il sì del cliente nell'app. I dettagli
   (cosa vede il cliente, scadenza della proposta, cosa succede se dice no) li scrivo nel piano del
   blocco, insieme alle correzioni che usciranno dalle prove.
+- **Dopo le prove (idea del founder del 03/12, da pianificare):** consegne e visite di Floral Care
+  insieme, in due passi.
+  1. **Un calendario unico** con i filtri: consegne, ritiri, visite di Floral Care, blocchi e date
+     speciali dei clienti, per giorno, settimana e mese. Solo da guardare: le regole non cambiano.
+  2. **«Consegne e visite usano la stessa squadra»**, un'impostazione spenta di default. Accesa,
+     consegne e visite si tolgono posto a vicenda: ogni consegna conta per esempio 20 minuti e ogni
+     visita la sua durata (tutte e due cambiabili), contro le persone che escono quel giorno.
+     Chi compra vede meno giorni e fasce liberi, mai i numeri. Da decidere nel piano: la durata
+     delle visite (fissa o secondo le piante), le persone per giorno, se conta anche il tempo per
+     preparare i ramos, e se va fatto prima del lancio o dopo le prime fiorerie vere.
 - **Se vuoi:** un documento da inoltrare a ogni professionista.
 - **Alle risposte:** le scrivo come DECISE in `docs/DECISIONS.md`, `docs/V1_SCOPE.md` e
   `docs/BUSINESS_MODEL.md`, e cambio il codice dove serve (per esempio il Premium nascosto o
