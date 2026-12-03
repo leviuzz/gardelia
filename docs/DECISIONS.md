@@ -5950,6 +5950,11 @@ Nessuna decisione del founder serve: sono letture dei dati della fioreria, per c
       ricreati, con gli indici parziali e il CHECK che li nominano);
     - `app_care_contracts_to_charge` e `app_care_photos_to_purge` tornano come prima
       dell'assistente.
+  - **Canoni e pacchetti non ancora in un addebito** (domande del mese o pacchetti approvati dopo
+    l'ultimo addebito) non si addebitano più: spariscono con l'assistente. Solo dati di prova su
+    staging.
+  - **Le prenotazioni dalla vetrina ancora aperte** con l'assistente scelto perdono la scelta; il
+    prezzo salvato non lo conteneva, quindi «Accetta» e la proposta funzionano come prima.
   - **Le foto dei casi** restano nello storage (R2) come file orfani di prova: erano solo prove su
     staging; nessuna produzione.
   - **Codice:** via dominio, servizi, lavoro di ogni giorno, avvisi di spesa, interruttore,
