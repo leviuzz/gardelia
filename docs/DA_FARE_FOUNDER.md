@@ -25,42 +25,19 @@ quello che resta ha bisogno di te. Le parole tecniche sono spiegate in
   `staging.gardelia.co/piattaforma`. Se nel menu non c'è, sei entrato con un'email diversa da
   quella che usi nelle «Operazioni di piattaforma» di GitHub.
 
-### 1.2 Accendere l'Assistente delle piante su staging (15 minuti)
+### 1.2 I dati di prova (5 minuti)
 
-1. **Claude Console** → API Keys → Create Key, nome `gardelia-staging`, con un po' di credito sul
-   conto.
-2. **Vercel** → progetto `gardelia-staging` → Settings → Environment Variables (Production):
-   - `ASSISTANT_PROVIDER` = `anthropic`;
-   - `ANTHROPIC_API_KEY` = la chiave, con «Sensitive» acceso.
+L'Assistente delle piante non c'è più nell'app web (ADR-104, 03/12): niente chiave di Claude né
+crediti da dare. Se su Vercel (`gardelia-staging` → Settings → Environment Variables) avevi messo
+`ASSISTANT_PROVIDER`, `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_CARE_MODEL` o
+`ASSISTANT_MONTHLY_BUDGET_USD`, puoi cancellarle: l'app non le legge più. La chiave di Claude puoi
+anche revocarla nella Claude Console (API Keys): servirà di nuovo con Gardelia Care.
 
-   Modelli e budget hanno già i valori che hai scelto (Opus 5.5, Haiku 5.5, 10 USD al mese): non
-   servono altre variabili. Se avevi messo `ASSISTANT_MONTHLY_BUDGET_USD=2`, cambiala in `10` o
-   cancellala. Poi Deployments → l'ultimo → ⋯ → Redeploy.
-
-3. **I crediti della fioreria di prova: già fatto.** Il 25/11 ne hai aggiunti 20 da GitHub
-   («Operazioni di piattaforma», `grant-assistant-credits`). Dopo il Redeploy li vedi in
-   Impostazioni → «Floral Care» → «Assistente delle piante per i tuoi clienti» → «Comprati». Prima
-   la scheda dice che l'assistente non è ancora attivo. Per aggiungerne altri: il tuo nome in basso
-   a sinistra → «Pannello della piattaforma» → «Fiorerie» → la fioreria → «Aggiungi crediti».
-4. **I dati di prova (5 minuti):** GitHub → Actions → «Operazioni di piattaforma» → Run workflow
-   sul ramo `staging`: operazione `test-data`, la tua email, l'indirizzo della fioreria (la parte
-   dopo `/app/`); «Genera le foto» non serve. Prepara Floral Care con un contratto confermato per
-   «Cliente de prueba (tú)», le consegne, 4 ramos online, 6 ordini e 3 preventivi, senza cambiare
-   quello che hai già impostato. Alla fine il riassunto dice cosa ha fatto ogni parte.
-5. **Una consulta vera:**
-   1. Floral Care → il contratto di «Cliente de prueba (tú)» → scheda «Assistente delle piante» →
-      «Dai crediti»: 3.
-   2. Nella stessa pagina, «Accesso del cliente» → l'email di un tuo secondo indirizzo (va bene
-      `tuonome+cliente@…`) → «Invita».
-   3. Da cliente, in una finestra in incognito: l'email dell'invito (se l'email non parte, la
-      pagina ti dà il link da copiare) → «Crea il mio account» →
-      «Accetta l'invito» → «Vai a Mi Floral Care» → il servizio → «Assistente delle piante» →
-      «Nuova domanda» → la foto di una pianta vera → «Analizza la foto» → la pianta, «Cosa vuoi
-      sapere?» e la domanda → «Chiedi». La pagina parte in spagnolo: dal menu «Idioma» scegli
-      Italiano.
-   4. Prova anche «Manda alla fioreria».
-6. **Poi dimmi com'è andata la risposta.** Il costo di ogni consulta lo vedi nella Claude Console
-   (Usage).
+- GitHub → Actions → «Operazioni di piattaforma» → Run workflow sul ramo `staging`: operazione
+  `test-data`, la tua email, l'indirizzo della fioreria (la parte dopo `/app/`); «Genera le foto»
+  non serve. Prepara Floral Care con un contratto confermato per «Cliente de prueba (tú)», le
+  consegne, 4 ramos online, 6 ordini e 3 preventivi, senza cambiare quello che hai già impostato.
+  Alla fine il riassunto dice cosa ha fatto ogni parte.
 
 ### 1.3 Sentry, gli errori (20 minuti, `docs/DEPLOY_VERCEL.md` §13.1)
 
@@ -117,8 +94,8 @@ client web:
 
 ### 1.9 Da mandarmi
 
-- `~/gardelia-prova/manifest.json` dal tuo computer: le fonti delle foto della prova pagata
-  dell'assistente, per `docs/AI_BENCHMARK.md`;
+- `~/gardelia-prova/manifest.json` dal tuo computer, senza fretta: le fonti delle foto della prova
+  pagata dell'assistente, per `docs/AI_BENCHMARK.md` (serviranno a Gardelia Care);
 - se vuoi, la velocità vera di staging dal telefono in 4G.
 
 ### 1.10 Stripe
@@ -214,8 +191,9 @@ fine scrivi «confermo tutto» oppure «confermo tutto tranne…».
 
 ## 5. Cosa faccio io
 
-- **Fatto il 01/12, senza aspettare le risposte:** il budget dell'assistente è 10 USD al mese anche
-  di default (prima 20); le parole di questa lista nel glossario; questa lista nel progetto.
+- **Fatto il 01/12, senza aspettare le risposte:** le parole di questa lista nel glossario; questa
+  lista nel progetto (il budget dell'assistente, allineato a 10 USD, è uscito con l'assistente il
+  03/12).
 - **Dopo le prove su staging (deciso il 03/12):** «Manda al cliente» per i contratti di Floral Care
   fatti dal banco. Accanto a «Conferma contratto», il cliente riceve un'email con piante, frequenza,
   prezzo e termini; accetta con un tocco, crea il suo conto e Mi Floral Care si apre da solo, senza
@@ -233,9 +211,9 @@ fine scrivi «confermo tutto» oppure «confermo tutto tranne…».
      Chi compra vede meno giorni e fasce liberi, mai i numeri. Da decidere nel piano: la durata
      delle visite (fissa o secondo le piante), le persone per giorno, se conta anche il tempo per
      preparare i ramos, e se va fatto prima del lancio o dopo le prime fiorerie vere.
-- **Adesso (deciso il 03/12, ADR-104):** tolgo dall'app web l'assistente delle piante e tutti i suoi
-  crediti. Intanto le prove vanno avanti sul resto; Floral Care si riprova dopo, senza
-  l'assistente.
+- **Fatto il 03/12 (ADR-104):** l'assistente delle piante e tutti i suoi crediti sono usciti
+  dall'app web; le righe del canone già negli addebiti sono diventate ajustes con lo stesso importo.
+  Le prove vanno avanti, anche su Floral Care.
 - **Dopo il lancio (ADR-104): Gardelia Care**, un'app mobile sua (Expo) con lo stesso database e lo
   stesso conto: si parla liberamente con l'assistente, con le foto; chi la usa compra un consumo e
   vede la barra crescere secondo i token usati; riconosce quasi tutte le piante dicendo quanto è

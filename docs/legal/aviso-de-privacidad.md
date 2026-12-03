@@ -99,8 +99,7 @@ archiva al cliente y 30 días después del fin del contrato.
 8. **Si una florería te invita a "Mi Floral Care":** el correo de la invitación, a qué florería y
    a qué cliente tienes acceso, si puedes ver precios, cuándo lo aceptaste o se cerró, los cambios
    de fecha de visita que haces, los mensajes y fotos que envías a la florería y cuándo leíste los
-   suyos; si usas el Asistente de plantas, las fotos de tus plantas y tus preguntas, con sus
-   respuestas; si la florería te propone un precio nuevo, tu respuesta y el motivo que escribas si
+   suyos; si la florería te propone un precio nuevo, tu respuesta y el motivo que escribas si
    le dices que no (lo lee la florería). [Borrador del 25/11/2026, el precio nuevo del 29/11/2026 —
    validar con el abogado.]
 
@@ -114,13 +113,7 @@ archiva al cliente y 30 días después del fin del contrato.
 2. Prestar el servicio: catálogo, clientes, cotizaciones y el Diseñador de ramos.
 3. Generar vistas previas e imágenes con inteligencia artificial a partir de tus diseños y de tus
    fotos (por ejemplo, quitar el fondo de una foto o crear la imagen de un ramo).
-4. Asistente de plantas de Floral Care: si tu florería te da consultas en "Mi Floral Care",
-   identificar una planta a partir de una foto y responder tus preguntas sobre su cuidado con
-   inteligencia artificial. La florería ve cuántas consultas usas, no tus preguntas: solo las que tú
-   le envías con "Enviar a la florería". Las fotos se borran con las del servicio, 30 días después
-   de que termina; las preguntas y respuestas se conservan como parte del servicio. [Borrador del
-   25/11/2026 — validar con el abogado.]
-5. Enviarte correos del servicio: verificación, invitaciones, restablecimiento de contraseña y, si
+4. Enviarte correos del servicio: verificación, invitaciones, restablecimiento de contraseña y, si
    compras, los avisos de tus pedidos (recibido, aceptado, en preparación, en camino, entregado,
    cambiado por la florería, cancelado, pago registrado, comprobante no encontrado con el motivo de
    la florería, reembolso), de tus solicitudes de servicios (recibida, cotización enviada, la
@@ -128,7 +121,7 @@ archiva al cliente y 30 días después del fin del contrato.
    mensaje: uno
    cuando hay algo por leer y otro como máximo cada 6 horas si sigue sin leer. El aviso de un pago
    registrado no es un comprobante fiscal.
-6. Si compras: mostrarte florerías que entregan en tu zona, enviar tus pedidos a la florería que
+5. Si compras: mostrarte florerías que entregan en tu zona, enviar tus pedidos a la florería que
    elijas, mostrarte su estado y que puedas escribirle sobre cada pedido. Los mensajes los lee todo
    el equipo de la florería; las fotos de los mensajes se borran 30 días después de que el pedido se
    entrega, se recoge o se cancela (o antes, si la florería las quita), y el texto se conserva con el
@@ -142,7 +135,7 @@ archiva al cliente y 30 días después del fin del contrato.
    terminada), y el resto se conserva con la solicitud. Si aceptas la cotización, el pedido que
    prepara la florería queda en tu cuenta como tus demás pedidos. [Borrador del 26/11/2026 y del
    28/11/2026 — validar con el abogado.]
-7. Si guardas fechas especiales: recordártelas por correo unos días antes de cada una (los días los
+6. Si guardas fechas especiales: recordártelas por correo unos días antes de cada una (los días los
    eliges tú), con un enlace para pedir flores. Puedes quitar el recordatorio de una fecha con un
    clic desde el mismo correo o en «Mi cuenta → Mis fechas especiales», y borrar la fecha cuando
    quieras. Si al hacer un pedido marcas «Quiero recibir promociones de {florería}», guardamos esa
@@ -152,17 +145,17 @@ archiva al cliente y 30 días después del fin del contrato.
    de una promoción que te mandó una florería solo vale con la cuenta del correo al que llegó.
    [Borrador del 30/11/2026 — validar con el abogado si el recordatorio de Gardelia es una finalidad
    necesaria o adicional, y el texto de la casilla de promociones de la florería.]
-8. Si das tu opinión sobre un pedido: publicarla en la tienda de la florería con tu nombre y la
+7. Si das tu opinión sobre un pedido: publicarla en la tienda de la florería con tu nombre y la
    inicial de tu apellido (nunca tu nombre completo ni tu correo), con la respuesta de la florería, y
    mostrar el promedio de la florería en su tienda y en la búsqueda. Al día siguiente de la entrega
    te mandamos un correo para pedirte tu opinión, una sola vez por pedido. Si la florería reporta tu
    opinión, Gardelia la revisa y puede ocultarla. [Borrador del 30/11/2026 — validar con el abogado
    si el correo «¿Cómo te fue?» es una finalidad necesaria o adicional.]
-9. Mantener la seguridad de la plataforma, prevenir fraudes y accesos indebidos y conservar
+8. Mantener la seguridad de la plataforma, prevenir fraudes y accesos indebidos y conservar
    registros de auditoría.
-10. Darte soporte cuando lo pidas.
-11. Cobrar el servicio a las florerías y emitir comprobantes, cuando corresponda.
-12. Cumplir obligaciones legales y atender requerimientos de autoridades competentes.
+9. Darte soporte cuando lo pidas.
+10. Cobrar el servicio a las florerías y emitir comprobantes, cuando corresponda.
+11. Cumplir obligaciones legales y atender requerimientos de autoridades competentes.
 
 ### Finalidades adicionales (puedes negarte)
 
@@ -204,7 +197,6 @@ de seguridad y confidencialidad necesarias:
 | Resend                             | Envío de correos del servicio                                                                                                                      | Estados Unidos     |
 | fal.ai (Features & Labels, Inc.)   | Procesamiento de imágenes con inteligencia artificial; puede usar modelos de terceros (por ejemplo, de Google y de Anthropic)                      | Estados Unidos     |
 | Google LLC                         | Inicio de sesión, solo si eliges "Continuar con Google"                                                                                            | Estados Unidos     |
-| Anthropic, PBC                     | Asistente de plantas: recibe la foto de la planta, la pregunta y los datos de la planta del servicio, nunca nombres ni contactos                   | Estados Unidos     |
 | Google LLC (Google Maps Platform)  | Sugerencias y coordenadas de direcciones al escribirlas ("Buscar dirección"): recibe solo el texto que se escribe en ese campo                     | Estados Unidos     |
 | Functional Software, Inc. (Sentry) | Diagnóstico de errores: recibe la descripción técnica del error, sin correos, teléfonos, contraseñas ni dirección IP (se quitan antes de enviarlo) | Estados Unidos     |
 

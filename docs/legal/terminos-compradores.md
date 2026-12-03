@@ -234,34 +234,6 @@ al Consumidor.]
 No está permitido hacer pedidos o solicitudes falsos, usar datos de otras personas sin su permiso ni intentar
 acceder a cuentas ajenas. Podemos suspender una cuenta que incumpla estas reglas.
 
-## 7 bis. Asistente de plantas (Floral Care)
-
-Si una florería te da acceso a "Mi Floral Care" y consultas del Asistente de plantas, puedes
-fotografiar tus plantas y preguntar cómo cuidarlas. Las respuestas las genera una inteligencia
-artificial: son **orientativas**, breves y pueden equivocarse; no sustituyen la revisión de tu
-florería, a la que puedes enviar cada consulta. Los datos de cuidado y el aviso sobre perros y gatos
-vienen de la lista de Gardelia, con su fuente. El asistente no indica dosis de productos químicos.
-Las consultas te las da tu florería, con sus condiciones. [Borrador del 25/11/2026 — validar con el
-abogado.]
-
-**El asistente con precio al mes.** Tu florería puede ofrecer el Asistente de plantas con tu servicio
-de Floral Care: un número de consultas cada mes, por el precio que ella decide (puede ser 0). Lo ves
-antes de reservar o de que tu florería confirme el servicio. El precio de cada mes va como una línea
-"Asistente de plantas" en el cargo de ese mes o en el siguiente, y un mes en que tu florería no te
-entrega las consultas no se cobra. Solo cuentan los meses en que tu servicio está activo, desde el mes
-en que empieza hasta el mes en que termina, cada uno completo. Las consultas que no uses se quedan
-mientras tu servicio siga activo; cuando termina, vuelven a tu florería y **no se reembolsan**. Si tu
-florería activa o quita el asistente en tu servicio, te avisa antes. [Borrador del 29/11/2026 — validar con el abogado
-(PROFECO: precio decidido por la florería, consultas no usadas sin reembolso) y con el contador de la
-florería (IVA).]
-
-**Paquetes de consultas.** Si tu florería ofrece un paquete (cuántas consultas y su precio, que ella
-decide), puedes pedirlo en Mi Floral Care. Tu florería lo aprueba o no: si lo aprueba, las consultas
-llegan a Mi Floral Care y el precio va en tu próximo cargo de Floral Care; si no, te dice por qué.
-Las consultas compradas **no se reembolsan** al terminar el contrato: las que no uses vuelven a tu
-florería. Lo lees antes de pedirlas. [Borrador del 29/11/2026 — validar con el abogado (PROFECO) y con
-el contador de la florería (IVA).]
-
 ## 8. Responsabilidad
 
 Gardelia responde por el funcionamiento de la plataforma. La florería responde por los productos,

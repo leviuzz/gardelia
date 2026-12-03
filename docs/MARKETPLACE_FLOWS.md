@@ -27,9 +27,9 @@ dell'app in italiano; il cliente vede la fioreria in spagnolo (lingua del mercat
 - **Servizi predefiniti** per ogni fioreria: **Floral Care, Eventi e matrimoni, Decorazione di
   locali, Fiori ogni settimana**, più **i servizi scritti dal fiorista**.
 - **«Disegna il tuo ramo»** per il cliente: **dopo** Floral Care e i servizi.
-- **Assistente delle piante:** prezzo al mese deciso dal fiorista, che lo compra da Gardelia e ci
-  mette il suo ricarico; domande comprese ogni mese, pacchetti chiesti dal cliente e approvati dal
-  fiorista, domande comprate non rimborsate a fine contratto (ADR-085).
+- **Assistente delle piante:** ~~prezzo al mese deciso dal fiorista, domande comprese ogni mese,
+  pacchetti chiesti dal cliente~~ (ADR-085). **Tolto dall'app web il 03/12 (ADR-104):** tornerà dopo
+  il lancio in Gardelia Care, un'app sua.
 
 Già fatto prima di questo studio (blocchi C1–C5 di `docs/ORDERS_MARKETPLACE_PLAN.md`): conto del
 cliente, home e ricerca delle fiorerie, vetrina con i prodotti, ordine online con accettazione del
@@ -129,8 +129,8 @@ fiorista, pagamento diretto, stato ed email, scadenza, bozze legali. L'ordine on
    frequenza; **il prezzo arriva subito** dalle tariffe del fiorista, distanza compresa, a visita e
    al mese.
 3. Sceglie la fascia fra quelle con posto, o le date una per una con «Date scelte a mano», e il
-   primo giorno; poi gli extra e l'**Assistente delle piante** con il prezzo al mese del fiorista e
-   le domande comprese.
+   primo giorno; poi gli extra (l'Assistente delle piante, previsto qui, è uscito dall'app web il
+   03/12, ADR-104).
 4. Legge i termini della fioreria e invia. La richiesta resta «In attesa» e non tiene posti.
 5. Il fiorista accetta e il contratto parte da solo: cliente e indirizzo creati o collegati,
    visite in agenda, Mi Floral Care aperto. Oppure propone un'altra fascia, o rifiuta con un motivo.
@@ -244,12 +244,12 @@ indovina l'occupazione); il collegamento conto ↔ cliente oggi passa solo dall'
 
 ### F10. Prenotazioni di Floral Care (M6)
 
-- In Floral Care, scheda «Prenotazioni»: piante dichiarate, prezzo calcolato, fascia o date, extra
-  e assistente, distanza; «Accetta» (il contratto parte da solo), «Proponi un'altra fascia»,
+- In Floral Care, scheda «Prenotazioni»: piante dichiarate, prezzo calcolato, fascia o date, extra,
+  distanza; «Accetta» (il contratto parte da solo), «Proponi un'altra fascia»,
   «Rifiuta».
 - Alla prima visita «Correggi le piante»: il nuovo prezzo va al cliente.
-- Assistente: prezzo al mese e domande comprese in Impostazioni → Floral Care; pacchetti chiesti
-  dal cliente e approvati dal fiorista (ADR-085).
+- ~~Assistente: prezzo al mese e domande comprese in Impostazioni → Floral Care; pacchetti chiesti
+  dal cliente e approvati dal fiorista (ADR-085).~~ Tolto il 03/12 (ADR-104).
 - «Date scelte a mano» anche per i contratti creati dal fiorista.
 
 ### F11. Clienti e marketing
@@ -280,7 +280,7 @@ indovina l'occupazione); il collegamento conto ↔ cliente oggi passa solo dall'
 | **M1** | Vetrina che vende: categorie, ricerca, evidenza, pagine, info in alto, galleria, carrello che resta, anteprima e QR, filtro e accensione insieme, Google e anteprime WhatsApp | oggi è scarna                     |
 | **M3** | Ordine tutto nell'app: messaggi, avvisi a ogni passo, cambi proposti e accettati, prova di pagamento e ricevuta, «Da gestire» e promemoria, fattorino e contante              | basta WhatsApp e email            |
 | **M5** | Servizi della fioreria e richieste con preventivo                                                                                                                             | il cliente chiede tutti i servizi |
-| **M6** | Floral Care prenotabile: prezzo subito, fasce libere, date a mano, assistente col prezzo del fiorista, correzione alla prima visita                                           | la richiesta principale           |
+| **M6** | Floral Care prenotabile: prezzo subito, fasce libere, date a mano, correzione alla prima visita (l'assistente, tolto il 03/12, ADR-104)                                       | la richiesta principale           |
 | **M2** | Opzioni ed extra, «Armalo en ramo», upsell nell'ordine                                                                                                                        | ordini più ricchi                 |
 | **M9** | Disegna il tuo ramo                                                                                                                                                           | dopo servizi e Floral Care        |
 | **M4** | Calendario e capienza: pieni, festivi, ora limite, raggio                                                                                                                     | prima del 14 febbraio             |
@@ -522,40 +522,11 @@ dettaglio tecnico va in ADR-090 quando parte.
       le visite del mese; il lavoro di ogni giorno non crea visite per i contratti a date;
     - dalla vetrina chi compra sceglie da 1 a 12 date («Fechas que tú eliges») e vede il totale;
       la fioreria accetta solo se c'è posto in tutte, se no «Proponi altre date».
-- **M6-3 «Assistente col prezzo del fiorista» (piano di dettaglio del 29/11, in due parti):**
-  - **M6-3a, l'offerta, il contratto e il canone** (fatto il 29/11, su staging; il primo
-    canone va nell'addebito del mese dopo, perché quello del mese della conferma nasce prima delle
-    domande):
-    - Impostazioni → Floral Care, nella scheda dell'assistente, «La tua offerta»: domande comprese
-      ogni mese (da 1 a 100), prezzo al mese (anche 0), pacchetto facoltativo (quante domande e
-      prezzo); vale per i contratti nuovi;
-    - il contratto la sceglie nel modulo (la casella fra i servizi) e la copia alla conferma; su un
-      contratto confermato «Attiva l'assistente» e «Togli l'assistente», con «Sì, ho avvisato il
-      cliente»;
-    - dalla vetrina chi compra la sceglie prenotando e vede il canone nel riepilogo; la fioreria
-      accetta solo con l'offerta ancora uguale;
-    - le domande del mese arrivano il primo del mese (lavoro di ogni giorno, prima degli addebiti)
-      e subito all'attivazione, dal saldo della fioreria, una volta per mese (`MONTHLY`); senza
-      saldo non arrivano e la fioreria lo vede; un mese conta solo dentro le date del contratto
-      (un contratto che parte il mese dopo le riceve il primo del suo mese, revisione di M6);
-    - il canone è una riga «Asistente de plantas» (`ASSISTANT`) nel primo addebito del mese delle
-      domande o dopo: niente domande, niente canone.
-  - **M6-3b, i pacchetti chiesti dal cliente** (fatto il 29/11, su staging; in più: «Togli
-    l'assistente» annulla la richiesta in attesa, la risposta resta in Mi Floral Care 30 giorni):
-    - in Mi Floral Care chi vede i prezzi chiede il pacchetto del contratto, dopo aver letto che le
-      domande comprate non si rimborsano a fine contratto; una richiesta in attesa per contratto,
-      scritta solo da `app_portal_assistant_request` (il pacchetto lo legge dal contratto);
-    - la fioreria approva (crediti dal suo saldo, la riga nel prossimo addebito) o rifiuta con un
-      motivo facoltativo; «Da gestire» conta le richieste; a fine contratto quelle in attesa si
-      annullano;
-    - email ai gestori per la richiesta, a chi l'ha chiesta per la risposta.
-  - **PROPOSTO:** domande del mese e canone solo insieme; niente frazioni di mese; canone e
-    pacchetti come righe, mai come ajustes; le domande non usate restano fino alla fine e tornano
-    alla fioreria; avviso al cliente per attivare o togliere; l'offerta cambiata solo per i
-    contratti nuovi; pacchetti solo con l'assistente e da chi vede i prezzi; «Dar créditos» resta
-    per i regali.
-  - **DA VALIDARE:** termini per chi compra (canone, domande comprate non rimborsabili) e IVA della
-    rivendita (contador della fioreria).
+- **M6-3 «Assistente col prezzo del fiorista»** (fatto il 29/11: l'offerta della fioreria con le
+  domande del mese e il canone nell'addebito, i pacchetti chiesti dal cliente): **tolto dall'app web
+  il 03/12 (ADR-104)**. Le righe del canone già negli addebiti sono diventate ajustes con lo stesso
+  importo; l'assistente tornerà dopo il lancio in Gardelia Care, un'app sua. Il piano di dettaglio
+  resta nella storia di Git.
 - **PROPOSTO (M6-1):** la prenotazione è una richiesta di Floral Care (con un rimando in Floral
   Care); «desde $X» dalle tariffe; «Disponible» = posto in tutte le visite del primo mese; le
   piante dichiarate in tre righe da completare alla prima visita; un posto per visita; fascia piena

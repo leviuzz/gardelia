@@ -81,35 +81,6 @@ Podemos suspender una cuenta que incumpla estas reglas, avisando cuando sea posi
 3. **La referencia para vender es la receta y la cotización**, no la imagen. La florería revisa
    precios, cantidades e imágenes antes de enviarlos a su cliente.
 4. Las generaciones están sujetas a la cuota de cada plan; un intento fallido no consume créditos.
-5. **Asistente de plantas (Floral Care).** La florería puede dar a sus clientes de Floral Care
-   consultas del Asistente de plantas, que ellos usan en "Mi Floral Care": identifica una planta a
-   partir de una foto entre las de la lista de Gardelia y responde preguntas de cuidado con
-   respuestas breves generadas con inteligencia artificial, **orientativas**, que pueden
-   equivocarse. Los datos de cuidado y el aviso sobre perros y gatos vienen de la lista de Gardelia,
-   con su fuente, no de la inteligencia artificial; el asistente no indica dosis de productos
-   químicos.
-   - Cada respuesta usa un **crédito** que la florería compra a Gardelia, al precio y con las
-     condiciones que Gardelia indique al momento de la compra. Analizar la foto y las respuestas que
-     fallan no usan créditos.
-   - La florería decide a qué servicios da créditos y si los cobra a sus clientes o los incluye en
-     su servicio; lo que ofrezca a sus clientes es responsabilidad suya.
-   - Los créditos no usados de un servicio que termina vuelven a la florería.
-   - Hay un límite diario de consultas por servicio y un límite mensual de la plataforma.
-   - La florería ve cuántas consultas usa cada servicio, no las preguntas de sus clientes, salvo
-     las que ellos le envían.
-     [Borrador del 25/11/2026 — validar con el abogado y con el contador (IVA y comprobantes de los
-     créditos).]
-   - La florería puede ofrecer el asistente con sus servicios: un número de consultas cada mes y un
-     precio al mes que ella decide, que Gardelia agrega al cargo del servicio como una línea aparte.
-     Las consultas de cada mes salen de los créditos de la florería; si no le alcanzan, ese mes no
-     se entregan ni se cobran. La florería avisa a su cliente antes de activar o quitar el
-     asistente en un servicio confirmado, y decide y comunica sus condiciones (precio, consultas no
-     usadas que no se reembolsan). [Borrador del 29/11/2026 — validar con el abogado y con el
-     contador.]
-   - La florería puede ofrecer un paquete de consultas que sus clientes piden en "Mi Floral Care";
-     si lo aprueba, las consultas salen de sus créditos y el precio, que ella decide, va en el
-     siguiente cargo del servicio. Las consultas no usadas de un servicio que termina vuelven a la
-     florería. [Borrador del 29/11/2026 — validar con el abogado y con el contador.]
 
 ## 7. Datos de los clientes de la florería
 

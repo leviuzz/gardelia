@@ -5934,6 +5934,34 @@ Nessuna decisione del founder serve: sono letture dei dati della fioreria, per c
   conversazioni inviate ad Anthropic.
 - **Sostituisce:** l'ADR-085 (assistente per i clienti con i crediti della fioreria) e le parti
   dell'assistente di ADR-090 (M6-1 e M6-3), ADR-099 (interruttore) e ADR-100 (avvisi di spesa).
+- **Attuazione (03/12, sul ramo di lavoro; staging dopo la CI verde):**
+  - **Migrazione `20261203000000_remove_plant_assistant`:**
+    - le righe `ASSISTANT` degli addebiti già emessi (canone e pacchetti) sono soldi e non si
+      cancellano: ognuna diventa un ajuste (`CareChargeAdjustment`, motivo «Asistente de plantas»,
+      con «· MM/AAAA» quando la riga aveva il mese) e la riga passa a `ADJUSTMENT` con lo stesso
+      importo, legata a quell'ajuste. Il totale di ogni addebito non cambia. Provato a mano su una
+      copia del database con righe vere (totali uguali prima e dopo); non c'è un test automatico,
+      perché dopo la migrazione il valore `ASSISTANT` non esiste più;
+    - via i crediti `PLANT_ASSISTANT` comprati dalle fiorerie (solo dati di prova; il registro li
+      ricorda), le sei tabelle dell'assistente con policy e indici, i cinque tipi, le colonne in
+      `CareSettings`, `CustomerSubscription`, `CareBookingRequest` e
+      `PlatformSettings.plantAssistantPaused` con i loro CHECK, le otto funzioni SQL;
+    - i valori `PLANT_ASSISTANT` di `AiFeature` e `ASSISTANT` di `CareChargeLineKind` (tipi
+      ricreati, con gli indici parziali e il CHECK che li nominano);
+    - `app_care_contracts_to_charge` e `app_care_photos_to_purge` tornano come prima
+      dell'assistente.
+  - **Le foto dei casi** restano nello storage (R2) come file orfani di prova: erano solo prove su
+    staging; nessuna produzione.
+  - **Codice:** via dominio, servizi, lavoro di ogni giorno, avvisi di spesa, interruttore,
+    operazioni di piattaforma (`grant-assistant-credits`, `pause-assistant`, `resume-assistant`,
+    `grant-ai-credits --feature plant-assistant`), script della prova, pagine, testi nelle tre
+    lingue, E2E; la dipendenza `@anthropic-ai/sdk`; le variabili `ASSISTANT_*` e
+    `ANTHROPIC_API_KEY`. La scheda di cura delle piante della vetrina ora sta in
+    `core/src/services/plant-species.ts`.
+  - **Righe vecchie del registro** con le azioni tolte: in «Attività recente» e nel registro del
+    pannello compaiono con il testo generico.
+  - **Su Vercel** le variabili `ASSISTANT_*` e `ANTHROPIC_API_KEY` non servono più: il founder può
+    toglierle (l'app non le legge).
 
 ## 3. Proposte da approvare
 

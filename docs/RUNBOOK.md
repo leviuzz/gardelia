@@ -120,16 +120,16 @@ Sentry segnala il backup saltato: GitHub → Actions → «Backup del database»
 Una chiave incollata in chat, finita in uno screenshot o in un log, un computer perso. **Cambiala
 subito**, poi guardiamo insieme su Sentry e nel registro del pannello se qualcuno l'ha usata.
 
-| Segreto                                                  | Dove si cambia                                                                                                                                     | Cosa succede                                     |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `BETTER_AUTH_SECRET`                                     | un valore nuovo (`docs/DEPLOY_VERCEL.md` §6) su Vercel → **Redeploy**                                                                              | tutti devono rientrare                           |
-| password del database (`gardelia_app`)                   | Neon → **SQL Editor** → `ALTER ROLE gardelia_app WITH PASSWORD '…';` → `DATABASE_URL` su Vercel e `PLATFORM_DATABASE_URL` su GitHub → **Redeploy** | niente, dopo il Redeploy                         |
-| password del proprietario (`neondb_owner`)               | Neon → **Roles** → reset → `DATABASE_MIGRATION_URL` su Vercel                                                                                      | niente                                           |
-| password del backup (`gardelia_backup`)                  | Neon → **SQL Editor** → `ALTER ROLE gardelia_backup WITH PASSWORD '…';` → `BACKUP_DATABASE_URL` su GitHub                                          | niente                                           |
-| `CRON_SECRET`                                            | un valore nuovo su Vercel → **Redeploy**                                                                                                           | niente                                           |
-| chiavi di R2 (foto o backup)                             | Cloudflare → **R2 → Manage API tokens**: revoca e crea → Vercel (foto) o GitHub (backup)                                                           | niente, dopo il Redeploy                         |
-| `FAL_KEY`, `ANTHROPIC_API_KEY`, chiave di Resend, Google | sul sito del fornitore: revoca e crea → Vercel → **Redeploy**                                                                                      | niente                                           |
-| `BACKUP_PASSPHRASE`                                      | una nuova su GitHub; **tieni anche la vecchia** nel gestore delle password per 30 giorni                                                           | le copie già fatte si aprono solo con la vecchia |
+| Segreto                                    | Dove si cambia                                                                                                                                     | Cosa succede                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `BETTER_AUTH_SECRET`                       | un valore nuovo (`docs/DEPLOY_VERCEL.md` §6) su Vercel → **Redeploy**                                                                              | tutti devono rientrare                           |
+| password del database (`gardelia_app`)     | Neon → **SQL Editor** → `ALTER ROLE gardelia_app WITH PASSWORD '…';` → `DATABASE_URL` su Vercel e `PLATFORM_DATABASE_URL` su GitHub → **Redeploy** | niente, dopo il Redeploy                         |
+| password del proprietario (`neondb_owner`) | Neon → **Roles** → reset → `DATABASE_MIGRATION_URL` su Vercel                                                                                      | niente                                           |
+| password del backup (`gardelia_backup`)    | Neon → **SQL Editor** → `ALTER ROLE gardelia_backup WITH PASSWORD '…';` → `BACKUP_DATABASE_URL` su GitHub                                          | niente                                           |
+| `CRON_SECRET`                              | un valore nuovo su Vercel → **Redeploy**                                                                                                           | niente                                           |
+| chiavi di R2 (foto o backup)               | Cloudflare → **R2 → Manage API tokens**: revoca e crea → Vercel (foto) o GitHub (backup)                                                           | niente, dopo il Redeploy                         |
+| `FAL_KEY`, chiave di Resend, Google        | sul sito del fornitore: revoca e crea → Vercel → **Redeploy**                                                                                      | niente                                           |
+| `BACKUP_PASSPHRASE`                        | una nuova su GitHub; **tieni anche la vecchia** nel gestore delle password per 30 giorni                                                           | le copie già fatte si aprono solo con la vecchia |
 
 Le tre password del database (dell'app, del proprietario e del backup) aprono tutti i dati, anche
 quella del backup: se una è uscita, oltre a cambiarla dimmelo subito, perché può essere una fuga di
@@ -137,14 +137,14 @@ dati da valutare con l'avvocato. Il DSN di Sentry invece non è un segreto: lo v
 
 ## 7. La spesa dell'IA sale
 
-**Come te ne accorgi:** l'email di Sentry «spesa delle immagini con l'IA oltre una soglia» (o
-dell'Assistente delle piante), all'80% e al 100% del tetto del mese.
+**Come te ne accorgi:** l'email di Sentry «spesa delle immagini con l'IA oltre una soglia»,
+all'80% e al 100% del tetto del mese.
 
 - Pannello della piattaforma → **Panoramica**: quanto si è speso nel mese. Se serve, **Metti in
-  pausa** «Immagini con l'IA» o «Asistente de plantas»: le richieste nuove si fermano subito, i
-  lavori in coda aspettano la ripresa e nessun credito si consuma.
+  pausa** «Immagini con l'IA»: le richieste nuove si fermano subito, i lavori in coda aspettano la
+  ripresa e nessun credito si consuma.
 - Al 100% le richieste nuove si fermano già da sole fino al primo del mese dopo (UTC). Per alzare il
-  tetto: Vercel → `AI_MONTHLY_BUDGET_USD` o `ASSISTANT_MONTHLY_BUDGET_USD` → **Redeploy**.
+  tetto: Vercel → `AI_MONTHLY_BUDGET_USD` → **Redeploy**.
 
 ## 8. Le immagini non partono
 

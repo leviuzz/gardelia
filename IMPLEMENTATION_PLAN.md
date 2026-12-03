@@ -1772,6 +1772,27 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Rimozione dell'Asistente de plantas e dei suoi crediti (03/12, ADR-104) — sul ramo di lavoro
+
+- **Perché:** il founder (03/12) ha deciso che l'assistente esce dall'app web prima del lancio e
+  torna dopo come Gardelia Care, un'app sua; le prove su staging non devono più tenerne conto.
+- **Fatto** (commit `fb520e9`): via dominio, migrazione `remove_plant_assistant`, servizi, lavoro di
+  ogni giorno, avvisi di spesa, interruttore del pannello, operazioni di piattaforma, script della
+  prova, pagine, testi nelle tre lingue, E2E, `@anthropic-ai/sdk`, le variabili `ASSISTANT_*` e
+  `ANTHROPIC_API_KEY`. Le righe `ASSISTANT` degli addebiti già emessi diventano ajustes con lo
+  stesso importo (totali invariati, provato a mano su una copia del database; nessun test
+  automatico, perché il valore `ASSISTANT` non esiste più dopo la migrazione). Restano i dati di
+  cura e tossicità nella vetrina (`core/src/services/plant-species.ts`).
+- **Documenti:** ADR-104 (attuazione), CLAUDE.md §4.3 e §5, ARCHITECTURE, CONFIGURATION,
+  DEPLOY_VERCEL, RUNBOOK, GLOSSARIO, V1_SCOPE (righe 10, 14, 17 e Gardelia Care dopo il lancio),
+  MARKETPLACE_FLOWS, ORDERS_MARKETPLACE_PLAN, FLORAL_CARE_PLAN, AI_BENCHMARK, DA_FARE_FOUNDER (§1.2
+  ora sono i dati di prova), bozze legali senza l'assistente e Anthropic (`legal:sync`).
+- **Controlli:** typecheck, lint e formato verdi; `pnpm test` 2572 (i due rossi del primo giro
+  corretti: un indice della storia del pannello dopo il credito tolto, e un controllo del
+  preventivo che cercava «18» e cadeva sul giorno 18 del calendario).
+- **Prossimo:** build, E2E completo, revisione, CI, staging; poi il founder può togliere da Vercel
+  le variabili dell'assistente e riprendere le prove di Floral Care.
+
 ### Dati di prova completi (02/12) — su staging
 
 - **Perché:** il founder prova staging passo passo e non aveva dati per Floral Care, negozio e
@@ -1800,7 +1821,7 @@ founder il 26/11, in cinque passi come M3-1.
   piante, conferma: tariffe e fasce c'erano già e non sono state toccate), consegne 4, negozio 5,
   ordini 6, preventivi 3; clienti e prodotti già presenti.
 - **Prossimo:** le prove del founder su staging, a partire dalla prenotazione di Floral Care dalla
-  vetrina (M6-1) e dall'assistente sul contratto che ne nasce; poi i passi di
+  vetrina (M6-1); poi i passi di
   `docs/DA_FARE_FOUNDER.md` (Sentry).
 - **Da fare dopo le prove (founder, 03/12):** «Manda al cliente» per i contratti di Floral Care fatti
   dal banco: oggi li conferma solo la fioreria («Sì, ho avvisato il cliente») e il cliente entra in
@@ -1808,8 +1829,8 @@ founder il 26/11, in cinque passi come M3-1.
   accetta nell'app e l'accesso si apre da solo, come quando la fioreria accetta una prenotazione
   dalla vetrina; «Conferma» senza app resta. Piano di dettaglio prima di partire, insieme alle
   correzioni delle prove (`docs/DA_FARE_FOUNDER.md` §5).
-- **Adesso (ADR-104, 03/12):** togliere dall'app web l'assistente delle piante e tutti i suoi
-  crediti; piano di dettaglio nel file del piano, poi il giro di sempre.
+- **Fatto (ADR-104, 03/12):** tolti dall'app web l'assistente delle piante e tutti i suoi crediti
+  (sezione sopra).
 - **Dopo il lancio (ADR-104): Gardelia Care**, app mobile separata (Expo) con lo stesso database e
   conto; chat libera con le foto, barra dei consumi a token comprati, riconoscimento universale con
   il grado di certezza; poi «chiedi a uno dei tuoi fioristi».
