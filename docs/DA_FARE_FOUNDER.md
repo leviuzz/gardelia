@@ -216,6 +216,13 @@ fine scrivi «confermo tutto» oppure «confermo tutto tranne…».
 
 - **Fatto il 01/12, senza aspettare le risposte:** il budget dell'assistente è 10 USD al mese anche
   di default (prima 20); le parole di questa lista nel glossario; questa lista nel progetto.
+- **Dopo le prove su staging (deciso il 03/12):** «Manda al cliente» per i contratti di Floral Care
+  fatti dal banco. Accanto a «Conferma contratto», il cliente riceve un'email con piante, frequenza,
+  prezzo e termini; accetta con un tocco, crea il suo conto e Mi Floral Care si apre da solo, senza
+  un invito a parte. «Conferma» senza app resta per chi non la usa. Così anche il contratto dal
+  banco finisce, come la prenotazione dalla vetrina, con il sì del cliente nell'app. I dettagli
+  (cosa vede il cliente, scadenza della proposta, cosa succede se dice no) li scrivo nel piano del
+  blocco, insieme alle correzioni che usciranno dalle prove.
 - **Se vuoi:** un documento da inoltrare a ogni professionista.
 - **Alle risposte:** le scrivo come DECISE in `docs/DECISIONS.md`, `docs/V1_SCOPE.md` e
   `docs/BUSINESS_MODEL.md`, e cambio il codice dove serve (per esempio il Premium nascosto o

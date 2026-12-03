@@ -1799,8 +1799,15 @@ founder il 26/11, in cinque passi come M3-1.
 - **Lanciata dal founder (03/12, run 13 verde):** Floral Care 7 cose nuove (indirizzo, contratto, 4
   piante, conferma: tariffe e fasce c'erano già e non sono state toccate), consegne 4, negozio 5,
   ordini 6, preventivi 3; clienti e prodotti già presenti.
-- **Prossimo:** la consulta vera dell'assistente sul contratto di «Cliente de prueba (tú)» e i passi
-  di `docs/DA_FARE_FOUNDER.md` (Sentry).
+- **Prossimo:** le prove del founder su staging, a partire dalla prenotazione di Floral Care dalla
+  vetrina (M6-1) e dall'assistente sul contratto che ne nasce; poi i passi di
+  `docs/DA_FARE_FOUNDER.md` (Sentry).
+- **Da fare dopo le prove (founder, 03/12):** «Manda al cliente» per i contratti di Floral Care fatti
+  dal banco: oggi li conferma solo la fioreria («Sì, ho avvisato il cliente») e il cliente entra in
+  Mi Floral Care solo con un invito a parte. Con «Manda al cliente» riceve la proposta per email,
+  accetta nell'app e l'accesso si apre da solo, come quando la fioreria accetta una prenotazione
+  dalla vetrina; «Conferma» senza app resta. Piano di dettaglio prima di partire, insieme alle
+  correzioni delle prove (`docs/DA_FARE_FOUNDER.md` §5).
 
 ### Cosa serve dal founder (01/12) — su staging
 
