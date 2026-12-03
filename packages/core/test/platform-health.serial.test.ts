@@ -158,7 +158,6 @@ describe('gli avvisi della manutenzione', () => {
     await addJob(active, { status: 'QUEUED', runAfter: new Date(Date.now() - 2 * HOUR_MS) });
     const alerts = await checkPlatformHealth({
       imagesBudgetMicros: Number.MAX_SAFE_INTEGER,
-      assistantBudgetMicros: Number.MAX_SAFE_INTEGER,
     });
     expect(alerts).toBe(1);
     expect(keys()).toEqual([`ai_queue_stuck:${day()}`]);
@@ -175,7 +174,6 @@ describe('gli avvisi della manutenzione', () => {
     await setImagesPaused(true);
     await checkPlatformHealth({
       imagesBudgetMicros: Number.MAX_SAFE_INTEGER,
-      assistantBudgetMicros: Number.MAX_SAFE_INTEGER,
     });
     expect(keys().some((key) => key.startsWith('ai_queue_stuck'))).toBe(false);
   });
@@ -195,7 +193,6 @@ describe('gli avvisi della manutenzione', () => {
     // Tetto poco sopra la spesa: fra l'80% e il 100%.
     await checkPlatformHealth({
       imagesBudgetMicros: Math.ceil(spent / 0.9),
-      assistantBudgetMicros: Number.MAX_SAFE_INTEGER,
     });
     expect(keys()).toEqual([`ai_images_spend:80:${month}`]);
     expect(reports[0]).toMatchObject({ level: 'warning', fields: { threshold: 80 } });
@@ -203,7 +200,6 @@ describe('gli avvisi della manutenzione', () => {
     reports.length = 0;
     await checkPlatformHealth({
       imagesBudgetMicros: spent,
-      assistantBudgetMicros: Number.MAX_SAFE_INTEGER,
     });
     expect(keys()).toEqual([`ai_images_spend:100:${month}`]);
     expect(reports[0]).toMatchObject({ level: 'error', fields: { threshold: 100 } });
@@ -212,7 +208,6 @@ describe('gli avvisi della manutenzione', () => {
     expect(
       await checkPlatformHealth({
         imagesBudgetMicros: Number.MAX_SAFE_INTEGER,
-        assistantBudgetMicros: Number.MAX_SAFE_INTEGER,
       }),
     ).toBe(0);
     expect(reports).toEqual([]);

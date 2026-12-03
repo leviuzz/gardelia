@@ -1,6 +1,7 @@
 /**
  * Dati di cura delle piante in vaso (Floral Care, blocco 6, ADR-085): pochi valori qualitativi per
- * specie, che l'Asistente de plantas usa per rispondere e che l'app mostra così come sono.
+ * specie, che l'app mostra così come sono (la scheda di cura nella vetrina). L'assistente che li
+ * usava è uscito dal progetto (ADR-104).
  *
  *  - Mai intervalli fissi ("ogni 7 giorni"): dipendono dal posto, dal vaso e dalla stagione (spec
  *    §5.7). Si dice come capire quando serve, non ogni quanto.

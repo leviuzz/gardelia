@@ -344,7 +344,11 @@ riferimento simili alle sue (rosa aperta vista di fronte, solo la testa; tulipan
   Ora si corregge di nuovo la stessa foto se l'ultima correzione ha tolto almeno un fiore: le due
   richieste scartate avrebbero avuto la seconda correzione al terzo passaggio.
 
-## Asistente de plantas: prova dei modelli di Claude (ADR-085, in preparazione)
+## Asistente de plantas: prova dei modelli di Claude (ADR-085)
+
+> **Nota del 03/12/2026 (ADR-104):** l'assistente è uscito dall'app web e gli script
+> `assistant:photos` e `assistant:benchmark` sono stati tolti con lui (restano nella storia di Git).
+> I risultati qui sotto servono per Gardelia Care, l'app che arriverà dopo il lancio.
 
 Decisioni del founder (25/11/2026): solo foto a licenza libera; Opus 5.5, Sonnet 5.5 e Haiku 5.5;
 tetto di 15 USD di spesa vera. Il modello e il budget mensile li sceglie il founder dopo il

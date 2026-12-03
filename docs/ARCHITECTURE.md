@@ -359,28 +359,11 @@ delle relazioni incluse, e pg 9 non accetterà più query sovrapposte sulla stes
   `/app/[slug]/subscriptions/date-slots` (solo lettura, 404 per chi non scrive i contratti); dalla
   vetrina le chiede all'anteprima della prenotazione (`pickDate`). Sulla prenotazione le date sono
   `customDates`, parallele a `slotIds`, con un CHECK per frequenza.
-- **L'assistente col prezzo della fioreria** (M6-3a, ADR-085): l'offerta sta su `CareSettings` e il
-  contratto ne copia le quattro colonne alla conferma (il portale non legge le Impostazioni);
-  `careAssistantOfferTx` la dà solo con l'assistente configurato. Le domande del mese sono righe
-  `MONTHLY` di `AssistantCreditAllocation` (periodo e canone, una per contratto e mese): le scrive
-  solo `grantMonthlyAssistantCreditsTx` (`services/assistant-credits-internals.ts`), con il lock
-  della fioreria e poi del contratto, chiamata dopo il commit di conferma, accettazione e «Attiva»
-  (`grantAssistantMonthNow`) e dal lavoro di ogni giorno prima degli addebiti
-  (`grantCareAssistantMonthly`, candidati da `app_care_assistant_monthly_due`). Un mese conta solo
-  dentro le date del contratto (`careAssistantMonthDue`, nel dominio, nel servizio e nella funzione)
-  e la funzione sceglie solo i contratti delle fiorerie con il saldo che basta, così chi non ha
-  crediti non ferma gli altri (revisione di M6, `care_assistant_month_rules`). `planCareChargeLines`
-  mette le allocazioni con un prezzo e senza riga nel primo addebito del loro mese o dopo, come righe
-  `ASSISTANT` legate una volta sola (`CareChargeLine.assistantAllocationId`). La prenotazione salva
-  l'offerta vista e `sameBookingAssistant` la confronta all'accettazione, come il prezzo.
-- **I pacchetti chiesti dal cliente** (M6-3b, ADR-085): `AssistantCreditRequest`, scritta dal portale
-  solo con `app_portal_assistant_request` (domande e prezzo dal contratto, sotto il suo lock; la
-  stessa chiave d'invio dà la stessa richiesta). La fioreria decide in `services/assistant-packs.ts`:
-  «Approva» prende il lock della fioreria e poi del contratto (lo stesso ordine di «Dar créditos» e
-  delle domande del mese) e scrive i crediti `PACK` con il prezzo, che `planCareChargeLines` mette
-  nel prossimo addebito. `cancelPendingAssistantPacksTx` chiude le richieste in attesa quando il
-  contratto perde l'assistente o finisce. Il portale legge le richieste e le allocazioni con un
-  prezzo solo con i prezzi visibili (`app_portal_money()`).
+- **L'Asistente de plantas è uscito dall'app web** (ADR-104, migrazione `remove_plant_assistant`):
+  niente più offerta, domande del mese, pacchetti né canone. Le righe `ASSISTANT` degli addebiti già
+  emessi sono diventate ajustes (`CareChargeAdjustment` «Asistente de plantas», righe `ADJUSTMENT`
+  con lo stesso importo). Restano i dati di cura delle specie (`CanonicalFlower.care`), che la
+  vetrina mostra per le piante (`services/plant-species.ts`, `PlantCareFacts`).
 - **L'ordine online di chi compra** (M3, ADR-088): un solo ingresso, `withBuyerOrder` di
   `core/src/buyer-orders.ts`. `app_buyer_order_shop(ordine)` (SECURITY DEFINER, persona da
   `app.user_id`) dà la fioreria solo per un ordine della persona; poi `withBuyerOrderContext` apre il
@@ -719,28 +702,8 @@ messaggi. Il riassunto alla fioreria (`sendCareMessageDigests`, dentro il tetto 
 prende la riga del giorno prima di mandare: nasce SENDING con `skipDuplicates`, una FAILED si
 riprende con `updateManyAndReturn` finché ha tentativi, una SENDING ferma da un'ora diventa FAILED
 senza rimandarla.
-Asistente de plantas (ADR-085, blocco 6b): è per i clienti della fioreria, in Mi Floral Care
-(`services/my-plant-assistant.ts`, solo modalità portale), con i crediti che la fioreria compra e dà
-ai contratti (`services/plant-assistant.ts`; saldi e ritorno a fine contratto in
-`services/assistant-credits-internals.ts`, che chi chiude i contratti usa senza caricare l'SDK).
-Adattatori in `ai/plant-assistant/`: `ClaudePlantAssistant` è l'unico punto con
-`@anthropic-ai/sdk` (output strutturato con gli schemi Zod del dominio, effort basso, sistema in
-cache, fallback lato server); due istanze dalla configurazione, `main` (foto e problemi) e `care`
-(domande di cura), scelte da `assistantAnswerModel`; `SimulatedPlantAssistant` solo in locale. Le
-tabelle sono solo inserimenti: `AssistantCase` (foto e specie candidate), `AssistantAnswer`
-(domanda, tipo, specie confermata, risposta), `AssistantCall` (ogni chiamata con token e costo dai
-dati veri di `usage`), `AssistantCreditAllocation` (crediti dati e resi), `AssistantCreditHold`
-(riserve di 2 minuti). Una risposta: in una transazione del portale i controlli (caso proprio,
-contratto aperto, tetto del giorno per contratto, budget del mese con `app_assistant_spend_since`)
-e per ultima la riserva del credito (`app_portal_assistant_reserve`, DEFINER, sotto lock del
-contratto); il modello FUORI dalle transazioni; poi una transazione che scrive risposta e chiamata
-e toglie la riserva (il credito è usato), oppure, se qualcosa va storto, registra la chiamata e
-rende la riserva. Il portale scrive solo con le policy `portal_insert` (i propri casi, risposte e
-chiamate) e legge solo i propri casi e risposte; i crediti e l'uso del giorno del contratto li
-legge con `app_portal_assistant_credits(since)`. «Enviar a la florería» e «Pedir más consultas»
-passano da `postMyCareMessage` (5b) con una chiave d'invio calcolata (`uuidFromSeed`). Cura e
-tossicità vengono da `CanonicalFlower.care`, mai dal modello. Le foto seguono la catena delle visite
-e si cancellano con loro (`app_care_photos_to_purge` include i casi).
+Asistente de plantas (ADR-085): tolto dall'app web con ADR-104 (tabelle, crediti, funzioni del
+portale e configurazione `ASSISTANT_*`); il codice resta nella storia di Git per Gardelia Care.
 
 Convenzioni: UUID v7, importi in unità minime + valuta, date in UTC, indirizzi strutturati,
 archiviazione invece di cancellazione, `AcquisitionSource` su clienti/preventivi per

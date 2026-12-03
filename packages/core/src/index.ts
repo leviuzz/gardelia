@@ -248,7 +248,6 @@ export {
   answerCareBookingProposal,
   previewCareBooking,
   type BuyerCareBookingDto,
-  type CareBookingAssistantOfferDto,
   type CareBookingFormDto,
   type CareBookingPreviewDto,
 } from './buyer-care-bookings';
@@ -578,55 +577,7 @@ export {
   type CareThreadSummaryDto,
   type CareUnreadMessagesDto,
 } from './services/care-messages';
-export {
-  disableContractAssistant,
-  enableContractAssistant,
-  getAssistantCreditsPanel,
-  getContractAssistantCredits,
-  giveAssistantCredits,
-  isPlantAssistantAvailable,
-  updateCareAssistantOffer,
-  type AssistantCreditsPanelDto,
-  type AssistantSpeciesDto,
-  type ContractAssistantCreditsDto,
-} from './services/plant-assistant';
-export {
-  approveAssistantPack,
-  countPendingAssistantPacks,
-  declineAssistantPack,
-  type AssistantPackMailDeps,
-  type PendingAssistantPackDto,
-} from './services/assistant-packs';
-export {
-  answerMyAssistantCase,
-  askMyShopForAssistantCredits,
-  getMyAssistant,
-  getMyAssistantCase,
-  getMyAssistantPanel,
-  getMyAssistantPhoto,
-  requestMyAssistantPack,
-  sendMyAssistantCaseToShop,
-  startMyAssistantCase,
-  type MyAssistantAnswerDto,
-  type MyAssistantCaseDto,
-  type MyAssistantCaseSummaryDto,
-  type MyAssistantCreditsDto,
-  type MyAssistantDto,
-  type MyAssistantPackRequestDto,
-  type MyAssistantPanelDto,
-  type StartMyAssistantCaseInput,
-} from './services/my-plant-assistant';
-export {
-  ClaudePlantAssistant,
-  SimulatedPlantAssistant,
-  createPlantAssistantsFromEnv,
-  getPlantAssistants,
-  setPlantAssistant,
-  type AssistantCallResult,
-  type AssistantImage,
-  type PlantAssistant,
-  type PlantAssistants,
-} from './ai/plant-assistant';
+export { type PlantSpeciesDto } from './services/plant-species';
 export {
   acceptCarePortalInvite,
   answerMyCarePriceChange,

@@ -184,17 +184,6 @@ export function CareBookingCard({
               ) : null}
             </dd>
           </div>
-          {booking.assistant ? (
-            <div className="sm:col-span-2">
-              <dt className="text-muted-foreground">{t('assistant')}</dt>
-              <dd data-testid="request-care-assistant">
-                {t('assistantSeen', {
-                  count: booking.assistant.monthlyCredits,
-                  amount: money(booking.assistant.monthlyFeeMinor),
-                })}
-              </dd>
-            </div>
-          ) : null}
         </dl>
         {booking.termsAcceptedAt ? (
           <p className="text-muted-foreground">
@@ -216,16 +205,7 @@ export function CareBookingCard({
             <AlertDescription>{t('dateFullNow')}</AlertDescription>
           </Alert>
         ) : null}
-        {!booking.subscription && booking.now.problem === 'care_booking_assistant_unavailable' ? (
-          <Alert variant="warning" data-testid="request-care-assistant-gone">
-            <TriangleAlert aria-hidden="true" />
-            <AlertDescription>{t('assistantGone')}</AlertDescription>
-          </Alert>
-        ) : null}
-        {!booking.subscription &&
-        booking.now.priceChanged &&
-        booking.now.quote &&
-        booking.now.problem !== 'care_booking_assistant_unavailable' ? (
+        {!booking.subscription && booking.now.priceChanged && booking.now.quote ? (
           <Alert variant="warning" data-testid="request-care-price-changed">
             <TriangleAlert aria-hidden="true" />
             <AlertDescription>

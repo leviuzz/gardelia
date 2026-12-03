@@ -1,11 +1,10 @@
 /**
- * Mettere in pausa e riprendere le immagini con l'IA e l'Asistente de plantas (ADR-099), dalla CLI
+ * Mettere in pausa e riprendere le immagini con l'IA (ADR-099), dalla CLI
  * (riserva su GitHub) o dal pannello. La riga degli interruttori si crea al primo cambio; chi ha
  * cambiato cosa sta nel registro (`platform.switch_changed`, senza fioreria).
  *
  *  - Immagini in pausa: nessuna richiesta nuova (`ai_paused`); i lavori in coda, anche i ritagli
  *    delle foto, aspettano e partono alla ripresa (`app_claim_ai_job` non ne prende); nessun credito.
- *  - Assistente in pausa: nessuna consulta nuova (`assistant_paused`); i crediti non cambiano.
  */
 import { getDb, withSystemContext, type TransactionClient } from '@floral/db';
 import { AUDIT_ACTIONS, type PlatformSwitch } from '@floral/domain';
@@ -34,10 +33,7 @@ export async function setPlatformSwitchTx(
   const field = PLATFORM_SWITCH_FIELDS[change.switchName];
   const current = await readPlatformSwitchesTx(tx);
   if (current[field] === change.paused) return { ...change, changed: false };
-  const data =
-    field === 'aiImagesPaused'
-      ? { aiImagesPaused: change.paused }
-      : { plantAssistantPaused: change.paused };
+  const data = { [field]: change.paused };
   await tx.platformSettings.upsert({
     where: { id: 1 },
     create: { id: 1, ...data },
@@ -53,7 +49,7 @@ export async function setPlatformSwitchTx(
   return { ...change, changed: true };
 }
 
-/** CLI: `platform:switch --switch ai-images|assistant --paused true|false`. */
+/** CLI: `platform:switch --switch ai-images --paused true|false`. */
 export async function changePlatformSwitch(input: {
   readonly operatorEmail: string;
   readonly switchName: PlatformSwitch;

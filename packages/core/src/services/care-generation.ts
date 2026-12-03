@@ -38,10 +38,6 @@ import {
 } from '../scope';
 import { lockCareSlots, openSlotBook, type CarePlacement, type SlotBook } from './care-booking';
 import { dbDate, laterDate, lockSubscription, requiredParts } from './care-internals';
-import {
-  cancelPendingAssistantPacksTx,
-  returnAssistantCreditsTx,
-} from './assistant-credits-internals';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
 import { withdrawOpenPriceChangesTx } from './care-price-internals';
 import { loadPausesTx } from '../subscription-pauses';
@@ -697,15 +693,6 @@ export async function closeEndedCareContractTx(
   await revokeContractPortalInvitesTx(tx, tenantId, subscriptionId);
   // Un prezzo nuovo in attesa, o accettato e non ancora applicato, non vale più (M6-2a).
   await withdrawOpenPriceChangesTx(tx, scope, subscription);
-  // I crediti dell'assistente non usati tornano alla fioreria (ADR-085), e i pacchetti chiesti in
-  // attesa si annullano (M6-3b).
-  const returned = await returnAssistantCreditsTx(tx, tenantId, subscriptionId, scopeUserId(scope));
-  await cancelPendingAssistantPacksTx(
-    tx,
-    scope,
-    subscriptionId,
-    formatSubscriptionNumber(subscription.number),
-  );
   await recordScopeAudit(tx, scope, {
     action: AUDIT_ACTIONS.subscriptionEnded,
     entityType: 'CustomerSubscription',
@@ -715,7 +702,6 @@ export async function closeEndedCareContractTx(
       endDate: toIsoDate(end),
       ended: true,
       cancelled,
-      ...(returned > 0 ? { assistantCreditsReturned: returned } : {}),
     },
   });
   return true;

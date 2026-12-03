@@ -43,7 +43,8 @@ export interface CanonicalFlowerSeed {
   readonly colors: readonly CatalogColor[];
   /**
    * Solo per le piante in vaso (obbligatorio, lo controlla il test): luce, acqua, umidità e
-   * tossicità per cani e gatti, per l'Asistente de plantas (ADR-085). DA VALIDARE con un fiorista.
+   * tossicità per cani e gatti, mostrate nella scheda della pianta in vetrina (ADR-085, ADR-104).
+   * DA VALIDARE con un fiorista.
    */
   readonly care?: PlantCare;
 }

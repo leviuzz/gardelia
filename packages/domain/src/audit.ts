@@ -265,8 +265,6 @@ export const AUDIT_ACTIONS = {
   styleReferenceAdded: 'builder.style_reference_added',
   styleReferenceArchived: 'builder.style_reference_archived',
   aiCreditsGranted: 'ai_credits.granted',
-  /** Crediti dell'Asistente de plantas comprati dalla fioreria (ADR-085, blocco 6b). */
-  assistantCreditsGranted: 'ai_credits.assistant_granted',
   /** La fioreria è stata cancellata davvero (evento di piattaforma, senza dati personali). */
   platformTenantPurged: 'platform.tenant_purged',
   securityTenantAccessDenied: 'security.tenant_access_denied',
@@ -360,23 +358,6 @@ export const AUDIT_ACTIONS = {
   /** Blocco 5b (ADR-084): la fioreria toglie la foto di un messaggio (il file si cancella). */
   careMessagePhotoRemoved: 'care.message_photo_removed',
   /**
-   * Asistente de plantas (ADR-085, blocco 6b): la fioreria dà crediti a un contratto (costano soldi
-   * alla fioreria). Le consultas del cliente non vanno nel registro della fioreria: i testi sono
-   * suoi, la fioreria vede solo quante.
-   */
-  careAssistantCreditsGiven: 'care.assistant_credits_given',
-  /**
-   * M6-3: l'offerta dell'assistente ai clienti (domande al mese, canone, pacchetto) e le domande
-   * del mese date a un contratto dal saldo della fioreria.
-   */
-  careAssistantOfferUpdated: 'care.assistant_offer_updated',
-  careAssistantMonthlyGiven: 'care.assistant_monthly_given',
-  /** M6-3b: il cliente chiede il pacchetto (autore la persona del portale); mai il motivo. */
-  careAssistantPackRequested: 'care.assistant_pack_requested',
-  careAssistantPackApproved: 'care.assistant_pack_approved',
-  careAssistantPackDeclined: 'care.assistant_pack_declined',
-  careAssistantPackCancelled: 'care.assistant_pack_cancelled',
-  /**
    * Contratti con i clienti (CustomerSubscription): `customer_subscription.*`, da non confondere con
    * `subscription.assigned`, il piano della fioreria su Gardelia.
    */
@@ -386,9 +367,6 @@ export const AUDIT_ACTIONS = {
   subscriptionScheduleChanged: 'customer_subscription.schedule_changed',
   /** M6-2b «Aggiungi date»: le visite nuove di un contratto a date. */
   subscriptionDatesAdded: 'customer_subscription.dates_added',
-  /** M6-3: l'assistente acceso o tolto su un contratto confermato (con l'avviso al cliente). */
-  subscriptionAssistantEnabled: 'customer_subscription.assistant_enabled',
-  subscriptionAssistantDisabled: 'customer_subscription.assistant_disabled',
   subscriptionEnded: 'customer_subscription.ended',
   /** Prezzo ricalcolato su piante, servizi e tariffe attuali (nuova versione del prezzo). */
   subscriptionRepriced: 'customer_subscription.repriced',

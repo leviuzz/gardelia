@@ -102,25 +102,11 @@ che si registra con ogni ordine online.
     elimina il conto (senza il suo nome), le foto si cancellano con quelle del servizio; l'avviso
     per email non contiene il testo. Va bene che i messaggi restino alla fioreria come parte del
     servizio, o la persona deve poterli far cancellare?
-20. **Asistente de plantas per i clienti (ADR-085, blocco 6b, bozze del 25/11/2026):** la fioreria
-    compra crediti da Gardelia e li dà ai suoi clienti, che li usano in "Mi Floral Care" (foto e
-    domande ad Anthropic, Stati Uniti, come fornitore; mai nomi né contatti). La fioreria vede
-    quante consultas, non le domande, salvo quelle che il cliente le manda. Domande: chi è
-    responsabile delle foto e delle domande del cliente (la fioreria, come per i messaggi, o
-    Gardelia)? La vendita dei crediti alla fioreria (prezzo, IVA, CFDI, rimborsi) con il contador;
-    la rivendita al cliente è della fioreria: basta dirlo nei termini? Le domande restano alla
-    fioreria anche se la persona elimina il conto (senza il suo nome), come i messaggi.
-
-- **Assistente con il prezzo al mese della fioreria (M6-3a, ADR-085, bozze del 29/11/2026):** la
-  fioreria offre l'Asistente de plantas con un numero di domande al mese e un canone deciso da lei,
-  che va come riga a parte nell'addebito del servizio (pagato alla fioreria, D-26); le domande del
-  mese escono dai crediti della fioreria e, se non bastano, quel mese non arrivano e non si
-  pagano; le domande non usate tornano alla fioreria a fine contratto, senza rimborso. Domande:
-  basta dirlo nei termini per chi compra (§7 bis) e in quelli per la fioreria (PROFECO)? Il canone
-  deciso dalla fioreria e la sua ricevuta (CFDI) restano della fioreria: va scritto così? IVA della
-  rivendita delle domande con il contador della fioreria. Con M6-3b il cliente chiede anche un
-  pacchetto di domande (prezzo della fioreria) dopo aver letto che non si rimborsa a fine
-  contratto: basta l'avviso nell'app prima di chiedere, e l'approvazione della fioreria?
+20. ~~**Asistente de plantas per i clienti (ADR-085, blocchi 6b e M6-3).**~~ Tolto dall'app web il
+    03/12/2026 (ADR-104) insieme ai suoi crediti, al canone e ai pacchetti: le domande sui crediti,
+    sulle foto e domande inviate ad Anthropic e sul canone della fioreria non servono più per la V1.
+    Torneranno con Gardelia Care (un'app sua, dopo il lancio), con quelle nuove di ADR-104
+    (pagamenti dentro l'app, Gardelia che incassa dai consumatori).
 
 - **Tamaños, colori e confezione nel carrello (M2, ADR-091, bozze del 29/11/2026):** il cookie
   del carrello di una fioreria tiene anche il tamaño, i colori scelti e la confezione «Ármalo en

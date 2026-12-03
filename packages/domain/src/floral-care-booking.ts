@@ -86,8 +86,6 @@ export const careBookingShape = {
   startDate: optionalCareDateField,
   /** «Acepto los términos de la florería» (obbligatoria solo se la fioreria li ha scritti). */
   termsAccepted: checkboxField(),
-  /** M6-3: l'Asistente de plantas con l'offerta della fioreria (solo se lo offre). */
-  assistant: checkboxField(),
 };
 
 export interface CareBookingPlants {
@@ -291,7 +289,6 @@ export type CareBookingProblem =
   | 'care_booking_terms_required'
   | 'care_booking_start_too_soon'
   | 'care_booking_start_too_far'
-  | 'care_booking_assistant_unavailable'
   | CareCustomDateProblem
   | ReturnType<typeof careScheduleProblem>;
 
@@ -320,8 +317,6 @@ export function careBookingProblem(input: {
   readonly earliest: CalendarDate;
   readonly hasTerms: boolean;
   readonly termsAccepted: boolean;
-  /** M6-3: l'assistente scelto e se la fioreria lo offre adesso (con l'assistente attivo). */
-  readonly assistant?: { readonly chosen: boolean; readonly offered: boolean };
 }): Exclude<CareBookingProblem, null> | null {
   if (careBookingPlantCount(input.plants) === 0) return 'care_booking_no_plants';
   if (!input.offeredFrequencies.includes(input.frequency)) return 'care_frequency_not_offered';
@@ -345,9 +340,6 @@ export function careBookingProblem(input: {
     if (input.slots.some((slot) => !slot.available)) return 'care_booking_slot_unavailable';
     const start = careBookingStartProblem(input);
     if (start) return start;
-  }
-  if (input.assistant?.chosen && !input.assistant.offered) {
-    return 'care_booking_assistant_unavailable';
   }
   if (input.hasTerms && !input.termsAccepted) return 'care_booking_terms_required';
   return null;

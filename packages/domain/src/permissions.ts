@@ -125,11 +125,6 @@ export const PERMISSIONS = {
    * compreso (decisione del founder del 24/11).
    */
   'care:messages': ALL,
-  /**
-   * Asistente de plantas (ADR-085): l'assistente è per i clienti (Mi Floral Care); qui si danno i
-   * crediti comprati dalla fioreria ai contratti, quindi proprietario e gerente (costa soldi).
-   */
-  'care:assistant': MANAGEMENT,
 } as const satisfies Record<string, readonly MembershipRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

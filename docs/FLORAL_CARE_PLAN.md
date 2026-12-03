@@ -4,6 +4,11 @@ Piano approvato dal founder il 24/11/2026 (risposte nel §2). I blocchi 1 (ADR-0
 ADR-078), 3 (3a e 3b, ADR-082) e 4 (ADR-083) sono fatti; i blocchi seguenti seguono quest'ordine. Le etichette DECISO / PROPOSTO / DA VALIDARE valgono come nella
 spec: una proposta non diventa decisione senza il founder.
 
+> **Nota del 03/12/2026 (ADR-104):** l'Asistente de plantas e i suoi crediti sono usciti dall'app
+> web prima del lancio. Tornerà dopo il lancio in **Gardelia Care**, un'app sua. Le parti di questo
+> piano che parlano dell'assistente (§1, §2, §4, §7.6) restano come storia; i dati di cura e
+> tossicità delle piante restano nella vetrina.
+
 ## Contesto
 
 Punto 5 della lista V1 (SUB-01 abbonamenti dei clienti, CARE-01 Floral Care). Il founder (24/11)
@@ -85,8 +90,8 @@ quaderni; il cliente ha una pagina sua; ogni visita lascia la prova (ora, checkl
    - resoconti con foto, chi è venuto e quando;
    - le piante con le istruzioni fra una visita e l'altra;
    - messaggi con la fioreria (con foto);
-   - l'asistente de plantas, con i crediti che gli dà la fioreria (ADR-085: li compra la
-     fioreria da Gardelia e li rivende come vuole).
+   - ~~l'asistente de plantas, con i crediti che gli dà la fioreria (ADR-085)~~: tolto il 03/12
+     (ADR-104), tornerà in Gardelia Care.
 2. Senza email o senza conto: il fiorista gli manda il resoconto con un link firmato, come quello
    per seguire un ordine (ADR-056), oppure lo stampa.
 3. A fine contratto: avviso che le foto si cancellano 30 giorni dopo.
@@ -213,6 +218,8 @@ quaderni; il cliente ha una pagina sua; ogni visita lascia la prova (ora, checkl
   dominio non è verificato: per inviti e resoconti c'è sempre anche "Copiar enlace / WhatsApp".
 
 ## 4. Asistente de plantas: cosa ne penso
+
+_Storia: l'assistente è uscito dall'app web il 03/12 (ADR-104)._
 
 **L'idea è buona e la farei:**
 
@@ -435,6 +442,8 @@ rilascio su staging) e lascia qualcosa di usabile.
      florería» e «Pedir más consultas» nel filo dei messaggi; prompt v2; consultas in «Descargar
      mis datos».
    - **6c (Stripe per i clienti):** non si fa.
+   - **Tolto dall'app web il 03/12 (ADR-104):** 6a, 6b e M6-3 escono dal progetto; i dati di cura e
+     tossicità restano; l'assistente tornerà dopo il lancio in Gardelia Care.
 7. **Consegne periodiche:** diventate il blocco M7 «Fiori ogni settimana» del marketplace (ADR-095,
    `docs/MARKETPLACE_FLOWS.md` §13), su staging il 30/11. M7-1: righe, cadenza ogni settimana,
    ordini creati 2 giorni prima e mai doppi (indice unico), salti, etichetta e filtro negli ordini,

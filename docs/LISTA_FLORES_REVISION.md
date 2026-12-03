@@ -11,8 +11,8 @@ Aguascalientes se dice distinto, un sinónimo que confunde, un color que no exis
 mercado) y anote al final las flores que vende y no aparecen.
 
 En las plantas, revise también la luz, el riego, la humedad y si son tóxicas para perros y
-gatos: el Asistente de plantas usa estos datos y muestra el aviso de toxicidad tal como está
-aquí (por ahora tomado de la lista de la ASPCA, sin revisar).
+gatos: la tienda en línea muestra estos datos y el aviso de toxicidad tal como están aquí
+(por ahora tomados de la lista de la ASPCA, sin revisar).
 
 Total: 91 especies.
 

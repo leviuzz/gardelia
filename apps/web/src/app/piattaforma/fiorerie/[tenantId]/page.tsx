@@ -357,23 +357,6 @@ export default async function PlatformShopPage({
                 />
               </dl>
             </div>
-            <div className="grid gap-1">
-              <p className="font-medium">{t('shop.credits.features.PLANT_ASSISTANT')}</p>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
-                <Item
-                  label={t('shop.credits.purchased')}
-                  value={String(shop.assistantCredits.purchased)}
-                />
-                <Item
-                  label={t('shop.credits.allocated')}
-                  value={String(shop.assistantCredits.allocated)}
-                />
-                <Item
-                  label={t('shop.credits.available')}
-                  value={String(shop.assistantCredits.available)}
-                />
-              </dl>
-            </div>
           </CardContent>
         </Card>
 

@@ -37,19 +37,16 @@ import { buyerCareBookingMailTx } from '../service-request-mail';
 import { lockServiceRequestTx } from '../service-request-thread-internals';
 import { getEntitlements, requireEntitlement } from './billing';
 import {
-  bookingAssistantData,
   bookingDestinationTx,
   bookingPriceData,
   careAddressFromRequestTx,
   evaluateCareBookingTx,
   grantBookingPortalAccessTx,
   readCareBookingViewTx,
-  sameBookingAssistant,
   type CareBookingEvaluation,
   type CareBookingSlotOption,
   type CareBookingViewDto,
 } from './care-booking-internals';
-import { grantAssistantMonthNow } from './plant-assistant';
 import { confirmCareDraftTx, createCareDraftTx } from './care-contracts';
 import { dateToParts, partsToDate } from './quote-internals';
 
@@ -112,7 +109,6 @@ async function evaluateBookingNowTx(
       startDate: dateToParts(booking.startDate),
       // I termini li ha già accettati inviando.
       termsAccepted: true,
-      assistant: view.assistant !== null,
     },
     // La posizione che userà il contratto (revisione di M6).
     destination: await bookingDestinationTx(tx, ctx.tenantId, { customerId: row.customerId, row }),
@@ -148,11 +144,7 @@ export async function readShopCareBookingTx(
       })
     : null;
   const quote = evaluation?.quote ?? null;
-  // M6-3: anche l'offerta dell'assistente vista prenotando deve essere ancora quella.
-  const priceChanged = quote
-    ? !sameCareBookingPrice(view.price, quote) ||
-      !sameBookingAssistant(view.assistant, evaluation?.assistantOffer ?? null)
-    : false;
+  const priceChanged = quote ? !sameCareBookingPrice(view.price, quote) : false;
   const canWrite =
     hasPermission(ctx, 'requests:write') &&
     hasPermission(ctx, 'subscriptions:write') &&
@@ -201,10 +193,6 @@ function bookingConflict(problem: string): ConflictError {
   }
   if (problem === 'care_booking_date_unavailable') {
     return new ConflictError('care_booking_date_unavailable');
-  }
-  // M6-3: l'assistente scelto prenotando non si offre più (Impostazioni o assistente spento).
-  if (problem === 'care_booking_assistant_unavailable') {
-    return new ConflictError('care_booking_assistant_unavailable');
   }
   return new ConflictError('care_booking_slot_unavailable');
 }
@@ -277,11 +265,7 @@ export async function acceptCareBooking(
     const evaluation = await evaluateBookingNowTx(tx, ctx, requestId, view, true);
     if (!evaluation) throw new ConflictError('care_not_configured');
     if (evaluation.problem) throw bookingConflict(evaluation.problem);
-    if (
-      !evaluation.quote ||
-      !sameCareBookingPrice(view.price, evaluation.quote) ||
-      !sameBookingAssistant(view.assistant, evaluation.assistantOffer)
-    ) {
+    if (!evaluation.quote || !sameCareBookingPrice(view.price, evaluation.quote)) {
       throw new ConflictError('care_booking_price_changed');
     }
     const row = await tx.serviceRequest.findFirstOrThrow({
@@ -336,8 +320,6 @@ export async function acceptCareBooking(
         accessNotes: row.addressNotes,
         notes: null,
         outOfRangeConfirmed: false,
-        // M6-3: l'assistente scelto prenotando, con l'offerta di adesso (uguale a quella vista).
-        assistant: view.assistant !== null,
       },
       // Senza una posizione nell'indirizzo, la distanza misurata all'invio: la stessa del prezzo.
       { savedDistanceMeters: measured.distanceMeters },
@@ -425,8 +407,6 @@ export async function acceptCareBooking(
     { tenantId: ctx.tenantId, requestId, subscriptionId: result.subscriptionId },
     'prenotazione di Floral Care accettata',
   );
-  // M6-3: le domande di questo mese, dopo il commit (lock della fioreria prima del contratto).
-  await grantAssistantMonthNow(ctx, result.subscriptionId);
   if (mail && result.mails.length > 0) await sendOrderMails(mail.mailer, result.mails);
   return { subscriptionId: result.subscriptionId };
 }
@@ -524,8 +504,6 @@ export async function proposeCareBooking(
         customDates: custom ? input.customDates.map((item) => partsToDate(item.date)) : [],
         startDate: partsToDate(startDate),
         ...bookingPriceData(evaluation.quote!),
-        // M6-3: l'assistente scelto prende l'offerta di adesso (senza offerta la proposta lo toglie).
-        ...bookingAssistantData(booking.assistant, evaluation.assistantOffer),
         // Senza la posizione resta la distanza misurata all'invio.
         distanceMeters:
           bookingPriceData(evaluation.quote!).distanceMeters ?? booking.distanceMeters,

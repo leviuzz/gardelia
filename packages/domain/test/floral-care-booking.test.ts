@@ -280,12 +280,6 @@ describe('si può mandare?', () => {
     expect(careBookingProblem({ ...ok, termsAccepted: false })).toBe('care_booking_terms_required');
     // Senza termini scritti dalla fioreria non c'è niente da accettare.
     expect(careBookingProblem({ ...ok, hasTerms: false, termsAccepted: false })).toBeNull();
-    // M6-3: l'assistente si prenota solo se la fioreria lo offre adesso.
-    expect(careBookingProblem({ ...ok, assistant: { chosen: true, offered: false } })).toBe(
-      'care_booking_assistant_unavailable',
-    );
-    expect(careBookingProblem({ ...ok, assistant: { chosen: true, offered: true } })).toBeNull();
-    expect(careBookingProblem({ ...ok, assistant: { chosen: false, offered: false } })).toBeNull();
   });
 });
 

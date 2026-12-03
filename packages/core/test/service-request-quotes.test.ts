@@ -276,7 +276,8 @@ describe('dalla richiesta al preventivo', () => {
     expect(quote.notes).toContain('Tipo: Boda; Invitados: 80; Lugar: Hacienda San Blas');
     // Mai il budget né il messaggio di chi compra nelle note.
     expect(quote.notes).not.toContain('Flores blancas');
-    expect(quote.notes).not.toContain('18');
+    // (il budget è 18000: il giorno dell'evento può essere il 18, quindi si cerca la cifra intera)
+    expect(quote.notes).not.toMatch(/18[,.\s]?000/);
     // La bozza non cambia la richiesta e chi compra non la vede.
     expect((await requestRow(requestId)).status).toBe('NEW');
     expect((await getBuyerServiceRequest(who, requestId)).quote).toBeNull();

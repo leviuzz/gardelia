@@ -1772,6 +1772,27 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
+### Rimozione dell'Asistente de plantas e dei suoi crediti (03/12, ADR-104) — sul ramo di lavoro
+
+- **Perché:** il founder (03/12) ha deciso che l'assistente esce dall'app web prima del lancio e
+  torna dopo come Gardelia Care, un'app sua; le prove su staging non devono più tenerne conto.
+- **Fatto** (commit `fb520e9`): via dominio, migrazione `remove_plant_assistant`, servizi, lavoro di
+  ogni giorno, avvisi di spesa, interruttore del pannello, operazioni di piattaforma, script della
+  prova, pagine, testi nelle tre lingue, E2E, `@anthropic-ai/sdk`, le variabili `ASSISTANT_*` e
+  `ANTHROPIC_API_KEY`. Le righe `ASSISTANT` degli addebiti già emessi diventano ajustes con lo
+  stesso importo (totali invariati, provato a mano su una copia del database; nessun test
+  automatico, perché il valore `ASSISTANT` non esiste più dopo la migrazione). Restano i dati di
+  cura e tossicità nella vetrina (`core/src/services/plant-species.ts`).
+- **Documenti:** ADR-104 (attuazione), CLAUDE.md §4.3 e §5, ARCHITECTURE, CONFIGURATION,
+  DEPLOY_VERCEL, RUNBOOK, GLOSSARIO, V1_SCOPE (righe 10, 14, 17 e Gardelia Care dopo il lancio),
+  MARKETPLACE_FLOWS, ORDERS_MARKETPLACE_PLAN, FLORAL_CARE_PLAN, AI_BENCHMARK, DA_FARE_FOUNDER (§1.2
+  ora sono i dati di prova), bozze legali senza l'assistente e Anthropic (`legal:sync`).
+- **Controlli:** typecheck, lint e formato verdi; `pnpm test` 2572 (i due rossi del primo giro
+  corretti: un indice della storia del pannello dopo il credito tolto, e un controllo del
+  preventivo che cercava «18» e cadeva sul giorno 18 del calendario).
+- **Prossimo:** build, E2E completo, revisione, CI, staging; poi il founder può togliere da Vercel
+  le variabili dell'assistente e riprendere le prove di Floral Care.
+
 ### Dati di prova completi (02/12) — su staging
 
 - **Perché:** il founder prova staging passo passo e non aveva dati per Floral Care, negozio e
@@ -1794,9 +1815,31 @@ founder il 26/11, in cinque passi come M3-1.
   connessione aveva risposto in un secondo): il database di Neon si stava svegliando. Nessun dato
   scritto. **Correzione:** ogni operazione di piattaforma aspetta prima che il database risponda
   (`waitForDatabase` di `@floral/db`: `SELECT 1` ogni 2 secondi, fino a 30), con il suo test; provata
-  in locale sulla fioreria del seed (primo giro, poi secondo giro senza doppioni).
-- **Prossimo:** il founder lancia `test-data` da GitHub (Actions → «Operazioni di piattaforma», ramo
-  `staging`, senza foto) sulla sua fioreria di prova.
+  in locale sulla fioreria del seed (primo giro, poi secondo giro senza doppioni). Commit `60d2442`,
+  CI run 501 verde; merge `fffd74b` su `staging`, CI run 502 verde.
+- **Lanciata dal founder (03/12, run 13 verde):** Floral Care 7 cose nuove (indirizzo, contratto, 4
+  piante, conferma: tariffe e fasce c'erano già e non sono state toccate), consegne 4, negozio 5,
+  ordini 6, preventivi 3; clienti e prodotti già presenti.
+- **Prossimo:** le prove del founder su staging, a partire dalla prenotazione di Floral Care dalla
+  vetrina (M6-1); poi i passi di
+  `docs/DA_FARE_FOUNDER.md` (Sentry).
+- **Da fare dopo le prove (founder, 03/12):** «Manda al cliente» per i contratti di Floral Care fatti
+  dal banco: oggi li conferma solo la fioreria («Sì, ho avvisato il cliente») e il cliente entra in
+  Mi Floral Care solo con un invito a parte. Con «Manda al cliente» riceve la proposta per email,
+  accetta nell'app e l'accesso si apre da solo, come quando la fioreria accetta una prenotazione
+  dalla vetrina; «Conferma» senza app resta. Piano di dettaglio prima di partire, insieme alle
+  correzioni delle prove (`docs/DA_FARE_FOUNDER.md` §5).
+- **Fatto (ADR-104, 03/12):** tolti dall'app web l'assistente delle piante e tutti i suoi crediti
+  (sezione sopra).
+- **Dopo il lancio (ADR-104): Gardelia Care**, app mobile separata (Expo) con lo stesso database e
+  conto; chat libera con le foto, barra dei consumi a token comprati, riconoscimento universale con
+  il grado di certezza; poi «chiedi a uno dei tuoi fioristi».
+- **Da fare dopo le prove (idea del founder, 03/12):** (1) un calendario unico con i filtri
+  (consegne, ritiri, visite, blocchi, date speciali), solo lettura; (2) l'impostazione «Consegne e
+  visite usano la stessa squadra», spenta di default: tempo stimato per consegna (es. 20 minuti) e
+  per visita contro le persone del giorno, letto da modulo d'ordine, prenotazione di Floral Care,
+  avvisi al banco e calendario. Oggi le due capienze sono separate (M4-2 per gli ordini, posti delle
+  fasce per Floral Care). Piano di dettaglio prima di partire (`docs/DA_FARE_FOUNDER.md` §5).
 
 ### Cosa serve dal founder (01/12) — su staging
 

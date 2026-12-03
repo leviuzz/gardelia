@@ -1,6 +1,6 @@
 /**
- * Il pannello della piattaforma (ADR-099): gli interruttori «Immagini con l'IA» e «Asistente de
- * plantas» («In funzione» o «In pausa»). Il cambio passa dal nucleo condiviso con la CLI.
+ * Il pannello della piattaforma (ADR-099): l'interruttore «Immagini con l'IA» («In funzione» o «In
+ * pausa»). Il cambio passa dal nucleo condiviso con la CLI.
  */
 import { getDb, withSystemContext } from '@floral/db';
 import { platformSwitchSchema, toFieldErrors } from '@floral/domain';

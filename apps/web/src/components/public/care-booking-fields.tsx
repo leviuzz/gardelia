@@ -39,8 +39,6 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
   const [frequency, setFrequency] = useState<CareFrequency | ''>(care.frequencies[0] ?? '');
   const [result, setResult] = useState<CareBookingPreviewDto | null>(null);
   const [loading, setLoading] = useState(false);
-  // M6-3: l'Asistente de plantas scelto (l'offerta può cambiare: conta quella dell'anteprima).
-  const [assistant, setAssistant] = useState(false);
   const slots = result?.slots ?? care.slots;
   const weekly = frequency === 'WEEKLY';
   const custom = frequency === 'CUSTOM';
@@ -237,35 +235,6 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
         </Field>
       )}
 
-      {(result?.assistantOffer ?? care.assistantOffer) ? (
-        <label
-          className="flex min-h-11 items-start gap-3 rounded-md border px-3 py-2 text-sm"
-          data-testid="care-booking-assistant"
-        >
-          <input
-            type="checkbox"
-            name="assistant"
-            checked={assistant}
-            onChange={(event) => setAssistant(event.target.checked)}
-            className="mt-0.5 size-4 accent-primary"
-          />
-          <span>
-            <span className="block font-medium">{t('assistant')}</span>
-            <span className="block text-muted-foreground">
-              {t('assistantHint', {
-                count: (result?.assistantOffer ?? care.assistantOffer)!.monthlyCredits,
-                amount: money((result?.assistantOffer ?? care.assistantOffer)!.monthlyFeeMinor),
-              })}
-            </span>
-          </span>
-        </label>
-      ) : null}
-      {fieldError('assistant') ? (
-        <p className="text-sm text-destructive" role="alert">
-          {fieldError('assistant')}
-        </p>
-      ) : null}
-
       <section
         className="grid gap-1 rounded-lg border bg-muted/40 p-4 text-sm"
         aria-live="polite"
@@ -321,14 +290,6 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
                 })}
               </p>
             ) : null}
-            {assistant && result?.assistantOffer ? (
-              <p data-testid="care-booking-assistant-price">
-                {t('assistantPrice', {
-                  count: result.assistantOffer.monthlyCredits,
-                  amount: money(result.assistantOffer.monthlyFeeMinor),
-                })}
-              </p>
-            ) : null}
             <p className="text-muted-foreground">{t('checkAtFirstVisit')}</p>
           </>
         ) : (
@@ -336,9 +297,6 @@ export function CareBookingFields({ care, preview, fieldError }: CareBookingFiel
             {problem === 'care_out_of_range' ? t('outOfRange') : t('priceHint')}
           </p>
         )}
-        {problem === 'care_booking_assistant_unavailable' ? (
-          <p className="text-destructive">{t('assistantUnavailable')}</p>
-        ) : null}
         {problem === 'care_booking_slot_unavailable' ? (
           <p className="text-destructive">{t('slotUnavailable')}</p>
         ) : null}

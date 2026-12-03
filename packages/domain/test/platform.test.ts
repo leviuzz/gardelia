@@ -131,10 +131,13 @@ describe('i moduli del pannello', () => {
     ).toMatchObject({ planCode: 'PREMIUM', extraUsers: null });
   });
 
-  it('«Aggiungi crediti»: immagini o assistente, da 1 a 10.000', () => {
+  it('«Aggiungi crediti»: solo immagini (ADR-104), da 1 a 10.000', () => {
     expect(
-      platformCreditsSchema.safeParse({ feature: 'PLANT_ASSISTANT', units: '100' }).data,
-    ).toEqual({ feature: 'PLANT_ASSISTANT', units: 100, note: null });
+      platformCreditsSchema.safeParse({ feature: 'BOUQUET_PREVIEW', units: '100' }).data,
+    ).toEqual({ feature: 'BOUQUET_PREVIEW', units: 100, note: null });
+    expect(
+      issues(platformCreditsSchema.safeParse({ feature: 'PLANT_ASSISTANT', units: '1' })),
+    ).toMatchObject({ feature: 'invalid_option' });
     expect(issues(platformCreditsSchema.safeParse({ feature: 'X', units: '0' }))).toEqual({
       feature: 'invalid_option',
       units: 'out_of_range',
@@ -190,10 +193,12 @@ describe('i moduli del pannello', () => {
     expect(
       platformSwitchSchema.safeParse({ switchName: 'AI_IMAGES', paused: 'true' }).data,
     ).toEqual({ switchName: 'AI_IMAGES', paused: true });
-    expect(platformSwitchSchema.safeParse({ switchName: 'PLANT_ASSISTANT' }).data?.paused).toBe(
-      false,
-    );
+    expect(platformSwitchSchema.safeParse({ switchName: 'AI_IMAGES' }).data?.paused).toBe(false);
     expect(issues(platformSwitchSchema.safeParse({ switchName: 'EMAILS' }))).toEqual({
+      switchName: 'invalid_option',
+    });
+    // L'interruttore dell'assistente delle piante è uscito (ADR-104).
+    expect(issues(platformSwitchSchema.safeParse({ switchName: 'PLANT_ASSISTANT' }))).toEqual({
       switchName: 'invalid_option',
     });
   });
@@ -274,17 +279,6 @@ describe('avvisi della piattaforma', () => {
 
   it('senza tetto (funzione spenta) nessun avviso', () => {
     expect(spend(10_000_000, 0)).toBeNull();
-  });
-
-  it("l'assistente ha la sua chiave", () => {
-    expect(
-      platformSpendAlert({
-        kind: 'plant_assistant_spend',
-        spentMicros: 9_000_000,
-        budgetMicros: 10_000_000,
-        monthStart,
-      })?.key,
-    ).toBe('plant_assistant_spend:80:2026-12');
   });
 
   const queue = (input: Partial<Parameters<typeof platformQueueAlert>[0]>) =>

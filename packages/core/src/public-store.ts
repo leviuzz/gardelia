@@ -56,10 +56,10 @@ import { NotFoundError } from './errors';
 import { logger } from './logger';
 import { loadOpeningHours } from './services/opening-hours';
 import {
-  FLOWER_SELECT,
-  speciesDto,
-  type AssistantSpeciesDto,
-} from './services/plant-assistant-internals';
+  PLANT_SPECIES_SELECT,
+  plantSpeciesDto,
+  type PlantSpeciesDto,
+} from './services/plant-species';
 import { readStoredImage, type StoredImage } from './media/stored-files';
 import { careFeesOf, loadCareSettings } from './services/care-internals';
 import {
@@ -300,7 +300,7 @@ export interface PublicStoreItemDetailDto {
      * Solo per le piante con la specie: luce, acqua e cani e gatti dai nostri dati, con la fonte
      * (ADR-085). Null se mancano: la pagina allora non dice niente (mai «sicura»).
      */
-    readonly species: AssistantSpeciesDto | null;
+    readonly species: PlantSpeciesDto | null;
     /**
      * «Complementos» (M2-2): quelli del principale che sono nel negozio e non esauriti, nell'ordine
      * della fioreria, come le schede della griglia.
@@ -936,7 +936,7 @@ const PAGE_SELECT = {
     orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
     select: { id: true },
   },
-  canonicalFlower: { select: FLOWER_SELECT },
+  canonicalFlower: { select: PLANT_SPECIES_SELECT },
   recipe: {
     select: {
       lines: {
@@ -1020,7 +1020,7 @@ export async function readStoreItemTx(
   ).filter((extra) => extra.availability !== 'OUT_OF_STOCK');
   const species =
     main.type === 'PLANT' && main.canonicalFlower
-      ? speciesDto(main.canonicalFlower, store.locale)
+      ? plantSpeciesDto(main.canonicalFlower, store.locale)
       : null;
   const recipeLines = selected.recipe?.lines ?? [];
   // Le foto del tamaño; se non ne ha, quelle del principale.

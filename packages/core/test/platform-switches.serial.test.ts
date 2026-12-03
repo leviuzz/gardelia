@@ -1,18 +1,7 @@
-import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { disconnectDb, getDb, withSystemContext } from '@floral/db';
 import { createTestUser, type TestUser } from '@floral/db/testing';
-import {
-  AUDIT_ACTIONS,
-  addDays,
-  dayOfWeek,
-  toIsoDate,
-  todayInTimeZone,
-  type AssistantAnswerOutput,
-  type AssistantModel,
-  type AssistantRecognitionOutput,
-  type BouquetPreviewSpec,
-} from '@floral/domain';
+import { AUDIT_ACTIONS, type BouquetPreviewSpec } from '@floral/domain';
 import {
   getPlatformOverview,
   getPlatformSwitchesForPanel,
@@ -20,43 +9,22 @@ import {
   type PlatformContext,
 } from '../src/admin';
 import {
-  MemoryMailer,
   MemoryStorage,
-  acceptCarePortalInvite,
-  addCarePlant,
-  addCustomerAddress,
-  answerMyAssistantCase,
-  confirmCareContract,
-  createCareContract,
-  createCareSlot,
   createCatalogItem,
-  createCustomer,
   getAiQuota,
   getBouquetPreview,
-  getCareSettings,
-  getMyAssistant,
   getPlatformPauses,
-  giveAssistantCredits,
-  inviteCarePortal,
   requestBouquetPreview,
   saveBouquetConfiguration,
   setAiProvider,
   setObjectStorage,
-  setPlantAssistant,
-  startMyAssistantCase,
-  updateCareSettings,
-  updatePrimaryLocation,
   type AiImageProvider,
-  type AssistantCallResult,
-  type BuyerContext,
-  type CarePortalDeps,
   type GeneratedImage,
-  type PlantAssistant,
   type TenantContext,
 } from '../src/index';
 import { processNextAiJob } from '../src/ai/worker';
-import { assignTenantPlan, changePlatformSwitch, grantAiCredits } from '../src/platform';
-import { createTestShop, itemInput, type TestShop } from '../src/testing';
+import { assignTenantPlan, changePlatformSwitch } from '../src/platform';
+import { createTestShop, itemInput } from '../src/testing';
 import { auditRows, createPanelAdmin, panelContext } from './support/platform';
 
 /**
@@ -66,11 +34,10 @@ import { auditRows, createPanelAdmin, panelContext } from './support/platform';
  *
  *  - Immagini in pausa: niente richieste nuove (`ai_paused`, anche «Genera un'altra versione»), ma le
  *    immagini già fatte o in corso si mostrano senza crediti; i lavori in coda aspettano la ripresa.
- *  - Assistente in pausa: niente consulte nuove (`assistant_paused`), crediti invariati.
+ *  - L'interruttore dell'assistente delle piante non c'è più (ADR-104).
  */
 
 const db = getDb();
-const TZ = 'America/Mexico_City';
 const STAMP = Date.now().toString(36);
 
 async function resetSwitches(): Promise<void> {
@@ -96,7 +63,6 @@ afterEach(async () => {
 afterAll(async () => {
   await resetSwitches();
   setAiProvider(undefined);
-  setPlantAssistant(undefined);
   setObjectStorage(null);
   await disconnectDb();
 });
@@ -105,7 +71,6 @@ describe('gli interruttori', () => {
   it('nessuna riga = tutto in funzione; il cambio va nel registro, una volta sola', async () => {
     expect(await getPlatformSwitchesForPanel(ctx)).toEqual({
       aiImagesPaused: false,
-      plantAssistantPaused: false,
       updatedAt: null,
     });
     await expect(
@@ -123,7 +88,6 @@ describe('gli interruttori', () => {
     );
     expect(await getPlatformSwitchesForPanel(ctx)).toMatchObject({
       aiImagesPaused: true,
-      plantAssistantPaused: false,
       updatedAt: expect.any(Date),
     });
     expect((await getPlatformOverview(ctx)).switches.aiImagesPaused).toBe(true);
@@ -138,7 +102,7 @@ describe('gli interruttori', () => {
     await expect(
       changePlatformSwitch({
         operatorEmail: (await createTestUser(db)).email,
-        switchName: 'PLANT_ASSISTANT',
+        switchName: 'AI_IMAGES',
         paused: true,
       }),
     ).rejects.toMatchObject({ reason: 'platform_admin_required' });
@@ -157,21 +121,14 @@ describe('gli interruttori', () => {
 
   it('la fioreria vede le pause, staff compreso; il permesso si controlla per primo', async () => {
     const shop = await createTestShop('Florería Ve Pausas');
-    expect(await getPlatformPauses(shop.staff)).toEqual({
-      aiImagesPaused: false,
-      plantAssistantPaused: false,
-    });
+    expect(await getPlatformPauses(shop.staff)).toEqual({ aiImagesPaused: false });
     await setPlatformSwitch(ctx, { switchName: 'AI_IMAGES', paused: 'true' });
-    expect(await getPlatformPauses(shop.owner)).toEqual({
-      aiImagesPaused: true,
-      plantAssistantPaused: false,
-    });
-    await setPlatformSwitch(ctx, { switchName: 'PLANT_ASSISTANT', paused: 'true' });
-    await setPlatformSwitch(ctx, { switchName: 'AI_IMAGES', paused: 'false' });
-    expect(await getPlatformPauses(shop.staff)).toEqual({
-      aiImagesPaused: false,
-      plantAssistantPaused: true,
-    });
+    expect(await getPlatformPauses(shop.owner)).toEqual({ aiImagesPaused: true });
+    expect(await getPlatformPauses(shop.staff)).toEqual({ aiImagesPaused: true });
+    // L'interruttore dell'assistente delle piante non c'è più (ADR-104).
+    await expect(
+      setPlatformSwitch(ctx, { switchName: 'PLANT_ASSISTANT', paused: 'true' }),
+    ).rejects.toMatchObject({ fieldErrors: { switchName: 'invalid_option' } });
     // Un ruolo senza `tenant:read` non arriva alla lettura.
     await expect(
       getPlatformPauses({ ...shop.staff, role: 'NONE' } as unknown as TenantContext),
@@ -260,226 +217,5 @@ describe('la pausa delle immagini con l’IA', () => {
     expect((await getBouquetPreview(shop.owner, waiting.id)).preview?.status).toBe('SUCCEEDED');
     expect((await requestBouquetPreview(shop.owner, fresh.id)).status).toBe('QUEUED');
     setAiProvider(undefined);
-  });
-});
-
-// -----------------------------------------------------------------------------
-// Asistente de plantas
-// -----------------------------------------------------------------------------
-
-const USAGE = { inputTokens: 1_000, outputTokens: 100, cacheCreationTokens: 0, cacheReadTokens: 0 };
-
-class FakeAssistant implements PlantAssistant {
-  readonly id = 'anthropic' as const;
-  readonly simulated = false;
-  calls = 0;
-
-  constructor(readonly model: AssistantModel) {}
-
-  #result<T>(value: T): AssistantCallResult<T> {
-    return {
-      outcome: 'ok',
-      value,
-      usage: USAGE,
-      costMicros: 150,
-      servedModel: this.model,
-      stopReason: 'end_turn',
-      errorCode: null,
-      durationMs: 5,
-    };
-  }
-
-  async recognize() {
-    this.calls += 1;
-    const recognition: AssistantRecognitionOutput = {
-      photoUsable: true,
-      candidates: [{ slug: 'telefono', likelihood: 'high' }],
-      notInList: false,
-      condition: 'Hojas sanas.',
-      looksUnhealthy: false,
-    };
-    return this.#result(recognition);
-  }
-
-  async answer() {
-    this.calls += 1;
-    const answer: AssistantAnswerOutput = {
-      answer: 'Riega menos.',
-      steps: ['Toca la tierra antes de regar.'],
-      unsure: false,
-      askFlorist: false,
-    };
-    return this.#result(answer);
-  }
-}
-
-async function careContractWithPerson(
-  shop: TestShop,
-): Promise<{ readonly subscriptionId: string; readonly person: BuyerContext }> {
-  const ctx: TenantContext = shop.owner;
-  await updatePrimaryLocation(ctx, {
-    addressLine1: 'Av. Madero 1',
-    city: 'Aguascalientes',
-    region: 'AGU',
-    postalCode: '20000',
-    deliveryRadiusKm: '15',
-    placeId: `ChIJ_switches_${ctx.tenantSlug}`,
-    latitude: '21.8818',
-    longitude: '-102.2916',
-  });
-  await updateCareSettings(ctx, {
-    visitFee: '450',
-    careFeeSmall: '10',
-    careFeeMedium: '20',
-    careFeeLarge: '40',
-    frequencies: ['WEEKLY'],
-    maxDistanceKm: '',
-    minNoticeHours: '24',
-    missedVisitPolicy: 'COUNTS',
-    deadPlantPolicy: 'QUOTE',
-    paymentDueDays: '10',
-    termsText: '',
-  });
-  const start = addDays(todayInTimeZone(TZ), 2);
-  const slot = await createCareSlot(ctx, {
-    weekday: String(dayOfWeek(start)),
-    start: '09:00',
-    end: '10:00',
-    capacity: '3',
-  });
-  const customer = await createCustomer(ctx, {
-    type: 'COMPANY',
-    displayName: `Oficinas Pausa ${STAMP}`,
-    legalName: null,
-    taxId: null,
-    email: null,
-    phone: '+524495550188',
-    notes: null,
-    preferences: null,
-    restrictions: null,
-    tags: [],
-    acquisitionChannel: null,
-    marketingConsent: false,
-  });
-  const place = await addCustomerAddress(ctx, customer.id, {
-    label: 'Oficina',
-    recipientName: '',
-    recipientPhone: '',
-    addressLine1: 'Av. Universidad 300',
-    addressLine2: '',
-    neighborhood: 'Centro',
-    city: 'Aguascalientes',
-    region: 'AGU',
-    postalCode: '20000',
-    deliveryNotes: '',
-    placeId: `ChIJ_switches_office_${STAMP}`,
-    latitude: '21.9',
-    longitude: '-102.2916',
-  });
-  const settings = await getCareSettings(ctx);
-  const contract = await createCareContract(ctx, customer.id, {
-    customerAddressId: place.id,
-    frequency: 'WEEKLY',
-    slotIds: [slot.id],
-    startDate: toIsoDate(start),
-    seats: '',
-    serviceIds: settings.services
-      .filter((service) => service.presetKey === 'watering')
-      .map((service) => service.id),
-    contactName: 'Recepción',
-    contactPhone: '',
-    accessNotes: '',
-    notes: '',
-    outOfRangeConfirmed: '',
-  });
-  await addCarePlant(ctx, contract.id, {
-    name: 'Potos de recepción',
-    quantity: '1',
-    size: 'MEDIUM',
-    location: 'Junto a la ventana',
-  });
-  await confirmCareContract(ctx, contract.id);
-
-  const deps: CarePortalDeps = {
-    mailer: new MemoryMailer(),
-    appUrl: 'https://gardelia.example.test',
-    secret: 'a'.repeat(48),
-  };
-  const user = await createTestUser(db);
-  const invite = await inviteCarePortal(
-    ctx,
-    contract.id,
-    { email: user.email, scope: 'CONTRACT', canSeeMoney: 'on' },
-    deps,
-  );
-  const person: BuyerContext = { userId: user.id, country: 'MX' };
-  await acceptCarePortalInvite({
-    secret: deps.secret,
-    token: invite.url.split('/').pop() ?? '',
-    buyer: person,
-    userEmail: user.email,
-  });
-  return { subscriptionId: contract.id, person };
-}
-
-async function jpeg(): Promise<Uint8Array> {
-  return new Uint8Array(
-    await sharp({ create: { width: 800, height: 600, channels: 3, background: '#3f6b4f' } })
-      .jpeg()
-      .toBuffer(),
-  );
-}
-
-describe('la pausa dell’Asistente de plantas', () => {
-  it('niente consulte nuove né risposte, crediti invariati; alla ripresa tutto come prima', async () => {
-    const main = new FakeAssistant('claude-opus-5-5');
-    const care = new FakeAssistant('claude-haiku-5-5');
-    setPlantAssistant({ main, care });
-    const shop = await createTestShop('Florería Pausa Asistente');
-    const { subscriptionId, person } = await careContractWithPerson(shop);
-    await grantAiCredits({
-      operatorEmail: admin.email,
-      tenantSlug: shop.tenant.slug,
-      units: 5,
-      feature: 'PLANT_ASSISTANT',
-    });
-    await giveAssistantCredits(shop.owner, subscriptionId, { credits: '3' });
-    const opened = await startMyAssistantCase(
-      person,
-      subscriptionId,
-      { locale: 'es-MX' },
-      await jpeg(),
-    );
-    const question = { kind: 'CARE', question: '¿Cada cuánto la riego?', speciesSlug: 'telefono' };
-    const before = await getMyAssistant(person, subscriptionId, 'es-MX');
-    expect(before).toMatchObject({ paused: false, credits: { remaining: 3 } });
-    const callsBefore = main.calls + care.calls;
-
-    await setPlatformSwitch(ctx, { switchName: 'PLANT_ASSISTANT', paused: 'on' });
-    expect(await getMyAssistant(person, subscriptionId, 'es-MX')).toMatchObject({
-      paused: true,
-      credits: { allocated: 3, used: 0, remaining: 3 },
-    });
-    await expect(
-      startMyAssistantCase(person, subscriptionId, { locale: 'es-MX' }, await jpeg()),
-    ).rejects.toMatchObject({ reason: 'assistant_paused' });
-    await expect(
-      answerMyAssistantCase(person, subscriptionId, opened.id, 'es-MX', question),
-    ).rejects.toMatchObject({ reason: 'assistant_paused' });
-    // Nessuna chiamata al modello, nessuna riserva, nessun credito usato.
-    expect(main.calls + care.calls).toBe(callsBefore);
-    const holds = await withSystemContext(db, { reason: 'test: riserve' }, (tx) =>
-      tx.assistantCreditHold.count({ where: { subscriptionId } }),
-    );
-    expect(holds).toBe(0);
-    expect((await getMyAssistant(person, subscriptionId, 'es-MX')).credits.remaining).toBe(3);
-
-    await setPlatformSwitch(ctx, { switchName: 'PLANT_ASSISTANT', paused: '' });
-    await answerMyAssistantCase(person, subscriptionId, opened.id, 'es-MX', question);
-    expect(await getMyAssistant(person, subscriptionId, 'es-MX')).toMatchObject({
-      paused: false,
-      credits: { used: 1, remaining: 2 },
-    });
-    setPlantAssistant(undefined);
   });
 });

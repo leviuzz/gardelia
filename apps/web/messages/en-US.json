@@ -899,9 +899,7 @@
         "accepted": "Done: we let the shop know.",
         "declined": "We told the shop it doesn't work for you.",
         "datesTotal": "{count, plural, one {# date} other {# dates}}: {amount} in total",
-        "dates": "Dates",
-        "assistant": "Plant assistant",
-        "assistantSeen": "{count, plural, one {# question} other {# questions}} a month for {amount}"
+        "dates": "Dates"
       }
     },
     "dates": {
@@ -1578,8 +1576,6 @@
       "requestMessagesLink": "See the requests",
       "carePriceDeclined": "{count, plural, one {# customer said no to the new price} other {# customers said no to the new price}}",
       "carePriceDeclinedLink": "See contracts",
-      "careAssistantPacks": "{count, plural, one {# customer is requesting plant assistant questions} other {# customers are requesting plant assistant questions}}",
-      "careAssistantPacksLink": "See contracts",
       "reviewsToAnswer": "{count, plural, one {# review to answer} other {# reviews to answer}}",
       "reviewsToAnswerLink": "Answer",
       "subscriptionChangeDeclined": "{count, plural, one {# customer said no to a subscription change} other {# customers said no to a subscription change}}",
@@ -1681,8 +1677,7 @@
       "preview_requested": "{actor} requested an AI preview"
     },
     "ai_credits": {
-      "granted": "{units} extra previews were added",
-      "assistant_granted": "{units} plant assistant credits were added"
+      "granted": "{units} extra previews were added"
     },
     "promo": {
       "redeemed": "{actor} marked a discount as used",
@@ -1756,8 +1751,6 @@
       "repriced": "{actor} updated the price of {number}",
       "discarded": "{actor} discarded the draft {number}",
       "dates_added": "{actor} added dates to {number}",
-      "assistant_enabled": "{actor} turned on the plant assistant for {number}",
-      "assistant_disabled": "{actor} removed the plant assistant from {number}",
       "delivery_created": "{actor} created the subscription {number}",
       "delivery_skipped": "{actor} skipped a delivery of subscription {number}",
       "delivery_skip_undone": "{actor} restored a delivery of subscription {number}",
@@ -3830,7 +3823,7 @@
       },
       "floralCare": {
         "title": "Floral Care and «Flowers every week»",
-        "body": "Plant care contracts with their visits and your customers’ subscriptions with each week’s order. The Plant assistant uses credits."
+        "body": "Plant care contracts with their visits and your customers’ subscriptions with each week’s order."
       },
       "storefrontDesigner": {
         "title": "«Design your bouquet» for your customers",
@@ -5173,14 +5166,7 @@
       "portal_access_granted": "{actor} accepted the invitation to Mi Floral Care",
       "portal_access_revoked": "{actor} removed access to Mi Floral Care",
       "visit_moved_by_customer": "{actor} changed the date of a visit of {number} from Mi Floral Care",
-      "message_photo_removed": "{actor} removed the photo of a message on {number}",
-      "assistant_credits_given": "{actor} gave {count, plural, one {# plant assistant credit} other {# plant assistant credits}} to {number}",
-      "assistant_offer_updated": "{actor} changed the plant assistant offer for customers",
-      "assistant_monthly_given": "{actor} gave {count, plural, one {# question} other {# questions}} of the month from the plant assistant to {number}",
-      "assistant_pack_requested": "{actor} requested {count, plural, one {# plant assistant question} other {# plant assistant questions}} for {number}",
-      "assistant_pack_approved": "{actor} approved {count, plural, one {# plant assistant question} other {# plant assistant questions}} for {number}",
-      "assistant_pack_declined": "{actor} declined the questions requested for {number}",
-      "assistant_pack_cancelled": "{actor} cancelled the questions requested for {number}"
+      "message_photo_removed": "{actor} removed the photo of a message on {number}"
     },
     "notice": {
       "label": "Yes, I let the customer know"
@@ -5404,7 +5390,6 @@
       "date_after_end": "That date is after the contract's last day.",
       "custom_no_slots": "With hand-picked dates each date has its own time slot.",
       "booking_date_unavailable": "One of the dates has no place left: pick another.",
-      "booking_assistant_unavailable": "The shop no longer offers the Plant assistant: remove it to send your booking.",
       "pause_past": "The pause starts today or later.",
       "pause_too_far": "The pause starts within the next 12 months.",
       "pause_after_end": "The contract has already ended by that day.",
@@ -5478,7 +5463,6 @@
       "no_dates": "The draft has no dates: add some.",
       "draft_date_past": "One of the draft's dates has passed: change it before confirming.",
       "contract_not_custom": "This contract isn't on hand-picked dates.",
-      "booking_assistant_unavailable": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
       "booking_proposal_declined": "The customer didn't accept your proposal: propose another slot or decline the booking.",
       "pause_exists": "This contract already has a pause: resume it or cancel that pause before adding another.",
       "pause_none": "This contract has no current or scheduled pause.",
@@ -5528,8 +5512,6 @@
       "priceDeclined": "No to the new price",
       "priceDeclinedFilter": "Contracts whose customer said no to the new price.",
       "priceDeclinedClear": "See all",
-      "packRequested": "Requests questions",
-      "packRequestedFilter": "Contracts whose customer requested plant assistant questions: approve or decline them in each contract.",
       "pauseRunning": "Paused",
       "pauseScheduled": "Pause scheduled"
     },
@@ -5599,10 +5581,7 @@
       "useCustomerContactHint": "Contact and phone from the chosen address or, if it has none, from the customer. Turn it off to type them yourself.",
       "noCustomerPhone": "The customer has no saved phone: type it here.",
       "datesTitle": "Visit dates",
-      "datesHint": "Pick each date with its time slot, up to {count}. Places aren't held in the draft: they're checked when you confirm.",
-      "assistant": "Plant assistant",
-      "assistantHint": "{count, plural, one {# question} other {# questions}} a month for {amount}, from Mi Floral Care. The first month's arrive when you confirm the contract.",
-      "assistantGone": "This draft had the Plant assistant, but you no longer offer it: save it without it or offer it again in Settings → Floral Care."
+      "datesHint": "Pick each date with its time slot, up to {count}. Places aren't held in the draft: they're checked when you confirm."
     },
     "plants": {
       "title": "{count, plural, =0 {Plants} one {Plants (#)} other {Plants (#)}}",
@@ -6140,10 +6119,7 @@
         "CREDIT_CARRIED_OUT": "Credit carried to the next charge",
         "CREDIT_CARRIED_OUT_TO": "Credit carried to charge {number}",
         "ADJUSTMENT": "Adjustment",
-        "ADJUSTMENT_WITH": "Adjustment: {reason}",
-        "ASSISTANT_MONTH": "Plant assistant · {month}",
-        "ASSISTANT_PACK": "Plant assistant question pack",
-        "ASSISTANT_PACK_COUNT": "Pack of {count, plural, one {# plant assistant question} other {# plant assistant questions}}"
+        "ADJUSTMENT_WITH": "Adjustment: {reason}"
       },
       "creditReasons": {
         "TO_RESCHEDULE": "to reschedule",
@@ -6496,91 +6472,6 @@
         "next": "Next",
         "emptyTitle": "No messages",
         "photoOnly": "Sent a photo"
-      }
-    },
-    "assistant": {
-      "settings": {
-        "title": "Plant assistant for your customers",
-        "description": "Your Floral Care customers ask the AI how to care for their plants between visits, from Mi Floral Care. You give them questions as part of your service, at the price you choose.",
-        "rule": "1 credit = 1 answer for your customer. Analyzing the photo is free, and so is an answer that fails.",
-        "purchased": "Bought",
-        "allocated": "Given to your services",
-        "remaining": "Available",
-        "howTo": "Give credits from each service's page. Those your customer doesn't use come back to you when the service ends.",
-        "buy": "Buy credits on WhatsApp",
-        "buyText": "Hi, I'd like to buy plant assistant credits for {shop}.",
-        "noContact": "To buy credits, write to Gardelia.",
-        "notAvailable": "The assistant isn't active on Gardelia yet: we'll let you know when it is."
-      },
-      "card": {
-        "title": "Plant assistant",
-        "description": "Your customer asks the AI about their plants from Mi Floral Care. You see how many questions they use, not what they ask.",
-        "given": "Given",
-        "used": "Used",
-        "remaining": "Left",
-        "lastUsed": "Last question: {date}",
-        "returned": "{count, plural, one {# credit} other {# credits}} came back to your shop when the service ended.",
-        "noAccess": "No one from this customer uses Mi Floral Care yet: invite them so they can use the questions.",
-        "credits": "Credits",
-        "give": "Give credits",
-        "done": "Credits given.",
-        "shopRemaining": "{count, plural, =0 {You have no credits available.} one {You have # credit available.} other {You have # credits available.}}",
-        "buyHint": "Buy credits in Settings → Floral Care.",
-        "onlyManagers": "Only the owner or a manager can give credits.",
-        "closed": "The service isn't active: it no longer receives credits.",
-        "offer": "{count, plural, one {# question} other {# questions}} a month for {amount}",
-        "pack": "Extra pack: {count, plural, one {# question} other {# questions}} for {amount}",
-        "monthlyMissing": "This month's questions didn't arrive: you don't have enough credits. Buy more in Settings → Floral Care and they'll arrive on their own within a day.",
-        "kinds": "Of those given: {monthly} monthly, {packs} from packs, {gifts} as gifts."
-      },
-      "offer": {
-        "title": "Your offer for your customers",
-        "description": "What your Floral Care customers get and what you charge. Questions come out of your credits; you set the price.",
-        "offered": "I offer the assistant in my contracts",
-        "offeredHint": "It shows up in «New contract» and in bookings from your store. Changing it doesn't affect contracts already confirmed.",
-        "monthlyCredits": "Questions included each month",
-        "monthlyCreditsHint": "From 1 to 100. Unused ones stay while the contract is active.",
-        "monthlyFee": "Monthly price ({currency})",
-        "monthlyFeeHint": "It goes on each month's charge. Leave it empty or at 0 if it's included in your service.",
-        "packCredits": "Pack: how many questions",
-        "packHint": "Optional, with its price: your customer requests it from Mi Floral Care, you approve it and the cost goes on their next charge.",
-        "packPrice": "Pack price ({currency})",
-        "note": "Each question uses 1 credit from your balance, which you buy from Gardelia. You set the price for your customers.",
-        "save": "Save offer",
-        "saved": "Offer saved.",
-        "removed": "You no longer offer the assistant in new contracts.",
-        "monthlyMissing": "{count, plural, one {# contract didn't get} other {# contracts didn't get}} this month's questions: you don't have enough credits. Buy more and they'll arrive on their own within a day.",
-        "summary": "Your offer: {count, plural, one {# question} other {# questions}} a month for {amount}."
-      },
-      "toggle": {
-        "enable": "Turn on the assistant",
-        "disable": "Remove the assistant",
-        "enableTitle": "Turn on the Plant assistant for this contract?",
-        "disableTitle": "Remove the Plant assistant from this contract?",
-        "enableSubmit": "Turn on",
-        "disableSubmit": "Remove",
-        "enableBody": "The contract takes your current offer: {count, plural, one {# question} other {# questions}} a month for {amount}. This month's arrive now, in full, and the price goes on their next charge.",
-        "disableBody": "From next month they no longer get questions or pay for the assistant. They can use the questions they have left until the contract ends.",
-        "enabled": "Assistant turned on.",
-        "disabled": "Assistant removed from the contract."
-      },
-      "pack": {
-        "summary": "{count, plural, one {# question} other {# questions}} for {amount}",
-        "pending": "{name} requested {summary} on {date}.",
-        "someone": "The customer",
-        "onlyManagers": "Only the owner or a manager can approve it.",
-        "approve": "Approve",
-        "approveTitle": "Approve the questions?",
-        "approveBody": "You give them {summary}: the questions come out of your credits and the price goes on their next charge.",
-        "approveSubmit": "Approve",
-        "decline": "Decline",
-        "declineTitle": "Decline the questions?",
-        "declineBody": "Your customer will see you didn't approve them, with the reason if you write one.",
-        "reason": "Reason (optional)",
-        "reasonHint": "Your customer reads it in Mi Floral Care; it isn't in the email.",
-        "declineSubmit": "Decline",
-        "approved": "Questions approved: the price goes on their next charge.",
-        "declined": "You declined the questions."
       }
     },
     "setup": {
@@ -7113,102 +7004,27 @@
     "minutes": "{minutes} min",
     "hoursMinutes": "{hours} h {minutes} min"
   },
-  "assistant": {
-    "title": "Plant assistant",
-    "subtitle": "Take a photo of your plant and ask how to care for it or what's wrong. The answer is short, with the steps to follow.",
-    "simulated": "Simulation (development environment): these are test answers, not written by AI.",
-    "unavailable": "The plant assistant isn't available right now.",
-    "aiNotice": "AI-generated answer: check it before acting.",
-    "new": {
-      "title": "New question",
-      "plant": "Which plant is it?",
-      "plantNone": "Another one or I don't know",
-      "photo": "Plant photo",
-      "choosePhoto": "Take or choose a photo",
-      "changePhoto": "Change photo",
-      "previewAlt": "Preview of the chosen photo",
-      "tip": "In daylight, with the leaves in view and, if there's a problem, the damaged part.",
-      "submit": "Analyze photo",
-      "analyzing": "Analyzing the photo… this takes a few seconds.",
-      "photoRequired": "Choose a photo.",
-      "networkError": "Couldn't send. Check your connection and try again.",
-      "recentTitle": "Your questions",
-      "recentEmpty": "You haven't asked any questions yet.",
-      "answers": "{count, plural, =0 {No answer} one {# answer} other {# answers}}",
-      "unknownSpecies": "Unidentified plant",
-      "free": "Analyzing the photo doesn't use a question: each answer uses 1."
-    },
-    "case": {
-      "title": "Question from {date}",
-      "photoAlt": "Photo of the plant in question",
-      "openPhoto": "See the full photo",
-      "photoDeleted": "The photo has been deleted (30 days after the contract ended).",
-      "unusable": "The plant isn't clear in the photo. Take another one with more light, closer up.",
-      "retakePhoto": "Take another photo",
-      "condition": "What the photo shows",
-      "notInList": "It may not be on our list: choose “Other” or “I don't know”.",
-      "full": "You've asked all {count} questions for this photo. For another one, take a new photo."
-    },
-    "ask": {
-      "speciesLegend": "Is it one of these?",
-      "speciesLegendAgain": "Plant",
-      "fromRecord": "From the plant record",
-      "other": "Other",
-      "otherSelect": "Which one?",
-      "otherPlaceholder": "Choose the plant…",
-      "unknown": "I don't know",
-      "question": "Your question",
-      "questionAgain": "Another question",
-      "remaining": "{count, plural, one {# question} other {# questions}} left for this photo.",
-      "submit": "Ask",
-      "thinking": "Preparing the answer… this takes a few seconds.",
-      "answered": "Answer ready.",
-      "likelihood": {
-        "high": "Very likely",
-        "medium": "Likely",
-        "low": "Possible"
-      },
-      "otherRequired": "Choose the plant from the list.",
-      "kindLegend": "What would you like to know?",
-      "kind": {
-        "CARE": "How to care for it",
-        "PROBLEM": "It has a problem"
-      },
-      "kindHint": {
-        "CARE": "Watering, light, where to put it.",
-        "PROBLEM": "Yellow leaves, spots, pests…"
-      },
-      "placeholderCare": "E.g.: how often should I water it, and where does it get the best light?",
-      "placeholderProblem": "E.g.: its leaves are yellow with dry tips. What should I do?",
-      "cost": "Uses 1 question. If the assistant can't answer, it doesn't count."
-    },
-    "answer": {
-      "question": "Question",
-      "species": "Plant: {name}",
-      "speciesUnknown": "Plant: unidentified",
-      "steps": "Steps",
-      "unsure": "The assistant isn't sure: send the question to your flower shop.",
-      "careTitle": "Care according to Gardelia",
+  "plantCare": {
+    "title": "Care according to Gardelia",
+    "labels": {
       "light": "Light",
       "watering": "Watering",
       "humidity": "Humidity"
     },
-    "care": {
-      "light": {
-        "LOW": "Tolerates low light; grows best in bright indirect light",
-        "MEDIUM": "Bright indirect light",
-        "HIGH": "Direct sun for part of the day"
-      },
-      "watering": {
-        "LITTLE": "Little water: let the soil dry out completely",
-        "DRY_BETWEEN": "When the top few centimeters of soil are dry",
-        "SLIGHTLY_MOIST": "Soil slightly moist, never soggy"
-      },
-      "humidity": {
-        "LOW": "Low: tolerates dry air",
-        "MEDIUM": "Medium",
-        "HIGH": "High: likes humid air"
-      }
+    "light": {
+      "LOW": "Tolerates low light; grows best in bright indirect light",
+      "MEDIUM": "Bright indirect light",
+      "HIGH": "Direct sun for part of the day"
+    },
+    "watering": {
+      "LITTLE": "Little water: let the soil dry out completely",
+      "DRY_BETWEEN": "When the top few centimeters of soil are dry",
+      "SLIGHTLY_MOIST": "Soil slightly moist, never soggy"
+    },
+    "humidity": {
+      "LOW": "Low: tolerates dry air",
+      "MEDIUM": "Medium",
+      "HIGH": "High: likes humid air"
     },
     "toxicity": {
       "TOXIC": "Toxic to dogs and cats if they chew or eat it.",
@@ -7218,68 +7034,7 @@
       "sourceASPCA": "Source: the ASPCA list of toxic and non-toxic plants.",
       "noSource": "Not yet confirmed.",
       "unreviewed": "Not yet checked by a specialist."
-    },
-    "conflict": {
-      "unavailable": "The plant assistant isn't available right now.",
-      "daily_limit": "This service has reached today's question limit. Try again tomorrow.",
-      "budget_reached": "The assistant has reached its limit for this month. Try again next month.",
-      "photo_unusable": "The plant isn't clear in that photo: take another one.",
-      "case_full": "You've asked all the questions for this photo. Take a new photo.",
-      "failed": "The assistant couldn't answer, and it didn't count as a question. Try again.",
-      "no_credits": "You have no questions left: ask your flower shop for more.",
-      "shop_credits": "You don't have enough credits: buy more in Settings → Floral Care.",
-      "contract_closed": "The service isn't active: questions can't be used or given.",
-      "nothing_to_send": "Ask a question first.",
-      "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care.",
-      "pack_unavailable": "Your shop doesn't offer question packs for this service.",
-      "pack_pending": "You already requested questions: your shop is reviewing it.",
-      "pack_not_pending": "This request was already answered or cancelled.",
-      "paused": "The plant assistant is paused for now: try again later."
-    },
-    "credits": "{count, plural, =0 {You have no questions left} one {You have # question left} other {You have # questions left}}",
-    "creditsHint": "Each answer uses 1 question. Analyzing the photo doesn't count, and neither does an answer that fails.",
-    "answersLimit": "This service has reached today's limit ({limit} answers). Try again tomorrow.",
-    "photosLimit": "This service has reached today's photo limit ({limit}). Try again tomorrow.",
-    "closed": "The service has ended: you can see your questions, but you can't ask new ones.",
-    "noCredits": "You have no questions left. Ask {shop} for more.",
-    "none": "{shop} hasn't given you any assistant questions yet.",
-    "sectionDescription": "Ask how to care for your plants or what's wrong with them, between visits.",
-    "seeAll": "See my questions",
-    "share": {
-      "title": "Want {shop} to see it?",
-      "description": "We'll send them the photo, your questions and the answers in Messages.",
-      "action": "Send to the flower shop",
-      "sent": "Sent to your flower shop: you'll see it in Messages.",
-      "already": "You had already sent it."
-    },
-    "more": {
-      "action": "Ask for more questions",
-      "sent": "We asked your flower shop for more questions.",
-      "already": "You already asked today.",
-      "first": "Ask for questions"
-    },
-    "simulatedBadge": "Simulation",
-    "validation": {
-      "pack_price": "The pack needs a price above 0.",
-      "not_offered": "You no longer offer the Plant assistant: remove it from the contract or offer it again in Settings → Floral Care."
-    },
-    "monthly": "Every month you get {count, plural, one {# question} other {# questions}}.",
-    "monthlyFee": "Every month you get {count, plural, one {# question} other {# questions}} for {amount}.",
-    "pack": {
-      "summary": "{count, plural, one {# question} other {# questions}} for {amount}",
-      "offer": "Need more questions? Your shop offers {summary}.",
-      "open": "Request questions",
-      "title": "Request more questions",
-      "body": "You're requesting {summary}. Your shop reviews it: if it approves, the questions arrive in Mi Floral Care and the cost goes on your next charge.",
-      "notRefunded": "Purchased questions aren't refunded when the contract ends: the ones you don't use go back to your shop.",
-      "submit": "Request questions",
-      "sent": "You requested the questions from your shop.",
-      "pending": "You requested {count, plural, one {# question} other {# questions}} on {date}: your shop is reviewing it.",
-      "approved": "Your shop approved your {count, plural, one {# question} other {# questions}}: the cost goes on your next charge.",
-      "declined": "Your shop didn't approve the {count, plural, one {# question} other {# questions}} you requested.",
-      "reason": "Reason: {reason}"
-    },
-    "paused": "The assistant is paused for now: try again later. Your consultations and credits don’t change."
+    }
   },
   "occasions": {
     "BIRTHDAY": "Birthday",
@@ -7560,11 +7315,7 @@
         "removeLabel": "Remove {date}",
         "month": "{month}: {count, plural, one {# visit} other {# visits}}"
       },
-      "dateUnavailable": "One of your dates has no place left: remove it and pick another.",
-      "assistant": "Plant assistant",
-      "assistantHint": "Ask the AI about your plants between visits: {count, plural, one {# question} other {# questions}} a month for {amount}.",
-      "assistantPrice": "+ {amount} a month for the Plant assistant ({count, plural, one {# question} other {# questions}})",
-      "assistantUnavailable": "The shop no longer offers the Plant assistant: remove it to send your booking."
+      "dateUnavailable": "One of your dates has no place left: remove it and pick another."
     },
     "howItWorksWeekly": "How it works: you choose the day and time and {shop} sends you a quote with the price per delivery. Once you accept it, your order is created every week on its own. You pay the florist directly for each delivery, and you can skip a week or cancel from your account.",
     "windowPickDay": "Choose the day first.",
@@ -7722,9 +7473,6 @@
       "proposeDates": "Propose other dates",
       "proposeDatesTitle": "Propose other dates",
       "proposeDatesBody": "Pick dates with a place left, each with its time slot. The customer accepts them or not from their account.",
-      "assistant": "Plant assistant",
-      "assistantSeen": "{count, plural, one {# question} other {# questions}} a month for {amount}, as the customer saw it",
-      "assistantGone": "The customer chose the Plant assistant, but you no longer offer it: propose the slot so they see today's terms, or offer it again in Settings → Floral Care.",
       "proposalDeclinedNext": "Propose another slot or decline the booking."
     },
     "subscription": {
@@ -7906,32 +7654,26 @@
       "title": "Switches",
       "subtitle": "They apply to every shop, right away.",
       "names": {
-        "AI_IMAGES": "AI images",
-        "PLANT_ASSISTANT": "Plant assistant"
+        "AI_IMAGES": "AI images"
       },
       "describe": {
-        "AI_IMAGES": "Designer previews and catalog photo cutouts.",
-        "PLANT_ASSISTANT": "Floral Care customers' consultations."
+        "AI_IMAGES": "Designer previews and catalog photo cutouts."
       },
       "on": "Running",
       "paused": "Paused",
       "pause": "Pause",
       "resume": "Resume",
       "pauseTitle": {
-        "AI_IMAGES": "Pause AI images?",
-        "PLANT_ASSISTANT": "Pause the plant assistant?"
+        "AI_IMAGES": "Pause AI images?"
       },
       "resumeTitle": {
-        "AI_IMAGES": "Resume AI images?",
-        "PLANT_ASSISTANT": "Resume the plant assistant?"
+        "AI_IMAGES": "Resume AI images?"
       },
       "pauseSummary": {
-        "AI_IMAGES": "No shop can ask for new images. Images already made or in progress stay; queued jobs (photo cutouts too) wait for the resume and no credit is used.",
-        "PLANT_ASSISTANT": "Customers can’t open new consultations or ask questions. Credits, monthly questions, packs and “Send to the flower shop” don’t change."
+        "AI_IMAGES": "No shop can ask for new images. Images already made or in progress stay; queued jobs (photo cutouts too) wait for the resume and no credit is used."
       },
       "resumeSummary": {
-        "AI_IMAGES": "Shops can ask for images again and queued jobs start.",
-        "PLANT_ASSISTANT": "Customers can consult again with the credits they had."
+        "AI_IMAGES": "Shops can ask for images again and queued jobs start."
       },
       "updatedAt": "Last change: {date}",
       "pausedToast": "{name}: paused",
@@ -8035,13 +7777,11 @@
         "confirm": "Add credits",
         "featureLabel": "Credits for",
         "features": {
-          "BOUQUET_PREVIEW": "AI images",
-          "PLANT_ASSISTANT": "Plant assistant"
+          "BOUQUET_PREVIEW": "AI images"
         },
         "unitsLabel": "How many",
         "granted": {
-          "BOUQUET_PREVIEW": "{count, plural, one {Added # AI image} other {Added # AI images}}",
-          "PLANT_ASSISTANT": "{count, plural, one {Added # plant assistant question} other {Added # plant assistant questions}}"
+          "BOUQUET_PREVIEW": "{count, plural, one {Added # AI image} other {Added # AI images}}"
         },
         "cardTitle": "Credits",
         "included": "Included this month",
@@ -8049,10 +7789,7 @@
         "extraGranted": "Extra bought",
         "extraUsed": "Extra used",
         "remaining": "Left",
-        "period": "Current month",
-        "purchased": "Bought",
-        "allocated": "Given to contracts",
-        "available": "Still to give"
+        "period": "Current month"
       },
       "suspend": {
         "action": "Suspend the shop",
@@ -8241,8 +7978,7 @@
           "assigned": "Plan assigned"
         },
         "ai_credits": {
-          "granted": "AI image credits added",
-          "assistant_granted": "Plant assistant credits added"
+          "granted": "AI image credits added"
         },
         "member": {
           "added_by_platform": "Person added to the team"

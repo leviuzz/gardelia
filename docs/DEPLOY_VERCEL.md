@@ -264,16 +264,15 @@ variabili da sistemare.
     - Poi menu della persona → «Pannello della piattaforma» (c'è anche in cima alla scelta della
       fioreria). Ogni modifica chiede il codice a 6 cifre dell'app; 5 codici sbagliati in 15 minuti
       bloccano le modifiche per 15 minuti.
-    - Le schede: «Panoramica» (fiorerie, spesa dell'IA del mese, interruttori «Immagini con l'IA» e
-      «Assistente delle piante»), «Fiorerie» («Cambia piano», «Aggiungi crediti», «Sospendi la
-      fioreria», «Riattiva»), «Persone» («Cerca per email»: «Conferma l'email», «Aggiungi a una
-      fioreria», «Azzera la verifica in due passaggi», «Sospendi», «Riattiva»), «Opinioni»
-      («Nascondi» o «Tieni») e «Registro».
+    - Le schede: «Panoramica» (fiorerie, spesa dell'IA del mese, interruttore «Immagini con
+      l'IA»), «Fiorerie» («Cambia piano», «Aggiungi crediti», «Sospendi la fioreria», «Riattiva»),
+      «Persone» («Cerca per email»: «Conferma l'email», «Aggiungi a una fioreria», «Azzera la
+      verifica in due passaggi», «Sospendi», «Riattiva»), «Opinioni» («Nascondi» o «Tieni») e
+      «Registro».
     - GitHub resta come riserva, con le operazioni nuove: `suspend-shop` e `reactivate-shop`
       (indirizzo della fioreria, e per sospendere la nota), `suspend-person` e `reactivate-person`
-      (email della persona, e per sospendere la nota), `pause-ai-images`, `resume-ai-images`,
-      `pause-assistant`, `resume-assistant`. Dalla riserva i titolari di una fioreria sospesa non
-      ricevono l'email: i log sono pubblici.
+      (email della persona, e per sospendere la nota), `pause-ai-images`, `resume-ai-images`. Dalla
+      riserva i titolari di una fioreria sospesa non ricevono l'email: i log sono pubblici.
     - Se perdi il telefono e i codici di riserva: `reset-two-factor` da GitHub sulla tua email,
       poi riattiva la verifica con il telefono nuovo.
 

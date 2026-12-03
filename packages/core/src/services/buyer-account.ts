@@ -522,16 +522,6 @@ export interface BuyerDataExport {
       readonly text: string;
       readonly withPhoto: boolean;
     }[];
-    /** Le consultas della persona all'Asistente de plantas (ADR-085, blocco 6b). */
-    readonly assistant: readonly {
-      readonly shop: string;
-      readonly contract: string;
-      readonly askedAt: string;
-      /** CARE = come curarla, PROBLEM = un problema. */
-      readonly kind: string;
-      readonly question: string;
-      readonly answer: string;
-    }[];
     /** M6-2a: le risposte della persona ai prezzi nuovi delle fiorerie. */
     readonly priceAnswers: readonly {
       readonly shop: string;
@@ -539,19 +529,6 @@ export interface BuyerDataExport {
       readonly answeredAt: string;
       /** ACCEPTED o DECLINED. */
       readonly answer: string;
-      readonly reason: string | null;
-    }[];
-    /** M6-3b: i pacchetti di consultas chiesti dalla persona, con la risposta della fioreria. */
-    readonly assistantPacks: readonly {
-      readonly shop: string;
-      readonly contract: string;
-      readonly requestedAt: string;
-      readonly credits: number;
-      readonly priceMinor: number;
-      readonly currency: string;
-      /** PENDING, APPROVED, DECLINED o CANCELLED. */
-      readonly status: string;
-      readonly decidedAt: string | null;
       readonly reason: string | null;
     }[];
   };
@@ -567,14 +544,12 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
       orders,
       careAccesses,
       careMessages,
-      assistantAnswers,
       orderMessages,
       orderChangeAnswers,
       orderPaymentProofs,
       serviceRequests,
       serviceRequestMessages,
       carePriceAnswers,
-      assistantPacks,
       specialDates,
       occasionShops,
       shopConsents,
@@ -629,16 +604,6 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           has_photo: boolean;
         }[]
       >`SELECT * FROM app_buyer_care_messages()`,
-      tx.$queryRaw<
-        {
-          shop_name: string;
-          contract_number: number;
-          created_at: Date;
-          kind: string;
-          question: string;
-          answer: string;
-        }[]
-      >`SELECT * FROM app_buyer_assistant_answers()`,
       tx.$queryRaw<
         {
           shop_name: string;
@@ -712,20 +677,6 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           decline_reason: string | null;
         }[]
       >`SELECT * FROM app_buyer_care_price_answers()`,
-      // M6-3b: i pacchetti dell'Asistente de plantas chiesti dalla persona.
-      tx.$queryRaw<
-        {
-          shop_name: string;
-          contract_number: number;
-          created_at: Date;
-          credits: number;
-          price_minor: number;
-          currency: string;
-          status: string;
-          decided_at: Date | null;
-          decline_reason: string | null;
-        }[]
-      >`SELECT * FROM app_buyer_assistant_requests()`,
       // M8-1: le date speciali con i promemoria; la fioreria con la funzione (RLS su "Tenant").
       tx.buyerOccasion.findMany({
         where: { userId: ctx.userId },
@@ -973,30 +924,11 @@ export async function exportBuyerData(ctx: BuyerContext): Promise<BuyerDataExpor
           text: row.body,
           withPhoto: row.has_photo,
         })),
-        assistant: assistantAnswers.map((row) => ({
-          shop: row.shop_name,
-          contract: formatSubscriptionNumber(row.contract_number),
-          askedAt: row.created_at.toISOString(),
-          kind: row.kind,
-          question: row.question,
-          answer: row.answer,
-        })),
         priceAnswers: carePriceAnswers.map((row) => ({
           shop: row.shop_name,
           contract: formatSubscriptionNumber(row.contract_number),
           answeredAt: row.answered_at.toISOString(),
           answer: row.answer,
-          reason: row.decline_reason,
-        })),
-        assistantPacks: assistantPacks.map((row) => ({
-          shop: row.shop_name,
-          contract: formatSubscriptionNumber(row.contract_number),
-          requestedAt: row.created_at.toISOString(),
-          credits: row.credits,
-          priceMinor: row.price_minor,
-          currency: row.currency.trim(),
-          status: row.status,
-          decidedAt: row.decided_at ? row.decided_at.toISOString() : null,
           reason: row.decline_reason,
         })),
       },

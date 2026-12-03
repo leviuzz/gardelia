@@ -94,11 +94,7 @@ import {
   type LockedServiceRequest,
 } from './service-request-thread-internals';
 import type { BuyerAddressDto, BuyerContext } from './services/buyer-account';
-import {
-  bookingAssistantData,
-  bookingPriceData,
-  evaluateCareBookingTx,
-} from './services/care-booking-internals';
+import { bookingPriceData, evaluateCareBookingTx } from './services/care-booking-internals';
 import { serviceNeedsReadiness, serviceReadinessTx } from './services/storefront-services';
 import { nextTenantCounter, partsToDate } from './services/quote-internals';
 
@@ -397,9 +393,6 @@ function throwCareBookingProblem(problem: string | null): void {
       throw new ValidationError({ customDates: problem });
     case 'care_booking_terms_required':
       throw new ValidationError({ termsAccepted: problem });
-    // M6-3: l'assistente scelto che la fioreria non offre più (o è spento).
-    case 'care_booking_assistant_unavailable':
-      throw new ValidationError({ assistant: problem });
     case 'care_out_of_range':
       throw new ConflictError('care_out_of_range');
     default:
@@ -574,7 +567,6 @@ export async function submitServiceRequest(
             customDates: input.frequency === 'CUSTOM' ? input.customDates : [],
             startDate: input.startDate ?? null,
             termsAccepted: input.termsAccepted,
-            assistant: input.assistant,
           },
           destination: bookingDestination(place),
         });
@@ -651,8 +643,6 @@ export async function submitServiceRequest(
             startDate: partsToDate(booking.startDate),
             currency: tenant.currency,
             ...bookingPriceData(quote),
-            // M6-3: l'assistente scelto con l'offerta vista (domande al mese e canone).
-            ...bookingAssistantData(input.assistant, booking.evaluation.assistantOffer),
             termsText: terms === '' ? null : terms,
             termsAcceptedAt: terms === '' ? null : new Date(),
           },

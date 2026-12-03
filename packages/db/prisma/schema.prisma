@@ -79,12 +79,6 @@ model User {
   serviceRequestMessages      ServiceRequestMessage[]      @relation("ServiceRequestMessageAuthor")
   serviceRequestBuyerReads    ServiceRequestBuyerRead[]    @relation("ServiceRequestBuyerReadUser")
   orderBuyerReads             OrderBuyerRead[]             @relation("OrderBuyerReadUser")
-  assistantCases              AssistantCase[]              @relation("AssistantCaseAskedBy")
-  assistantAnswers            AssistantAnswer[]            @relation("AssistantAnswerAskedBy")
-  assistantCreditAllocations  AssistantCreditAllocation[]  @relation("AssistantCreditGivenBy")
-  assistantCreditRequests     AssistantCreditRequest[]     @relation("AssistantCreditRequestedBy")
-  assistantCreditDecisions    AssistantCreditRequest[]     @relation("AssistantCreditDecidedBy")
-  assistantCreditHolds        AssistantCreditHold[]
   carePriceChangesSent        CarePriceChange[]            @relation("CarePriceChangeSentBy")
   carePriceChangesAnswered    CarePriceChange[]            @relation("CarePriceChangeAnsweredBy")
   carePriceChangesHandled     CarePriceChange[]            @relation("CarePriceChangeHandledBy")
@@ -436,12 +430,6 @@ model Tenant {
   serviceRequestNotices       ServiceRequestNotice[]
   careBookingRequests         CareBookingRequest[]
   carePriceChanges            CarePriceChange[]
-  assistantCases              AssistantCase[]
-  assistantAnswers            AssistantAnswer[]
-  assistantCalls              AssistantCall[]
-  assistantCreditAllocations  AssistantCreditAllocation[]
-  assistantCreditHolds        AssistantCreditHold[]
-  assistantCreditRequests     AssistantCreditRequest[]
   /// M8-1: date di chi compra nate da un ordine in questa fioreria (dati della persona, non suoi).
   buyerOccasions              BuyerOccasion[]               @relation("BuyerOccasionShop")
   /// M7-1 «Fiori ogni settimana»: il piano della settimana dei preventivi, le voci e i salti degli
@@ -635,9 +623,8 @@ model CanonicalFlower {
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  catalogItems     CatalogItem[]
-  carePlants       CarePlant[]
-  assistantAnswers AssistantAnswer[]
+  catalogItems CatalogItem[]
+  carePlants   CarePlant[]
 }
 
 enum CatalogItemType {
@@ -1455,9 +1442,6 @@ enum AiFeature {
   ROOM_PREVIEW
   /// Scontorno delle foto del catalogo (ADR-033): costo della piattaforma, non consuma crediti.
   PHOTO_CUTOUT
-  /// Crediti dell'Asistente de plantas comprati dalla fioreria (ADR-085): 1 credito = 1 risposta
-  /// per un suo cliente. Solo crediti concessi, nessun job.
-  PLANT_ASSISTANT
 }
 
 enum AiJobStatus {
@@ -1584,12 +1568,10 @@ model SaasPlan {
 /// riga = niente in pausa. La legge chiunque, la scrive solo la piattaforma (come SaasPlan); chi
 /// l'ha cambiata sta nel registro (`platform.switch_changed`), non qui.
 model PlatformSettings {
-  id                   Int      @id @default(1) @db.SmallInt
+  id             Int      @id @default(1) @db.SmallInt
   /// Immagini con l'IA in pausa: nessuna richiesta nuova, i lavori in coda aspettano.
-  aiImagesPaused       Boolean  @default(false)
-  /// Asistente de plantas in pausa: nessuna consulta nuova.
-  plantAssistantPaused Boolean  @default(false)
-  updatedAt            DateTime @updatedAt
+  aiImagesPaused Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
 }
 
 /// Abbonamento corrente della fioreria: il merchant lo legge, solo la piattaforma lo scrive.
@@ -2337,52 +2319,48 @@ model ServiceRequest {
 /// contratto (`subscriptionId`) e la richiesta si chiude. Chi compra la legge e risponde solo dalla
 /// guardia della richiesta.
 model CareBookingRequest {
-  id                       String        @id @default(uuid(7)) @db.Uuid
-  tenantId                 String        @db.Uuid
-  requestId                String        @db.Uuid
-  plantsSmall              Int           @default(0)
-  plantsMedium             Int           @default(0)
-  plantsLarge              Int           @default(0)
-  frequency                CareFrequency
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  tenantId              String        @db.Uuid
+  requestId             String        @db.Uuid
+  plantsSmall           Int           @default(0)
+  plantsMedium          Int           @default(0)
+  plantsLarge           Int           @default(0)
+  frequency             CareFrequency
   /// Le fasce scelte (1 per le mensili, 1–3 in giorni diversi per la settimanale; con le date
   /// scelte a mano la fascia di ogni data, nello stesso ordine): si ricontrollano quando la
   /// fioreria accetta (una fascia archiviata non va).
-  slotIds                  String[]      @db.Uuid
+  slotIds               String[]      @db.Uuid
   /// M6-2b: le date scelte a mano (in ordine, una per giorno, fino a 12); vuoto per le altre
   /// frequenze (CHECK nel SQL).
-  customDates              DateTime[]    @default([]) @db.Date
+  customDates           DateTime[]    @default([]) @db.Date
   /// Il primo giorno; con le date scelte a mano la prima data.
-  startDate                DateTime      @db.Date
-  currency                 String        @db.Char(3)
+  startDate             DateTime      @db.Date
+  currency              String        @db.Char(3)
   /// Il prezzo visto, per visita e al mese (unità minime): visita, cura, traslado. Al mese è
   /// vuoto con le date scelte a mano (si mostra il totale delle date).
-  visitFeeMinor            Int
-  careMinor                Int
-  travelSurchargeMinor     Int
-  perVisitMinor            Int
-  monthMinMinor            Int?
-  monthMaxMinor            Int?
+  visitFeeMinor         Int
+  careMinor             Int
+  travelSurchargeMinor  Int
+  perVisitMinor         Int
+  monthMinMinor         Int?
+  monthMaxMinor         Int?
   /// La distanza misurata (null = sconosciuta: il traslado lo conferma la fioreria).
-  distanceMeters           Int?
+  distanceMeters        Int?
   /// I termini di Floral Care della fioreria accettati, con la data (null se non ne aveva).
-  termsText                String?
-  termsAcceptedAt          DateTime?
-  /// M6-3: l'Asistente de plantas scelto prenotando, con l'offerta vista (domande al mese e canone).
-  assistant                Boolean       @default(false)
-  assistantMonthlyCredits  Int?
-  assistantMonthlyFeeMinor Int?
+  termsText             String?
+  termsAcceptedAt       DateTime?
   /// La proposta di un'altra fascia: il giro (0 = nessuna), il messaggio, la risposta.
-  proposalRound            Int           @default(0)
-  proposalMessage          String?
-  proposedAt               DateTime?
+  proposalRound         Int           @default(0)
+  proposalMessage       String?
+  proposedAt            DateTime?
   /// ACCEPTED | DECLINED (CHECK nel SQL).
-  proposalAnswer           String?
-  proposalAnsweredAt       DateTime?
-  proposalDeclineReason    String?
+  proposalAnswer        String?
+  proposalAnsweredAt    DateTime?
+  proposalDeclineReason String?
   /// Il contratto nato dalla prenotazione.
-  subscriptionId           String?       @db.Uuid
-  createdAt                DateTime      @default(now())
-  updatedAt                DateTime      @updatedAt
+  subscriptionId        String?       @db.Uuid
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   request      ServiceRequest        @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
@@ -2984,8 +2962,6 @@ enum CareChargeLineKind {
   CREDIT_CARRIED_IN
   CREDIT_CARRIED_OUT
   ADJUSTMENT
-  /// M6-3: il canone dell'Asistente de plantas di un mese o un pacchetto di domande.
-  ASSISTANT
 }
 
 /// Perché una visita cobrada torna come credito.
@@ -3019,31 +2995,25 @@ enum CarePaymentStatus {
 /// Offerta di Floral Care della fioreria: una riga per fioreria, creata la prima volta che la
 /// salva. I prezzi sono in unità minime nella valuta della fioreria.
 model CareSettings {
-  tenantId                 String                @id @db.Uuid
-  visitFeeMinor            Int
-  careFeeSmallMinor        Int                   @default(0)
-  careFeeMediumMinor       Int                   @default(0)
-  careFeeLargeMinor        Int                   @default(0)
-  frequencies              CareFrequency[]
+  tenantId           String                @id @db.Uuid
+  visitFeeMinor      Int
+  careFeeSmallMinor  Int                   @default(0)
+  careFeeMediumMinor Int                   @default(0)
+  careFeeLargeMinor  Int                   @default(0)
+  frequencies        CareFrequency[]
   /// Raggio in km dal negozio; NULL = senza limite.
-  maxDistanceKm            Int?
-  minNoticeHours           Int                   @default(24)
-  missedVisitPolicy        CareMissedVisitPolicy @default(COUNTS)
-  deadPlantPolicy          CareDeadPlantPolicy   @default(QUOTE)
+  maxDistanceKm      Int?
+  minNoticeHours     Int                   @default(24)
+  missedVisitPolicy  CareMissedVisitPolicy @default(COUNTS)
+  deadPlantPolicy    CareDeadPlantPolicy   @default(QUOTE)
   /// "Días para pagar" un cargo (ADR-082), da 1 a 90.
-  paymentDueDays           Int                   @default(10)
+  paymentDueDays     Int                   @default(10)
   /// Cancelación del cliente (ADR-082): si paga con meno di queste ore di preavviso; 0 = mai.
-  lateCancelHours          Int                   @default(12)
+  lateCancelHours    Int                   @default(12)
   /// Termini della fioreria, scritti da lei (Gardelia non inventa condizioni).
-  termsText                String?
-  /// M6-3: l'offerta dell'Asistente de plantas ai clienti (domande comprese ogni mese, canone,
-  /// pacchetto). 0 domande = non offerto; vale per i contratti nuovi.
-  assistantMonthlyCredits  Int                   @default(0)
-  assistantMonthlyFeeMinor Int                   @default(0)
-  assistantPackCredits     Int?
-  assistantPackPriceMinor  Int?
-  createdAt                DateTime              @default(now())
-  updatedAt                DateTime              @updatedAt
+  termsText          String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
@@ -3162,13 +3132,6 @@ model CustomerSubscription {
   lateCancelHours          Int?
   /// Ore di preavviso per cambiare la data dal portale, copiate alla conferma (ADR-084).
   minNoticeHours           Int?
-  /// M6-3: l'Asistente de plantas nel contratto, con l'offerta copiata dalle Impostazioni (nella
-  /// bozza e alla conferma, o con «Attiva l'assistente»): domande ogni mese, canone, pacchetto.
-  assistantEnabled         Boolean                    @default(false)
-  assistantMonthlyCredits  Int                        @default(0)
-  assistantMonthlyFeeMinor Int                        @default(0)
-  assistantPackCredits     Int?
-  assistantPackPriceMinor  Int?
   acquisitionSource        AcquisitionSource          @default(MERCHANT_DIRECT)
   /// M7-1 «Fiori ogni settimana» (tipo DELIVERY, ADR-095): il preventivo accettato da cui nasce e
   /// la richiesta della vetrina (senza richiesta è un cliente del banco). Uno per preventivo e uno
@@ -3229,11 +3192,6 @@ model CustomerSubscription {
   portalAccess    CarePortalAccess[]
   messages        CareMessage[]
   portalReads     CarePortalRead[]
-  assistantCases  AssistantCase[]
-
-  assistantCreditAllocations AssistantCreditAllocation[]
-  assistantCreditHolds       AssistantCreditHold[]
-  assistantCreditRequests    AssistantCreditRequest[]
 
   @@unique([tenantId, id])
   /// Per le FK dei cargos: il cargo è dello stesso cliente del contratto.
@@ -3494,17 +3452,14 @@ model CarePlant {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
-  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription   CustomerSubscription   @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
-  species        CanonicalFlower?       @relation(fields: [canonicalFlowerId], references: [id], onDelete: Restrict)
-  visitResults   CareVisitPlantResult[]
-  photos         CarePhoto[]
-  followUps      CareFollowUp[]
-  assistantCases AssistantCase[]
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription CustomerSubscription   @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
+  species      CanonicalFlower?       @relation(fields: [canonicalFlowerId], references: [id], onDelete: Restrict)
+  visitResults CareVisitPlantResult[]
+  photos       CarePhoto[]
+  followUps    CareFollowUp[]
 
   @@unique([tenantId, id])
-  /// Per le consultas dell'Asistente (ADR-085): la pianta è del contratto del caso.
-  @@unique([tenantId, subscriptionId, id])
   @@index([tenantId, subscriptionId])
 }
 
@@ -3583,8 +3538,6 @@ model CareVisit {
   recoveries        CareVisit[]                @relation("CareVisitRecovery")
   /// Blocco 4 (ADR-083): i blocchi che l'hanno spostata o cancellata.
   blockChanges      CareBlockVisit[]
-  /// Consultas dell'Asistente fatte durante la visita (ADR-085).
-  assistantCases    AssistantCase[]
   /// NO ACTION: la cancellazione della fioreria porta via pause e visite nella stessa istruzione.
   pause             CustomerSubscriptionPause? @relation(fields: [tenantId, pauseId], references: [tenantId, id], onDelete: NoAction)
 
@@ -3834,44 +3787,40 @@ model CareCharge {
 /// puntano alla visita (e ne copiano il giorno), quella di un servizio "una sola vez" al risultato
 /// della visita e al servizio, con il nome copiato.
 model CareChargeLine {
-  id                    String             @id @default(uuid(7)) @db.Uuid
-  tenantId              String             @db.Uuid
-  chargeId              String             @db.Uuid
-  subscriptionId        String             @db.Uuid
+  id              String             @id @default(uuid(7)) @db.Uuid
+  tenantId        String             @db.Uuid
+  chargeId        String             @db.Uuid
+  subscriptionId  String             @db.Uuid
   /// Ordine delle righe nel cargo.
-  position              Int
-  kind                  CareChargeLineKind
-  visitId               String?            @db.Uuid
-  visitDate             DateTime?          @db.Date
-  serviceResultId       String?            @db.Uuid
-  serviceId             String?            @db.Uuid
+  position        Int
+  kind            CareChargeLineKind
+  visitId         String?            @db.Uuid
+  visitDate       DateTime?          @db.Date
+  serviceResultId String?            @db.Uuid
+  serviceId       String?            @db.Uuid
   /// CREDIT_CARRIED_IN: il cargo da cui viene il saldo a favore.
-  sourceChargeId        String?            @db.Uuid
+  sourceChargeId  String?            @db.Uuid
   /// ADJUSTMENT: l'ajuste che la riga porta nel cargo (una volta sola).
-  adjustmentId          String?            @db.Uuid
-  /// ASSISTANT: l'allocazione dei crediti (canone o pacchetto) che la riga porta nel cargo (M6-3).
-  assistantAllocationId String?            @db.Uuid
-  creditReason          CareCreditReason?
+  adjustmentId    String?            @db.Uuid
+  creditReason    CareCreditReason?
   /// Nome copiato del servizio "una sola vez" o motivo dell'ajuste.
-  label                 String?
-  quantity              Int                @default(1)
-  unitPriceMinor        Int
-  amountMinor           Int
-  createdAt             DateTime           @default(now())
+  label           String?
+  quantity        Int                @default(1)
+  unitPriceMinor  Int
+  amountMinor     Int
+  createdAt       DateTime           @default(now())
 
-  tenant              Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  charge              CareCharge                 @relation("CareChargeLines", fields: [tenantId, chargeId, subscriptionId], references: [tenantId, id, subscriptionId], onDelete: Restrict)
-  visit               CareVisit?                 @relation(fields: [tenantId, visitId], references: [tenantId, id], onDelete: Restrict)
-  serviceResult       CareVisitServiceResult?    @relation(fields: [tenantId, serviceResultId], references: [tenantId, id], onDelete: Restrict)
-  service             CareService?               @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
-  sourceCharge        CareCharge?                @relation("CareChargeLineSource", fields: [tenantId, sourceChargeId], references: [tenantId, id], onDelete: Restrict)
-  adjustment          CareChargeAdjustment?      @relation(fields: [tenantId, subscriptionId, adjustmentId], references: [tenantId, subscriptionId, id], onDelete: Restrict)
-  assistantAllocation AssistantCreditAllocation? @relation(fields: [tenantId, subscriptionId, assistantAllocationId], references: [tenantId, subscriptionId, id], onDelete: Restrict)
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  charge        CareCharge              @relation("CareChargeLines", fields: [tenantId, chargeId, subscriptionId], references: [tenantId, id, subscriptionId], onDelete: Restrict)
+  visit         CareVisit?              @relation(fields: [tenantId, visitId], references: [tenantId, id], onDelete: Restrict)
+  serviceResult CareVisitServiceResult? @relation(fields: [tenantId, serviceResultId], references: [tenantId, id], onDelete: Restrict)
+  service       CareService?            @relation(fields: [tenantId, serviceId], references: [tenantId, id], onDelete: Restrict)
+  sourceCharge  CareCharge?             @relation("CareChargeLineSource", fields: [tenantId, sourceChargeId], references: [tenantId, id], onDelete: Restrict)
+  adjustment    CareChargeAdjustment?   @relation(fields: [tenantId, subscriptionId, adjustmentId], references: [tenantId, subscriptionId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, chargeId, position])
   @@unique([tenantId, adjustmentId])
-  @@unique([tenantId, assistantAllocationId])
   /// Ogni emissione cerca le righe del contratto per tipo (servizi "una sola vez", saldi a favore).
   @@index([tenantId, subscriptionId, kind])
   @@index([tenantId, visitId])
@@ -4247,231 +4196,4 @@ model DailySummaryEmail {
 
   @@unique([tenantId, id])
   @@unique([tenantId, membershipId, day])
-}
-
-// -----------------------------------------------------------------------------
-// Floral Care, blocco 6 (ADR-085): Asistente de plantas
-// -----------------------------------------------------------------------------
-
-/// Da dove arriva la consulta: la squadra della fioreria o il cliente da Mi Floral Care (6b).
-enum AssistantChannel {
-  SHOP
-  PORTAL
-}
-
-enum AssistantCallKind {
-  RECOGNIZE
-  ANSWER
-}
-
-enum AssistantCallStatus {
-  SUCCEEDED
-  FAILED
-  REFUSED
-}
-
-/// Che cosa vuole sapere chi chiede: come curarla o che cosa le succede (sceglie il modello).
-enum AssistantQuestionKind {
-  CARE
-  PROBLEM
-}
-
-/// Movimento dei crediti di un contratto: dati dalla fioreria o tornati a fine contratto.
-enum AssistantCreditKind {
-  GIVE
-  RETURN_ENDED
-  /// M6-3: le domande comprese di un mese (dal saldo della fioreria, con il canone del contratto).
-  MONTHLY
-  /// M6-3: un pacchetto chiesto dal cliente e approvato dalla fioreria.
-  PACK
-}
-
-/// Un caso: una foto riconosciuta (fino a 3 specie della lista e ciò che si vede). Si scrive una
-/// volta, dopo il riconoscimento riuscito; le risposte sono righe a parte.
-model AssistantCase {
-  id             String           @id @default(uuid(7)) @db.Uuid
-  tenantId       String           @db.Uuid
-  customerId     String           @db.Uuid
-  subscriptionId String           @db.Uuid
-  plantId        String?          @db.Uuid
-  visitId        String?          @db.Uuid
-  channel        AssistantChannel
-  /// Chi ha chiesto; null se ha eliminato il conto.
-  askedByUserId  String?          @db.Uuid
-  photoUsable    Boolean
-  /// [{ slug, likelihood }], solo specie della lista, al massimo 3.
-  candidates     Json             @default("[]")
-  notInList      Boolean          @default(false)
-  /// Ciò che si vede nella foto, scritto dal modello (al massimo 300 caratteri).
-  condition      String           @default("")
-  /// La foto mostra segni di un problema: propone «Tiene un problema» (prompt v2).
-  looksUnhealthy Boolean          @default(false)
-  storageKey     String
-  thumbKey       String
-  /// File cancellati (fine del contratto + 30 giorni, come le foto delle visite): il testo resta.
-  photoDeletedAt DateTime?
-  createdAt      DateTime         @default(now())
-
-  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId, customerId], references: [tenantId, id, customerId], onDelete: Restrict)
-  plant        CarePlant?           @relation(fields: [tenantId, subscriptionId, plantId], references: [tenantId, subscriptionId, id], onDelete: Restrict)
-  visit        CareVisit?           @relation(fields: [tenantId, subscriptionId, visitId], references: [tenantId, subscriptionId, id], onDelete: Restrict)
-  askedBy      User?                @relation("AssistantCaseAskedBy", fields: [askedByUserId], references: [id], onDelete: SetNull)
-  answers      AssistantAnswer[]
-  calls        AssistantCall[]
-
-  @@unique([tenantId, id])
-  @@unique([tenantId, id, subscriptionId])
-  @@index([tenantId, subscriptionId, createdAt])
-  @@index([tenantId, createdAt])
-  @@index([askedByUserId])
-}
-
-/// Una consulta: la risposta a una domanda su un caso (una riga per risposta riuscita).
-model AssistantAnswer {
-  id             String                @id @default(uuid(7)) @db.Uuid
-  tenantId       String                @db.Uuid
-  caseId         String                @db.Uuid
-  subscriptionId String                @db.Uuid
-  channel        AssistantChannel
-  askedByUserId  String?               @db.Uuid
-  /// La specie confermata o corretta da chi chiede; null = «No sé».
-  speciesId      String?               @db.Uuid
-  /// Cura (risponde il modello leggero) o problema (il principale).
-  kind           AssistantQuestionKind @default(PROBLEM)
-  question       String
-  answer         String
-  /// Al massimo 5 passi brevi.
-  steps          Json                  @default("[]")
-  unsure         Boolean               @default(false)
-  askFlorist     Boolean               @default(false)
-  createdAt      DateTime              @default(now())
-
-  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  case    AssistantCase    @relation(fields: [tenantId, caseId, subscriptionId], references: [tenantId, id, subscriptionId], onDelete: Restrict)
-  species CanonicalFlower? @relation(fields: [speciesId], references: [id], onDelete: Restrict)
-  askedBy User?            @relation("AssistantAnswerAskedBy", fields: [askedByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([tenantId, id])
-  @@index([tenantId, caseId, createdAt])
-  @@index([tenantId, subscriptionId, createdAt])
-  @@index([tenantId, createdAt])
-  @@index([askedByUserId])
-}
-
-/// Ogni chiamata al modello, riuscita o no, con il costo vero dai token (budget e resoconti).
-model AssistantCall {
-  id                  String              @id @default(uuid(7)) @db.Uuid
-  tenantId            String              @db.Uuid
-  /// Null per un riconoscimento fallito (il caso non nasce).
-  caseId              String?             @db.Uuid
-  kind                AssistantCallKind
-  status              AssistantCallStatus
-  /// Il modello chiesto e quello che ha risposto (diverso con il fallback lato server).
-  model               String
-  servedModel         String?
-  promptVersion       String
-  inputTokens         Int                 @default(0)
-  outputTokens        Int                 @default(0)
-  cacheCreationTokens Int                 @default(0)
-  cacheReadTokens     Int                 @default(0)
-  costMicros          Int                 @default(0)
-  durationMs          Int                 @default(0)
-  stopReason          String?
-  errorCode           String?
-  createdAt           DateTime            @default(now())
-
-  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  case   AssistantCase? @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
-
-  @@unique([tenantId, id])
-  @@index([createdAt])
-  @@index([tenantId, createdAt])
-  @@index([tenantId, caseId])
-}
-
-/// Crediti dati a un contratto dalla fioreria (positivi) o tornati alla fioreria a fine contratto
-/// (negativi). Solo inserimenti: i saldi si calcolano (ADR-085).
-model AssistantCreditAllocation {
-  id              String              @id @default(uuid(7)) @db.Uuid
-  tenantId        String              @db.Uuid
-  subscriptionId  String              @db.Uuid
-  kind            AssistantCreditKind
-  credits         Int
-  /// M6-3 `MONTHLY`: il mese delle domande (il suo primo giorno, nell'ora della fioreria).
-  period          DateTime?           @db.Date
-  /// M6-3: quanto paga il cliente per questi crediti (canone o pacchetto); 0 per regali e resi.
-  priceMinor      Int                 @default(0)
-  /// Chi li ha dati; null per il ritorno automatico o se ha eliminato il conto.
-  createdByUserId String?             @db.Uuid
-  createdAt       DateTime            @default(now())
-
-  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription CustomerSubscription    @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
-  createdBy    User?                   @relation("AssistantCreditGivenBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  chargeLines  CareChargeLine[]
-  /// M6-3b `PACK`: la richiesta del cliente approvata con questi crediti.
-  request      AssistantCreditRequest?
-
-  @@unique([tenantId, id])
-  @@unique([tenantId, subscriptionId, id])
-  @@index([tenantId, subscriptionId, createdAt])
-  @@index([createdByUserId])
-}
-
-/// M6-3b: il cliente (chi vede i prezzi in Mi Floral Care) chiede il pacchetto dell'assistente del
-/// suo contratto; la fioreria lo approva (crediti `PACK` dal suo saldo, il prezzo nel prossimo
-/// addebito) o lo rifiuta. Una sola in attesa per contratto (indice parziale nel SQL). La scrive solo
-/// `app_portal_assistant_request`, con domande e prezzo letti dal contratto, mai dal browser.
-model AssistantCreditRequest {
-  id                String    @id @default(uuid(7)) @db.Uuid
-  tenantId          String    @db.Uuid
-  subscriptionId    String    @db.Uuid
-  /// Chi l'ha chiesta (persona del portale); null se ha eliminato il conto.
-  requestedByUserId String?   @db.Uuid
-  credits           Int
-  priceMinor        Int
-  /// PENDING | APPROVED | DECLINED | CANCELLED (CHECK nel SQL).
-  status            String    @default("PENDING")
-  /// Il motivo per il cliente, solo sui rifiutati.
-  declineReason     String?
-  decidedAt         DateTime?
-  /// Chi ha approvato, rifiutato o annullato; null per il lavoro o se ha eliminato il conto.
-  decidedByUserId   String?   @db.Uuid
-  /// APPROVED: i crediti `PACK` dati con l'approvazione.
-  allocationId      String?   @db.Uuid
-  submitKey         String    @unique @db.Uuid
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  tenant       Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription CustomerSubscription       @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Restrict)
-  requestedBy  User?                      @relation("AssistantCreditRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
-  decidedBy    User?                      @relation("AssistantCreditDecidedBy", fields: [decidedByUserId], references: [id], onDelete: SetNull)
-  allocation   AssistantCreditAllocation? @relation(fields: [tenantId, subscriptionId, allocationId], references: [tenantId, subscriptionId, id], onDelete: NoAction)
-
-  @@unique([tenantId, id])
-  @@unique([tenantId, subscriptionId, allocationId])
-  @@index([tenantId, subscriptionId, createdAt])
-  @@index([tenantId, status])
-  @@index([requestedByUserId])
-  @@index([decidedByUserId])
-}
-
-/// Un credito riservato prima di chiamare il modello per una domanda del cliente: si toglie con la
-/// risposta (che lo usa) o se la chiamata fallisce; scade da solo dopo 2 minuti.
-model AssistantCreditHold {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  tenantId       String   @db.Uuid
-  subscriptionId String   @db.Uuid
-  userId         String   @db.Uuid
-  createdAt      DateTime @default(now())
-  expiresAt      DateTime
-
-  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription CustomerSubscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
-  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, subscriptionId, expiresAt])
-  @@index([userId])
 }

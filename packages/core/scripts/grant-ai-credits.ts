@@ -1,9 +1,8 @@
 /**
- * CLI di piattaforma: sblocca crediti pagati alla piattaforma. Predefinito: anteprime AI extra;
- * con `--feature plant-assistant` le consultas dell'Asistente de plantas (ADR-085).
+ * CLI di piattaforma: sblocca crediti pagati alla piattaforma: le anteprime AI extra.
  *
  *   pnpm platform:grant-ai-credits --operator <email SUPER_ADMIN> --tenant <slug> \
- *     --units 50 [--feature bouquet-preview|plant-assistant] \
+ *     --units 50 [--feature bouquet-preview] \
  *     [--note "Paquete 50 · transferencia 2026-11-21"]
  *
  * Non inserire dati personali nella nota: finisce nel registro di audit.
@@ -17,11 +16,10 @@ import { grantAiCredits, type GrantableAiFeature } from '../src/platform';
 
 const USAGE = `Uso:
   pnpm platform:grant-ai-credits --operator <email> --tenant <slug> --units <1-10000>
-                                 [--feature bouquet-preview|plant-assistant] [--note "testo"]`;
+                                 [--feature bouquet-preview] [--note "testo"]`;
 
 const FEATURES: Record<string, GrantableAiFeature> = {
   'bouquet-preview': 'BOUQUET_PREVIEW',
-  'plant-assistant': 'PLANT_ASSISTANT',
 };
 
 async function main(): Promise<void> {
@@ -62,10 +60,8 @@ async function main(): Promise<void> {
     feature,
     note: values.note ?? null,
   });
-  const what =
-    result.feature === 'PLANT_ASSISTANT' ? "crediti dell'Asistente de plantas" : 'anteprime extra';
   console.info(
-    `Sbloccati ${result.units} ${what} per "${result.tenantSlug}" (totale concesso: ${result.totalGranted}).`,
+    `Sbloccati ${result.units} anteprime extra per "${result.tenantSlug}" (totale concesso: ${result.totalGranted}).`,
   );
 }
 

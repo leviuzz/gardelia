@@ -109,7 +109,7 @@ Studio sono diventati Gardelia Network e Gardelia Studio. La specifica li tiene 
 - **Blocco dei 15 minuti:** dopo 5 codici sbagliati in 15 minuti, dal pannello non si cambia più
   niente per 15 minuti, nemmeno con il codice giusto. Serve contro chi prova codici a caso.
 - **Interruttore:** un comando che accende o mette in pausa una funzione per tutte le fiorerie
-  insieme, da subito: per esempio le immagini con l'IA o l'Assistente delle piante.
+  insieme, da subito: per esempio le immagini con l'IA.
 - **Sospensione:** il blocco di una fioreria (la squadra non entra e i clienti non la vedono) o di
   una persona (non entra più). Si toglie con «Riattiva» e torna tutto com'era.
 - **Registro:** l'elenco di chi ha fatto cosa e quando: gli eventi di sicurezza e le operazioni
@@ -176,17 +176,17 @@ Le parole della lista delle cose da fare del founder (`docs/DA_FARE_FOUNDER.md`)
 - **I servizi su cui gira Gardelia:** **Vercel** pubblica il sito; **Neon** tiene il database;
   **Cloudflare** tiene il dominio `gardelia.co`, le email in arrivo e l'archivio **R2** delle foto e
   dei backup; **Resend** manda le email dell'app; **Google Cloud** serve per l'accesso con Google e
-  la ricerca degli indirizzi; la **Claude Console** di Anthropic dà le chiavi dell'Assistente delle
-  piante e mostra quanto costano le risposte (**Usage**). Sono tutti a nome tuo.
+  la ricerca degli indirizzi. Sono tutti a nome tuo. La **Claude Console** di Anthropic servirà di
+  nuovo con Gardelia Care (dopo il lancio): oggi l'app web non la usa.
 - **Verifica in due passaggi (2FA):** oltre alla password, il codice di 6 cifre dell'app di
   autenticazione del telefono. In Gardelia la chiedono il pannello della piattaforma e l'accesso di
   chi è titolare di una fioreria; nei servizi qui sopra la accendi tu. Così chi ruba una password da
   sola non entra.
 - **Variabile:** un valore che il sito legge quando parte, scritto su Vercel (Settings →
-  Environment Variables) e non nel codice: per esempio il budget dell'assistente o una chiave. Vale
+  Environment Variables) e non nel codice: per esempio il budget delle immagini o una chiave. Vale
   dal deploy dopo (**Redeploy**). **Sensitive** vuol dire che, una volta salvata, Vercel non la
   mostra più a nessuno.
-- **Chiave API e token:** password per i programmi: fanno usare a Gardelia un servizio (Claude, R2…)
+- **Chiave API e token:** password per i programmi: fanno usare a Gardelia un servizio (fal, R2…)
   a nome tuo, a volte per una cosa sola (per esempio un token che scrive solo nel contenitore dei
   backup). Si vedono una volta sola quando si creano e vanno solo nelle impostazioni (Vercel, GitHub
   o il modulo sicuro che ti apro io), mai in chat né nel codice.

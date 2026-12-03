@@ -75,7 +75,6 @@ export default async function EditCareContractPage({
         slots={options.slots}
         services={options.services}
         start={{ min: form.startMin, max: form.startMax }}
-        assistantOffer={form.assistantOffer}
         dates={{
           min: form.datesMin,
           max: form.datesMax,
@@ -105,7 +104,6 @@ export default async function EditCareContractPage({
           accessNotes: contract.accessNotes ?? '',
           notes: contract.notes ?? '',
           outOfRangeConfirmed: contract.outOfRange,
-          assistant: contract.assistantEnabled,
         }}
       />
     </div>

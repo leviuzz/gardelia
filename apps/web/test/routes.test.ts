@@ -116,14 +116,6 @@ describe('percorsi della fioreria (routes.ts)', () => {
     );
     expect(isAccountPath(accountRoutes.orders.detail('o1'))).toBe(true);
     expect(publicStoreRoutes('las-camelias').reorder).toBe('/f/las-camelias/pedido/repetir');
-    // Asistente de plantas del cliente (ADR-085, blocco 6b).
-    expect(accountRoutes.care.assistant('s1')).toBe('/cuenta/floral-care/s1/asistente');
-    expect(accountRoutes.care.assistant('s1', { caso: 'c/1' })).toBe(
-      '/cuenta/floral-care/s1/asistente?caso=c%2F1',
-    );
-    expect(accountRoutes.care.assistantPhoto('s1', 'c/1', { thumb: true })).toBe(
-      '/cuenta/floral-care/s1/asistente/foto/c%2F1?size=thumb',
-    );
     // M5: le richieste dei servizi della vetrina.
     expect(accountRoutes.requests.list).toBe('/cuenta#solicitudes');
     expect(accountRoutes.requests.detail('r/1', { enviada: true })).toBe(

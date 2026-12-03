@@ -1,9 +1,8 @@
 /**
  * Pacchetti di crediti (ADR-024): dopo il pagamento (fuori dall'app nel pilota) la piattaforma
  * sblocca X crediti a una fioreria. Dalla CLI (ADR-021) o dal pannello della piattaforma (ADR-099),
- * operatore SUPER_ADMIN, audit nel tenant. I crediti non scadono. Due tipi: anteprime AI extra
- * (predefinito) e consultas dell'Asistente de plantas che la fioreria dà ai suoi contratti
- * (ADR-085, blocco 6b).
+ * operatore SUPER_ADMIN, audit nel tenant. I crediti non scadono: sono le immagini con l'IA extra
+ * (i crediti dell'assistente delle piante sono usciti con ADR-104).
  */
 import { getDb, withSystemContext, type TransactionClient } from '@floral/db';
 import { AI_CREDIT_GRANT_LIMITS, AUDIT_ACTIONS, type PlatformCreditFeature } from '@floral/domain';
@@ -47,7 +46,7 @@ export function parseCreditGrant(
 ): CreditGrant {
   const units = input.units;
   const feature = input.feature ?? 'BOUQUET_PREVIEW';
-  if (feature !== 'BOUQUET_PREVIEW' && feature !== 'PLANT_ASSISTANT') {
+  if (feature !== 'BOUQUET_PREVIEW') {
     throw new ValidationError({ feature: 'invalid' });
   }
   if (
@@ -82,10 +81,7 @@ export async function grantAiCreditsTx(
   });
   await recordPlatformAuditTx(tx, actor, {
     tenantId: tenant.id,
-    action:
-      feature === 'PLANT_ASSISTANT'
-        ? AUDIT_ACTIONS.assistantCreditsGranted
-        : AUDIT_ACTIONS.aiCreditsGranted,
+    action: AUDIT_ACTIONS.aiCreditsGranted,
     entityType: 'AiCreditGrant',
     entityId: created.id,
     metadata: { units, feature, note },

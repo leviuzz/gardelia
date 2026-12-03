@@ -41,7 +41,6 @@ export function generateMetadata(): Promise<Metadata> {
 /** L'interruttore di ogni funzione: la colonna della panoramica. */
 const SWITCH_FIELD = {
   AI_IMAGES: 'aiImagesPaused',
-  PLANT_ASSISTANT: 'plantAssistantPaused',
 } as const satisfies Record<PlatformSwitch, string>;
 
 /**
@@ -206,11 +205,6 @@ export default async function PlatformOverviewPage() {
           </CardHeader>
           <CardContent className="grid gap-4">
             <SpendRow label={t('switches.names.AI_IMAGES')} spend={spend.images} locale={locale} />
-            <SpendRow
-              label={t('switches.names.PLANT_ASSISTANT')}
-              spend={spend.assistant}
-              locale={locale}
-            />
           </CardContent>
         </Card>
       </div>

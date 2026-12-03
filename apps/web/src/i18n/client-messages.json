@@ -1,9 +1,6 @@
 {
   "account": [
     "account",
-    "assistant.ask",
-    "assistant.new",
-    "assistant.pack",
     "auth",
     "care.notice",
     "common",
@@ -33,10 +30,6 @@
     "builder.preview",
     "builder.settings",
     "care.adjustments",
-    "care.assistant.card",
-    "care.assistant.offer",
-    "care.assistant.pack",
-    "care.assistant.toggle",
     "care.blocks",
     "care.cancelReasons",
     "care.collection",

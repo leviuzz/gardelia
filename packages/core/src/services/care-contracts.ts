@@ -17,8 +17,6 @@ import {
   AUDIT_ACTIONS,
   CARE_CHARGE_LIMITS,
   CARE_CUSTOM_LIMITS,
-  careAssistantOfferColumns,
-  type CareAssistantOffer,
   CARE_VISIT_HOLDING_STATUSES,
   CARE_PORTAL_LIMITS,
   CARE_LIMITS,
@@ -53,7 +51,6 @@ import {
   todayInTimeZone,
   toIsoDate,
   type CalendarDate,
-  type CareContractAssistantFilter,
   type CareContractPriceFilter,
   type CareCustomDate,
   type CareContractView,
@@ -126,11 +123,6 @@ import {
   type CarePriceChangeView,
 } from './care-price-internals';
 import { portalMoneyCountTx } from './care-message-internals';
-import {
-  cancelPendingAssistantPacksTx,
-  returnAssistantCreditsTx,
-} from './assistant-credits-internals';
-import { careAssistantOfferTx, grantAssistantMonthNow } from './plant-assistant';
 import { revokeContractPortalInvitesTx } from './care-portal-internals';
 import { dateToParts, nextTenantCounter } from './quote-internals';
 
@@ -300,8 +292,6 @@ export interface CareContractDetailDto {
   readonly dateMonths: readonly CareDateMonthDto[];
   /** M6-2b: «Aggiungi date» (contratto a date attivo, per chi può scrivere). */
   readonly canAddDates: boolean;
-  /** M6-3: l'Asistente de plantas nel contratto (con l'offerta copiata). */
-  readonly assistantEnabled: boolean;
   /** Le date ammesse da «Aggiungi date» e dal modulo: da oggi a 12 mesi (`AAAA-MM-GG`). */
   readonly datesMin: string;
   readonly datesMax: string;
@@ -331,8 +321,6 @@ export interface CareContractListItemDto {
   readonly overdue: boolean;
   /** Il cliente ha detto no al prezzo nuovo e la fioreria non l'ha ancora gestito (M6-2a). */
   readonly priceDeclined: boolean;
-  /** Il cliente ha chiesto un pacchetto dell'assistente, ancora da approvare (M6-3b). */
-  readonly packRequested: boolean;
   /** ADR-097: «In pausa» (già cominciata) o «Pausa in programma»; null senza pausa. */
   readonly pause: 'RUNNING' | 'SCHEDULED' | null;
 }
@@ -345,8 +333,6 @@ export interface CareContractListResult {
   readonly view: CareContractView;
   /** Il filtro «No al prezzo nuovo» (M6-2a), o null. */
   readonly price: CareContractPriceFilter | null;
-  /** Il filtro «Domande da approvare» (M6-3b), o null. */
-  readonly assistant: CareContractAssistantFilter | null;
   readonly counts: Readonly<Record<CareContractView, number>>;
   readonly canWrite: boolean;
 }
@@ -383,8 +369,6 @@ export interface CareContractFormDto {
   readonly datesLimit: number;
   readonly maxDistanceKm: number | null;
   readonly currency: string;
-  /** M6-3: l'offerta dell'assistente di oggi (null se non c'è o se l'assistente è spento). */
-  readonly assistantOffer: CareAssistantOffer | null;
 }
 
 const STATUSES_BY_VIEW: Readonly<Record<CareContractView, readonly CustomerSubscriptionStatus[]>> =
@@ -675,7 +659,7 @@ export async function getCareContractForm(
       select: { id: true, displayName: true, phone: true },
     });
     if (!customer) return null;
-    const [settings, addresses, slots, services, assistantOffer] = await Promise.all([
+    const [settings, addresses, slots, services] = await Promise.all([
       loadCareSettings(tx, ctx.tenantId),
       tx.customerAddress.findMany({
         where: { tenantId: ctx.tenantId, customerId: customer.id, status: 'ACTIVE' },
@@ -698,9 +682,8 @@ export async function getCareContractForm(
         where: { tenantId: ctx.tenantId, status: 'ACTIVE' },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       }),
-      careAssistantOfferTx(tx, ctx.tenantId),
     ]);
-    return { customer, settings, addresses, slots, services, assistantOffer };
+    return { customer, settings, addresses, slots, services };
   });
   if (!found) return notFound(ctx, 'Customer', customerId);
   const bounds = startBounds(today);
@@ -749,23 +732,7 @@ export async function getCareContractForm(
     datesLimit: CARE_CUSTOM_LIMITS.datesMax,
     maxDistanceKm: found.settings?.maxDistanceKm ?? null,
     currency: ctx.currency,
-    assistantOffer: found.assistantOffer,
   };
-}
-
-/**
- * M6-3: l'offerta da copiare nella bozza quando si sceglie l'assistente; senza offerta (o con
- * l'assistente spento) la casella non va.
- */
-async function draftAssistantOfferTx(
-  tx: TransactionClient,
-  tenantId: string,
-  chosen: boolean,
-): Promise<CareAssistantOffer | null> {
-  if (!chosen) return null;
-  const offer = await careAssistantOfferTx(tx, tenantId);
-  if (!offer) throw new ValidationError({ assistant: 'assistant_not_offered' });
-  return offer;
 }
 
 /** Nuova bozza dalla scheda del cliente. Il prezzo arriva alla conferma, dopo le piante. */
@@ -821,7 +788,6 @@ export async function createCareDraftTx(
     await resolveCustomDates(tx, ctx.tenantId, schedule.dates, todayInTimeZone(ctx.timezone));
   }
   const services = await resolveServices(tx, ctx.tenantId, input.serviceIds, new Set());
-  const assistant = await draftAssistantOfferTx(tx, ctx.tenantId, input.assistant);
   const number = await nextTenantCounter(tx, ctx.tenantId, 'subscription');
   const subscription = await tx.customerSubscription.create({
     data: {
@@ -841,8 +807,6 @@ export async function createCareDraftTx(
       contactPhone: input.contactPhone,
       accessNotes: input.accessNotes,
       notes: input.notes,
-      assistantEnabled: assistant !== null,
-      ...careAssistantOfferColumns(assistant),
       createdById: ctx.userId,
     },
   });
@@ -865,7 +829,6 @@ export async function createCareDraftTx(
       slots: slots.length,
       ...(schedule.dates.length > 0 ? { dates: schedule.dates.length } : {}),
       services: services.length,
-      ...(assistant ? { assistant: true } : {}),
     },
   });
   return subscription.id;
@@ -913,7 +876,6 @@ export async function updateCareContractDraft(
       input.serviceIds,
       new Set(linked.map((link) => link.serviceId)),
     );
-    const assistant = await draftAssistantOfferTx(tx, ctx.tenantId, input.assistant);
     await tx.customerSubscription.update({
       where: { id: subscription.id, tenantId: ctx.tenantId },
       data: {
@@ -927,8 +889,6 @@ export async function updateCareContractDraft(
         contactPhone: input.contactPhone,
         accessNotes: input.accessNotes,
         notes: input.notes,
-        assistantEnabled: assistant !== null,
-        ...careAssistantOfferColumns(assistant),
       },
     });
     await replaceSlotLinks(
@@ -951,7 +911,6 @@ export async function updateCareContractDraft(
         ...(schedule.dates.length > 0 ? { dates: schedule.dates.length } : {}),
         services: services.length,
         siteChanged: !sameSite,
-        assistant: assistant !== null,
       },
     });
     return true;
@@ -1267,8 +1226,6 @@ export async function confirmCareContract(
     return confirmCareDraftTx(tx, ctx, subscriptionId);
   });
   if (!result) return notFound(ctx, 'CustomerSubscription', subscriptionId);
-  // M6-3: le domande di questo mese, dopo il commit (lock della fioreria prima del contratto).
-  await grantAssistantMonthNow(ctx, subscriptionId);
   return result;
 }
 
@@ -1323,11 +1280,6 @@ export async function confirmCareDraftTx(
   if (pricing.travel.kind === 'out_of_range' && !subscription.outOfRange) {
     throw new ConflictError('care_out_of_range');
   }
-  // M6-3: l'assistente scelto prende l'offerta di adesso (come le regole); se non c'è più, si dice.
-  const assistant = subscription.assistantEnabled
-    ? await careAssistantOfferTx(tx, ctx.tenantId)
-    : null;
-  if (subscription.assistantEnabled && !assistant) throw new ConflictError('assistant_not_offered');
   await refreshServiceSnapshots(tx, ctx.tenantId, subscriptionId);
   // Il contratto a date parte dal giorno della conferma: l'addebito del mese conta le sue visite.
   const start = custom ? today : laterDate(requiredParts(subscription.startDate), today);
@@ -1354,7 +1306,6 @@ export async function confirmCareDraftTx(
       lateCancelHours: settings.lateCancelHours,
       // "Cambiar fecha" dalla pagina del cliente (ADR-084).
       minNoticeHours: settings.minNoticeHours,
-      ...(assistant ? careAssistantOfferColumns(assistant) : {}),
     },
   });
   const scope = memberScope(ctx);
@@ -1931,19 +1882,9 @@ export async function endCareContract(
         },
       });
     }
-    // Un contratto finito non si apre più con un invito (la pagina del cliente, ADR-084), e i
-    // crediti dell'assistente non usati tornano alla fioreria (ADR-085).
-    let returned = 0;
+    // Un contratto finito non si apre più con un invito (la pagina del cliente, ADR-084).
     if (endsNow) {
       await revokeContractPortalInvitesTx(tx, ctx.tenantId, subscription.id);
-      returned = await returnAssistantCreditsTx(tx, ctx.tenantId, subscription.id, ctx.userId);
-      // I pacchetti chiesti e non ancora decisi si annullano (M6-3b).
-      await cancelPendingAssistantPacksTx(
-        tx,
-        memberScope(ctx),
-        subscription.id,
-        formatSubscriptionNumber(subscription.number),
-      );
       // Un prezzo nuovo in attesa, o accettato e non ancora applicato, non vale più (M6-2a).
       await withdrawOpenPriceChangesTx(tx, memberScope(ctx), subscription);
     }
@@ -1957,7 +1898,6 @@ export async function endCareContract(
         ended: endsNow,
         cancelled,
         customerNotified: touched > 0,
-        ...(returned > 0 ? { assistantCreditsReturned: returned } : {}),
       },
     });
     return { cancelled, ended: endsNow };
@@ -2311,7 +2251,6 @@ export async function getCareContract(
       hasPermission(ctx, 'subscriptions:write') &&
       subscription.status === 'ACTIVE' &&
       subscription.frequency === 'CUSTOM',
-    assistantEnabled: subscription.assistantEnabled,
     datesMin: toIsoDate(datesBounds.min),
     datesMax: toIsoDate(datesBounds.max),
     pause: found.pause,
@@ -2329,7 +2268,6 @@ function listWhere(
   q: string,
   customerId: string | null,
   price: CareContractPriceFilter | null = null,
-  assistant: CareContractAssistantFilter | null = null,
 ): Prisma.CustomerSubscriptionWhereInput {
   const number = /^(?:sus-?)?0*(\d{1,9})$/i.exec(q)?.[1];
   return {
@@ -2339,9 +2277,6 @@ function listWhere(
     ...(customerId ? { customerId } : {}),
     ...(price === 'declined'
       ? { priceChanges: { some: { status: 'DECLINED', handledAt: null } } }
-      : {}),
-    ...(assistant === 'requested'
-      ? { assistantCreditRequests: { some: { status: 'PENDING' } } }
       : {}),
     ...(q
       ? {
@@ -2367,7 +2302,7 @@ async function toListItems(
   const ids = rows.map((row) => row.id);
   const today = todayInTimeZone(ctx.timezone);
   const activeIds = rows.filter((row) => row.status === 'ACTIVE').map((row) => row.id);
-  const [next, pending, plants, overdue, declined, packs, pauses] = await Promise.all([
+  const [next, pending, plants, overdue, declined, pauses] = await Promise.all([
     tx.careVisit.groupBy({
       by: ['subscriptionId'],
       where: {
@@ -2398,14 +2333,9 @@ async function toListItems(
       },
       select: { subscriptionId: true },
     }),
-    tx.assistantCreditRequest.findMany({
-      where: { tenantId: ctx.tenantId, subscriptionId: { in: ids }, status: 'PENDING' },
-      select: { subscriptionId: true },
-    }),
     currentPausesTx(tx, ctx.tenantId, activeIds, today),
   ]);
   const declinedIds = new Set(declined.map((row) => row.subscriptionId));
-  const packIds = new Set(packs.map((row) => row.subscriptionId));
   const nextBy = new Map(next.map((row) => [row.subscriptionId, isoOf(row._min.scheduledDate)]));
   const pendingBy = new Map(pending.map((row) => [row.subscriptionId, row._count._all]));
   const plantsBy = new Map(plants.map((row) => [row.subscriptionId, row._sum.quantity ?? 0]));
@@ -2424,7 +2354,6 @@ async function toListItems(
     plantCount: plantsBy.get(row.id) ?? 0,
     overdue: overdue.has(row.id),
     priceDeclined: declinedIds.has(row.id),
-    packRequested: packIds.has(row.id),
     pause: pauseState(pauses.get(row.id), today),
   }));
 }
@@ -2459,9 +2388,9 @@ export async function listCareContracts(
       draft: await count('draft'),
       closed: await count('closed'),
     };
-    const where = listWhere(ctx, filters.view, filters.q, null, filters.price, filters.assistant);
+    const where = listWhere(ctx, filters.view, filters.q, null, filters.price);
     const total =
-      filters.q || filters.price || filters.assistant
+      filters.q || filters.price
         ? await tx.customerSubscription.count({ where })
         : counts[filters.view];
     const pageCount = Math.max(1, Math.ceil(total / CARE_PAGE_SIZE));
@@ -2483,7 +2412,6 @@ export async function listCareContracts(
       pageCount,
       view: filters.view,
       price: filters.price,
-      assistant: filters.assistant,
       counts,
       canWrite: hasPermission(ctx, 'subscriptions:write'),
     };

@@ -17,9 +17,8 @@ export function platformWhatsappLink(text: string): string | null {
 }
 
 /**
- * Link WhatsApp della piattaforma per comprare crediti (immagini AI nella fase di prova, D-29;
- * Asistente de plantas, ADR-085), con il messaggio già scritto; null se il numero non è
- * configurato.
+ * Link WhatsApp della piattaforma per comprare crediti delle immagini con l'IA (fase di prova,
+ * D-29), con il messaggio già scritto; null se il numero non è configurato.
  */
 export function aiCreditsWhatsappLink(text: string): string | null {
   return platformWhatsappLink(text);
