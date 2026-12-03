@@ -5934,7 +5934,7 @@ Nessuna decisione del founder serve: sono letture dei dati della fioreria, per c
   conversazioni inviate ad Anthropic.
 - **Sostituisce:** l'ADR-085 (assistente per i clienti con i crediti della fioreria) e le parti
   dell'assistente di ADR-090 (M6-1 e M6-3), ADR-099 (interruttore) e ADR-100 (avvisi di spesa).
-- **Attuazione (03/12, sul ramo di lavoro; staging dopo la CI verde):**
+- **Attuazione (03/12, su staging: merge `dc1d08c`, CI run 511 verde):**
   - **Migrazione `20261203000000_remove_plant_assistant`:**
     - le righe `ASSISTANT` degli addebiti già emessi (canone e pacchetti) sono soldi e non si
       cancellano: ognuna diventa un ajuste (`CareChargeAdjustment`, motivo «Asistente de plantas»,

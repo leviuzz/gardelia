@@ -1772,7 +1772,7 @@ founder il 26/11, in cinque passi come M3-1.
   chi compra §6 bis) e `legal:sync`.
 - **CI:** run 299 verde su `a79770e`, E2E compreso.
 
-### Rimozione dell'Asistente de plantas e dei suoi crediti (03/12, ADR-104) — sul ramo di lavoro
+### Rimozione dell'Asistente de plantas e dei suoi crediti (03/12, ADR-104) — su staging
 
 - **Perché:** il founder (03/12) ha deciso che l'assistente esce dall'app web prima del lancio e
   torna dopo come Gardelia Care, un'app sua; le prove su staging non devono più tenerne conto.
@@ -1790,8 +1790,20 @@ founder il 26/11, in cinque passi come M3-1.
 - **Controlli:** typecheck, lint e formato verdi; `pnpm test` 2572 (i due rossi del primo giro
   corretti: un indice della storia del pannello dopo il credito tolto, e un controllo del
   preventivo che cercava «18» e cadeva sul giorno 18 del calendario).
-- **Prossimo:** build, E2E completo, revisione, CI, staging; poi il founder può togliere da Vercel
-  le variabili dell'assistente e riprendere le prove di Floral Care.
+- **Revisione:** funzioni SQL ripristinate uguali alle versioni di prima (nessuna migrazione dopo le
+  aveva cambiate per altro); le prenotazioni aperte con l'assistente perdono solo la scelta (il
+  prezzo non lo conteneva); canoni e pacchetti non ancora addebitati spariscono (scritto in
+  ADR-104); le variabili `ASSISTANT_*` rimaste su Vercel non bloccano l'avvio.
+- **E2E:** in locale 140 su 158: i 18 rossi venivano dalla fioreria demo del database locale,
+  sporcata dalla prova di `test-data` del 02/12 (una «Rosa roja» in più e altri dati di prova); la
+  CI parte da un database pulito: run 510 verde su `3b23357` con 158 E2E su 158. Il database
+  locale va ricreato prima del prossimo E2E in locale.
+- **CI e staging:** CI run 510 verde su `3b23357` (lint, tipi, unit, integrazione, E2E); merge
+  `dc1d08c` su `staging` (founder come autore, albero uguale a `3b23357`), CI run 511 verde. La
+  migrazione `remove_plant_assistant` la applica il deploy di Vercel. Le run 506 e 507, rosse,
+  erano il test del preventivo che dipendeva dalla data (corretto qui).
+- **Prossimo:** il founder può togliere da Vercel `ASSISTANT_*` e `ANTHROPIC_API_KEY` e riprende le
+  prove, anche di Floral Care; poi i «Da fare dopo le prove» qui sotto.
 
 ### Dati di prova completi (02/12) — su staging
 
