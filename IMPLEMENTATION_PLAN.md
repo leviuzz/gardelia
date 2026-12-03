@@ -1796,8 +1796,11 @@ founder il 26/11, in cinque passi come M3-1.
   (`waitForDatabase` di `@floral/db`: `SELECT 1` ogni 2 secondi, fino a 30), con il suo test; provata
   in locale sulla fioreria del seed (primo giro, poi secondo giro senza doppioni). Commit `60d2442`,
   CI run 501 verde; merge `fffd74b` su `staging`, CI run 502 verde.
-- **Prossimo:** il founder lancia `test-data` da GitHub (Actions → «Operazioni di piattaforma», ramo
-  `staging`, senza foto) sulla sua fioreria di prova.
+- **Lanciata dal founder (03/12, run 13 verde):** Floral Care 7 cose nuove (indirizzo, contratto, 4
+  piante, conferma: tariffe e fasce c'erano già e non sono state toccate), consegne 4, negozio 5,
+  ordini 6, preventivi 3; clienti e prodotti già presenti.
+- **Prossimo:** la consulta vera dell'assistente sul contratto di «Cliente de prueba (tú)» e i passi
+  di `docs/DA_FARE_FOUNDER.md` (Sentry).
 
 ### Cosa serve dal founder (01/12) — su staging
 
